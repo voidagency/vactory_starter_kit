@@ -8,6 +8,8 @@ use Drupal\Core\Database\Connection;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Queue\QueueFactory;
+use Drupal\Core\Queue\QueueInterface;
+use Drupal\Core\Queue\QueueWorkerInterface;
 use Drupal\Core\Queue\QueueWorkerManagerInterface;
 use Drupal\Core\Queue\RequeueException;
 use Drupal\Core\Queue\SuspendQueueException;
@@ -57,7 +59,7 @@ class ReminderQueueRunner {
     $config = $this->configFactory->get('vactory_reminder.settings');
     $time_limit = $time_limit ?: (int) $config->get('reminder_time_limit') ?: 120;
     $lease_time = $lease_time ?: (int) $config->get('reminder_lease_time') ?: 300;
-    $report = $report ?? static function () {};
+    $report = $report ?? static fn () => NULL;
     $logger = $this->loggerFactory->get('vactory_reminder');
     $counts = ['processed' => 0, 'skipped' => 0, 'failed' => 0];
 
@@ -82,33 +84,13 @@ class ReminderQueueRunner {
 
       $end = time() + $time_limit;
       while (time() < $end && ($item = $queue->claimItem($lease_time))) {
-        try {
-          $worker->processItem($item->data);
-          $queue->deleteItem($item);
-          $counts['processed']++;
-          $report('processed', $item);
+        [$status, $message] = $this->processItem($queue, $worker, $item);
+        if (isset($counts[$status])) {
+          $counts[$status]++;
         }
-        catch (RequeueException $e) {
-          $queue->releaseItem($item);
-          $report('requeued', $item);
-        }
-        catch (SuspendQueueException $e) {
-          $queue->releaseItem($item);
-          Error::logException($logger, $e);
-          $report('suspended', $item, $e->getMessage());
+        $report($status, $item, $message);
+        if ($status === 'suspended') {
           break;
-        }
-        catch (SuspendCurrentItemException $e) {
-          // The date of the item has not come yet: it stays claimed until
-          // its lease expires.
-          $counts['skipped']++;
-          $report('skipped', $item, $e->getMessage());
-        }
-        catch (\Exception $e) {
-          // Left in the queue, to be processed again later.
-          Error::logException($logger, $e);
-          $counts['failed']++;
-          $report('failed', $item, $e->getMessage());
         }
       }
       $counts['remaining'] = $queue->numberOfItems();
@@ -118,6 +100,41 @@ class ReminderQueueRunner {
       $this->lock->release('vactory_reminder');
     }
     return $counts;
+  }
+
+  /**
+   * Processes one claimed item of the queue.
+   *
+   * @return array
+   *   The status (processed, requeued, suspended, skipped, failed) and a
+   *   message.
+   */
+  protected function processItem(QueueInterface $queue, QueueWorkerInterface $worker, object $item): array {
+    $logger = $this->loggerFactory->get('vactory_reminder');
+    try {
+      $worker->processItem($item->data);
+      $queue->deleteItem($item);
+      return ['processed', ''];
+    }
+    catch (RequeueException $e) {
+      $queue->releaseItem($item);
+      return ['requeued', ''];
+    }
+    catch (SuspendQueueException $e) {
+      $queue->releaseItem($item);
+      Error::logException($logger, $e);
+      return ['suspended', $e->getMessage()];
+    }
+    catch (SuspendCurrentItemException $e) {
+      // The date of the item has not come yet: it stays claimed until its
+      // lease expires.
+      return ['skipped', $e->getMessage()];
+    }
+    catch (\Exception $e) {
+      // Left in the queue, to be processed again later.
+      Error::logException($logger, $e);
+      return ['failed', $e->getMessage()];
+    }
   }
 
   /**
