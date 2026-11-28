@@ -287,6 +287,7 @@ drush cr
 - `drupal/oauth_login_oauth2` : `^2.6` → `^3.1.1`, patch « Store ressourceOwner into a session variable » retiré : `vactory_sso` lit la réponse userinfo du module par un middleware du client HTTP, limité aux routes de retour SSO, sans session, et sert le retour SSO sur `/mo_login`, l'adresse de la 2.x (#992, Redmine #71556).
 
 ### Interne
+- `scripts/stack` : commande `stack smoke` qui lance une fois chaque point d'entrée du profil sur une instance (modules activés, jobs Ultimate Cron, commandes Drush, rapport d'état, définitions d'entités, erreurs PHP), avec comparaison à un rapport précédent (Redmine #71778).
 - `vactory_reminder` : traitement d'un élément de la file sorti dans sa propre méthode, avec un seul point de sortie, sans changement de comportement, pour la porte qualité Sonar (complexité cognitive, bloc vide, nombre de `return`) (Redmine #71773).
 - `RELEASING.md` : une version patch n'a ni update hook ni changement de comportement ; un élément déprécié est retiré à la mineure suivante, après au moins une release qui contient la dépréciation (décision du 28/11, Redmine #71766).
 - `AGENTS.md` : règles pour contribuer au profil (surface publique, tests vus en échec, test du chemin réel, caractérisation, dépréciation avant retrait, impact sur le parc, garde-fous) (Redmine #71766).

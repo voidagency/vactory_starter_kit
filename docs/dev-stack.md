@@ -55,6 +55,7 @@ stack snapshot a avant-essai && stack restore a avant-essai   # base et fichiers
 stack snapshot a --list
 stack snapshot a --rm avant-essai
 stack logs a [web|db|front|redis]
+stack smoke a [--enable-all] [--compare <rapport.json>]   # chaque cron, commande Drush, rapport d'état (voir plus bas)
 stack stop a && stack start a
 stack rm a [--keep-branch] [--force] [--yes]
 stack rm --all --yes               # toutes les instances (dossiers internes _baseline, _build ignorés) ; une instance en échec n'arrête pas les autres, bilan et code de sortie non nul à la fin
@@ -67,6 +68,28 @@ Le code du profil est celui de l'arbre `<instance>/profile`, monté dans le site
 `stack test` lance PHPUnit dans l'instance. Un chemin est relatif au profil (ou absolu dans l'arbre du profil, ou en `profiles/contrib/vactory_starter_kit/…`) ; `stack test` et `stack phpcs` le normalisent (`.`, `..`, `//`) et refusent tout chemin qui sort du profil, lien symbolique compris. Les tests Functional (`tests/Functional` et `tests/src/Functional`, les deux dispositions existent dans le profil) et la suite `existing-site-functional` sont refusés : ils installent et désinstallent des modules sur le site et y laissent du contenu. La vérification se fait sur le chemin normalisé, sans tenir compte de la casse. Un dossier qui en contient est refusé aussi : viser `tests/src/Unit`, `Kernel` ou `ExistingSite`. Les options de PHPUnit passent telles quelles (`--filter`, `--log-junit <fichier>`…) ; un rapport écrit sous `/var/www/html/` se retrouve dans `<instance>/drupal/`.
 
 `stack rm` supprime le projet ddev (conteneurs, base), le front, l'arbre du profil et le dossier de l'instance. La branche créée par `stack up` est supprimée si elle n'a pas de nouveau commit ; sinon elle est gardée et la commande le dit. `rm` refuse un arbre avec des modifications non commitées (`--force` pour les perdre). Il ne touche jamais un chemin donné par `--profile`.
+
+## Smoke : chaque point d'entrée du profil lancé une fois
+
+`stack smoke` fait tourner le site comme en production, sans lire le code (Redmine #71778). Les défauts qui échappent aux tests unitaires (un cron qui échoue, une commande Drush introuvable, une définition de champ jamais installée) sortent là.
+
+```sh
+stack up r --ref 3.3.0-rc7 --no-oauth        # instance sur la version à vérifier
+stack smoke r --enable-all                   # tous les modules du profil activés (17 min mesurées), snapshot avant
+stack smoke r --compare <rapport précédent>  # seules les nouveautés font échouer (code 1)
+```
+
+Ce que fait la passe :
+1. `--enable-all` : active, un par un, les modules du profil qui ne le sont pas, sauf ceux de `scripts/stack/lib/smoke-exclude.txt` (chacun avec sa raison). Un module qui ne s'installe pas est un problème.
+2. Updates et définitions d'entités en attente.
+3. Chaque job Ultimate Cron d'un module du profil, lancé une fois ; une entrée de journal en erreur est un problème.
+4. Rapport d'état : chaque ligne en erreur.
+5. Commandes Drush déclarées par les modules actifs (`@command`, `CLI\Command`) : chacune doit être listée par `drush list`.
+6. Journal : erreurs PHP pendant la passe.
+
+Le rapport JSON est dans `<instance>/smoke-<date>.json` (ou `--report`). Chaque problème est une ligne « contrôle | sujet | message » : deux rapports se comparent ligne à ligne. Un snapshot `avant-smoke-<date>` est pris avant (sauf `--no-snapshot`) : `stack restore <nom> <étiquette>` remet l'instance comme avant.
+
+Limites : le code et les dépendances composer sont ceux de l'instance (pas de passage d'une version à l'autre par composer) ; les lignes propres à l'environnement local (memcache, clés d'API absentes) se neutralisent avec `--compare`.
 
 ## Ce que monte `stack up`
 
