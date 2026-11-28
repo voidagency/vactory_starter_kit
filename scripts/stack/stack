@@ -1428,6 +1428,8 @@ cmd_smoke() {
   fi
   # Copiés dans la racine Drupal de l'instance : le script tourne quelle que
   # soit la version du profil de l'instance.
+  # Pas de rapport d'une passe précédente : seul celui de cette passe est lu.
+  rm -f "$drupal/.stack-smoke.json" "$drupal/.stack-smoke-drush.json"
   cp "$STACK_LIB/smoke.php" "$drupal/.stack-smoke.php"
   cp "$STACK_LIB/smoke-exclude.txt" "$drupal/.stack-smoke-exclude.txt"
   step "points d'entrée du profil$( [ "$enable_all" = 1 ] && printf ', tous les modules du profil activés')"

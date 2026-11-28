@@ -138,7 +138,12 @@ foreach ($enabled as $module) {
 $info['drush_commands_declared'] = $declared;
 
 // 6. PHP errors logged during the smoke.
-if (\Drupal::database()->schema()->tableExists('watchdog')) {
+if (!\Drupal::database()->schema()->tableExists('watchdog')) {
+  // Without dblog, the PHP errors cannot be read: say so instead of a silent
+  // pass.
+  stack_smoke_add($problems, 'php', 'dblog', 'dblog is not enabled: PHP errors not checked');
+}
+else {
   $rows = \Drupal::database()->select('watchdog', 'w')
     ->fields('w', ['type', 'message', 'variables'])
     ->condition('timestamp', $started, '>=')
