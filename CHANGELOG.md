@@ -279,7 +279,7 @@ drush cr
 - `drupal/oauth_login_oauth2` : `^2.6` → `^3.1.1`, patch « Store ressourceOwner into a session variable » retiré : `vactory_sso` lit la réponse userinfo du module par un middleware du client HTTP, limité aux routes de retour SSO, sans session, et sert le retour SSO sur `/mo_login`, l'adresse de la 2.x (#992, Redmine #71556).
 
 ### Interne
-- `vactory_core` : test qui lance `drush list` sur le site et vérifie que les commandes de `vactory_mailchimp_newsletter` et `vactory_cloudinary` sont découvertes (Redmine #71531).
+- `vactory_core` : test qui fait découvrir les commandes de `vactory_mailchimp_newsletter` et `vactory_cloudinary` par le mécanisme de Drush lui-même (`ServiceManager::discoverModuleCommands`), sans activer les modules sur le site (Redmine #71531).
 - `vactory_core` : test qui refuse le tag `drush.command` dans un `*.services.yml` de module, ignoré par Drush 12 et 13 (Redmine #71531).
 - `vactory_decoupled` : le test des rôles à l'inscription JSON:API fixe lui-même les rôles par défaut du site (il échouait sur un site qui en configure) et vérifie aussi qu'ils sont attribués (#1004, Redmine #71702).
 - `vactory_node_view_count` : contrôleur de comptage découpé (contrôles du nœud, limite par IP), sans changement de comportement, pour la porte qualité Sonar (#1001).
