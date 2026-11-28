@@ -1,8 +1,8 @@
 # CI images are pinned by digest (Redmine #71766): a moved "arm64" tag
-# cannot change what runs with the secrets. After a promotion of an image in
-# droneci (https://ci.leserveurdetest.com/adminvoid/droneci), take the digest
-# printed by the publish log ("arm64-<commit>: digest: sha256:..."), update
-# the "image:" lines below in a PR, and let its build prove the new image.
+# cannot change what runs with the secrets. After a promotion of an image
+# (see the droneci repository), take the digest printed by the publish log
+# ("arm64-<commit>: digest: sha256:..."), update the "image:" lines below in a
+# PR, and let its build prove the new image.
 # vactory-ci: steps "setup" and "checks"; sonar-node-plugin: "code-analysis".
 
 name: default
