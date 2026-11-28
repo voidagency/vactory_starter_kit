@@ -287,7 +287,7 @@ drush cr
 - `drupal/oauth_login_oauth2` : `^2.6` → `^3.1.1`, patch « Store ressourceOwner into a session variable » retiré : `vactory_sso` lit la réponse userinfo du module par un middleware du client HTTP, limité aux routes de retour SSO, sans session, et sert le retour SSO sur `/mo_login`, l'adresse de la 2.x (#992, Redmine #71556).
 
 ### Interne
-- `vactory_reminder` : traitement d'un élément de la file sorti dans sa propre méthode, sans changement de comportement, pour la porte qualité Sonar (complexité cognitive, bloc vide) (Redmine #71773).
+- `vactory_reminder` : traitement d'un élément de la file sorti dans sa propre méthode, avec un seul point de sortie, sans changement de comportement, pour la porte qualité Sonar (complexité cognitive, bloc vide, nombre de `return`) (Redmine #71773).
 - `RELEASING.md` : une version patch n'a ni update hook ni changement de comportement ; un élément déprécié est retiré à la mineure suivante, après au moins une release qui contient la dépréciation (décision du 28/11, Redmine #71766).
 - `AGENTS.md` : règles pour contribuer au profil (surface publique, tests vus en échec, test du chemin réel, caractérisation, dépréciation avant retrait, impact sur le parc, garde-fous) (Redmine #71766).
 - `scripts/ci/pr-description-check.sh` : vérifie le titre d'une PR (`type: #ticket - sujet`), le ticket Redmine cité et les rubriques du modèle de PR qui disent l'effet sur les projets. À brancher dans la CI (Redmine #71766).
