@@ -111,30 +111,31 @@ class ReminderQueueRunner {
    */
   protected function processItem(QueueInterface $queue, QueueWorkerInterface $worker, object $item): array {
     $logger = $this->loggerFactory->get('vactory_reminder');
+    $result = ['processed', ''];
     try {
       $worker->processItem($item->data);
       $queue->deleteItem($item);
-      return ['processed', ''];
     }
     catch (RequeueException $e) {
       $queue->releaseItem($item);
-      return ['requeued', ''];
+      $result = ['requeued', ''];
     }
     catch (SuspendQueueException $e) {
       $queue->releaseItem($item);
       Error::logException($logger, $e);
-      return ['suspended', $e->getMessage()];
+      $result = ['suspended', $e->getMessage()];
     }
     catch (SuspendCurrentItemException $e) {
       // The date of the item has not come yet: it stays claimed until its
       // lease expires.
-      return ['skipped', $e->getMessage()];
+      $result = ['skipped', $e->getMessage()];
     }
     catch (\Exception $e) {
       // Left in the queue, to be processed again later.
       Error::logException($logger, $e);
-      return ['failed', $e->getMessage()];
+      $result = ['failed', $e->getMessage()];
     }
+    return $result;
   }
 
   /**
