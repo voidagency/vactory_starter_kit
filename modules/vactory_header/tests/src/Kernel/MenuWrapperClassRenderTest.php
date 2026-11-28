@@ -93,10 +93,11 @@ class MenuWrapperClassRenderTest extends KernelTestBase {
    */
   public static function variants(): array {
     return [
-      'variant 1' => ['vactory_header_block1'],
-      'variant 3' => ['vactory_header_block3'],
-      'variant 4' => ['vactory_header_block4'],
-      'variant 5' => ['vactory_header_block5'],
+      // Plugin ID, and whether the variant renders the submenu.
+      'variant 1' => ['vactory_header_block1', TRUE],
+      'variant 3' => ['vactory_header_block3', TRUE],
+      'variant 4' => ['vactory_header_block4', TRUE],
+      'variant 5' => ['vactory_header_block5', FALSE],
     ];
   }
 
@@ -112,7 +113,7 @@ class MenuWrapperClassRenderTest extends KernelTestBase {
    *
    * @dataProvider variants
    */
-  public function testWrapperClassIsRendered(string $plugin_id): void {
+  public function testWrapperClassIsRendered(string $plugin_id, bool $has_submenu): void {
     // Renamed by menu_link_attributes 1.10 ("drush updb").
     $parent = $this->addLink('Renamed', ['wrapper-class' => 'wc-renamed']);
     $this->addLink('Child', ['wrapper-class' => 'wc-child'], ['parent' => $parent->getPluginId()]);
@@ -120,9 +121,13 @@ class MenuWrapperClassRenderTest extends KernelTestBase {
     $html = $this->renderBlock($plugin_id);
     $this->assertStringContainsString('Renamed', $html, 'The menu is rendered.');
     $this->assertStringContainsString('wc-renamed', $html);
-    // Variants that render the submenu carry the class of the child too.
-    if (str_contains($html, '>Child<')) {
+    if ($has_submenu) {
+      $this->assertStringContainsString('Child', $html, 'The submenu is rendered.');
       $this->assertStringContainsString('wc-child', $html);
+    }
+    else {
+      // Top level only: no class of a child to expect.
+      $this->assertStringNotContainsString('wc-child', $html);
     }
   }
 
