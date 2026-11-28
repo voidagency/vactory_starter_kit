@@ -23,12 +23,12 @@ $problems = [];
 $info = [];
 
 /**
- * Records a problem.
+ * Adds a problem to the list, as "<check> | <subject> | <message>".
  */
-$problem = function (string $check, string $subject, string $message) use (&$problems): void {
+function stack_smoke_add(array &$problems, string $check, string $subject, string $message): void {
   $message = trim(preg_replace('/\s+/', ' ', strip_tags($message)));
   $problems[] = "$check | $subject | " . mb_substr($message, 0, 300);
-};
+}
 
 // Modules of the profile: under its path.
 $profile_modules = [];
@@ -61,7 +61,7 @@ if (getenv('SMOKE_ENABLE_ALL') === '1') {
       \Drupal::service('module_installer')->install([$module]);
     }
     catch (\Throwable $e) {
-      $problem('install', $module, get_class($e) . ': ' . $e->getMessage());
+      stack_smoke_add($problems, 'install', $module, get_class($e) . ': ' . $e->getMessage());
     }
   }
   drupal_flush_all_caches();
@@ -75,12 +75,12 @@ require_once $root . '/core/includes/update.inc';
 drupal_load_updates();
 foreach (update_get_update_list() as $module => $updates) {
   foreach (array_keys($updates['pending'] ?? []) as $n) {
-    $problem('update', $module, "update $n pending");
+    stack_smoke_add($problems, 'update', $module, "update $n pending");
   }
 }
 foreach (\Drupal::entityDefinitionUpdateManager()->getChangeSummary() as $entity_type => $changes) {
   foreach ($changes as $change) {
-    $problem('entity-definitions', $entity_type, (string) $change);
+    stack_smoke_add($problems, 'entity-definitions', $entity_type, (string) $change);
   }
 }
 
@@ -101,11 +101,11 @@ if (\Drupal::moduleHandler()->moduleExists('ultimate_cron')) {
       // emergency to error.
       $severity = $entry ? (int) $entry->severity : -1;
       if ($severity >= 0 && $severity <= 3) {
-        $problem('cron', $id, (string) $entry->message);
+        stack_smoke_add($problems, 'cron', $id, (string) $entry->message);
       }
     }
     catch (\Throwable $e) {
-      $problem('cron', $id, get_class($e) . ': ' . $e->getMessage());
+      stack_smoke_add($problems, 'cron', $id, get_class($e) . ': ' . $e->getMessage());
     }
   }
 }
@@ -116,7 +116,7 @@ foreach ($requirements as $key => $requirement) {
   if (($requirement['severity'] ?? 0) >= 2) {
     $title = (string) ($requirement['title'] ?? $key);
     $value = is_array($requirement['value'] ?? NULL) ? '' : (string) ($requirement['value'] ?? '');
-    $problem('status-report', $key, "$title: $value");
+    stack_smoke_add($problems, 'status-report', $key, "$title: $value");
   }
 }
 
@@ -148,7 +148,7 @@ if (\Drupal::database()->schema()->tableExists('watchdog')) {
   foreach ($rows as $row) {
     $variables = @unserialize($row->variables, ['allowed_classes' => FALSE]) ?: [];
     $message = strtr($row->message, array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $variables));
-    $problem('php', $row->type, $message);
+    stack_smoke_add($problems, 'php', $row->type, $message);
   }
 }
 
