@@ -1,3 +1,10 @@
+# CI images are pinned by digest (Redmine #71766): a moved "arm64" tag
+# cannot change what runs with the secrets. After a promotion of an image in
+# droneci (https://ci.leserveurdetest.com/adminvoid/droneci), take the digest
+# printed by the publish log ("arm64-<commit>: digest: sha256:..."), update
+# the "image:" lines below in a PR, and let its build prove the new image.
+# vactory-ci: steps "setup" and "checks"; sonar-node-plugin: "code-analysis".
+
 name: default
 kind: pipeline
 type: docker
@@ -20,8 +27,9 @@ steps:
   - name: setup
     # Native arm64 build of vactory-ci (built and published on demand by the
     # Drone pipeline of droneci): no Rosetta on the Apple Silicon CI machine,
-    # about 25-35% faster, no git/JVM freezes (Redmine #71371).
-    image: vactory/vactory-ci:arm64
+    # about 25-35% faster, no git/JVM freezes (Redmine #71371). Pinned by
+    # digest: see the top of this file.
+    image: vactory/vactory-ci:arm64-cb7854b4@sha256:c4b5fb9a4a23ea0256ae6888f987b6fae19df765329432370b933d212fb68ab5
     pull: if-not-exists
     environment:
       BITBUCKET_AUTHTOKEN:
@@ -78,9 +86,10 @@ steps:
       - git log --oneline -1
 
   - name: code-analysis
-    # Built for arm64 from droneci/sonar-node-plugin and pushed by hand to
-    # Docker Hub (the Hub autobuild only produces the amd64 "latest" tag).
-    image: vactory/sonar-node-plugin:arm64
+    # Built for arm64 by the Drone pipeline of droneci (the Hub autobuild only
+    # produces the amd64 "latest" tag). Pinned by digest: see the top of this
+    # file.
+    image: vactory/sonar-node-plugin:arm64-70c8fd38@sha256:a8df8e50a793dd468a620a38bb372da02f4f6b49ba82139c67a5c98073a8a493
     pull: if-not-exists
     settings:
       sonar_host:
@@ -122,7 +131,7 @@ steps:
   - name: checks
     # Only bash, git, curl and jq are needed; the image is already on the CI
     # machine. With "commands", Drone runs them instead of the image entrypoint.
-    image: vactory/vactory-ci:arm64
+    image: vactory/vactory-ci:arm64-cb7854b4@sha256:c4b5fb9a4a23ea0256ae6888f987b6fae19df765329432370b933d212fb68ab5
     pull: if-not-exists
     environment:
       CHECKS_BLOCKING: "false"
