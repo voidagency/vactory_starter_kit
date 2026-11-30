@@ -12,11 +12,6 @@ use Drupal\Core\Site\Settings;
 /**
  * Reading the fields of a user account.
  *
- * "access user profiles" lets anyone see an account: profile modules give it
- * to anonymous users so that a referenced account (the instructor of a
- * course, for example) can be displayed. The core then lets anyone read every
- * custom field of the account, through the rendering and through JSON:API.
- *
  * Only the public fields stay readable by everyone. The other fields are read
  * by the account itself and by the accounts that administer users.
  *

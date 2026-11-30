@@ -12,12 +12,9 @@ use Drupal\vactory_core\Access\UserFieldAccess;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
- * Fields of a user account read by visitors.
+ * Fields of a user account read by others.
  *
- * Several profile modules (vactory_academy for the instructor of a course)
- * give "access user profiles" to anonymous users, so that a referenced
- * account can be displayed. The core then lets anyone read every custom
- * field of an account, through the rendering and through JSON:API.
+ * Non-public fields: the account itself and user administrators only.
  *
  * Redmine #71786.
  *
@@ -113,8 +110,6 @@ class UserFieldAccessTest extends ExistingSiteBase {
 
   /**
    * A visitor sees the account, but not its private fields.
-   *
-   * Until Redmine #71786, a visitor read every custom field of the account.
    */
   public function testVisitorDoesNotReadPrivateField(): void {
     $account = $this->createUser([], NULL, FALSE, [self::PRIVATE_FIELD => 'secret-value']);
