@@ -858,6 +858,7 @@ function _vactory_core_pending_updates_context(): ?array {
   foreach ($pending as $module => $count) {
     $modules[] = $module . ' (' . $count . ')';
   }
+  $logout = Url::fromRoute('user.logout')->toString(TRUE);
   return [
     'title' => (string) t('Site blocked: database updates are pending'),
     'message' => (string) t('Run @updatedb, then @cr, on the server of this site. The back office is blocked until then.', [
@@ -871,10 +872,13 @@ function _vactory_core_pending_updates_context(): ?array {
         'label' => (string) t('Status report'),
       ],
       [
-        'url' => Url::fromRoute('user.logout')->toString(),
+        'url' => $logout->getGeneratedUrl(),
         'label' => (string) t('Log out'),
       ],
     ],
+    // The logout link carries a CSRF token: its cache metadata (session)
+    // must follow the message.
+    'cache' => $logout,
   ];
 }
 
@@ -902,6 +906,10 @@ function vactory_core_page_top(array &$page_top) {
   if ($context === NULL) {
     return;
   }
+  BubbleableMetadata::createFromRenderArray($page_top['vactory_core_pending_updates'])
+    ->merge($context['cache'])
+    ->applyTo($page_top['vactory_core_pending_updates']);
+  unset($context['cache']);
   $page_top['vactory_core_pending_updates'] += [
     '#type' => 'inline_template',
     '#template' => '<div class="vactory-pending-updates" id="vactory-pending-updates" role="alertdialog" aria-modal="true" aria-labelledby="vactory-pending-updates-title"><div class="vactory-pending-updates__dialog"><h2 class="vactory-pending-updates__title" id="vactory-pending-updates-title">{{ title }}</h2><p>{{ message }}</p><p>{{ modules }}</p><p class="vactory-pending-updates__links">{% for link in links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}</p></div></div>',
@@ -927,6 +935,10 @@ function _vactory_core_attach_pending_updates(array &$page): void {
   if ($context === NULL) {
     return;
   }
+  BubbleableMetadata::createFromRenderArray($page)
+    ->merge($context['cache'])
+    ->applyTo($page);
+  unset($context['cache']);
   $page['#attached']['library'][] = 'vactory_core/pending_database_updates';
   $page['#attached']['drupalSettings']['vactoryPendingDatabaseUpdates'] = $context;
 }
