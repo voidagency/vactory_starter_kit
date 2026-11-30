@@ -312,8 +312,9 @@ class DynamicFieldManager {
       if (is_array($info)) {
         $info['uuid'] = $settings['uuid'];
         if ($info && isset($info['type'])) {
-          // Manage external/internal links.
-          if ($info['type'] === 'url_extended') {
+          // Manage external/internal links. A value stored as a plain string,
+          // or without url (older Dynamic Fields data), is kept as stored.
+          if ($info['type'] === 'url_extended' && is_array($value) && is_string($value['url'] ?? NULL)) {
             $url = $value['url'];
 
             if (str_starts_with($url, 'cta:') && $contentService) {
