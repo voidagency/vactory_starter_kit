@@ -358,6 +358,7 @@ function vactory_core_entity_base_field_info(EntityTypeInterface $entity_type) {
  * Implements hook_page_attachments().
  */
 function vactory_core_page_attachments(array &$page) {
+  _vactory_core_attach_pending_updates($page);
   $active_theme = \Drupal::service('theme.manager')->getActiveTheme();
   $front_theme = \Drupal::config('system.theme')->get('default');
   if ($active_theme->getName() != $front_theme) {
@@ -837,6 +838,57 @@ function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterfa
 }
 
 /**
+ * Context of the pending database updates message, or NULL.
+ *
+ * NULL when the current page is not an admin route, when the account may not
+ * see the message, on the status report and the logout, and when the
+ * database is up to date (Redmine #71720).
+ */
+function _vactory_core_pending_updates_context(): ?array {
+  if (!\Drupal::service('router.admin_context')->isAdminRoute()
+    || !\Drupal::currentUser()->hasPermission('view pending database updates')
+    || in_array(\Drupal::routeMatch()->getRouteName(), ['system.status', 'user.logout'], TRUE)) {
+    return NULL;
+  }
+  $pending = \Drupal::service('vactory_core.pending_database_updates')->byModule();
+  if (!$pending) {
+    return NULL;
+  }
+  $modules = [];
+  foreach ($pending as $module => $count) {
+    $modules[] = $module . ' (' . $count . ')';
+  }
+  return [
+    'title' => (string) t('Site blocked: database updates are pending'),
+    'message' => (string) t('Run @updatedb, then @cr, on the server of this site. The back office is blocked until then.', [
+      '@updatedb' => 'drush updatedb',
+      '@cr' => 'drush cr',
+    ]),
+    'modules' => (string) t('Pending updates: @modules.', ['@modules' => implode(', ', $modules)]),
+    'links' => [
+      [
+        'url' => Url::fromRoute('system.status')->toString(),
+        'label' => (string) t('Status report'),
+      ],
+      [
+        'url' => Url::fromRoute('user.logout')->toString(),
+        'label' => (string) t('Log out'),
+      ],
+    ],
+  ];
+}
+
+/**
+ * Cache metadata of the pending database updates message.
+ */
+function _vactory_core_pending_updates_cache(): array {
+  return [
+    'contexts' => ['user.permissions', 'route'],
+    'tags' => [PendingDatabaseUpdates::CACHE_TAG],
+  ];
+}
+
+/**
  * Implements hook_page_top().
  *
  * Blocking message in the back office while database updates are pending,
@@ -844,40 +896,35 @@ function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterfa
  * the logout stay reachable.
  */
 function vactory_core_page_top(array &$page_top) {
-  $page_top['vactory_core_pending_updates'] = [
-    '#cache' => [
-      'contexts' => ['user.permissions', 'route'],
-      'tags' => [PendingDatabaseUpdates::CACHE_TAG],
-    ],
-  ];
-  if (!\Drupal::service('router.admin_context')->isAdminRoute()
-    || !\Drupal::currentUser()->hasPermission('view pending database updates')
-    || in_array(\Drupal::routeMatch()->getRouteName(), ['system.status', 'user.logout'], TRUE)) {
+  $page_top['vactory_core_pending_updates'] = ['#cache' => _vactory_core_pending_updates_cache()];
+  $context = _vactory_core_pending_updates_context();
+  if ($context === NULL) {
     return;
-  }
-  $pending = \Drupal::service('vactory_core.pending_database_updates')->byModule();
-  if (!$pending) {
-    return;
-  }
-  $modules = [];
-  foreach ($pending as $module => $count) {
-    $modules[] = $module . ' (' . $count . ')';
   }
   $page_top['vactory_core_pending_updates'] += [
     '#type' => 'inline_template',
-    '#template' => '<div class="vactory-pending-updates" id="vactory-pending-updates" role="alertdialog" aria-modal="true" aria-labelledby="vactory-pending-updates-title"><div class="vactory-pending-updates__dialog"><h2 class="vactory-pending-updates__title" id="vactory-pending-updates-title">{{ title }}</h2><p>{{ message }}</p><p>{{ modules }}</p><p class="vactory-pending-updates__links"><a href="{{ status_url }}">{{ status_label }}</a><a href="{{ logout_url }}">{{ logout_label }}</a></p></div></div>',
-    '#context' => [
-      'title' => t('Site blocked: database updates are pending'),
-      'message' => t('Run @updatedb, then @cr, on the server of this site. The back office is blocked until then.', [
-        '@updatedb' => 'drush updatedb',
-        '@cr' => 'drush cr',
-      ]),
-      'modules' => t('Pending updates: @modules.', ['@modules' => implode(', ', $modules)]),
-      'status_url' => Url::fromRoute('system.status')->toString(),
-      'status_label' => t('Status report'),
-      'logout_url' => Url::fromRoute('user.logout')->toString(),
-      'logout_label' => t('Log out'),
-    ],
-    '#attached' => ['library' => ['vactory_core/pending_database_updates']],
+    '#template' => '<div class="vactory-pending-updates" id="vactory-pending-updates" role="alertdialog" aria-modal="true" aria-labelledby="vactory-pending-updates-title"><div class="vactory-pending-updates__dialog"><h2 class="vactory-pending-updates__title" id="vactory-pending-updates-title">{{ title }}</h2><p>{{ message }}</p><p>{{ modules }}</p><p class="vactory-pending-updates__links">{% for link in links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}</p></div></div>',
+    '#context' => $context,
   ];
+}
+
+/**
+ * Attaches the pending database updates message to the page.
+ *
+ * The library and the settings are attached here, and not on page_top: a
+ * theme that does not print page_top (vactory_admin, used by the dashboard)
+ * still gets them, and the script builds the same message.
+ *
+ * @see vactory_core_page_attachments()
+ */
+function _vactory_core_attach_pending_updates(array &$page): void {
+  $cache = _vactory_core_pending_updates_cache();
+  $page['#cache']['contexts'] = array_merge($page['#cache']['contexts'] ?? [], $cache['contexts']);
+  $page['#cache']['tags'] = array_merge($page['#cache']['tags'] ?? [], $cache['tags']);
+  $context = _vactory_core_pending_updates_context();
+  if ($context === NULL) {
+    return;
+  }
+  $page['#attached']['library'][] = 'vactory_core/pending_database_updates';
+  $page['#attached']['drupalSettings']['vactoryPendingDatabaseUpdates'] = $context;
 }

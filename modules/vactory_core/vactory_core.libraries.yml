@@ -11,3 +11,9 @@ pending_database_updates:
   css:
     theme:
       ./assets/css/pending-database-updates.css: {}
+  js:
+    ./assets/js/pending-database-updates.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - core/once

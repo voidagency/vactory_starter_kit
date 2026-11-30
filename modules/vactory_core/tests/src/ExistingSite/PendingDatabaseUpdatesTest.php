@@ -101,6 +101,8 @@ class PendingDatabaseUpdatesTest extends ExistingSiteBase {
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->elementExists('css', '#vactory-pending-updates');
     $this->assertSession()->elementTextContains('css', '#vactory-pending-updates', 'vactory_core (1)');
+    // Also sent to the script, for themes that do not print page_top.
+    $this->assertSession()->responseContains('vactoryPendingDatabaseUpdates');
     // The status report stays reachable without the message.
     $this->drupalGet('/admin/reports/status');
     $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
