@@ -407,7 +407,11 @@ $info['text_default']['field_types'][] = 'map';
  * Implements hook_entity_type_alter().
  */
 function vactory_decoupled_entity_type_alter(array &$entity_types) {
-  $entity_types['comment']->addConstraint('jsonapi_recaptcha');
+  // Comment may have been uninstalled before 3.3.0, when vactory_field did
+  // not declare it yet (Redmine #71808).
+  if (isset($entity_types['comment'])) {
+    $entity_types['comment']->addConstraint('jsonapi_recaptcha');
+  }
   $entity_types['node']->addConstraint('jsonapi_recaptcha');
 }
 
