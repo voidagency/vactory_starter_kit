@@ -90,7 +90,7 @@ class SendNewslettersCommandsTest extends KernelTestBase {
    * @group legacy
    */
   public function testDeprecatedService(): void {
-    $this->expectDeprecation('The "newsletters_send.commands" service is deprecated in vactory_starter_kit:3.4.0 and is removed from vactory_starter_kit:3.5.0. Run "drush send_newsletters" instead.');
+    $this->expectDeprecation('The "newsletters_send.commands" service is deprecated in vactory_starter_kit:3.3.1 and is removed from vactory_starter_kit:3.4.0. Run "drush send_newsletters" instead.');
     $this->assertInstanceOf(SendNewslettersCommands::class, $this->container->get('newsletters_send.commands'));
   }
 

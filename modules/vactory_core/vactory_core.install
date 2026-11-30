@@ -5,6 +5,8 @@
  * Install, update and requirements functions for vactory_core.
  */
 
+use Drupal\user\Entity\Role;
+
 /**
  * Implements hook_requirements().
  */
@@ -46,4 +48,16 @@ function vactory_core_update_10001() {
   }
   $config->set('wrong_captcha_response_message', '')->save();
   return t('Captcha wrong answer message emptied: the default message is used, translated by the interface translation.');
+}
+
+/**
+ * Webmasters see the blocking message of pending database updates.
+ */
+function vactory_core_update_10002() {
+  $role = Role::load('webmaster');
+  if (!$role) {
+    return t('No webmaster role: nothing to do. Give the permission "View pending database updates" to the roles that administer the site.');
+  }
+  $role->grantPermission('view pending database updates')->save();
+  return t('Permission "View pending database updates" given to the webmaster role.');
 }

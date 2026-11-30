@@ -6,3 +6,14 @@ ckeditor_config:
   version: 1.x
   js:
     ./assets/js/ckeditor-config.js: {}
+
+pending_database_updates:
+  css:
+    theme:
+      ./assets/css/pending-database-updates.css: {}
+  js:
+    ./assets/js/pending-database-updates.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - core/once

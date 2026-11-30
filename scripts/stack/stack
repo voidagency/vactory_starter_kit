@@ -29,6 +29,7 @@ DB_VOLUME="vsk-baseline-db"
 BASE_PROJECT="vskbase"
 HELD_LOCKS=""
 CLEANUP_NAME=""
+CLEANUP_FILES=()
 
 # --- Sorties ------------------------------------------------------------------
 
@@ -182,6 +183,8 @@ on_exit() {
     ( remove_instance "$n" force ) || warn "nettoyage incomplet : lancer « stack rm $n --yes »."
   fi
   for l in $HELD_LOCKS; do rm -rf "${STACKS_DIR:?}/.locks/$l"; done
+  # Fichiers laissés par une commande arrêtée en route (smoke).
+  [ "${#CLEANUP_FILES[@]}" -eq 0 ] || rm -f "${CLEANUP_FILES[@]}"
   exit "$code"
 }
 trap on_exit EXIT
@@ -1403,6 +1406,99 @@ cmd_rm() {
   [ -z "$failed" ] || die "suppression en échec :$failed (voir ci-dessus)."
 }
 
+# --- Smoke : chaque point d'entrée du profil lancé une fois (Redmine #71778) ---
+
+cmd_smoke() {
+  local name="${1:-}"; need_instance "$name"; shift
+  local enable_all=0 compare="" snapshot=1 report=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --enable-all) enable_all=1 ;;
+      --compare) compare="${2:-}"; [ -r "$compare" ] || die "rapport à comparer illisible : ${2:-}"; shift ;;
+      --no-snapshot) snapshot=0 ;;
+      --report) report="${2:-}"; shift ;;
+      *) die "smoke <nom> [--enable-all] [--compare <rapport.json>] [--report <fichier>] [--no-snapshot]" ;;
+    esac
+    shift
+  done
+  local dir drupal label start
+  dir="$(inst_dir "$name")"; drupal="$dir/drupal"; start="$(now)"
+  label="avant-smoke-$(date +%Y%m%d-%H%M%S)"
+  [ -n "$report" ] || report="$dir/smoke-$(date +%Y%m%d-%H%M%S).json"
+  if [ "$snapshot" = 1 ]; then
+    step "snapshot $label (pour revenir : stack restore $name $label)"
+    cmd_snapshot "$name" "$label" >/dev/null
+  fi
+  # Copiés dans la racine Drupal de l'instance : le script tourne quelle que
+  # soit la version du profil de l'instance.
+  # Pas de rapport d'une passe précédente : seul celui de cette passe est lu.
+  # Retirés à la sortie, même sur un die ou un Ctrl-C (on_exit).
+  CLEANUP_FILES=("$drupal/.stack-smoke.php" "$drupal/.stack-smoke-exclude.txt" "$drupal/.stack-smoke.json" "$drupal/.stack-smoke-drush.json")
+  rm -f "${CLEANUP_FILES[@]}"
+  cp "$STACK_LIB/smoke.php" "$drupal/.stack-smoke.php"
+  cp "$STACK_LIB/smoke-exclude.txt" "$drupal/.stack-smoke-exclude.txt"
+  step "points d'entrée du profil$( [ "$enable_all" = 1 ] && printf ', tous les modules du profil activés')"
+  in_drupal "$name" ddev exec "SMOKE_ENABLE_ALL=$enable_all SMOKE_EXCLUDE=/var/www/html/.stack-smoke-exclude.txt SMOKE_REPORT=/var/www/html/.stack-smoke.json COLUMNS=1000 drush php:script /var/www/html/.stack-smoke.php" >/dev/null \
+    || warn "le script de smoke a terminé en erreur (voir ci-dessous)"
+  [ -r "$drupal/.stack-smoke.json" ] || die "pas de rapport produit (voir stack logs $name web)."
+  step "commandes Drush du profil"
+  in_drupal "$name" ddev exec "COLUMNS=1000 drush list --format=json" > "$drupal/.stack-smoke-drush.json" 2>/dev/null || true
+  python3 - "$drupal/.stack-smoke.json" "$drupal/.stack-smoke-drush.json" "$report" "${compare:-}" "$(since "$start")" <<'PY'
+import json, re, sys
+src, drush, out, compare, elapsed = sys.argv[1:6]
+r = json.load(open(src))
+try:
+    listed = set()
+    for c in json.load(open(drush)).get('commands', []):
+        listed.add(c['name'])
+        listed.update(c.get('aliases') or [])
+except Exception:
+    listed = None
+problems = set(r['problems'])
+for command, module in sorted(r['info'].get('drush_commands_declared', {}).items()):
+    if listed is None:
+        problems.add(f"drush | list | drush list a échoué")
+        break
+    if command not in listed:
+        problems.add(f"drush | {command} | commande « not defined » (module {module})")
+r['problems'] = sorted(problems)
+r['info']['elapsed'] = elapsed
+json.dump(r, open(out, 'w'), indent=2, ensure_ascii=False)
+print(f"rapport : {out} ({elapsed})")
+for k, v in r['info'].items():
+    if k != 'drush_commands_declared':
+        print(f"  {k} : {v}")
+print(f"  commandes Drush du profil vérifiées : {len(r['info'].get('drush_commands_declared', {}))}")
+new = r['problems']
+def norm(p):
+    # Comparaison sans ce qui change d'une passe à l'autre : chemins absolus,
+    # numéros de ligne, identifiants (hexadécimaux, ou 6 chiffres et plus).
+    # Les numéros d'update (4 ou 5 chiffres) restent.
+    p = re.sub(r'(/[\w.@-]+)+/([\w.@-]+\.\w+)', r'\2', p)
+    p = re.sub(r'\b(line|ligne|:)\s*\d+\b', r'\1 N', p)
+    p = re.sub(r'\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{8,}\b', 'X', p)
+    return re.sub(r'\b\d{6,}\b', 'N', p)
+if compare:
+    old_raw = json.load(open(compare))['problems']
+    old = {norm(p) for p in old_raw}
+    cur = {norm(p) for p in r['problems']}
+    known = [p for p in r['problems'] if norm(p) in old]
+    new = [p for p in r['problems'] if norm(p) not in old]
+    gone = sorted(p for p in old_raw if norm(p) not in cur)
+    print(f"\ndéjà présents dans {compare} : {len(known)}")
+    for p in known: print(f"  = {p}")
+    if gone:
+        print(f"disparus : {len(gone)}")
+        for p in gone: print(f"  - {p}")
+print(f"\n{'nouveaux problèmes' if compare else 'problèmes'} : {len(new)}")
+for p in new: print(f"  ! {p}")
+sys.exit(1 if new else 0)
+PY
+  local rc=$?
+  rm -f "${CLEANUP_FILES[@]}"; CLEANUP_FILES=()
+  return $rc
+}
+
 # --- Aide ------------------------------------------------------------------------
 
 usage() {
@@ -1418,6 +1514,7 @@ stack : pile locale complète et isolée par instance (docs/dev-stack.md).
   stack uli <nom> [utilisateur]    stack test <nom> <chemin>... | --testsuite <suite>
   stack phpcs <nom> <chemins>      stack logs <nom> [web|db|front|redis]
   stack snapshot <nom> [étiquette | --list | --rm <étiquette>]   stack restore <nom> [étiquette]
+  stack smoke <nom> [--enable-all] [--compare <rapport.json>] [--report <fichier>] [--no-snapshot]
   stack stop <nom>                 stack start <nom>
   stack rm <nom> [--keep-branch] [--force] [--yes]   stack rm --all --yes
 EOF
@@ -1444,6 +1541,7 @@ main() {
     snapshot) cmd_snapshot "$@" ;;
     restore) cmd_restore "$@" ;;
     logs) cmd_logs "$@" ;;
+    smoke) cmd_smoke "$@" ;;
     stop) cmd_stop "$@" ;;
     start) cmd_start "$@" ;;
     rm) cmd_rm "$@" ;;
