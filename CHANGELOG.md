@@ -192,7 +192,7 @@ drush cr
 - `vactory_decoupled` : l'API des menus applique toujours le contrôle d'accès aux liens (#966, Redmine #71439).
 
 ### Changements de comportement
-- `vactory_core` : un champ d'un compte qui n'est pas public (nom, photo, prénom, nom, présentation, identifiants) n'est lu que par le compte lui-même et par les comptes qui administrent les utilisateurs, dans le rendu comme en JSON:API ; la liste des champs publics se règle par `$settings['vactory_core_public_user_fields']` ou `hook_vactory_core_public_user_fields_alter()` (Redmine #71786).
+- `vactory_core` : les champs publics d'un compte (identifiants, nom, photo, prénom, nom de famille, présentation) restent lisibles par tous ceux qui voient le compte ; un autre champ n'est lu que par le compte lui-même et par les comptes qui administrent les utilisateurs, dans le rendu comme en JSON:API ; la liste des champs publics se règle par `$settings['vactory_core_public_user_fields']` ou `hook_vactory_core_public_user_fields_alter()` (Redmine #71786).
 - `vactory_reminder` : le verrou empêche réellement deux traitements simultanés de la file (il était relâché aussitôt pris) (Redmine #71773).
 - `vactory_decoupled` : l'API des menus renvoie aussi, sous leur ancien nom, les attributs de lien renommés par menu_link_attributes 1.10 (`wrapper-class` aussi en `wrapper_class`), sauf si le lien a déjà une valeur sous ce nom ; les attributs `aria-*` et `data-*` ne sont pas dupliqués (Redmine #71765).
 - `vactory_api_key_auth` : le contrôle d'accès `_route_api_key_auth__access_check` refuse une clé sans compte utilisateur, ou dont le compte est bloqué ou supprimé ; il acceptait toute clé existante (#998, Redmine #71356).

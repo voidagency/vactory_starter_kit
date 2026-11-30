@@ -2,11 +2,13 @@
 
 namespace Drupal\Tests\vactory_core\ExistingSite;
 
+use Drupal\Core\Site\Settings;
 use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\user\Entity\Role;
 use Drupal\user\RoleInterface;
+use Drupal\vactory_core\Access\UserFieldAccess;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -134,6 +136,25 @@ class UserFieldAccessTest extends ExistingSiteBase {
     $this->assertTrue($field->access('view', $administrator), 'A user administrator reads the field.');
     $this->assertFalse($field->access('view', $other), 'Another account does not read the field.');
     $this->assertTrue($account->get('name')->access('view', $other), 'The name stays public.');
+  }
+
+  /**
+   * A field added in $settings['vactory_core_public_user_fields'] is public.
+   */
+  public function testSettingMakesFieldPublic(): void {
+    $original = Settings::getAll();
+    new Settings(['vactory_core_public_user_fields' => [self::PRIVATE_FIELD]] + $original);
+    drupal_static_reset(UserFieldAccess::class . '::publicFields');
+    try {
+      $account = $this->createUser([], NULL, FALSE, [self::PRIVATE_FIELD => 'public-value']);
+      $other = $this->createUser([]);
+      $this->assertTrue($account->get(self::PRIVATE_FIELD)->access('view', $other), 'A field made public in settings is read by another account.');
+      $this->assertContains(self::PRIVATE_FIELD, UserFieldAccess::publicFields());
+    }
+    finally {
+      new Settings($original);
+      drupal_static_reset(UserFieldAccess::class . '::publicFields');
+    }
   }
 
 }

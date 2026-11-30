@@ -54,9 +54,15 @@ class UserFieldAccess {
    *   The field names.
    */
   public static function publicFields(): array {
-    $fields = array_merge(self::PUBLIC_FIELDS, (array) Settings::get('vactory_core_public_user_fields', []));
-    \Drupal::moduleHandler()->alter('vactory_core_public_user_fields', $fields);
-    return array_values(array_unique($fields));
+    // Computed once per request: the access check runs for each field of
+    // each account of a listing or a JSON:API response.
+    $fields = &drupal_static(__METHOD__);
+    if ($fields === NULL) {
+      $fields = array_merge(self::PUBLIC_FIELDS, (array) Settings::get('vactory_core_public_user_fields', []));
+      \Drupal::moduleHandler()->alter('vactory_core_public_user_fields', $fields);
+      $fields = array_values(array_unique($fields));
+    }
+    return $fields;
   }
 
   /**
