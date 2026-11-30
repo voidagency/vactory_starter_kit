@@ -6,6 +6,7 @@
 ## [Non publié]
 
 ### Mise à jour des projets
+- **Sites qui affichent à leurs visiteurs d'autres champs d'un compte** que le nom, la photo, le prénom, le nom et la présentation (fiche d'auteur, formateur, annuaire…) : les ajouter à `$settings['vactory_core_public_user_fields']` dans `settings.php`, ou par `hook_vactory_core_public_user_fields_alter()`. Sinon, ces champs ne s'affichent plus aux visiteurs (Redmine #71786).
 
 **Risques et points d'attention**
 - **⚠️ Risque principal, vérification TLS (#896) :** elle est active par défaut pour **tous** les appels HTTP du site (`\Drupal::httpClient()`, service `http_client` : profil, contrib, code projet), y compris quand le réglage n'a jamais été enregistré. Un service au certificat invalide ou auto-signé échoue (`cURL error 60`). **Tester chaque appel HTTPS du projet avant la mise en production** (étapes 4 et 6).
@@ -169,6 +170,7 @@ drush cr
 - **Shield 1.11** stocke les identifiants encodés dans sa configuration : un script qui lisait `credentials.shield.user` / `pass` en clair ne fonctionne plus.
 
 ### Sécurité
+- `vactory_core` : les champs d'un compte ne sont plus lisibles par tous dès que le compte est visible ; seuls les champs publics le restent (Redmine #71786).
 - `vactory_decoupled` : authentification du front par jeton Google ou Facebook (`X-Auth-Provider`). Un compte existant n'est rattaché que par un e-mail vérifié, plus par son nom. Le super administrateur, les comptes bloqués et les rôles administrateurs sont refusés, comme pour Keycloak. Un jeton refusé par le fournisseur donne un 401. Audience vérifiée si `GOOGLE_CLIENT_ID`, ou `FACEBOOK_APP_ID` et `FACEBOOK_APP_SECRET`, sont définis (Redmine #71366).
 - `vactory_api_key_auth` : la clé n'est lue que dans l'en-tête `apikey`, n'authentifie que sur les routes qui déclarent le fournisseur, et pas pour un compte bloqué ; comparaison à temps constant (#998, Redmine #71356).
 - `vactory_mailchimp`, `vactory_mailchimp_newsletter` : clés d'API Mailchimp retirées des configurations installées par le profil ; un test échoue si une clé Mailchimp ou une clé privée est ajoutée au profil (#1000, Redmine #71353).
@@ -190,6 +192,7 @@ drush cr
 - `vactory_decoupled` : l'API des menus applique toujours le contrôle d'accès aux liens (#966, Redmine #71439).
 
 ### Changements de comportement
+- `vactory_core` : un champ d'un compte qui n'est pas public (nom, photo, prénom, nom, présentation, identifiants) n'est lu que par le compte lui-même et par les comptes qui administrent les utilisateurs, dans le rendu comme en JSON:API ; la liste des champs publics se règle par `$settings['vactory_core_public_user_fields']` ou `hook_vactory_core_public_user_fields_alter()` (Redmine #71786).
 - `vactory_reminder` : le verrou empêche réellement deux traitements simultanés de la file (il était relâché aussitôt pris) (Redmine #71773).
 - `vactory_decoupled` : l'API des menus renvoie aussi, sous leur ancien nom, les attributs de lien renommés par menu_link_attributes 1.10 (`wrapper-class` aussi en `wrapper_class`), sauf si le lien a déjà une valeur sous ce nom ; les attributs `aria-*` et `data-*` ne sont pas dupliqués (Redmine #71765).
 - `vactory_api_key_auth` : le contrôle d'accès `_route_api_key_auth__access_check` refuse une clé sans compte utilisateur, ou dont le compte est bloqué ou supprimé ; il acceptait toute clé existante (#998, Redmine #71356).

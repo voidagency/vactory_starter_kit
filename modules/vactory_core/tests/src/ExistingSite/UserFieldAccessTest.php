@@ -110,15 +110,30 @@ class UserFieldAccessTest extends ExistingSiteBase {
   }
 
   /**
-   * A visitor reads the custom fields of an account.
+   * A visitor sees the account, but not its private fields.
    *
-   * Characterization of the current behaviour (Redmine #71786).
+   * Until Redmine #71786, a visitor read every custom field of the account.
    */
-  public function testVisitorReadsPrivateField(): void {
+  public function testVisitorDoesNotReadPrivateField(): void {
     $account = $this->createUser([], NULL, FALSE, [self::PRIVATE_FIELD => 'secret-value']);
     $attributes = $this->readAsVisitor($account);
     $this->assertSame($account->getAccountName(), $attributes['name'] ?? NULL);
-    $this->assertSame('secret-value', $attributes[self::PRIVATE_FIELD] ?? NULL);
+    $this->assertArrayNotHasKey(self::PRIVATE_FIELD, $attributes);
+  }
+
+  /**
+   * The account itself and user administrators read the private field.
+   */
+  public function testOwnerAndAdministratorReadPrivateField(): void {
+    $account = $this->createUser([], NULL, FALSE, [self::PRIVATE_FIELD => 'secret-value']);
+    $other = $this->createUser([]);
+    $administrator = $this->createUser(['administer users']);
+    $field = $account->get(self::PRIVATE_FIELD);
+
+    $this->assertTrue($field->access('view', $account), 'The account reads its own field.');
+    $this->assertTrue($field->access('view', $administrator), 'A user administrator reads the field.');
+    $this->assertFalse($field->access('view', $other), 'Another account does not read the field.');
+    $this->assertTrue($account->get('name')->access('view', $other), 'The name stays public.');
   }
 
 }

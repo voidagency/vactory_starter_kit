@@ -1,0 +1,86 @@
+<?php
+
+namespace Drupal\vactory_core\Access;
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Site\Settings;
+
+/**
+ * Reading the fields of a user account.
+ *
+ * "access user profiles" lets anyone see an account: profile modules give it
+ * to anonymous users so that a referenced account (the instructor of a
+ * course, for example) can be displayed. The core then lets anyone read every
+ * custom field of the account, through the rendering and through JSON:API.
+ *
+ * Only the public fields stay readable by everyone. The other fields are read
+ * by the account itself and by the accounts that administer users.
+ *
+ * The public fields can be extended in settings.php:
+ * @code
+ * $settings['vactory_core_public_user_fields'] = ['field_job_title'];
+ * @endcode
+ * or by hook_vactory_core_public_user_fields_alter().
+ *
+ * Redmine #71786.
+ */
+class UserFieldAccess {
+
+  /**
+   * Fields of an account readable by everyone who can see the account.
+   */
+  const PUBLIC_FIELDS = [
+    'uid',
+    'uuid',
+    'langcode',
+    'default_langcode',
+    'name',
+    'user_picture',
+    'path',
+    'metatag',
+    'field_first_name',
+    'field_last_name',
+    'field_about_the_author',
+  ];
+
+  /**
+   * Returns the names of the public fields of an account.
+   *
+   * @return string[]
+   *   The field names.
+   */
+  public static function publicFields(): array {
+    $fields = array_merge(self::PUBLIC_FIELDS, (array) Settings::get('vactory_core_public_user_fields', []));
+    \Drupal::moduleHandler()->alter('vactory_core_public_user_fields', $fields);
+    return array_values(array_unique($fields));
+  }
+
+  /**
+   * Field access for the "view" operation on a user account.
+   *
+   * @see vactory_core_entity_field_access()
+   */
+  public static function check(string $operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
+    if ($operation !== 'view' || $field_definition->getTargetEntityTypeId() !== 'user') {
+      return AccessResult::neutral();
+    }
+    if (in_array($field_definition->getName(), self::publicFields(), TRUE)) {
+      return AccessResult::neutral();
+    }
+    if ($account->hasPermission('administer users')) {
+      return AccessResult::neutral()->cachePerPermissions();
+    }
+    $owner_id = $items ? $items->getEntity()->id() : NULL;
+    if ($account->isAuthenticated() && $owner_id !== NULL && (int) $owner_id === (int) $account->id()) {
+      return AccessResult::neutral()->cachePerUser();
+    }
+    return AccessResult::forbidden('Only the account itself and user administrators read this field.')
+      ->cachePerPermissions()
+      ->cachePerUser();
+  }
+
+}
