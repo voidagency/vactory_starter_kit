@@ -223,6 +223,7 @@ drush cr
 - `vactory_decoupled_router` : liste des types d'entité servis comme pages par le routeur, réglable en back-office (`/admin/config/system/vactory_router/page-entity-types`), dans `settings.php` (`$settings['vactory_decoupled_router_page_entity_types']`) ou par `hook_vactory_decoupled_router_page_entity_types_alter()` (#891, Redmine #69443).
 
 ### Correctifs
+- `vactory_decoupled` : un lien de Dynamic Field (`url_extended`) enregistré sous forme de chaîne, ou sans `url`, ne fait plus répondre le nœud en 500 (`TypeError`) ; la valeur est gardée telle quelle (Redmine #71809).
 - `vactory_decoupled` : un site dont le module Comment a été désinstallé ne tombe plus en erreur fatale à la reconstruction des types d'entité (Redmine #71808).
 - `vactory_reminder` : le cron ne traitait jamais la file des rappels. `hook_cron` appelait un service déclaré seulement dans `drush.services.yml`, absent du conteneur Drupal depuis Drush 12 : le job Ultimate Cron échouait à chaque passage, et la fermeture automatique des sondages ne se faisait pas. La file est maintenant traitée par le service `vactory_reminder.queue_runner`, appelé par le cron et par `drush run-reminder-queue` (Redmine #71773).
 - `vactory_reminder` : schéma de configuration de `vactory_reminder.settings`, absent jusque-là ; la liste des consommateurs est une liste vide par défaut, et `drush updb` convertit la chaîne vide des sites existants (update 10001). Un consommateur saisi sur trois lignes ou plus gardait un nombre au lieu de la liste de ses intervalles : corrigé (Redmine #71518).
