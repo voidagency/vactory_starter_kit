@@ -115,6 +115,7 @@ class UserFieldAccessTest extends ExistingSiteBase {
     $account = $this->createUser([], NULL, FALSE, [self::PRIVATE_FIELD => 'secret-value']);
     $attributes = $this->readAsVisitor($account);
     $this->assertSame($account->getAccountName(), $attributes['name'] ?? NULL);
+    $this->assertNotEmpty($attributes['display_name'] ?? NULL, 'The display name stays readable.');
     $this->assertArrayNotHasKey(self::PRIVATE_FIELD, $attributes);
   }
 
