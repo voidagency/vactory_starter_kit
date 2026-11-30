@@ -17,6 +17,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Url;
+use Drupal\vactory_core\PendingDatabaseUpdates;
 use Drupal\file\FileInterface;
 use Drupal\jquery_colorpicker\Plugin\Field\FieldWidget\JQueryColorpickerWidget;
 use Drupal\media\MediaInterface;
@@ -833,4 +834,50 @@ function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterfa
   $element['#default_value'] = $message;
   $element['#attributes']['placeholder'] = t('The answer you entered for the CAPTCHA was not correct.');
   $element['#description'] = t('Leave empty to use the default message, translated in every language by the interface translation. A message typed here is displayed as is, and is translated with the configuration translation.');
+}
+
+/**
+ * Implements hook_page_top().
+ *
+ * Blocking message in the back office while database updates are pending,
+ * for the accounts allowed to see it (Redmine #71720). The status report and
+ * the logout stay reachable.
+ */
+function vactory_core_page_top(array &$page_top) {
+  $page_top['vactory_core_pending_updates'] = [
+    '#cache' => [
+      'contexts' => ['user.permissions', 'route'],
+      'tags' => [PendingDatabaseUpdates::CACHE_TAG],
+    ],
+  ];
+  if (!\Drupal::service('router.admin_context')->isAdminRoute()
+    || !\Drupal::currentUser()->hasPermission('view pending database updates')
+    || in_array(\Drupal::routeMatch()->getRouteName(), ['system.status', 'user.logout'], TRUE)) {
+    return;
+  }
+  $pending = \Drupal::service('vactory_core.pending_database_updates')->byModule();
+  if (!$pending) {
+    return;
+  }
+  $modules = [];
+  foreach ($pending as $module => $count) {
+    $modules[] = $module . ' (' . $count . ')';
+  }
+  $page_top['vactory_core_pending_updates'] += [
+    '#type' => 'inline_template',
+    '#template' => '<div class="vactory-pending-updates" id="vactory-pending-updates" role="alertdialog" aria-modal="true" aria-labelledby="vactory-pending-updates-title"><div class="vactory-pending-updates__dialog"><h2 class="vactory-pending-updates__title" id="vactory-pending-updates-title">{{ title }}</h2><p>{{ message }}</p><p>{{ modules }}</p><p class="vactory-pending-updates__links"><a href="{{ status_url }}">{{ status_label }}</a><a href="{{ logout_url }}">{{ logout_label }}</a></p></div></div>',
+    '#context' => [
+      'title' => t('Site blocked: database updates are pending'),
+      'message' => t('Run @updatedb, then @cr, on the server of this site. The back office is blocked until then.', [
+        '@updatedb' => 'drush updatedb',
+        '@cr' => 'drush cr',
+      ]),
+      'modules' => t('Pending updates: @modules.', ['@modules' => implode(', ', $modules)]),
+      'status_url' => Url::fromRoute('system.status')->toString(),
+      'status_label' => t('Status report'),
+      'logout_url' => Url::fromRoute('user.logout')->toString(),
+      'logout_label' => t('Log out'),
+    ],
+    '#attached' => ['library' => ['vactory_core/pending_database_updates']],
+  ];
 }

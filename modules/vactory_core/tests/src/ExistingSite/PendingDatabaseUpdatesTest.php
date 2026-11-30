@@ -1,0 +1,161 @@
+<?php
+
+namespace Drupal\Tests\vactory_core\ExistingSite;
+
+use Drupal\user\Entity\Role;
+use weitzman\DrupalTestTraits\ExistingSiteBase;
+
+/**
+ * Blocking message in the back office while database updates are pending.
+ *
+ * The test makes an update pending (schema version of vactory_core moved
+ * back, or a post update marked as not run), checks the pages, then restores
+ * the exact previous state.
+ *
+ * Redmine #71720.
+ *
+ * @group vactory_core
+ */
+class PendingDatabaseUpdatesTest extends ExistingSiteBase {
+
+  /**
+   * Installed schema version of vactory_core before the test.
+   *
+   * @var int|null
+   */
+  protected $originalSchema;
+
+  /**
+   * Post updates marked as run before the test.
+   *
+   * @var array|null
+   */
+  protected $originalPostUpdates;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->originalSchema = (int) \Drupal::service('update.update_hook_registry')->getInstalledVersion('vactory_core');
+    $this->originalPostUpdates = \Drupal::keyValue('post_update')->get('existing_updates', []);
+    $this->pendingUpdates()->reset();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    if ($this->originalSchema !== NULL) {
+      \Drupal::service('update.update_hook_registry')->setInstalledVersion('vactory_core', $this->originalSchema);
+      \Drupal::keyValue('post_update')->set('existing_updates', $this->originalPostUpdates);
+      $this->pendingUpdates()->reset();
+    }
+    parent::tearDown();
+  }
+
+  /**
+   * The pending database updates service.
+   *
+   * @return \Drupal\vactory_core\PendingDatabaseUpdates
+   *   The service.
+   */
+  protected function pendingUpdates() {
+    return \Drupal::service('vactory_core.pending_database_updates');
+  }
+
+  /**
+   * Makes the last update of vactory_core pending.
+   */
+  protected function makeUpdatePending(): void {
+    \Drupal::service('update.update_hook_registry')->setInstalledVersion('vactory_core', 10001);
+    $this->pendingUpdates()->reset();
+  }
+
+  /**
+   * Up to date: no message.
+   */
+  public function testNoMessageWhenUpToDate(): void {
+    $this->assertSame([], $this->pendingUpdates()->byModule());
+    $this->drupalLogin($this->createUser([
+      'access content overview',
+      'view pending database updates',
+    ]));
+    $this->drupalGet('/admin/content');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
+  }
+
+  /**
+   * A pending update blocks the back office for an allowed account only.
+   */
+  public function testPendingUpdateBlocksAllowedAccount(): void {
+    $this->makeUpdatePending();
+    $this->assertSame(1, $this->pendingUpdates()->byModule()['vactory_core'] ?? NULL);
+
+    $this->drupalLogin($this->createUser([
+      'access content overview',
+      'view pending database updates',
+    ]));
+    $this->drupalGet('/admin/content');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->elementExists('css', '#vactory-pending-updates');
+    $this->assertSession()->elementTextContains('css', '#vactory-pending-updates', 'vactory_core (1)');
+    // The status report stays reachable without the message.
+    $this->drupalGet('/admin/reports/status');
+    $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
+
+    $this->drupalLogin($this->createUser(['access content overview']));
+    $this->drupalGet('/admin/content');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
+  }
+
+  /**
+   * The front pages are not blocked.
+   */
+  public function testFrontIsNotBlocked(): void {
+    $this->makeUpdatePending();
+    $this->drupalLogin($this->createUser(['view pending database updates']));
+    $this->drupalGet('/user');
+    $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
+  }
+
+  /**
+   * A pending post update alone also counts.
+   */
+  public function testPendingPostUpdateCounts(): void {
+    $run = $this->originalPostUpdates;
+    if (!$run) {
+      $this->markTestSkipped('No post update has run on this site.');
+    }
+    $removed = array_pop($run);
+    \Drupal::keyValue('post_update')->set('existing_updates', $run);
+    $this->pendingUpdates()->reset();
+    $module = strstr($removed, '_post_update_', TRUE);
+    $this->assertGreaterThanOrEqual(1, $this->pendingUpdates()->byModule()[$module] ?? 0, "Post update $removed is pending.");
+  }
+
+  /**
+   * The update gives the permission to the webmaster role.
+   */
+  public function testUpdateGrantsWebmaster(): void {
+    $role = Role::load('webmaster');
+    if (!$role) {
+      $this->markTestSkipped('No webmaster role on this site.');
+    }
+    $had = $role->hasPermission('view pending database updates');
+    $role->revokePermission('view pending database updates')->save();
+    try {
+      \Drupal::moduleHandler()->loadInclude('vactory_core', 'install');
+      vactory_core_update_10002();
+      $this->assertTrue(Role::load('webmaster')->hasPermission('view pending database updates'));
+    }
+    finally {
+      if (!$had) {
+        Role::load('webmaster')->revokePermission('view pending database updates')->save();
+      }
+    }
+  }
+
+}

@@ -6,6 +6,7 @@
 ## [Non publié]
 
 ### Mise à jour des projets
+- **Mises à jour de base en attente (#71720) :** tant que `drush updatedb` n'a pas été lancé, le back-office affiche une fenêtre bloquante aux comptes qui ont la permission « Voir les mises à jour de base en attente ». `drush updb` donne cette permission au rôle webmaster (update `vactory_core_update_10002`) ; le rôle administrateur l'a d'office. La donner aux autres rôles qui administrent le site. Le rapport d'état et la déconnexion restent accessibles ; le front n'est pas touché.
 
 **Risques et points d'attention**
 - **⚠️ Risque principal, vérification TLS (#896) :** elle est active par défaut pour **tous** les appels HTTP du site (`\Drupal::httpClient()`, service `http_client` : profil, contrib, code projet), y compris quand le réglage n'a jamais été enregistré. Un service au certificat invalide ou auto-signé échoue (`cURL error 60`). **Tester chaque appel HTTPS du projet avant la mise en production** (étapes 4 et 6).
@@ -211,6 +212,7 @@ drush cr
 - `vactory_decoupled_router` : une valeur de `path` qui commence par deux slashs (`//segment`) répond « introuvable » au lieu de la page d'accueil (#972, Redmine #71456).
 
 ### Ajouts
+- `vactory_core` : fenêtre bloquante dans le back-office tant que des mises à jour de base (`hook_update_N`, `post_update`) sont en attente, avec le nombre de mises à jour par module et la commande à lancer ; détection identique au rapport d'état, résultat mis en cache jusqu'à la prochaine reconstruction des caches ; nouvelle permission `view pending database updates` (Redmine #71720).
 - `vactory_admin_hardening` : nouveau module optionnel qui bloque en web l'interface de migration et l'interface de config du core, même pour uid 1 ; installé d'office sur les nouveaux sites uniquement (#886).
 - `vactory_security_review` : check « Migrate administration surface », qui signale l'absence de `vactory_admin_hardening` et les rôles non administrateurs ayant `import configuration`, `synchronize configuration` ou `administer migrations` (#886).
 - `vactory_decoupled` : condition de visibilité des blocs selon le statut de la réponse (200, 403, 404), évaluée sur le statut renvoyé par le routeur découplé (#890).

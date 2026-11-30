@@ -68,3 +68,6 @@ services:
       - '@vactory_core.http_client_factory.inner'
       - '@http_handler_stack'
       - '@config.factory'
+  vactory_core.pending_database_updates:
+    class: Drupal\vactory_core\PendingDatabaseUpdates
+    arguments: ['@cache.default', '@update.post_update_registry', '%app.root%']

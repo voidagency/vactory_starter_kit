@@ -1,3 +1,7 @@
 administer blocks params:
   title: 'Administer blocks params page'
   description: 'Administer the page blocks params.'
+
+view pending database updates:
+  title: 'View pending database updates'
+  description: 'Shows a blocking message in the back office while database updates are pending (drush updatedb).'

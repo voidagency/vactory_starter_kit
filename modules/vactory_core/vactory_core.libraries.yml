@@ -6,3 +6,8 @@ ckeditor_config:
   version: 1.x
   js:
     ./assets/js/ckeditor-config.js: {}
+
+pending_database_updates:
+  css:
+    theme:
+      ./assets/css/pending-database-updates.css: {}
