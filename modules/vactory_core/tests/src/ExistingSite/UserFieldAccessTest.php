@@ -1,0 +1,124 @@
+<?php
+
+namespace Drupal\Tests\vactory_core\ExistingSite;
+
+use Drupal\Core\Url;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\user\Entity\Role;
+use Drupal\user\RoleInterface;
+use weitzman\DrupalTestTraits\ExistingSiteBase;
+
+/**
+ * Fields of a user account read by visitors.
+ *
+ * Several profile modules (vactory_academy for the instructor of a course)
+ * give "access user profiles" to anonymous users, so that a referenced
+ * account can be displayed. The core then lets anyone read every custom
+ * field of an account, through the rendering and through JSON:API.
+ *
+ * Redmine #71786.
+ *
+ * @group vactory_core
+ */
+class UserFieldAccessTest extends ExistingSiteBase {
+
+  /**
+   * Private field created for the test.
+   */
+  const PRIVATE_FIELD = 'field_vc_test_private';
+
+  /**
+   * Config changed by the test, restored in tearDown().
+   *
+   * @var array
+   */
+  protected $originalConfig = [];
+
+  /**
+   * Whether the anonymous role had "access user profiles" before the test.
+   *
+   * @var bool
+   */
+  protected $anonymousHadPermission;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    if (!\Drupal::moduleHandler()->moduleExists('jsonapi')) {
+      $this->markTestSkipped('JSON:API is not enabled on this site.');
+    }
+    FieldStorageConfig::create([
+      'field_name' => self::PRIVATE_FIELD,
+      'entity_type' => 'user',
+      'type' => 'string',
+    ])->save();
+    FieldConfig::create([
+      'field_name' => self::PRIVATE_FIELD,
+      'entity_type' => 'user',
+      'bundle' => 'user',
+      'label' => 'Private test field',
+    ])->save();
+
+    $anonymous = Role::load(RoleInterface::ANONYMOUS_ID);
+    $this->anonymousHadPermission = $anonymous->hasPermission('access user profiles');
+    $anonymous->grantPermission('access user profiles')->save();
+
+    // /api/user/user is protected by reCAPTCHA by default: the test reads it
+    // without a reCAPTCHA token, like the replay of a test copy.
+    if (\Drupal::moduleHandler()->moduleExists('vactory_decoupled')) {
+      $this->originalConfig['vactory_decoupled.settings'] = \Drupal::config('vactory_decoupled.settings')->getRawData();
+      \Drupal::configFactory()->getEditable('vactory_decoupled.settings')->set('routes', '')->save();
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    if ($this->anonymousHadPermission !== NULL) {
+      if (!$this->anonymousHadPermission) {
+        Role::load(RoleInterface::ANONYMOUS_ID)->revokePermission('access user profiles')->save();
+      }
+      foreach ($this->originalConfig as $name => $data) {
+        \Drupal::configFactory()->getEditable($name)->setData($data)->save();
+      }
+    }
+    if ($storage = FieldStorageConfig::loadByName('user', self::PRIVATE_FIELD)) {
+      $storage->delete();
+    }
+    parent::tearDown();
+  }
+
+  /**
+   * Reads an account through JSON:API as a visitor.
+   *
+   * @return array
+   *   The attributes of the account, or an empty array.
+   */
+  protected function readAsVisitor($account): array {
+    $url = Url::fromRoute('jsonapi.user--user.individual', ['entity' => $account->uuid()], ['absolute' => TRUE])->toString();
+    $response = \Drupal::httpClient()->get($url, [
+      'headers' => ['Accept' => 'application/vnd.api+json'],
+      'http_errors' => FALSE,
+    ]);
+    $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+    $data = json_decode((string) $response->getBody(), TRUE);
+    return $data['data']['attributes'] ?? [];
+  }
+
+  /**
+   * A visitor reads the custom fields of an account.
+   *
+   * Characterization of the current behaviour (Redmine #71786).
+   */
+  public function testVisitorReadsPrivateField(): void {
+    $account = $this->createUser([], NULL, FALSE, [self::PRIVATE_FIELD => 'secret-value']);
+    $attributes = $this->readAsVisitor($account);
+    $this->assertSame($account->getAccountName(), $attributes['name'] ?? NULL);
+    $this->assertSame('secret-value', $attributes[self::PRIVATE_FIELD] ?? NULL);
+  }
+
+}
