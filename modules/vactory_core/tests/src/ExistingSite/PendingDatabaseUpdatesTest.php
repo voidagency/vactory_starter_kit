@@ -68,8 +68,21 @@ class PendingDatabaseUpdatesTest extends ExistingSiteBase {
    * Makes the last update of vactory_core pending.
    */
   protected function makeUpdatePending(): void {
-    \Drupal::service('update.update_hook_registry')->setInstalledVersion('vactory_core', 10001);
+    \Drupal::service('update.update_hook_registry')->setInstalledVersion('vactory_core', $this->versionBeforeLastUpdate());
     $this->pendingUpdates()->reset();
+  }
+
+  /**
+   * Schema version just before the last declared update of vactory_core.
+   *
+   * Setting it leaves exactly one update pending, whatever the number of the
+   * last update.
+   */
+  protected function versionBeforeLastUpdate(): int {
+    $versions = \Drupal::service('update.update_hook_registry')->getAvailableUpdates('vactory_core');
+    sort($versions);
+    $last = (int) array_pop($versions);
+    return $versions ? (int) array_pop($versions) : $last - 1;
   }
 
   /**
@@ -148,12 +161,19 @@ class PendingDatabaseUpdatesTest extends ExistingSiteBase {
     }
     $had = $role->hasPermission('view pending database updates');
     $role->revokePermission('view pending database updates')->save();
+    $registry = \Drupal::service('update.update_hook_registry');
     try {
-      \Drupal::moduleHandler()->loadInclude('vactory_core', 'install');
+      // The core finds the update pending, as drush updatedb does.
+      $registry->setInstalledVersion('vactory_core', 10001);
+      require_once DRUPAL_ROOT . '/core/includes/update.inc';
+      drupal_load_updates();
+      $pending = update_get_update_list()['vactory_core']['pending'] ?? [];
+      $this->assertArrayHasKey(10002, $pending, 'Update 10002 of vactory_core is pending for the core.');
       vactory_core_update_10002();
       $this->assertTrue(Role::load('webmaster')->hasPermission('view pending database updates'));
     }
     finally {
+      $registry->setInstalledVersion('vactory_core', $this->originalSchema);
       if (!$had) {
         Role::load('webmaster')->revokePermission('view pending database updates')->save();
       }
