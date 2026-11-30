@@ -6,6 +6,7 @@
 ## [Non publié]
 
 ### Mise à jour des projets
+- **Sites avec `vactory_decoupled_espace_prive`, inscription réservée aux administrateurs :** l'inscription par le webform de l'espace privé (`/_webform`, `vactory_espace_prive_register`) répond 403 et ne crée plus de compte quand « Qui peut créer un compte ? » vaut « Administrateurs seulement ». Un projet qui patchait le profil pour l'empêcher peut retirer son patch (Redmine #71800).
 
 **Risques et points d'attention**
 - **⚠️ Risque principal, vérification TLS (#896) :** elle est active par défaut pour **tous** les appels HTTP du site (`\Drupal::httpClient()`, service `http_client` : profil, contrib, code projet), y compris quand le réglage n'a jamais été enregistré. Un service au certificat invalide ou auto-signé échoue (`cURL error 60`). **Tester chaque appel HTTPS du projet avant la mise en production** (étapes 4 et 6).
@@ -190,6 +191,7 @@ drush cr
 - `vactory_decoupled` : l'API des menus applique toujours le contrôle d'accès aux liens (#966, Redmine #71439).
 
 ### Changements de comportement
+- `vactory_decoupled_espace_prive` : avec l'inscription réservée aux administrateurs (`user.settings:register` = `admin_only`), l'inscription par le webform de l'espace privé est refusée (403, « Registration is closed. ») sans créer de compte ni dire si l'adresse existe déjà ; elle créait un compte bloqué (Redmine #71800).
 - `vactory_reminder` : le verrou empêche réellement deux traitements simultanés de la file (il était relâché aussitôt pris) (Redmine #71773).
 - `vactory_decoupled` : l'API des menus renvoie aussi, sous leur ancien nom, les attributs de lien renommés par menu_link_attributes 1.10 (`wrapper-class` aussi en `wrapper_class`), sauf si le lien a déjà une valeur sous ce nom ; les attributs `aria-*` et `data-*` ne sont pas dupliqués (Redmine #71765).
 - `vactory_api_key_auth` : le contrôle d'accès `_route_api_key_auth__access_check` refuse une clé sans compte utilisateur, ou dont le compte est bloqué ou supprimé ; il acceptait toute clé existante (#998, Redmine #71356).

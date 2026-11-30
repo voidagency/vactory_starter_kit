@@ -120,17 +120,27 @@ class RegistrationClosedTest extends ExistingSiteBase {
   }
 
   /**
-   * Registration closed to visitors: the account is still created, blocked.
+   * Registration closed to visitors: refused, and no account is created.
    *
-   * Characterization of the current behaviour (Redmine #71800): the
-   * registration hook ignores "Administrators only".
+   * Until Redmine #71800, the account was created (blocked) anyway.
    */
-  public function testAdminOnlyStillCreatesBlockedAccount(): void {
+  public function testAdminOnlyRefusesRegistration(): void {
     $this->setRegister(UserInterface::REGISTER_ADMINISTRATORS_ONLY);
     $result = $this->postRegistration();
-    $this->assertSame(200, $result['status'], $result['body']);
-    $this->assertInstanceOf(UserInterface::class, $result['account']);
-    $this->assertTrue($result['account']->isBlocked());
+    $this->assertSame(403, $result['status'], $result['body']);
+    $this->assertNull($result['account']);
+  }
+
+  /**
+   * Registration closed: the answer does not tell whether the mail is known.
+   */
+  public function testAdminOnlyDoesNotDiscloseExistingMail(): void {
+    $this->setRegister(UserInterface::REGISTER_ADMINISTRATORS_ONLY);
+    $existing = $this->createUser([], NULL, FALSE, ['mail' => $this->mail]);
+    $result = $this->postRegistration();
+    $this->assertSame(403, $result['status'], $result['body']);
+    $this->assertStringNotContainsString('already in existence', $result['body']);
+    $existing->delete();
   }
 
   /**
