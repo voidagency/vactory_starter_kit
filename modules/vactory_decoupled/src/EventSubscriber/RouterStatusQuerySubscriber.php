@@ -24,8 +24,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * What: before any controller, a routerStatus value that holds "?" is split.
  * The status is kept, and the rest is parsed as query parameters and added to
- * the request, without overriding a parameter already present. A well-formed
- * URL is not touched.
+ * the request, without overriding a parameter already present (an array
+ * parameter is merged). A well-formed URL is not touched.
  *
  * Redmine #71928.
  */
@@ -44,8 +44,15 @@ class RouterStatusQuerySubscriber implements EventSubscriberInterface {
     $query->set(BlocksManager::RESPONSE_STATUS_QUERY_PARAMETER, $status);
     parse_str($rest, $glued);
     foreach ($glued as $name => $value) {
-      if (!$query->has($name)) {
+      $current = $query->all()[$name] ?? NULL;
+      if ($current === NULL) {
         $query->set($name, $value);
+      }
+      elseif (is_array($current) && is_array($value)) {
+        // An array parameter (fields[...], filter[...], page[...]) can be
+        // split: its first element glued to routerStatus, the others well
+        // parsed. Both parts apply; on the same key, the well-parsed one wins.
+        $query->set($name, array_replace_recursive($value, $current));
       }
     }
   }

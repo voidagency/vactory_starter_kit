@@ -60,6 +60,21 @@ class RouterStatusQueryTest extends ExistingSiteBase {
   }
 
   /**
+   * The glued element of an array parameter is merged with the others.
+   *
+   * With fields[a] glued to routerStatus and fields[b] well parsed, both
+   * apply.
+   */
+  public function testGluedArrayParameterIsMerged(): void {
+    $data = $this->frontRequest($this->errorPageIndividual(), 'fields%5Bnode--vactory_page%5D=title&fields%5Buser--user%5D=name&include=uid');
+    $this->assertSame(['title'], array_keys($data['data']['attributes']));
+    // The well-parsed element still applies: the included account carries at
+    // most "name" (hidden from anonymous users), never its other fields.
+    $this->assertNotEmpty($data['included'] ?? []);
+    $this->assertEmpty(array_diff(array_keys($data['included'][0]['attributes'] ?? []), ['name']));
+  }
+
+  /**
    * A well-formed URL is unchanged.
    */
   public function testWellFormedQueryIsUnchanged(): void {
