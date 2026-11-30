@@ -53191,3 +53191,15 @@ msgid ""
 "Apply classes to the button. Button classes default to 'button "
 "button-primary'."
 msgstr ""
+
+msgid "Site blocked: database updates are pending"
+msgstr "Site bloqué : des mises à jour de base sont en attente"
+
+msgid "Run @updatedb, then @cr, on the server of this site. The back office is blocked until then."
+msgstr "Lancer @updatedb, puis @cr, sur le serveur de ce site. Le back-office reste bloqué d'ici là."
+
+msgid "Pending updates: @modules."
+msgstr "Mises à jour en attente : @modules."
+
+msgid "View pending database updates"
+msgstr "Voir les mises à jour de base en attente"

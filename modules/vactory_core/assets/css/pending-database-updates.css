@@ -1,0 +1,41 @@
+/* Blocking message while database updates are pending (Redmine #71720). */
+.vactory-pending-updates {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+}
+.vactory-pending-updates__dialog {
+  max-width: 560px;
+  width: 100%;
+  padding: 24px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d1d1d;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.vactory-pending-updates__title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  color: #b3261e;
+}
+.vactory-pending-updates__dialog code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #f1f1f1;
+}
+.vactory-pending-updates__links {
+  margin: 16px 0 0;
+}
+.vactory-pending-updates__links a {
+  margin-right: 16px;
+}
