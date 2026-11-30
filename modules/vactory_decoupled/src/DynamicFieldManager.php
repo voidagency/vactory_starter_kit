@@ -315,58 +315,7 @@ class DynamicFieldManager {
           // Manage external/internal links. A value stored as a plain string,
           // or without url (older Dynamic Fields data), is kept as stored.
           if ($info['type'] === 'url_extended' && is_array($value) && is_string($value['url'] ?? NULL)) {
-            $url = $value['url'];
-
-            if (str_starts_with($url, 'cta:') && $contentService) {
-              $this->cacheability->addCacheTags([$url]);
-              $retrievedContent = $contentService->getContent($url);
-              $retrievedContent = $contentService->extractCTA($retrievedContent);
-              if ($retrievedContent !== NULL) {
-                $value['url'] = $retrievedContent['url'];
-                $value['title'] = $retrievedContent['label'];
-              }
-            }
-            else {
-              if (!empty($value['url']) && !UrlHelper::isExternal($value['url'])) {
-                $front_uri = $this->siteConfig->get('page.front');
-                if (preg_match('#^/media/(\d+)$#', $value['url'], $matches)) {
-                  $mid = (int) $matches[1];
-                  $value['url'] = $this->mediaFilesManager->getMediaAbsoluteUrlByMid($mid);
-                }
-                elseif ($front_uri === $value['url']) {
-                  $value['url'] = Url::fromRoute('<front>')->toString();
-                }
-                else {
-                  $value['url'] = Url::fromUserInput($value['url'])->toString();
-                }
-                $value['url'] = str_replace('/backend', '', $value['url']);
-              }
-
-              // URL Parts.
-              if (isset($value['attributes']['path_terms']) && !empty($value['attributes']['path_terms'])) {
-                $entityRepository = $this->entityRepository;
-                $slugManager = $this->slugManager;
-                $path_terms = $value['attributes']['path_terms'];
-
-                $value['url'] .= preg_replace_callback('/(\d+)/i', function ($matches) use ($entityRepository, $slugManager) {
-                  $term = Term::load(intval($matches[0]));
-                  if (!$term) {
-                    return NULL;
-                  }
-                  $term = $entityRepository->getTranslationFromContext($term);
-                  return $slugManager->taxonomy2Slug($term);
-                }, $path_terms);
-                unset($value['attributes']['path_terms']);
-              }
-              $path = $this->handleEditLiveModeFormat($parent_keys, $settings, $component, $field_key);
-              if (!is_null($path)) {
-                $path .= '.title';
-                $value['title'] = "{LiveMode id=\"{$path}\"}{$value['title']}{/LiveMode}";
-              }
-            }
-
-            // Check for external links.
-            $value['is_external'] = UrlHelper::isExternal($value['url']);
+            $this->formatUrlExtended($value, $contentService, $parent_keys, $settings, $component, $field_key);
           }
 
           // Text Preprocessor.
@@ -836,6 +785,92 @@ class DynamicFieldManager {
         }
       }
     }
+  }
+
+  /**
+   * Formats a link of an url_extended field (Redmine #71809).
+   *
+   * @param array $value
+   *   The link value, with a string url.
+   * @param object|null $contentService
+   *   The vactory_content_sheets content service, if the module is enabled.
+   * @param mixed $parent_keys
+   *   The keys of the field in the settings.
+   * @param array $settings
+   *   The settings of the template.
+   * @param array $component
+   *   The component the link belongs to.
+   * @param string $field_key
+   *   The key of the field in the component.
+   */
+  protected function formatUrlExtended(array &$value, $contentService, $parent_keys, array $settings, array $component, $field_key): void {
+    if (str_starts_with($value['url'], 'cta:') && $contentService) {
+      $this->resolveCtaLink($value, $contentService);
+    }
+    else {
+      $this->resolveInternalLink($value);
+      $this->appendPathTerms($value);
+      $path = $this->handleEditLiveModeFormat($parent_keys, $settings, $component, $field_key);
+      if (!is_null($path)) {
+        $path .= '.title';
+        $value['title'] = "{LiveMode id=\"{$path}\"}{$value['title']}{/LiveMode}";
+      }
+    }
+    // Check for external links.
+    $value['is_external'] = UrlHelper::isExternal($value['url']);
+  }
+
+  /**
+   * Replaces a "cta:" link by the CTA of vactory_content_sheets.
+   */
+  protected function resolveCtaLink(array &$value, $contentService): void {
+    $url = $value['url'];
+    $this->cacheability->addCacheTags([$url]);
+    $retrievedContent = $contentService->extractCTA($contentService->getContent($url));
+    if ($retrievedContent !== NULL) {
+      $value['url'] = $retrievedContent['url'];
+      $value['title'] = $retrievedContent['label'];
+    }
+  }
+
+  /**
+   * Turns an internal link into the URL the front uses.
+   */
+  protected function resolveInternalLink(array &$value): void {
+    if (empty($value['url']) || UrlHelper::isExternal($value['url'])) {
+      return;
+    }
+    $front_uri = $this->siteConfig->get('page.front');
+    if (preg_match('#^/media/(\d+)$#', $value['url'], $matches)) {
+      $value['url'] = $this->mediaFilesManager->getMediaAbsoluteUrlByMid((int) $matches[1]);
+    }
+    elseif ($front_uri === $value['url']) {
+      $value['url'] = Url::fromRoute('<front>')->toString();
+    }
+    else {
+      $value['url'] = Url::fromUserInput($value['url'])->toString();
+    }
+    $value['url'] = str_replace('/backend', '', $value['url']);
+  }
+
+  /**
+   * Appends the slugs of the terms in "path_terms" to the link.
+   */
+  protected function appendPathTerms(array &$value): void {
+    if (empty($value['attributes']['path_terms'])) {
+      return;
+    }
+    $entityRepository = $this->entityRepository;
+    $slugManager = $this->slugManager;
+    $value['url'] .= preg_replace_callback('/(\d+)/i', function ($matches) use ($entityRepository, $slugManager) {
+      $term = Term::load(intval($matches[0]));
+      if (!$term) {
+        return NULL;
+      }
+      $term = $entityRepository->getTranslationFromContext($term);
+      return $slugManager->taxonomy2Slug($term);
+    }, $value['attributes']['path_terms']);
+    unset($value['attributes']['path_terms']);
   }
 
   /**

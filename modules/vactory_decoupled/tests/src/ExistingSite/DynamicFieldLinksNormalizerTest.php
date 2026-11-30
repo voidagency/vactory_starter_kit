@@ -246,9 +246,9 @@ class DynamicFieldLinksNormalizerTest extends ExistingSiteBase {
   /**
    * A link stored as a plain string, or without url, does not break the page.
    *
-   * Older Dynamic Fields values store an url_extended field as a string. Reading
-   * it as an array raised a TypeError, and the node answered 500 to the front
-   * (Redmine #71809). The value is kept as stored.
+   * Older Dynamic Fields values store an url_extended field as a string.
+   * Reading it as an array raised a TypeError, and the node answered 500 to
+   * the front (Redmine #71809). The value is kept as stored.
    */
   public function testLegacyStringLinkIsKept(): void {
     $component = [
