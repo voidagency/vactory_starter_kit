@@ -80,7 +80,12 @@ class UserFieldAccess {
     if ($account->hasPermission('administer users')) {
       return AccessResult::neutral()->cachePerPermissions();
     }
-    $owner_id = $items ? $items->getEntity()->id() : NULL;
+    // Without values (a views column, for example), the account is unknown:
+    // each value is checked again with its account when it is rendered.
+    if ($items === NULL) {
+      return AccessResult::neutral();
+    }
+    $owner_id = $items->getEntity()->id();
     if ($account->isAuthenticated() && $owner_id !== NULL && (int) $owner_id === (int) $account->id()) {
       return AccessResult::neutral()->cachePerUser();
     }

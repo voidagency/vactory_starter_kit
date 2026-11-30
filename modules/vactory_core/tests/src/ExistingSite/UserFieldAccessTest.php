@@ -68,8 +68,8 @@ class UserFieldAccessTest extends ExistingSiteBase {
     $this->anonymousHadPermission = $anonymous->hasPermission('access user profiles');
     $anonymous->grantPermission('access user profiles')->save();
 
-    // /api/user/user is protected by reCAPTCHA by default: the test reads it
-    // without a reCAPTCHA token, like the replay of a test copy.
+    // The JSON:API route of the accounts may be protected by reCAPTCHA: the
+    // test reads it without a reCAPTCHA token, like the replay of a test copy.
     if (\Drupal::moduleHandler()->moduleExists('vactory_decoupled')) {
       $this->originalConfig['vactory_decoupled.settings'] = \Drupal::config('vactory_decoupled.settings')->getRawData();
       \Drupal::configFactory()->getEditable('vactory_decoupled.settings')->set('routes', '')->save();
@@ -155,6 +155,21 @@ class UserFieldAccessTest extends ExistingSiteBase {
       new Settings($original);
       drupal_static_reset(UserFieldAccess::class . '::publicFields');
     }
+  }
+
+  /**
+   * Without field values, the check does not refuse the field.
+   *
+   * A views column is checked without values (no account known yet): refusing
+   * would hide the column from the account itself. Each value is checked
+   * again with its account when it is rendered.
+   */
+  public function testCheckWithoutValuesIsNeutral(): void {
+    $other = $this->createUser([]);
+    $definition = \Drupal::service('entity_field.manager')
+      ->getFieldDefinitions('user', 'user')[self::PRIVATE_FIELD];
+    $result = UserFieldAccess::check('view', $definition, $other);
+    $this->assertFalse($result->isForbidden());
   }
 
 }
