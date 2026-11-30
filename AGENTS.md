@@ -19,7 +19,7 @@ Changer le **comportement** d'un de ces points (même signature, résultat diff�
    - inchangé : le dire ;
    - changé : d'abord un **test de caractérisation**, qui fige le comportement actuel, puis la PR qui le change. Le changement d'attendu du test est visible à la relecture ;
    - changé pour un point public : **déprécier avant de retirer**. L'ancien comportement reste et signale son usage (avertissement de dépréciation, journal), la version de retrait est annoncée. Lignes dans « Changements de comportement » ou « Dépréciations » du changelog, et dans « Mise à jour des projets » si un projet doit agir.
-5. **Impact sur le parc**, si un comportement public change : chercher les usages dans les dépôts des projets (branche de prod : code custom, templates surchargés, fronts) et dire dans la PR qui est touché.
+5. **Impact sur le parc**, si un comportement public change : chercher les usages dans les dépôts des projets (branche de prod : code custom, templates surchargés, fronts) et dire dans la PR qui est touché. Dire aussi quel parcours critique (`.vactory/critical-paths.yml` des projets) couvre le changement, ou proposer de l'ajouter aux modèles de vactory8 et de vactory_next (voir « Parcours critiques » dans RELEASING.md).
 6. **Modules sensibles** (authentification, accès, sécurité) : tests de mutation quand l'outil sera en place (Redmine #71766), sinon dire pourquoi les tests suffisent.
 7. **Hors périmètre** : un défaut vu en passant est corrigé, ou suivi dans un ticket cité. Jamais « à suivre » sans ticket.
 
