@@ -191,6 +191,7 @@ drush cr
 - `vactory_decoupled` : l'API des menus applique toujours le contrôle d'accès aux liens (#966, Redmine #71439).
 
 ### Changements de comportement
+- `vactory_core` : tant que des mises à jour de base sont en attente, le back-office est masqué par une fenêtre bloquante pour les comptes qui ont la permission « Voir les mises à jour de base en attente » (rôle administrateur, et rôle webmaster après `drush updb`) ; il ne l'était pas avant. Le rapport d'état, la page de mise à jour et la déconnexion restent accessibles (Redmine #71720).
 - `vactory_reminder` : le verrou empêche réellement deux traitements simultanés de la file (il était relâché aussitôt pris) (Redmine #71773).
 - `vactory_decoupled` : l'API des menus renvoie aussi, sous leur ancien nom, les attributs de lien renommés par menu_link_attributes 1.10 (`wrapper-class` aussi en `wrapper_class`), sauf si le lien a déjà une valeur sous ce nom ; les attributs `aria-*` et `data-*` ne sont pas dupliqués (Redmine #71765).
 - `vactory_api_key_auth` : le contrôle d'accès `_route_api_key_auth__access_check` refuse une clé sans compte utilisateur, ou dont le compte est bloqué ou supprimé ; il acceptait toute clé existante (#998, Redmine #71356).
