@@ -889,7 +889,11 @@ function _vactory_core_pending_updates_context(): ?array {
 function _vactory_core_pending_updates_applies(): bool {
   return \Drupal::service('router.admin_context')->isAdminRoute()
     && \Drupal::currentUser()->hasPermission('view pending database updates')
-    && !in_array(\Drupal::routeMatch()->getRouteName(), ['system.status', 'system.db_update', 'user.logout'], TRUE);
+    && !in_array(\Drupal::routeMatch()->getRouteName(), [
+      'system.status',
+      'system.db_update',
+      'user.logout',
+    ], TRUE);
 }
 
 /**
