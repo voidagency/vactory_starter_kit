@@ -6,6 +6,7 @@
 ## [Non publié]
 
 ### Mise à jour des projets
+- **Projet qui patche `vactory_decoupled_entity_type_alter()` pour un site sans le module Comment :** retirer ce patch de `composer.patches.json`. Le profil fait maintenant le même test (#71808), et le patch ne s'appliquerait plus (voir 1.g).
 
 **Risques et points d'attention**
 - **⚠️ Risque principal, vérification TLS (#896) :** elle est active par défaut pour **tous** les appels HTTP du site (`\Drupal::httpClient()`, service `http_client` : profil, contrib, code projet), y compris quand le réglage n'a jamais été enregistré. Un service au certificat invalide ou auto-signé échoue (`cURL error 60`). **Tester chaque appel HTTPS du projet avant la mise en production** (étapes 4 et 6).
