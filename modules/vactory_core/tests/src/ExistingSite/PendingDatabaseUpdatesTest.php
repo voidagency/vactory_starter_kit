@@ -2,7 +2,9 @@
 
 namespace Drupal\Tests\vactory_core\ExistingSite;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\user\Entity\Role;
+use Drupal\vactory_core\PendingDatabaseUpdates;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -90,6 +92,10 @@ class PendingDatabaseUpdatesTest extends ExistingSiteBase {
    */
   public function testNoMessageWhenUpToDate(): void {
     $this->assertSame([], $this->pendingUpdates()->byModule());
+    // The result expires: a deployment without "drush cr" is seen later.
+    $cached = \Drupal::cache()->get(PendingDatabaseUpdates::CACHE_ID);
+    $this->assertNotSame(CacheBackendInterface::CACHE_PERMANENT, (int) $cached->expire);
+    $this->assertLessThanOrEqual(time() + PendingDatabaseUpdates::MAX_AGE, (int) $cached->expire);
     $this->drupalLogin($this->createUser([
       'access content overview',
       'view pending database updates',

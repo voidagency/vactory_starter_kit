@@ -885,6 +885,7 @@ function _vactory_core_pending_updates_cache(): array {
   return [
     'contexts' => ['user.permissions', 'route'],
     'tags' => [PendingDatabaseUpdates::CACHE_TAG],
+    'max-age' => PendingDatabaseUpdates::MAX_AGE,
   ];
 }
 
@@ -921,6 +922,7 @@ function _vactory_core_attach_pending_updates(array &$page): void {
   $cache = _vactory_core_pending_updates_cache();
   $page['#cache']['contexts'] = array_merge($page['#cache']['contexts'] ?? [], $cache['contexts']);
   $page['#cache']['tags'] = array_merge($page['#cache']['tags'] ?? [], $cache['tags']);
+  $page['#cache']['max-age'] = min($page['#cache']['max-age'] ?? PendingDatabaseUpdates::MAX_AGE, PendingDatabaseUpdates::MAX_AGE);
   $context = _vactory_core_pending_updates_context();
   if ($context === NULL) {
     return;

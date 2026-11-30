@@ -11,7 +11,8 @@ use Drupal\Core\Update\UpdateRegistry;
  *
  * Same detection as the status report of Drupal: the hook_update_N() and the
  * hook_post_update_NAME() functions not run yet. The result is cached until
- * the next cache rebuild: "drush updatedb" and "drush cr" clear it.
+ * the next cache rebuild ("drush updatedb" and "drush cr" clear it), and
+ * for one hour at most.
  *
  * Redmine #71720.
  */
@@ -26,6 +27,14 @@ class PendingDatabaseUpdates {
    * Cache tag of the pending updates, also on the rendered message.
    */
   const CACHE_TAG = 'vactory_core_pending_database_updates';
+
+  /**
+   * Lifetime of the result, in seconds.
+   *
+   * A deployment that adds an update without "drush cr" is seen at the
+   * latest after this delay.
+   */
+  const MAX_AGE = 3600;
 
   /**
    * The cache backend.
@@ -70,7 +79,7 @@ class PendingDatabaseUpdates {
       return $cached->data;
     }
     $pending = $this->compute();
-    $this->cache->set(self::CACHE_ID, $pending, CacheBackendInterface::CACHE_PERMANENT, [self::CACHE_TAG]);
+    $this->cache->set(self::CACHE_ID, $pending, time() + self::MAX_AGE, [self::CACHE_TAG]);
     return $pending;
   }
 
