@@ -70,4 +70,4 @@ services:
       - '@config.factory'
   vactory_core.pending_database_updates:
     class: Drupal\vactory_core\PendingDatabaseUpdates
-    arguments: ['@cache.default', '@update.post_update_registry', '%app.root%']
+    arguments: ['@cache.default', '@update.post_update_registry', '@update.update_hook_registry', '@module_handler']

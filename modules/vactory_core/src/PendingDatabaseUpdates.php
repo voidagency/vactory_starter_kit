@@ -4,6 +4,8 @@ namespace Drupal\vactory_core;
 
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheBackendInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Update\UpdateHookRegistry;
 use Drupal\Core\Update\UpdateRegistry;
 
 /**
@@ -51,19 +53,27 @@ class PendingDatabaseUpdates {
   protected $postUpdateRegistry;
 
   /**
-   * The Drupal root.
+   * The update hook registry.
    *
-   * @var string
+   * @var \Drupal\Core\Update\UpdateHookRegistry
    */
-  protected $root;
+  protected $updateHookRegistry;
+
+  /**
+   * The module handler.
+   *
+   * @var \Drupal\Core\Extension\ModuleHandlerInterface
+   */
+  protected $moduleHandler;
 
   /**
    * Constructs the pending database updates service.
    */
-  public function __construct(CacheBackendInterface $cache, UpdateRegistry $post_update_registry, string $root) {
+  public function __construct(CacheBackendInterface $cache, UpdateRegistry $post_update_registry, UpdateHookRegistry $update_hook_registry, ModuleHandlerInterface $module_handler) {
     $this->cache = $cache;
     $this->postUpdateRegistry = $post_update_registry;
-    $this->root = $root;
+    $this->updateHookRegistry = $update_hook_registry;
+    $this->moduleHandler = $module_handler;
   }
 
   /**
@@ -104,13 +114,18 @@ class PendingDatabaseUpdates {
    *   Number of pending updates per module.
    */
   protected function compute(): array {
-    require_once $this->root . '/core/includes/install.inc';
-    require_once $this->root . '/core/includes/update.inc';
-    drupal_load_updates();
-
+    // The hook_update_N() functions are in the .install files.
+    $this->moduleHandler->loadAllIncludes('install');
     $pending = [];
-    foreach (update_get_update_list() as $module => $info) {
-      $count = count($info['pending'] ?? []);
+    foreach (array_keys($this->moduleHandler->getModuleList()) as $module) {
+      $installed = (int) $this->updateHookRegistry->getInstalledVersion($module);
+      if ($installed === UpdateHookRegistry::SCHEMA_UNINSTALLED) {
+        continue;
+      }
+      $count = count(array_filter(
+        $this->updateHookRegistry->getAvailableUpdates($module),
+        fn ($version) => $version > $installed,
+      ));
       if ($count > 0) {
         $pending[$module] = $count;
       }
