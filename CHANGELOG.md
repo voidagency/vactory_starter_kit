@@ -6,6 +6,7 @@
 ## [Non publié]
 
 ### Mise à jour des projets
+- **Projet qui patche `vactory_decoupled_entity_type_alter()` pour un site sans le module Comment :** retirer ce patch de `composer.patches.json`. Le profil fait maintenant le même test (#71808), et le patch ne s'appliquerait plus (voir 1.g).
 
 **Risques et points d'attention**
 - **⚠️ Risque principal, vérification TLS (#896) :** elle est active par défaut pour **tous** les appels HTTP du site (`\Drupal::httpClient()`, service `http_client` : profil, contrib, code projet), y compris quand le réglage n'a jamais été enregistré. Un service au certificat invalide ou auto-signé échoue (`cURL error 60`). **Tester chaque appel HTTPS du projet avant la mise en production** (étapes 4 et 6).
@@ -220,6 +221,7 @@ drush cr
 
 ### Correctifs
 - `vactory_decoupled` : un lien de Dynamic Field (`url_extended`) enregistré sous forme de chaîne, ou sans `url`, ne fait plus répondre le nœud en 500 (`TypeError`) ; la valeur est gardée telle quelle (Redmine #71809).
+- `vactory_decoupled` : un site dont le module Comment a été désinstallé ne tombe plus en erreur fatale à la reconstruction des types d'entité (Redmine #71808).
 - `vactory_reminder` : le cron ne traitait jamais la file des rappels. `hook_cron` appelait un service déclaré seulement dans `drush.services.yml`, absent du conteneur Drupal depuis Drush 12 : le job Ultimate Cron échouait à chaque passage, et la fermeture automatique des sondages ne se faisait pas. La file est maintenant traitée par le service `vactory_reminder.queue_runner`, appelé par le cron et par `drush run-reminder-queue` (Redmine #71773).
 - `vactory_reminder` : schéma de configuration de `vactory_reminder.settings`, absent jusque-là ; la liste des consommateurs est une liste vide par défaut, et `drush updb` convertit la chaîne vide des sites existants (update 10001). Un consommateur saisi sur trois lignes ou plus gardait un nombre au lieu de la liste de ses intervalles : corrigé (Redmine #71518).
 - `vactory_api_key_auth` : une clé sans compte utilisateur ne provoque plus d'erreur (assertion sur un chargement d'utilisateur sans identifiant) dans le contrôle d'accès et le fournisseur d'authentification : elle est refusée (Redmine #71765).
@@ -288,6 +290,7 @@ drush cr
 - `drupal/oauth_login_oauth2` : `^2.6` → `^3.1.1`, patch « Store ressourceOwner into a session variable » retiré : `vactory_sso` lit la réponse userinfo du module par un middleware du client HTTP, limité aux routes de retour SSO, sans session, et sert le retour SSO sur `/mo_login`, l'adresse de la 2.x (#992, Redmine #71556).
 
 ### Interne
+- `RELEASING.md`, `AGENTS.md`, modèle de PR : parcours critiques des projets rejoués avant et après la mise à jour au canary de chaque version candidate, critère de validation du parc avant le tag final, parcours à citer ou à ajouter quand une PR change un comportement public (Redmine #71768).
 - `vactory_header` : test qui rend réellement les blocs d'en-tête (variantes 1, 3, 4, 5) par le système de thème, avec `simplify_menu`, et vérifie la classe « Wrapper Class » des liens dans le HTML ; il échoue avec les templates d'avant #1014 (Redmine #71776).
 - `scripts/stack` : commande `stack smoke` qui lance une fois chaque point d'entrée du profil sur une instance (modules activés, jobs Ultimate Cron, commandes Drush, rapport d'état, définitions d'entités, erreurs PHP), avec comparaison à un rapport précédent (Redmine #71778). Les fichiers temporaires sont retirés même si la commande est interrompue, et la comparaison ignore chemins absolus, numéros de ligne et identifiants.
 - `vactory_reminder` : traitement d'un élément de la file sorti dans sa propre méthode, avec un seul point de sortie, sans changement de comportement, pour la porte qualité Sonar (complexité cognitive, bloc vide, nombre de `return`) (Redmine #71773).
