@@ -841,13 +841,13 @@ function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterfa
  * Context of the pending database updates message, or NULL.
  *
  * NULL when the current page is not an admin route, when the account may not
- * see the message, on the status report and the logout, and when the
- * database is up to date (Redmine #71720).
+ * see the message, on the status report, the update page (update.php) and
+ * the logout, and when the database is up to date (Redmine #71720).
  */
 function _vactory_core_pending_updates_context(): ?array {
   if (!\Drupal::service('router.admin_context')->isAdminRoute()
     || !\Drupal::currentUser()->hasPermission('view pending database updates')
-    || in_array(\Drupal::routeMatch()->getRouteName(), ['system.status', 'user.logout'], TRUE)) {
+    || in_array(\Drupal::routeMatch()->getRouteName(), ['system.status', 'system.db_update', 'user.logout'], TRUE)) {
     return NULL;
   }
   $pending = \Drupal::service('vactory_core.pending_database_updates')->byModule();

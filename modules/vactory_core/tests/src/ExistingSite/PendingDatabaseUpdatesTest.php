@@ -119,6 +119,10 @@ class PendingDatabaseUpdatesTest extends ExistingSiteBase {
     // The status report stays reachable without the message.
     $this->drupalGet('/admin/reports/status');
     $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
+    // The update page stays reachable, to run the updates without Drush.
+    $this->drupalGet('/update.php/selection');
+    $this->assertSession()->elementNotExists('css', '#vactory-pending-updates');
+    $this->assertSession()->responseNotContains('vactoryPendingDatabaseUpdates');
 
     $this->drupalLogin($this->createUser(['access content overview']));
     $this->drupalGet('/admin/content');
