@@ -190,4 +190,18 @@ class PendingDatabaseUpdatesTest extends ExistingSiteBase {
     }
   }
 
+  /**
+   * The front keeps its own cache metadata, even with a pending update.
+   */
+  public function testFrontCacheMetadataUntouched(): void {
+    $this->makeUpdatePending();
+    $this->drupalGet('<front>');
+    $tags = (string) $this->getSession()->getResponseHeader('X-Drupal-Cache-Tags');
+    if ($tags === '') {
+      $this->markTestSkipped('Cacheability headers are not exposed on this site (http.response.debug_cacheability_headers).');
+    }
+    $this->assertStringNotContainsString(PendingDatabaseUpdates::CACHE_TAG, $tags);
+    $this->assertNotSame((string) PendingDatabaseUpdates::MAX_AGE, (string) $this->getSession()->getResponseHeader('X-Drupal-Cache-Max-Age'));
+  }
+
 }
