@@ -26,6 +26,7 @@ Redmine #
 
 ## Impact sur le parc
 <!-- Obligatoire si le comportement change. Recherche des usages dans les dépôts des projets (code, templates surchargés, fronts) : qui est touché, et quoi faire. -->
+- [ ] Parcours critique qui couvre le changement (`.vactory/critical-paths.yml`), ou parcours à ajouter aux modèles vactory8 / vactory_next :
 
 ## Tests
 <!-- Tests ajoutés ou modifiés, et comment ils ont été vérifiés : ils échouent sans le correctif (donner la sortie). -->
