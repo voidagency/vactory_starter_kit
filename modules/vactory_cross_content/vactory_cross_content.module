@@ -218,8 +218,17 @@ function vactory_cross_content_views_post_execute(ViewExecutable $view) {
         $term_ids = $view->filter['tid']->value;
       }
 
+      // Never add the current node nor a node the view already returned.
+      $exclude_nids = $view->vactoryCrossContentCurrentNids ?? [];
+      foreach ($view->result as $row) {
+        $nid = isset($row->_entity) ? $row->_entity->id() : ($row->nid ?? NULL);
+        if ($nid) {
+          $exclude_nids[] = $nid;
+        }
+      }
+
       // Load additional items to add.
-      $additional_items = _get_additional_items($items_to_add, $content_type, $term_ids, $taxonomy_field);
+      $additional_items = _get_additional_items($items_to_add, $content_type, $term_ids, $taxonomy_field, $exclude_nids);
 
       // Add the additional items to the view results.
       foreach ($additional_items as $item) {
@@ -231,8 +240,19 @@ function vactory_cross_content_views_post_execute(ViewExecutable $view) {
 
 /**
  * Fetch additional items to add to the view results.
+ *
+ * @param int $count
+ *   Number of items to add.
+ * @param string $node_type
+ *   The content type of the items.
+ * @param array|null $term_ids
+ *   Terms of the view filter: items with one of them are excluded.
+ * @param string $taxonomy_field
+ *   The taxonomy field set for the cross content of the content type.
+ * @param array $exclude_nids
+ *   Nodes never to add: the current node and the nodes already in the view.
  */
-function _get_additional_items($count, $node_type, $term_ids, $taxonomy_field) {
+function _get_additional_items($count, $node_type, $term_ids, $taxonomy_field, array $exclude_nids = []) {
   $language = \Drupal::languageManager()->getCurrentLanguage()->getId();
   $query = \Drupal::entityQuery('node')
     ->condition('type', $node_type)
@@ -244,6 +264,9 @@ function _get_additional_items($count, $node_type, $term_ids, $taxonomy_field) {
   // list: "NOT IN ()" is invalid SQL, and there is no term to exclude.
   if (!empty($taxonomy_field) && $taxonomy_field !== 'none' && !empty($term_ids)) {
     $query->condition($taxonomy_field, $term_ids, 'NOT IN');
+  }
+  if (!empty($exclude_nids)) {
+    $query->condition('nid', array_unique($exclude_nids), 'NOT IN');
   }
   $result = $query->execute();
 

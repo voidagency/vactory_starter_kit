@@ -64,17 +64,21 @@ class CrossContentWithoutTermsTest extends ExistingSiteBase {
     $type->setThirdPartySetting('vactory_cross_content', 'nombre_elements', 3);
     $type->save();
 
-    // The current node and one other: the view has 1 result for 3 wanted.
+    // The current node and two others: the view has 2 results for 3 wanted,
+    // so it is completed; the only node left is the current one.
     $current = $this->createNode([
       'type' => $type->id(),
       'title' => 'VCC current',
       'status' => 1,
     ]);
-    $this->createNode([
-      'type' => $type->id(),
-      'title' => 'VCC other',
-      'status' => 1,
-    ]);
+    $others = [];
+    foreach (['VCC other 1', 'VCC other 2'] as $title) {
+      $others[] = (int) $this->createNode([
+        'type' => $type->id(),
+        'title' => $title,
+        'status' => 1,
+      ])->id();
+    }
 
     $view = \Drupal::service('vactory_cross_content.manager')->getCrossContentView($type, $current, [
       'view_mode' => 'default',
@@ -85,7 +89,15 @@ class CrossContentWithoutTermsTest extends ExistingSiteBase {
     $this->assertIsObject($view);
     $view->execute();
 
-    $this->assertNotEmpty($view->result, 'The cross content view returns the other node.');
+    $nids = array_map(
+      static fn($row) => (int) (isset($row->_entity) ? $row->_entity->id() : $row->nid),
+      $view->result
+    );
+    sort($nids);
+    sort($others);
+    // The two others, once each; never the current node.
+    $this->assertSame($others, $nids);
+    $this->assertNotContains((int) $current->id(), $nids);
   }
 
 }
