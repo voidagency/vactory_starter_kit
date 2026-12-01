@@ -223,6 +223,7 @@ drush cr
 - `vactory_decoupled_router` : liste des types d'entité servis comme pages par le routeur, réglable en back-office (`/admin/config/system/vactory_router/page-entity-types`), dans `settings.php` (`$settings['vactory_decoupled_router_page_entity_types']`) ou par `hook_vactory_decoupled_router_page_entity_types_alter()` (#891, Redmine #69443).
 
 ### Correctifs
+- `vactory_cross_content` : une page avec le bloc « Contenu similaire » ne répond plus 500 quand le nœud n'a aucun terme du champ de taxonomie réglé pour le cross content. La vue complétait la liste en excluant une liste de termes vide (`NOT IN ()`, requête invalide). Elle n'exclut plus de termes dans ce cas, et les éléments qui la complètent ne reprennent jamais le nœud courant ni un nœud déjà affiché. Défaut présent depuis 3.1.5 (Redmine #72014).
 - `vactory_decoupled` : sur une page 404 ou 403, le front ne perd plus son premier paramètre JSON:API (`include` ou `fields`). Le routeur renvoie la page d'erreur avec `?routerStatus=404` (#890), et les fronts y ajoutent `?` puis leurs paramètres : le profil sépare désormais la valeur et rend ces paramètres à la requête. Rien à changer côté front (Redmine #71928).
 - `vactory_decoupled` : un lien de Dynamic Field (`url_extended`) enregistré sous forme de chaîne, ou sans `url`, ne fait plus répondre le nœud en 500 (`TypeError`) ; la valeur est gardée telle quelle (Redmine #71809).
 - `vactory_decoupled` : un site dont le module Comment a été désinstallé ne tombe plus en erreur fatale à la reconstruction des types d'entité (Redmine #71808).
