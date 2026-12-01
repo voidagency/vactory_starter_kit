@@ -240,7 +240,9 @@ function _get_additional_items($count, $node_type, $term_ids, $taxonomy_field) {
     ->condition('langcode', $language)
     ->accessCheck(TRUE)
     ->range(0, $count);
-  if (isset($taxonomy_field) && !empty($taxonomy_field) && $taxonomy_field !== 'none') {
+  // A view without terms (node without terms, no term filter) has an empty
+  // list: "NOT IN ()" is invalid SQL, and there is no term to exclude.
+  if (!empty($taxonomy_field) && $taxonomy_field !== 'none' && !empty($term_ids)) {
     $query->condition($taxonomy_field, $term_ids, 'NOT IN');
   }
   $result = $query->execute();
