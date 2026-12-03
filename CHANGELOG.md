@@ -5,6 +5,8 @@
 
 ## [Non publié]
 
+## [3.3.0] - 2026-12-02
+
 ### Mise à jour des projets
 - **Mises à jour de base en attente (#71720) :** tant que `drush updatedb` n'a pas été lancé, le back-office affiche une fenêtre bloquante aux comptes qui ont la permission « Voir les mises à jour de base en attente ». `drush updb` donne cette permission au rôle webmaster (update `vactory_core_update_10002`) ; le rôle administrateur l'a d'office. La donner aux autres rôles qui administrent le site. Le rapport d'état et la déconnexion restent accessibles ; le front n'est pas touché.
 - **Projet qui patche `vactory_decoupled_entity_type_alter()` pour un site sans le module Comment :** retirer ce patch de `composer.patches.json`. Le profil fait maintenant le même test (#71808), et le patch ne s'appliquerait plus (voir 1.g).
@@ -342,5 +344,6 @@ drush cr
 ## [3.2.3] - 2026-10-07
 Voir la [release 3.2.3](https://github.com/voidagency/vactory_starter_kit/releases/tag/3.2.3).
 
-[Non publié]: https://github.com/voidagency/vactory_starter_kit/compare/3.2.3...3.x
+[Non publié]: https://github.com/voidagency/vactory_starter_kit/compare/3.3.0...3.x
+[3.3.0]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.3.0
 [3.2.3]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.2.3
