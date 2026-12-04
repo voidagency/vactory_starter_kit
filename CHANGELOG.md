@@ -5,6 +5,12 @@
 
 ## [Non publié]
 
+### Correctifs
+- `vactory_locator` : l'historique des révisions d'une entité Locator (`/admin/structure/locator_entity/{id}/revisions`) et le formulaire de suppression d'une révision répondaient 500 (lien passé tel quel dans une chaîne traduite, appel de formatage de date sans argument) ; ils s'affichent de nouveau (Redmine #69518).
+
+### Interne
+- Drupal 11 : API retirées en Drupal 11 remplacées dans le code du profil, sans changement de comportement en Drupal 10.3+ : `system_retrieve_file()` (`vactory_content_package`, `vactory_page_import`, par une classe interne de téléchargement), `drupal_rewrite_settings()` (`vactory_core.drush.inc`, par `SettingsEditor::rewrite()`), `ClassResolver::setContainer()` (`vactory_decoupled_theme_switcher`), méthodes retirées de `FileUploadResource` (upload de fichier des webforms découplés), `user_role_permissions()` (`vactory_timeout`, appel sans effet retiré), `REQUEST_TIME` (`vactory_decoupled`), `loadRevision()` / `deleteRevision()` sur un stockage non typé (`vactory_locator`). Tests ajoutés sur ces chemins (Redmine #69518).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets

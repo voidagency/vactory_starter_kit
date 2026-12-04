@@ -2,11 +2,11 @@
 
 namespace Drupal\vactory_content_package\Services;
 
+use Drupal\vactory_content_package\RemoteFileRetriever;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
@@ -776,7 +776,7 @@ class ContentPackageManager implements ContentPackageManagerInterface {
         $filename = $filename['filename'];
         $filename = preg_replace("/-[^-]*$/", "", $filename);
         $filename = ucfirst(strtolower(str_replace('-', ' ', $filename)));
-        $file = system_retrieve_file($url, 'public://content_package_manager', TRUE, FileSystemInterface::EXISTS_RENAME);
+        $file = RemoteFileRetriever::retrieve($url, 'public://content_package_manager');
         if ($file instanceof FileInterface) {
           $file->save();
           $media_data = [
