@@ -6,7 +6,7 @@
 ## [Non publié]
 
 ### Correctifs
-- `vactory_image_sitemap` : la génération du sitemap des images échouait dès qu'un champ image de contenu n'était pas traduisible (`Object of class Language could not be converted to string`) : `image-sitemap.xml` n'était jamais produit. Les images d'un champ non traduisible sont listées une seule fois, dans le sitemap de la langue par défaut (#1025, Redmine #71532).
+- `vactory_image_sitemap` : la génération du sitemap des images échouait dès qu'un champ image de contenu n'était pas traduisible (`Object of class Language could not be converted to string`) : `image-sitemap.xml` n'était jamais produit. Les images d'un champ non traduisible sont listées une seule fois, dans le sitemap de la langue d'origine du nœud. Le fichier est de nouveau écrit là où `/image-sitemap.xml` le lit (`public://image_sitemap/`) : la génération le cherchait à une adresse web et ne l'écrivait jamais (#1025, Redmine #71532).
 
 ## [3.3.0] - 2026-12-02
 

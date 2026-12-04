@@ -185,7 +185,6 @@ class ImageSitemapGenerator {
    */
   public static function imageSitemapGenerateBatchProcess(&$context) {
     $image_sitemap = isset($context['results']['image_sitemap']) ? $context['results']['image_sitemap'] : [];
-    $file_url_generator = \Drupal::service('file_url_generator');
     foreach ($image_sitemap as $langcode => $sitemap_infos) {
       $total_urls = 0;
       $output = '<?xml version="1.0" encoding="UTF-8"?>';
@@ -200,11 +199,9 @@ class ImageSitemapGenerator {
         $output .= '</url>';
       }
       $output .= '</urlset>';
-      // File build path.
-      $path = $file_url_generator->generateAbsoluteString(\Drupal::service('file_system')->realpath("public://image_sitemap"));
-      if (!is_dir($path)) {
-        \Drupal::service('file_system')->mkdir($path);
-      }
+      // The controller serves public://image_sitemap/<langcode>_image_sitemap.xml.
+      $path = 'public://image_sitemap';
+      \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
       $time = time();
       $filename = $langcode . '_image_sitemap.xml';
       if (\Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileSystemInterface::EXISTS_REPLACE)) {
