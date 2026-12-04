@@ -12,7 +12,8 @@ use weitzman\DrupalTestTraits\ExistingSiteBase;
  * Every file of config/install and config/optional, in the profile and in
  * its enabled modules, is checked against the schema of the site. A value
  * of the wrong type (an integer for a boolean, for example) fails the test.
- * A key without schema fails only if it is not listed in the baseline file
+ * A key without schema, or a file whose config name has no schema at all,
+ * fails only if it is not listed in the baseline file
  * tests/fixtures/shipped-config-missing-schema.txt.
  *
  * @group vactory_core
@@ -42,7 +43,13 @@ class ShippedConfigSchemaTest extends ExistingSiteBase {
       foreach (['install', 'optional'] as $sub) {
         foreach (glob("$dir/config/$sub/*.yml") ?: [] as $file) {
           $name = basename($file, '.yml');
+          $relative = substr($file, strlen($root) + 1);
           if (!$typed_config->hasConfigSchema($name)) {
+            // A file without any schema is a missing schema for every key.
+            $line = "$relative | (no schema)";
+            if (!isset($baseline[$line])) {
+              $new_missing[] = $line;
+            }
             continue;
           }
           $checked++;
@@ -51,7 +58,6 @@ class ShippedConfigSchemaTest extends ExistingSiteBase {
           if (!is_array($result)) {
             continue;
           }
-          $relative = substr($file, strlen($root) + 1);
           foreach ($result as $key => $error) {
             $line = "$relative | $key";
             if ($error !== 'missing schema') {
