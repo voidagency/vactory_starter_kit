@@ -6,7 +6,7 @@
 ## [Non publié]
 
 ### Correctifs
-- `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#PRNUM).
+- `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#1051).
 
 ## [3.3.0] - 2026-12-02
 
