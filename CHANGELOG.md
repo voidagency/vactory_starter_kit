@@ -5,6 +5,9 @@
 
 ## [Non publié]
 
+### Interne
+- Drupal 11 : réglage de filtre contextuel `default_argument_skip_url`, retiré en Drupal 11, enlevé des vues livrées (`vactory_annual_report`, `vactory_cross_content`, `vactory_glossary`, `vactory_governance`, `vactory_job_ads`, `vactory_locator`, `vactory_mailchimp_newsletter`, `vactory_project_progress`). Rien à faire sur les sites existants : depuis Drupal 10.3, le post-update du core `views_post_update_remove_default_argument_skip_url` l'a déjà retiré de leurs vues ; aucun réimport de feature. Test garde-fou `ShippedViewsSkipUrlTest` (Redmine #69518).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
