@@ -5,6 +5,14 @@
 
 ## [Non publié]
 
+### Mise à jour des projets
+- **Si `composer.patches.json` (ou `extra.patches`) du projet patche `drupal/advagg`, `drupal/amp`, `drupal/amptheme`, `drupal/onesignal`, `drupal/improved_multi_select` ou `drupal/search_api_ai` :** renommer la clé du patch en `voidagency/<module>` (le profil installe désormais ce paquet) ; sinon le patch n'est plus appliqué. Vérifier : `composer install` sans « Could not apply patch » ni patch ignoré pour ce paquet (Redmine #69518).
+
+### Dépendances
+- Paquets sans version Drupal 11 remplacés par des forks voidagency compatibles Drupal 10.3 et 11, au même code plus les corrections Drupal 11 : `drupal/advagg` `^6.0@alpha` → `voidagency/advagg` `^6.1.1` ; `drupal/amp` `^3.8` → `voidagency/amp` `^3.10.1` ; `drupal/onesignal` `^3.0` → `voidagency/onesignal` `^3.1.1` ; `drupal/improved_multi_select` `^1.7` → `voidagency/improved_multi_select` `^1.9.1` ; `drupal/search_api_ai` `^1.0@alpha` → `voidagency/search_api_ai` `^1.0@alpha` (1.0.0-alpha4). Chaque fork déclare `replace: drupal/<module>` : un projet qui exige encore `drupal/<module>` n'en installe pas une seconde copie. Le nom des modules (dossier, machine name) ne change pas (Redmine #69518).
+- `drupal/amptheme` retiré : il était exigé en double avec `voidagency/amptheme` (même dossier) ; `voidagency/amptheme` `^3.0` → `^3.1.1` (Redmine #69518).
+- Patches du profil sur advagg et search_api_ai rattachés à `voidagency/advagg` et `voidagency/search_api_ai` (s'appliquent sur les nouvelles versions, vérifié) (Redmine #69518).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
