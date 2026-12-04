@@ -150,6 +150,29 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * A node of a type without the related contents field does not fail.
+   *
+   * The widget is shown on a page whose node type has no field_contenu_lie:
+   * there are no chosen related contents, the other rules apply.
+   */
+  public function testNodeWithoutRelatedContentsField(): void {
+    $plain = NodeType::create([
+      'type' => $this->bundle . '_p',
+      'name' => 'VDCC plain',
+    ]);
+    $plain->save();
+    $this->markEntityForCleanup($plain);
+    $page = $this->createNode([
+      'type' => $plain->id(),
+      'title' => 'VDCC page without field',
+      'status' => 1,
+    ]);
+
+    $value = $this->format(['q' => ['entity_id' => (string) $page->id()]]);
+    $this->assertArrayHasKey('data', $value);
+  }
+
+  /**
    * A valid q[entity_id] keeps the related contents, without the node itself.
    */
   public function testValidEntityIdListsOtherNodes(): void {
