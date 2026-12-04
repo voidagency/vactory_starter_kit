@@ -18,69 +18,88 @@ class ImageSitemapGenerator {
    * Generate image sitemap process.
    */
   public function process() {
-    // Query for used images.
+    $used_images = static::usedImages();
+    if (empty($used_images)) {
+      return;
+    }
+    $content_types = \Drupal::entityTypeManager()->getStorage('node_type')
+      ->loadMultiple();
+    if (!$content_types) {
+      return;
+    }
+    $image_fields = static::imageFields(array_keys($content_types));
+    $operations = [];
+    // Prepare batch operations.
+    foreach (\Drupal::languageManager()->getLanguages() as $language) {
+      $operations[] = [
+        static::class . '::imageSitemapNormalizerBatchProcess',
+        [
+          $language,
+          $image_fields,
+          $used_images,
+        ],
+      ];
+    }
+    if (empty($operations)) {
+      return;
+    }
+    $operations[] = [
+      static::class . '::imageSitemapGenerateBatchProcess',
+      [],
+    ];
+    $batch = [
+      'title' => 'Generate Image XML Sitemap...',
+      'operations' => $operations,
+      'finished' => static::class . '::imageSitemapGenerateBatchFinish',
+    ];
+    // Process batch.
+    batch_set($batch);
+    if (php_sapi_name() === 'cli') {
+      // Running from drush context case.
+      drush_backend_batch_process();
+    }
+  }
+
+  /**
+   * Public images that are used somewhere (file usage).
+   */
+  protected static function usedImages(): array {
     $query = \Drupal::service('database')->select('file_managed', 'fm');
     $query->join('file_usage', 'fu', 'fu.fid = fm.fid');
     $query->fields('fm', ['fid', 'filename', 'uri']);
     $query->fields('fu', ['id']);
     $query->condition('fm.filemime', 'image%', 'LIKE');
     $query->condition('fm.uri', 'private://%', 'NOT LIKE');
-    $used_images = $query->execute()->fetchAll();
-    if (!empty($used_images)) {
-      // Load all available node types.
-      $content_types = \Drupal::entityTypeManager()->getStorage('node_type')
-        ->loadMultiple();
-      if ($content_types) {
-        $content_types = array_keys($content_types);
-        // This will store all existing node media image fields infos.
-        $image_fields = [];
-        $excluded_content_types = \Drupal::config('vactory_image_sitemap.settings')->get('excluded_content_types');
-        foreach ($content_types as $type) {
-          if (in_array($type, $excluded_content_types, TRUE)) {
-            continue;
-          }
-          $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('node', $type);
-          foreach ($field_definitions as $field_name => $field_definition) {
-            if (static::isMediaImageField($field_definition)) {
-              $image_fields[] = [
-                'field_name' => $field_name,
-                'translatable' => $field_definition->isTranslatable(),
-              ];
-            }
-          }
-        }
-        $languages = \Drupal::languageManager()->getLanguages();
-        $operations = [];
-        // Prepare batch operations.
-        foreach ($languages as $language) {
-          $operations[] = [
-            static::class . '::imageSitemapNormalizerBatchProcess',
-            [
-              $language,
-              $image_fields,
-              $used_images,
-            ],
+    return $query->execute()->fetchAll();
+  }
+
+  /**
+   * Media image fields of the node types not excluded in the settings.
+   *
+   * @param string[] $content_types
+   *   Node type ids.
+   *
+   * @return array
+   *   One entry per field: field name and whether it is translatable.
+   */
+  protected static function imageFields(array $content_types): array {
+    $image_fields = [];
+    $excluded_content_types = \Drupal::config('vactory_image_sitemap.settings')->get('excluded_content_types');
+    foreach ($content_types as $type) {
+      if (in_array($type, $excluded_content_types, TRUE)) {
+        continue;
+      }
+      $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('node', $type);
+      foreach ($field_definitions as $field_name => $field_definition) {
+        if (static::isMediaImageField($field_definition)) {
+          $image_fields[] = [
+            'field_name' => $field_name,
+            'translatable' => $field_definition->isTranslatable(),
           ];
-        }
-        if (!empty($operations)) {
-          $operations[] = [
-            static::class . '::imageSitemapGenerateBatchProcess',
-            [],
-          ];
-          $batch = [
-            'title' => 'Generate Image XML Sitemap...',
-            'operations' => $operations,
-            'finished' => static::class . '::imageSitemapGenerateBatchFinish',
-          ];
-          // Process batch.
-          batch_set($batch);
-          if (php_sapi_name() === 'cli') {
-            // Running from drush context case.
-            drush_backend_batch_process();
-          }
         }
       }
     }
+    return $image_fields;
   }
 
   /**
