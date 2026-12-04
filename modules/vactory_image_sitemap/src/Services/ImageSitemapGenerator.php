@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_image_sitemap\Services;
 
+use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Url;
@@ -40,15 +41,11 @@ class ImageSitemapGenerator {
           }
           $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('node', $type);
           foreach ($field_definitions as $field_name => $field_definition) {
-            if ($field_definition->getType() === 'entity_reference') {
-              $fd_settings = $field_definition->getSettings();
-              $handler = $fd_settings['handler'];
-              if ($handler === 'default:media' && in_array('image', $fd_settings['handler_settings']['target_bundles'])) {
-                $image_fields[] = [
-                  'field_name' => $field_name,
-                  'translatable' => $field_definition->isTranslatable(),
-                ];
-              }
+            if (static::isMediaImageField($field_definition)) {
+              $image_fields[] = [
+                'field_name' => $field_name,
+                'translatable' => $field_definition->isTranslatable(),
+              ];
             }
           }
         }
@@ -84,6 +81,24 @@ class ImageSitemapGenerator {
         }
       }
     }
+  }
+
+  /**
+   * Whether a field references media and accepts the image media type.
+   *
+   * A NULL list of target bundles means every media type, image included
+   * (core DefaultSelection).
+   */
+  protected static function isMediaImageField(FieldDefinitionInterface $field_definition): bool {
+    if ($field_definition->getType() !== 'entity_reference') {
+      return FALSE;
+    }
+    $settings = $field_definition->getSettings();
+    if (($settings['handler'] ?? NULL) !== 'default:media') {
+      return FALSE;
+    }
+    $target_bundles = $settings['handler_settings']['target_bundles'] ?? NULL;
+    return $target_bundles === NULL || in_array('image', (array) $target_bundles, TRUE);
   }
 
   /**
