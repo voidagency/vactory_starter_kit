@@ -278,8 +278,6 @@
     ]
   },
   "config": {
-    "disable-tls": true,
-    "secure-http": false,
     "allow-plugins": {
       "php-http/discovery": true
     }

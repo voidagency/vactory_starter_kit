@@ -5,6 +5,9 @@
 
 ## [Non publié]
 
+### Sécurité
+- `composer.json` du profil : la vérification TLS des téléchargements de composer n'est plus désactivée (`disable-tls`, `secure-http` retirés). Concerne les installations où le profil est le projet racine (CI, développement) ; sans effet sur les projets, qui ont leur propre `config` (Redmine #72181).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
