@@ -5,6 +5,12 @@
 
 ## [Non publié]
 
+### Mise à jour des projets
+- **Projet qui patche `vactory_decoupled_cross_content.module` pour un widget cross content appelé sans `q[entity_id]` :** retirer ce patch de `composer.patches.json`. Le profil rend maintenant le même widget vide (#1053), et le patch ne s'appliquerait plus.
+
+### Correctifs
+- `vactory_decoupled_cross_content` : le widget cross content appelé sans `q[entity_id]` valide (absent, non numérique, nœud inconnu) rend une valeur vide au lieu d'une erreur fatale ; un `q[entity_id]` valide garde le même résultat (#1053).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
