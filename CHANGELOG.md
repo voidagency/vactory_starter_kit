@@ -5,6 +5,15 @@
 
 ## [Non publié]
 
+### Ajouts
+- Profil : toutes les extensions du profil déclarent la compatibilité Drupal 10.3 et Drupal 11 (`core_version_requirement: ^10.3 || ^11`) ; la clé Drupal 8 `core: 8.x` est retirée de `vactory_extended_seo` et `vactory_page_import`. Première étape du passage en Drupal 11 : les dépendances et le code suivent dans d'autres PR (Redmine #69518).
+
+### Dépendances
+- `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
+
+### Interne
+- `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
