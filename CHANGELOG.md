@@ -5,6 +5,9 @@
 
 ## [Non publié]
 
+### Correctifs
+- `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
