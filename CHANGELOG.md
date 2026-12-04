@@ -5,6 +5,9 @@
 
 ## [Non publié]
 
+### Interne
+- `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
+
 ## [3.3.0] - 2026-12-02
 
 ### Mise à jour des projets
@@ -146,7 +149,7 @@ drush cr
 - **Si Shield est actif :** une requête avec les identifiants Shield répond normalement, et avec un mauvais mot de passe 401, jamais 500 (#988).
 - **Si `vactory_api_key_auth` est actif (#998) :** chaque intégration qui utilise une clé (script Google de `vactory_content_sheets`, `vactory_diff`, `vactory_checklist`) répond, avec la clé dans l'en-tête `apikey`.
 - **Responsive favicons 4.0 :** le rapport d'état signale une erreur si les fichiers d'icônes déclarés sont absents du disque (l'ancienne version ne vérifiait pas) ; sur une copie sans les fichiers du site, ce n'est pas une régression (#993).
-- **Si `vactory_decoupled_flag`, `vactory_decoupled_search_ai` ou `vactory_toolbox` est actif :** leurs dépendances nouvellement déclarées sont actives (`drush pm:list`), car Drupal ne les active pas sur un site existant (#904, #905).
+- **Si `vactory_decoupled_flag`, `vactory_decoupled_search_ai` ou `vactory_toolbox` est déjà actif :** leurs dépendances nouvellement déclarées sont actives (`drush pm:list`), car Drupal ne les active pas sur un site existant (#904, #905). Activer seulement celles qui manquent ; ne jamais activer l'un de ces trois modules s'il ne l'était pas (voir « Problèmes connus »).
 - Une page avec menu s'affiche ; `/sitemap.xml` répond, et `/image-sitemap.xml` si `vactory_image_sitemap` est actif (sur une copie sans les fichiers du site, les régénérer avant de vérifier : `drush xmlsitemap:rebuild` puis `drush xmlsitemap:regenerate` pour `/sitemap.xml` ; `drush cron` pour `/image-sitemap.xml`, produit par `vactory_image_sitemap`).
 - **Si block_class est passé en 3.1 :** un bloc qui a une classe CSS l'affiche toujours (HTML Drupal, et propriété `classes` du bloc côté front) ; le formulaire d'un bloc avec classes s'enregistre (#948).
 - Un envoi de webform avec fichier aboutit, côté front.
@@ -171,6 +174,9 @@ drush cr
 - **Menus (#957) :** les liens vers un contenu non publié ou réservé disparaissent pour les visiteurs qui n'y ont pas accès. Sur un projet testé, trois liens du menu principal, affichés aux anonymes avant, ont disparu : **prévenir le client** et corriger ces liens.
 - **swiftmailer :** le profil envoie les mails par `symfony_mailer`. Un projet qui exige encore `drupal/swiftmailer` et l'utilise comme expéditeur (`drush cget mailsystem.settings defaults`) a un module abandonné : prévoir la migration vers symfony_mailer, avec un envoi réel vérifié (formulaire, mot de passe oublié).
 - **Shield 1.11** stocke les identifiants encodés dans sa configuration : un script qui lisait `credentials.shield.user` / `pass` en clair ne fonctionne plus.
+
+### Problèmes connus
+- **Étape « Si `vactory_decoupled_flag`, `vactory_decoupled_search_ai` ou `vactory_toolbox` est actif » (étape 6) :** il s'agit d'activer leurs dépendances nouvellement déclarées qui manquent, pas ces modules eux-mêmes. Ne pas activer `vactory_decoupled_flag` ni `vactory_decoupled_search_ai` sur un site qui ne les utilise pas : l'installation de `vactory_decoupled_search` (une de leurs dépendances) crée les pages `/search` et `/search-v2`, et l'alias `/search` passe alors devant la page de recherche du site. Si c'est déjà fait : retirer ces pages et leurs alias, puis désinstaller les modules activés par erreur ; vérifier que la recherche du site répond de nouveau.
 
 ### Sécurité
 - `vactory_decoupled` : authentification du front par jeton Google ou Facebook (`X-Auth-Provider`). Un compte existant n'est rattaché que par un e-mail vérifié, plus par son nom. Le super administrateur, les comptes bloqués et les rôles administrateurs sont refusés, comme pour Keycloak. Un jeton refusé par le fournisseur donne un 401. Audience vérifiée si `GOOGLE_CLIENT_ID`, ou `FACEBOOK_APP_ID` et `FACEBOOK_APP_SECRET`, sont définis (Redmine #71366).
