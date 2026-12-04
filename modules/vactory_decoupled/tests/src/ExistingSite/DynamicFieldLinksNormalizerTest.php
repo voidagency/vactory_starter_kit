@@ -243,4 +243,27 @@ class DynamicFieldLinksNormalizerTest extends ExistingSiteBase {
     $this->assertAliased($target, $content['extra_field']['link']);
   }
 
+  /**
+   * A link stored as a plain string, or without url, does not break the page.
+   *
+   * Older Dynamic Fields values store an url_extended field as a string.
+   * Reading it as an array raised a TypeError, and the node answered 500 to
+   * the front (Redmine #71809). The value is kept as stored.
+   */
+  public function testLegacyStringLinkIsKept(): void {
+    $component = [
+      '_weight' => 1,
+      'link' => 'https://www.example.com/legacy',
+      'cta_social' => ['title' => 'No url', 'attributes' => []],
+      'group_item' => ['link' => '/legacy-path'],
+    ];
+    $manager = \Drupal::service('vactory_decoupled.dynamic_field_manager');
+    $manager->process([]);
+    $manager->applyFormatters(['fields'], self::SETTINGS, $component);
+
+    $this->assertSame('https://www.example.com/legacy', $component['link']);
+    $this->assertSame('/legacy-path', $component['group_item']['link']);
+    $this->assertArrayNotHasKey('url', $component['cta_social']);
+  }
+
 }
