@@ -32,17 +32,6 @@ class SondageClosingTest extends SondageKernelTestBase {
   ];
 
   /**
-   * Config without schema, saved by vactory_sondage_install().
-   *
-   * The vactory_reminder module does not provide a schema for its settings.
-   *
-   * @var string[]
-   */
-  protected static $configSchemaCheckerExclusions = [
-    'vactory_reminder.settings',
-  ];
-
-  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -67,6 +56,19 @@ class SondageClosingTest extends SondageKernelTestBase {
 
     $this->assertSame([], $this->logged);
     $this->assertSame('0', BlockContent::load($sondage->id())->get('field_sondage_status')->value);
+  }
+
+  /**
+   * The cron of vactory_reminder closes the sondage, outside Drush.
+   *
+   * The other tests process the queue themselves; this one goes through the
+   * hook_cron that Ultimate Cron runs in production.
+   */
+  public function testSondageIsClosedByTheReminderCron(): void {
+    $sondage = $this->createSondage(-3600);
+    $this->container->get('module_handler')->invoke('vactory_reminder', 'cron');
+    $this->assertSame('0', BlockContent::load($sondage->id())->get('field_sondage_status')->value);
+    $this->assertSame([], $this->queuedItems());
   }
 
   /**

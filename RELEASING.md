@@ -36,16 +36,19 @@ Une décision difficile à défaire, surprenante sans son contexte et issue d'un
 Décrire le comportement corrigé et l'action à faire. Pas de chemin d'endpoint, pas d'identifiant, pas de scénario d'attaque, rien sur l'état des sites pas encore mis à jour. Le détail va dans le ticket Redmine et dans le ticket Dispatch.
 
 ## Numéro de version
-- **Patch (`3.3.1`) :** correctifs seuls. Pas d'update hook, pas de contrainte modifiée dans `composer.json`, aucune action sur les projets au-delà de `drush cr`.
+- **Patch (`3.3.1`) :** correctifs seuls. Pas d'update hook, pas de changement de comportement, pas de contrainte modifiée dans `composer.json`, aucune action sur les projets au-delà de `drush cr`. Une PR qui ne respecte pas ces conditions attend la mineure suivante, même si elle corrige un bug.
 - **Mineure (`3.4.0`) :** ajouts, modules optionnels, update hooks, changements de comportement par défaut (durcissements de sécurité compris), contraintes composer modifiées, retrait d'un élément déjà déprécié ou dont on a vérifié qu'il n'est pas utilisé.
 - **Majeure (`4.0.0`) :** version majeure de Drupal, version minimale de PHP, retrait d'API publique utilisée, sans dépréciation.
 - Si « Mise à jour des projets » contient autre chose que la mise à jour composer et `drush cr`, la version est au moins mineure. La release en préparation sera donc la **3.3.0**.
 - API publique : identifiants de services, routes et sorties JSON lues par le front, permissions, schémas de config, hooks, identifiants de plugins. Les classes PHP et leurs constructeurs sont internes.
 - Version majeure d'une dépendance : préférer une contrainte qui accepte les deux (`^1 || ^2`) ; sinon, version mineure avec une note de mise à jour.
-- Dépréciation : rubrique « Dépréciations » et `@deprecated in 3.N.0, removed in 4.0.0` dans le code ; le retrait se fait à la version majeure.
+- Dépréciation : l'ancien comportement reste et signale son usage (avertissement de dépréciation, journal). Rubrique « Dépréciations » du changelog avec la version de retrait, et la même version dans le code (`deprecated in vactory_starter_kit:3.N.0 and is removed from vactory_starter_kit:3.M.0`). Le retrait se fait à la **version mineure suivante**, à condition qu'au moins une release publiée contienne la dépréciation : déprécié en 3.3.0, retiré au plus tôt en 3.4.0. Retirer sans dépréciation un élément public encore utilisé est une rupture (majeure) ; un élément dont on a vérifié qu'il n'est pas utilisé peut être retiré à une mineure (voir ci-dessus).
 
 ## Une PR est terminée quand
 - les tests sont ajoutés ou mis à jour, et la CI est verte (tests, phpcs, Sonar) ;
+- les tests ont été vus en échec sans le correctif ;
+- un comportement existant que la PR change est d'abord figé par un test (test de caractérisation) ; la PR montre l'avant et l'après, et ajoute la ligne « Changements de comportement » au changelog ;
+- un comportement public qui change pour un projet est déprécié avant d'être retiré (l'ancien comportement reste, avec un journal ou un avertissement, et la version de retrait est annoncée), et les usages sont cherchés dans les dépôts du parc ;
 - un point d'accès créé ou durci est testé sur ce qu'il accepte encore, pas seulement sur ce que la PR change : accès en lecture à l'entité visée, valeurs reçues, entité ou type inexistant (404, pas 500), rien d'enregistré avant ces contrôles ;
 - une mise à jour de données (update hook) est testée sur des données d'avant la PR, y compris les révisions et les contenus multilingues, puis sur les opérations qui suivent (édition, suppression de révision) ;
 - une personne l'a relue ;
@@ -53,6 +56,13 @@ Décrire le comportement corrigé et l'action à faire. Pas de chemin d'endpoint
 - son titre suit `type: #ticket - sujet` (lien Redmine ↔ PR ↔ changelog ↔ release) ;
 - pour un correctif de sécurité, le texte public respecte la règle ci-dessus ;
 - les points hors périmètre sont corrigés ou suivis dans un ticket.
+
+## Parcours critiques (Redmine #71768)
+Chaque projet du parc a, dans son dépôt Drupal, un dossier `.vactory/` : un fichier `critical-paths.yml` (les parcours qui ne doivent pas casser à une mise à jour du profil : pages, menus, connexion, formulaires, API lues par le front) et les scripts de rejeu. La source des scripts et du modèle monolithe est vactory8 `.vactory/` ; le modèle découplé suit vactory_next. Format et lancement : le README de ce dossier.
+
+- **Canary d'une version candidate (mineure ou majeure)** : sur tout le parc, Autogit rejoue les parcours de chaque projet avant puis après la mise à jour, sur une copie jetable de la base. Le rejeu est informatif : il ne bloque pas le run, son rapport va dans la PR de mise à jour et le ticket du projet.
+- **Critère avant le tag final** : aucune régression (parcours OK avant, KO après) sans explication ; chaque régression est corrigée dans le profil (puis rc suivante) ou inscrite comme action d'équipe dans la PR et le ticket du projet ; un parcours déjà KO avant se corrige dans le fichier du projet. Le parc est validé quand tous les projets remplissent ce critère sur la même rc.
+- **Changement de comportement du profil** : la PR dit quel parcours le couvre, ou fait ajouter le parcours aux modèles (vactory8, vactory_next). Un parcours qui vise un changement peut être KO avant et OK après : c'est le signal attendu.
 
 ## Publier une release
 1. **Complétude.** Comparer `git log --merges --first-parent --format=%s <dernier tag>..origin/3.x` aux numéros de PR de `[Non publié]`.
@@ -63,7 +73,7 @@ Décrire le comportement corrigé et l'action à faire. Pas de chemin d'endpoint
      git show 3.x.y-rc1:CHANGELOG.md | awk '/^## \[Non publié\]/{f=1;next} /^## \[/{f=0} f'; } > notes.md
    gh release create 3.x.y-rc1 --prerelease --verify-tag --title 3.x.y-rc1 --notes-file notes.md --generate-notes
    ```
-   La page porte le badge « Pre-release » et ne devient jamais « Latest ». Une version candidate publiée ne se modifie pas : un problème trouvé se corrige par une PR sur `3.x`, puis `3.x.y-rc2` (nouveau tag, nouvelle pre-release). Un brouillon de release GitHub peut servir à préparer les notes ; ce n'est pas une étape. Un projet teste avec `composer require voidagency/vactory_starter_kit:3.x.y-rc1 -W`. Les projets utilisent toujours une version figée, jamais `3.x-dev`. Dérouler « Mise à jour des projets » telle qu'elle est écrite sur vactory8 et sur un ou deux projets clients à Features (canaries Autogit, Redmine #71368). On teste le guide autant que le code.
+   La page porte le badge « Pre-release » et ne devient jamais « Latest ». Une version candidate publiée ne se modifie pas : un problème trouvé se corrige par une PR sur `3.x`, puis `3.x.y-rc2` (nouveau tag, nouvelle pre-release). Un brouillon de release GitHub peut servir à préparer les notes ; ce n'est pas une étape. Un projet teste avec `composer require voidagency/vactory_starter_kit:3.x.y-rc1 -W`. Les projets utilisent toujours une version figée, jamais `3.x-dev`. Dérouler « Mise à jour des projets » telle qu'elle est écrite sur vactory8 et sur un ou deux projets clients à Features (canaries Autogit, Redmine #71368), puis sur tout le parc avec le rejeu des parcours critiques (section ci-dessus) avant le tag final. On teste le guide autant que le code.
 3. **PR de release.** `[Non publié]` devient `[3.x.y] - AAAA-MM-JJ` (date du tag final), avec une nouvelle section `[Non publié]` vide et les liens de bas de fichier mis à jour. Dans la même PR, `sonar.projectVersion` de `sonar-project.properties` passe à `3.x.y` : le « nouveau code » jugé par la porte qualité Sonar repart de cette version.
 4. **Tag et release GitHub.** La section du changelog en tête, les notes générées par GitHub à la suite :
    ```

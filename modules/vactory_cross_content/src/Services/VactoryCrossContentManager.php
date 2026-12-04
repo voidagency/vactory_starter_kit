@@ -61,6 +61,9 @@ class VactoryCrossContentManager {
     if (!is_object($view)) {
       return [];
     }
+    // Read by vactory_cross_content_views_post_execute(): the items that
+    // complete the view never include the current node.
+    $view->vactoryCrossContentCurrentNids = [$node->id()];
 
     // Current display.
     $view->setDisplay('block_list');
