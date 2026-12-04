@@ -199,7 +199,7 @@ class ImageSitemapGenerator {
         $output .= '</url>';
       }
       $output .= '</urlset>';
-      // The controller serves public://image_sitemap/<langcode>_image_sitemap.xml.
+      // Read by the controller from public://image_sitemap.
       $path = 'public://image_sitemap';
       \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
       $time = time();

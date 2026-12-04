@@ -92,7 +92,10 @@ class ImageSitemapGenerationTest extends KernelTestBase {
    */
   public function testGeneratedFiles(): void {
     file_put_contents('public://photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
-    $file = File::create(['uri' => 'public://photo.png', 'filename' => 'photo.png']);
+    $file = File::create([
+      'uri' => 'public://photo.png',
+      'filename' => 'photo.png',
+    ]);
     $file->setPermanent();
     $file->save();
     $media = Media::create([
