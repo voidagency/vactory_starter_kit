@@ -166,7 +166,7 @@
     "voidagency/yaml_editor": "^2.0",
     "voidagency/mobile_native_share": "^2.0",
     "voidagency/amptheme": "^3.1.1",
-    "voidagency/cloudinary": "^3.0",
+    "voidagency/cloudinary": "^4.0",
     "drupal/block_list_override": "^1.0.3",
     "drupal/yaml_editor": "^1.2",
     "drupal/menu_manipulator": "^3.0",
@@ -229,8 +229,7 @@
         "the /oauth/jwks endpoint should be accessible without authentication": "https://gist.githubusercontent.com/voidagency/fc4c7543f6bcd53d0f12ac4bb499aa77/raw/3a84f6cd17b3b02c42c5ea830d45b06eb3a0c3be/jwks-endpoint-accessible-without-authentication.patch"
       },
       "voidagency/cloudinary": {
-        "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch",
-        "Fix symfony 6 compatibility": "https://gist.githubusercontent.com/voidagency/94489fb9998406959ebefb31a758f39c/raw/6692adac21ef17ea4d66d69584159a6802707404/cloudinary-fix-symfony6-compatibility.patch"
+        "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch"
       },
       "drupal/jsonapi_search_api": {
         "Modifying a facet does not invalidate caches": "https://gist.githubusercontent.com/voidagency/299883e039129c50da852a42c704af91/raw/1812ca417adce536e82cede6da50f8e7952c7479/fix-jsonapi-search-api-facets-cache-3176987.patch"

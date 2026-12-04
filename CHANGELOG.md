@@ -10,6 +10,7 @@
 
 ### Dépendances
 - Paquets sans version Drupal 11 remplacés par des forks voidagency compatibles Drupal 10.3 et 11, au même code plus les corrections Drupal 11 : `drupal/advagg` `^6.0@alpha` → `voidagency/advagg` `^6.1.1` ; `drupal/amp` `^3.8` → `voidagency/amp` `^3.10.1` ; `drupal/onesignal` `^3.0` → `voidagency/onesignal` `^3.1.1` ; `drupal/improved_multi_select` `^1.7` → `voidagency/improved_multi_select` `^1.9.1` ; `drupal/search_api_ai` `^1.0@alpha` → `voidagency/search_api_ai` `^1.0@alpha` (1.0.0-alpha4). Chaque fork déclare `replace: drupal/<module>` : un projet qui exige encore `drupal/<module>` n'en installe pas une seconde copie. Le nom des modules (dossier, machine name) ne change pas (Redmine #69518).
+- `voidagency/cloudinary` `^3.0` → `^4.0` : la 4.0.0 est la version compatible Drupal 11 (normaliseur `AssetNormalizer` réécrit sans `PropertyNormalizer`, final en Symfony 7) ; elle intègre la correction Symfony 6, et le patch du profil « Fix symfony 6 compatibility » est retiré. La ligne 3.x reste au code de 3.0.0 (3.1.1) pour les sites en 3.3.0. Les patches des projets sur cloudinary vérifiés sur le parc s'appliquent sur la 4.0.0 (Redmine #69518).
 - `drupal/amptheme` retiré : il était exigé en double avec `voidagency/amptheme` (même dossier) ; `voidagency/amptheme` `^3.0` → `^3.1.1` (Redmine #69518).
 - Patches du profil sur advagg et search_api_ai rattachés à `voidagency/advagg` et `voidagency/search_api_ai` (s'appliquent sur les nouvelles versions, vérifié) (Redmine #69518).
 
