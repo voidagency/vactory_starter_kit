@@ -17,6 +17,10 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Url;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\vactory_core\Access\UserFieldAccess;
 use Drupal\vactory_core\PendingDatabaseUpdates;
 use Drupal\file\FileInterface;
 use Drupal\jquery_colorpicker\Plugin\Field\FieldWidget\JQueryColorpickerWidget;
@@ -736,6 +740,8 @@ function vactory_core_preprocess_status_report_general_info_vactory(&$variables)
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
+
 /**
  * Get the profile version from composer.lock.
  */
@@ -764,6 +770,8 @@ function _get_profile__composer_version($profile_name) {
 
   return NULL;
 }
+
+// phpcs:enable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 
 /**
  * Implements hook_form_FORM_ID_alter() for shield_admin_settings.
@@ -835,6 +843,18 @@ function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterfa
   $element['#default_value'] = $message;
   $element['#attributes']['placeholder'] = t('The answer you entered for the CAPTCHA was not correct.');
   $element['#description'] = t('Leave empty to use the default message, translated in every language by the interface translation. A message typed here is displayed as is, and is translated with the configuration translation.');
+}
+
+/**
+ * Implements hook_entity_field_access().
+ *
+ * Fields of a user account: only the public fields are readable by everyone
+ * who can see the account (Redmine #71786).
+ *
+ * @see \Drupal\vactory_core\Access\UserFieldAccess
+ */
+function vactory_core_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  return UserFieldAccess::check($operation, $field_definition, $account, $items);
 }
 
 /**
