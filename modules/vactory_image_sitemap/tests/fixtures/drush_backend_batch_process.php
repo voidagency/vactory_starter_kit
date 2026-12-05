@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Test double for Drush's batch runner (ImageSitemapFieldsTest).
+ * Test double for Drush's batch runner, used by the Kernel tests.
  */
 
 namespace Drupal\vactory_image_sitemap\Services;

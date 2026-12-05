@@ -15,6 +15,11 @@ use Drupal\Core\Url;
 class ImageSitemapGenerator {
 
   /**
+   * Directory of the generated files, read by the sitemap controller.
+   */
+  public const DIRECTORY = 'public://image_sitemap';
+
+  /**
    * Generate image sitemap process.
    */
   public function process() {
@@ -129,55 +134,89 @@ class ImageSitemapGenerator {
     $used_images,
     &$context,
   ) {
-    $default_langcode = \Drupal::languageManager()->getDefaultLanguage();
     $langcode = $language->getId();
     $image_sitemap = $context['results']['image_sitemap'] ?? [];
-    $file_url_generator = \Drupal::service('file_url_generator');
+    // Each language has a sitemap file, even without image.
+    $image_sitemap[$langcode] = $image_sitemap[$langcode] ?? [];
     foreach ($image_fields as $image_field_info) {
-      if (!$image_field_info['translatable']) {
-        $langcode = $default_langcode;
-      }
-      $node_image_table = 'node__' . $image_field_info['field_name'];
-      $query = \Drupal::service('database')->select($node_image_table, 'nit');
-      $query->fields('nit', ['entity_id']);
-      $query->condition('nit.langcode', $langcode);
-      $nids = $query->execute()->fetchAll();
-      $nids = array_map(function ($object) {
-        return $object->entity_id;
-      }, $nids);
+      $nids = static::nodeIdsWithField($image_field_info, $langcode);
       $nodes = \Drupal::entityTypeManager()->getStorage('node')
         ->loadMultiple($nids);
-      if ($nodes) {
-        foreach ($nodes as $nid => $node) {
-          if ($node->hasTranslation($langcode)) {
-            $node = $node->getTranslation($langcode);
-          }
-          foreach ($used_images as $used_image) {
-            $mid = $used_image->id;
-            $node_image_ids = $node->get($image_field_info['field_name'])->getValue();
-            $node_image_ids = array_map(function ($value) {
-              return $value['target_id'];
-            }, $node_image_ids);
-            if (in_array($mid, $node_image_ids)) {
-              $node_url = Url::fromRoute('entity.node.canonical', ['node' => $node->id()], [
-                'language' => $language,
-                'absolute' => TRUE,
-              ])->toString();
-              $image_sitemap[$langcode][$nid]['node'] = $node_url;
-              $image_sitemap[$langcode][$nid]['images'][] = [
-                'image_loc' => $file_url_generator->generateAbsoluteString($used_image->uri),
-                'image_title' => $used_image->filename,
-              ];
-            }
-          }
+      foreach ($nodes as $nid => $node) {
+        if ($node->hasTranslation($langcode)) {
+          $node = $node->getTranslation($langcode);
+        }
+        $images = static::nodeImages($node->get($image_field_info['field_name'])->getValue(), $used_images);
+        if (!$images) {
+          continue;
+        }
+        $image_sitemap[$langcode][$nid]['node'] = Url::fromRoute('entity.node.canonical', ['node' => $node->id()], [
+          'language' => $language,
+          'absolute' => TRUE,
+        ])->toString();
+        foreach ($images as $image) {
+          $image_sitemap[$langcode][$nid]['images'][] = $image;
         }
       }
     }
-    if (empty($image_fields)) {
-      $image_sitemap[$langcode] = [];
-    }
     $context['results']['image_sitemap'] = $image_sitemap;
     $context['message'] = t('Fetch and normalize existing used media image...');
+  }
+
+  /**
+   * Ids of the nodes that have a value in the image field, in a language.
+   *
+   * @param array $image_field_info
+   *   Field name and whether the field is translatable.
+   * @param string $langcode
+   *   Language of the sitemap.
+   *
+   * @return array
+   *   Node ids.
+   */
+  protected static function nodeIdsWithField(array $image_field_info, string $langcode): array {
+    $query = \Drupal::service('database')->select('node__' . $image_field_info['field_name'], 'nit');
+    $query->fields('nit', ['entity_id']);
+    $query->condition('nit.langcode', $langcode);
+    if (!$image_field_info['translatable']) {
+      // The images of a field that is not translatable are the same in every
+      // translation: list them once, in the sitemap of the original language
+      // of the node.
+      $query->join('node_field_data', 'nfd', 'nfd.nid = nit.entity_id AND nfd.langcode = nit.langcode');
+      $query->condition('nfd.default_langcode', 1);
+    }
+    $query->distinct();
+    return array_map(function ($object) {
+      return $object->entity_id;
+    }, $query->execute()->fetchAll());
+  }
+
+  /**
+   * Sitemap entries of the used images referenced by a field value.
+   *
+   * @param array $field_values
+   *   Values of the media field of the node.
+   * @param array $used_images
+   *   Used images (file and usage id), in their order.
+   *
+   * @return array
+   *   One entry per referenced image: location and title.
+   */
+  protected static function nodeImages(array $field_values, array $used_images): array {
+    $node_image_ids = array_map(function ($value) {
+      return $value['target_id'];
+    }, $field_values);
+    $file_url_generator = \Drupal::service('file_url_generator');
+    $images = [];
+    foreach ($used_images as $used_image) {
+      if (in_array($used_image->id, $node_image_ids)) {
+        $images[] = [
+          'image_loc' => $file_url_generator->generateAbsoluteString($used_image->uri),
+          'image_title' => $used_image->filename,
+        ];
+      }
+    }
+    return $images;
   }
 
   /**
@@ -185,7 +224,6 @@ class ImageSitemapGenerator {
    */
   public static function imageSitemapGenerateBatchProcess(&$context) {
     $image_sitemap = $context['results']['image_sitemap'] ?? [];
-    $file_url_generator = \Drupal::service('file_url_generator');
     foreach ($image_sitemap as $langcode => $sitemap_infos) {
       $total_urls = 0;
       $output = '<?xml version="1.0" encoding="UTF-8"?>';
@@ -200,11 +238,9 @@ class ImageSitemapGenerator {
         $output .= '</url>';
       }
       $output .= '</urlset>';
-      // File build path.
-      $path = $file_url_generator->generateAbsoluteString(\Drupal::service('file_system')->realpath("public://image_sitemap"));
-      if (!is_dir($path)) {
-        \Drupal::service('file_system')->mkdir($path);
-      }
+      // Read by the controller from public://image_sitemap.
+      $path = self::DIRECTORY;
+      \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
       $time = time();
       $filename = $langcode . '_image_sitemap.xml';
       if (\Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileSystemInterface::EXISTS_REPLACE)) {
