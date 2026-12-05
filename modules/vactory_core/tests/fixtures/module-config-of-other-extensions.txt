@@ -1,0 +1,16 @@
+# Module config/install files that another extension ships too.
+# Read by ModuleConfigOfOtherExtensionsTest: a file listed here does not fail
+# the test. Since Drupal 11.1 such a file fails the install of the module
+# (PreExistingConfigException) when the other extension is installed in the
+# same call. Fix it (values in hook_install()) and remove the line. Do not
+# add a line without a ticket. Ticket: #72205 (Redmine).
+modules/vactory_field/config/install/core.entity_form_display.media.image.default.yml | #72205
+modules/vactory_field/config/install/field.storage.node.field_vactory_tags.yml | #72205
+modules/vactory_jsonapi_extras/config/install/jsonapi_include.settings.yml | #72205
+modules/vactory_media_image_focal_point/config/install/core.entity_form_display.media.image.default.yml | #72205
+modules/vactory_newsletter/config/install/webform.webform.newsletter.yml | #72205
+modules/vactory_newsletter/modules/vactory_mailchimp_newsletter/config/install/mailchimp.settings.yml | #72205
+modules/vactory_newsletter/modules/vactory_mailchimp_newsletter/config/install/webform.webform.newsletter.yml | #72205
+modules/vactory_ntcc/config/install/flag.flag.liked_content.yml | #72205
+modules/vactory_social_network/config/install/field.storage.node.field_vactory_tags.yml | #72205
+modules/vactory_social_network/config/install/flag.flag.liked_content.yml | #72205
