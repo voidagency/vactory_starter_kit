@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
+use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\Tests\vactory_decoupled\Traits\OauthHttpTrait;
 use Drupal\file\Entity\File;
-use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
  * The OAuth user infos of an account whose picture file was deleted.
@@ -14,7 +15,26 @@ use weitzman\DrupalTestTraits\ExistingSiteBase;
  *
  * @group vactory_decoupled
  */
-class UserInfoMissingPictureTest extends ExistingSiteBase {
+class UserInfoMissingPictureTest extends VactoryExistingSiteBase {
+
+  use OauthHttpTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    // Signing keys and client of the test: the site may have none (CI).
+    $this->setUpOauth();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    $this->tearDownOauth();
+    parent::tearDown();
+  }
 
   /**
    * A token is issued for an account whose picture file is gone.
@@ -40,30 +60,10 @@ class UserInfoMissingPictureTest extends ExistingSiteBase {
 
     // The front logs in through the password grant: the user infos are
     // built into the claims of the token.
-    $secret = $this->randomMachineName(24);
-    $consumer = \Drupal::entityTypeManager()->getStorage('consumer')->create([
-      'label' => 'VDUI test client',
-      'client_id' => 'vdui_' . strtolower($this->randomMachineName(8)),
-      'secret' => $secret,
-      'confidential' => TRUE,
-    ]);
-    $consumer->save();
-    $this->markEntityForCleanup($consumer);
-    $response = \Drupal::httpClient()->post(rtrim(getenv('DTT_BASE_URL'), '/') . '/oauth/token', [
-      'form_params' => [
-        'grant_type' => 'password',
-        'client_id' => $consumer->getClientId(),
-        'client_secret' => $secret,
-        'username' => $account->getAccountName(),
-        'password' => $password,
-      ],
-      'http_errors' => FALSE,
-      'verify' => FALSE,
-    ]);
-    $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
-    $token = json_decode((string) $response->getBody(), TRUE);
-    $this->assertNotEmpty($token['access_token']);
-    $claims = json_decode(base64_decode(strtr(explode('.', $token['access_token'])[1], '-_', '+/')), TRUE);
+    $response = $this->passwordToken($account->getAccountName(), $password);
+    $this->assertSame(200, $response['status'], $response['raw']);
+    $this->assertNotEmpty($response['body']['access_token']);
+    $claims = json_decode(base64_decode(strtr(explode('.', $response['body']['access_token'])[1], '-_', '+/')), TRUE);
     $this->assertSame((string) $account->id(), (string) $claims['profile']['id']);
     $this->assertNull($claims['profile']['avatar']);
   }
