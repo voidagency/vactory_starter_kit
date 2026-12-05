@@ -54,8 +54,10 @@ settings:
         - '<ol type>'
         - '<a data-entity-type data-entity-uuid title target id rel data-entity-substitution>'
     ckeditor5_list:
-      reversed: false
-      startIndex: true
+      properties:
+        reversed: false
+        startIndex: true
+      multiBlock: true
     ckeditor5_imageResize:
       allow_resize: true
     editor_advanced_link_link:
