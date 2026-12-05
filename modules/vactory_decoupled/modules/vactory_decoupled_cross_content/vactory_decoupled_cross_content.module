@@ -193,6 +193,7 @@ function _vactory_decoupled_cross_content_by_type_terms(NodeTypeInterface $type,
 /**
  * Find the parent key of a subarray containing a specific key.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _find_parent_key($mainArray, $keyToFind) {
   foreach ($mainArray as $parentKey => $subArray) {
     if (is_array($subArray) && array_key_exists($keyToFind, $subArray)) {
@@ -205,6 +206,7 @@ function _find_parent_key($mainArray, $keyToFind) {
 /**
  * Find the first element in an array that starts with a specified value.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _find_element_starting_with(array $array, string $startValue) {
   foreach ($array as $element) {
     if (str_starts_with($element, $startValue)) {
@@ -217,6 +219,7 @@ function _find_element_starting_with(array $array, string $startValue) {
 /**
  * Prepare a base entity query for nodes with specified conditions.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _prepare_base_query($types, $node_id, $language, $limit) {
   return \Drupal::entityQuery('node')
     ->condition('type', $types, 'IN')
@@ -230,6 +233,7 @@ function _prepare_base_query($types, $node_id, $language, $limit) {
 /**
  * Prepare filters for nodes based on a list of IDs.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _prepare_nodes_filter(array &$value, array $ids) {
   $value['filters'][] = "filter[cross-content-taxonomy][condition][path]=drupal_internal__nid";
   $value['filters'][] = "filter[cross-content-taxonomy][condition][operator]=IN";
