@@ -17,6 +17,7 @@
 - Profil : toutes les extensions du profil déclarent la compatibilité Drupal 10.3 et Drupal 11 (`core_version_requirement: ^10.3 || ^11`) ; la clé Drupal 8 `core: 8.x` est retirée de `vactory_extended_seo` et `vactory_page_import`. Première étape du passage en Drupal 11 : les dépendances et le code suivent dans d'autres PR (Redmine #69518).
 
 ### Correctifs
+- `vactory_decoupled` : un compte dont le fichier de photo de profil a été supprimé obtient de nouveau son jeton OAuth (connexion au front) : la génération du profil du jeton provoquait une erreur fatale (réponse 500) ; `avatar` vaut alors `null` (Redmine #72182).
 - `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
 - `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#1051).
 - Config livrée par le profil : valeurs au type de leur schéma, sans effet sur les sites existants (qui gardent leur configuration active) : `system.cron` (`logging`), `revision` des types de bloc (`vactory_dynamic_field`, `vactory_banner`, `vactory_ads`, `vactory_sondage`, `vactory_toolbox`, `vactory_user_guide`), `advagg_css_minify.settings`, `jsonapi_include.settings`, champ et affichage `views_reference` de `vactory_paragraphs` (#1019, Redmine #71517).
