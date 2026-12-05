@@ -29,8 +29,13 @@ steps:
     # Drone pipeline of droneci): no Rosetta on the Apple Silicon CI machine,
     # about 25-35% faster, no git/JVM freezes (Redmine #71371). Pinned by
     # digest: see the top of this file.
-    image: vactory/vactory-ci:arm64-cb7854b4@sha256:c4b5fb9a4a23ea0256ae6888f987b6fae19df765329432370b933d212fb68ab5
+    image: vactory/vactory-ci:arm64-394706b3@sha256:9fda23e6e6dc6a63c313228eae970911db86f81b0f9e21ac4cdfebe91732be4c
     pull: if-not-exists
+    # MySQL data directory in RAM: the throwaway database no longer writes
+    # to the SSD of the CI machine (Redmine #71381).
+    volumes:
+      - name: mysql-ram
+        path: /var/lib/mysql
     environment:
       BITBUCKET_AUTHTOKEN:
         from_secret: BITBUCKET_AUTHTOKEN
@@ -48,6 +53,11 @@ steps:
       PHP_VERSION: 8.3
       COMPOSER_VERSION: 2.7.1
       DRUSH_VERSION: 8.4.1
+
+volumes:
+  - name: mysql-ram
+    temp:
+      medium: memory
 
 ---
 # SonarQube analysis, in its own pipeline on a native arm64 image.
@@ -131,7 +141,7 @@ steps:
   - name: checks
     # Only bash, git, curl and jq are needed; the image is already on the CI
     # machine. With "commands", Drone runs them instead of the image entrypoint.
-    image: vactory/vactory-ci:arm64-cb7854b4@sha256:c4b5fb9a4a23ea0256ae6888f987b6fae19df765329432370b933d212fb68ab5
+    image: vactory/vactory-ci:arm64-394706b3@sha256:9fda23e6e6dc6a63c313228eae970911db86f81b0f9e21ac4cdfebe91732be4c
     pull: if-not-exists
     environment:
       CHECKS_BLOCKING: "false"
