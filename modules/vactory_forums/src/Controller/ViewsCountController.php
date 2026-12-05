@@ -2,56 +2,66 @@
 
 namespace Drupal\vactory_forums\Controller;
 
-use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
-use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Session\AccountProxyInterface;
-use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Class Views Count Controller
- *
- * @package Drupal\vactory_forums\Controller
+ * Increments the views counter of a forum topic.
  */
 class ViewsCountController extends ControllerBase {
 
   /**
-   * @var EntityTypeManagerInterface
+   * The entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
   protected $entityTypeManager;
 
   /**
-   * @var LanguageManagerInterface
+   * The language manager.
+   *
+   * @var \Drupal\Core\Language\LanguageManagerInterface
    */
   protected $languageManager;
 
   /**
-   * @var ConfigFactoryInterface
+   * The config factory.
+   *
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
    */
   protected $configFactory;
 
   /**
-   * @var AccountProxyInterface
+   * The current user.
+   *
+   * @var \Drupal\Core\Session\AccountProxyInterface
    */
   protected $currentUser;
 
   /**
-   * ViewsCountController constructor.
+   * Constructs a ViewsCountController object.
    *
-   * @param EntityTypeManagerInterface $entityTypeManager
-   * @param LanguageManagerInterface $languageManager
-   * @param ConfigFactoryInterface $configFactory
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager.
+   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
+   *   The language manager.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   The config factory.
+   * @param \Drupal\Core\Session\AccountProxyInterface $currentUser
+   *   The current user.
    */
-  public function __construct(EntityTypeManagerInterface $entityTypeManager,
-                              LanguageManagerInterface $languageManager,
-                              ConfigFactoryInterface $configFactory,
-                              AccountProxyInterface $currentUser) {
+  public function __construct(
+    EntityTypeManagerInterface $entityTypeManager,
+    LanguageManagerInterface $languageManager,
+    ConfigFactoryInterface $configFactory,
+    AccountProxyInterface $currentUser,
+  ) {
     $this->entityTypeManager = $entityTypeManager;
     $this->languageManager = $languageManager;
     $this->configFactory = $configFactory;
@@ -59,9 +69,7 @@ class ViewsCountController extends ControllerBase {
   }
 
   /**
-   * @param ContainerInterface $container
-   *
-   * @return ControllerBase|static
+   * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
     return new static(
@@ -73,30 +81,41 @@ class ViewsCountController extends ControllerBase {
   }
 
   /**
-   * @param Request $request
+   * Adds one view to the counter of a forum topic.
    *
-   * @return JsonResponse
-   * @throws InvalidPluginDefinitionException
-   * @throws PluginNotFoundException
+   * @param int $nid
+   *   The node id.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse
+   *   The result; 404 when the node does not exist or has no forum counter.
    */
   public function index(int $nid) {
-    if (!isset($nid) || empty($nid)) {
+    if (empty($nid)) {
       return new JsonResponse([
         'resources' => $this->t('Empty PARAMS!'),
         'status' => 404,
       ]);
     }
-    /* @var Node */
     $node = $this->entityTypeManager->getStorage('node')->load($nid);
+    // Unknown node, or a node without the forum counter: not found, nothing
+    // saved.
+    if (!$node instanceof NodeInterface || !$node->hasField('field_forum_views_count')) {
+      return new JsonResponse([
+        'resources' => $this->t('Node not found!'),
+        'status' => 404,
+      ], 404);
+    }
     $value = $node->get('field_forum_views_count')->value ?? 0;
     try {
       $node->set('field_forum_views_count', (int) $value + 1)->save();
-    } catch (\Exception $exception) {
-      \Drupal::logger('vactory_forums')->error($exception->getMessage());
+    }
+    catch (\Exception $exception) {
+      $this->getLogger('vactory_forums')->error($exception->getMessage());
     }
     return new JsonResponse([
       'resources' => $this->t('Count changed succesfully'),
       'status' => 200,
     ]);
   }
+
 }
