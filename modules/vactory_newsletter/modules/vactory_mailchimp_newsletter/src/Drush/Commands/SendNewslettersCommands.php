@@ -62,7 +62,7 @@ class SendNewslettersCommands extends DrushCommands {
     foreach ($newsletters as $newsletter) {
       // Load newsletter.
       $node = $storage->load($newsletter);
-      $recurrence = isset($node->get('field_recurrence')->value) ? $node->get('field_recurrence')->value : '';
+      $recurrence = $node->get('field_recurrence')->value ?? '';
       $sending_date = $node->get('field_vactory_datetime')->value;
 
       // Send newsletter.

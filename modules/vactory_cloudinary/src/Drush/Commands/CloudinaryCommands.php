@@ -17,6 +17,16 @@ class CloudinaryCommands extends DrushCommands {
   use StringTranslationTrait;
 
   /**
+   * Scheme of the files stored on cloudinary.
+   */
+  const CLOUDINARY_SCHEME = 'cloudinary://';
+
+  /**
+   * Scheme of the public files.
+   */
+  const PUBLIC_SCHEME = 'public://';
+
+  /**
    * Entity type service.
    *
    * @var \Drupal\Core\Entity\EntityTypeManagerInterface
@@ -35,7 +45,7 @@ class CloudinaryCommands extends DrushCommands {
    */
   public function __construct(
     EntityTypeManagerInterface $entityTypeManager,
-    LoggerChannelFactoryInterface $loggerChannelFactory
+    LoggerChannelFactoryInterface $loggerChannelFactory,
   ) {
     parent::__construct();
     $this->entityTypeManager = $entityTypeManager;
@@ -81,86 +91,112 @@ class CloudinaryCommands extends DrushCommands {
       'source' => 'drupal',
     ],
   ) {
-    if (\Drupal::moduleHandler()->moduleExists('cloudinary')) {
-      $this->loggerChannelFactory->get('vactory_cloudinary')
-        ->info('Moving public files batch operations start');
-      $this->output()->writeln('Moving public files batch operations start...');
-      try {
-        $storage = $this->entityTypeManager->getStorage('file');
-        $schema = $options['source'] === 'cloudinary' ? 'cloudinary://' : 'public://';
-        $query = $storage->getQuery()
-          ->condition('status', '1')
-          ->condition('type', 'image')
-          ->condition('uri', $schema . '%', 'LIKE')
-          ->accessCheck(FALSE);
-        $fids = $query->execute();
-      }
-      catch (\Exception $e) {
-        $this->output()->writeln($e);
-        $this->loggerChannelFactory->get('vactory_cloudinary')
-          ->warning('Error while loading files: @e', ['@e' => $e]);
-      }
-      if (isset($options['test-file']) && !empty($options['test-file'])) {
-        $fids = [$options['test-file']];
-      }
-      $source = $options['source'];
-      $operations = [];
-      $num_operations = 0;
-      if (!empty($fids)) {
-        if ($options['batch-mode']) {
-          foreach ($fids as $fid) {
-            $operations[] = [
-              'vactory_cloudinary_batch_process',
-              [
-                $fid,
-                'Moving file of ID ' . $fid . ' ...',
-                $source,
-              ],
-            ];
-            $batch_id++;
-            $num_operations++;
-          }
-          if (!empty($operations)) {
-            $batch = [
-              'title'      => 'Process of moving public file to cloudinary',
-              'operations' => $operations,
-              'finished'   => 'vactory_cloudinary_move_file_finished',
-            ];
-            batch_set($batch);
-            drush_backend_batch_process();
-            $this->output()->writeln('Moving public files batch operations end.');
-            $this->loggerChannelFactory->get('vactory_cloudinary')
-              ->info('Moving public files batch operations end.');
-          }
-        }
-        else {
-          $files = $this->entityTypeManager->getStorage('file')
-            ->loadMultiple($fids);
-          $files = array_values($files);
-          $statistics = [
-            'public_files_count' => 0,
-            'moved_files_count' => 0,
-            'remained_files_count' => 0,
-          ];
-          foreach ($files as $file) {
-            vactory_cloudinary_move_file($file, $source, $statistics, $this->output());
-          }
-          $this->output()->writeln('<info>-------------------------------------------</info>');
-          $this->output()->writeln('<info>Total public files: ' . $statistics['public_files_count'] . '</info>');
-          $this->output()->writeln('<info>Moved files: ' . $statistics['moved_files_count'] . '</info>');
-          $this->output()->writeln('<info>Remaining files: ' . $statistics['remained_files_count'] . '</info>');
-          $this->output()->writeln('<info>-------------------------------------------</info>');
-        }
-      }
-      else {
-        $this->output()->writeln('No files has been found');
-        $this->loggerChannelFactory->get('vactory_cloudinary')
-          ->info('No files has been found');
-      }
-    }
-    else {
+    if (!\Drupal::moduleHandler()->moduleExists('cloudinary')) {
       $this->output()->writeln('You have to enable and configure cloudinary module.');
+      return;
     }
+    $this->loggerChannelFactory->get('vactory_cloudinary')
+      ->info('Moving public files batch operations start');
+    $this->output()->writeln('Moving public files batch operations start...');
+    $source = $options['source'];
+    $fids = $this->loadFileIds($source);
+    if (!empty($options['test-file'])) {
+      $fids = [$options['test-file']];
+    }
+    if (empty($fids)) {
+      $this->output()->writeln('No files has been found');
+      $this->loggerChannelFactory->get('vactory_cloudinary')
+        ->info('No files has been found');
+      return;
+    }
+    if ($options['batch-mode']) {
+      $this->moveFilesInBatch($fids, $source);
+      return;
+    }
+    $this->moveFiles($fids, $source);
+  }
+
+  /**
+   * Returns the IDs of the image files stored on the source.
+   *
+   * @param string $source
+   *   Files stored on cloudinary with "cloudinary", else the public files.
+   *
+   * @return array
+   *   File IDs, empty if they could not be loaded.
+   */
+  protected function loadFileIds(string $source): array {
+    $scheme = $source === 'cloudinary' ? static::CLOUDINARY_SCHEME : static::PUBLIC_SCHEME;
+    try {
+      return $this->entityTypeManager->getStorage('file')->getQuery()
+        ->condition('status', '1')
+        ->condition('type', 'image')
+        ->condition('uri', $scheme . '%', 'LIKE')
+        ->accessCheck(FALSE)
+        ->execute();
+    }
+    catch (\Exception $e) {
+      $this->output()->writeln($e);
+      $this->loggerChannelFactory->get('vactory_cloudinary')
+        ->warning('Error while loading files: @e', ['@e' => $e]);
+      return [];
+    }
+  }
+
+  /**
+   * Moves the files in a batch, one operation per file.
+   *
+   * @param array $fids
+   *   File IDs.
+   * @param string $source
+   *   Migration source.
+   */
+  protected function moveFilesInBatch(array $fids, string $source): void {
+    $operations = [];
+    foreach ($fids as $fid) {
+      $operations[] = [
+        'vactory_cloudinary_batch_process',
+        [
+          $fid,
+          'Moving file of ID ' . $fid . ' ...',
+          $source,
+        ],
+      ];
+    }
+    batch_set([
+      'title' => 'Process of moving public file to cloudinary',
+      'operations' => $operations,
+      'finished' => 'vactory_cloudinary_move_file_finished',
+    ]);
+    drush_backend_batch_process();
+    $this->output()->writeln('Moving public files batch operations end.');
+    $this->loggerChannelFactory->get('vactory_cloudinary')
+      ->info('Moving public files batch operations end.');
+  }
+
+  /**
+   * Moves the files one after the other, then prints the statistics.
+   *
+   * @param array $fids
+   *   File IDs.
+   * @param string $source
+   *   Migration source.
+   */
+  protected function moveFiles(array $fids, string $source): void {
+    $files = $this->entityTypeManager->getStorage('file')->loadMultiple($fids);
+    $statistics = [
+      'public_files_count' => 0,
+      'moved_files_count' => 0,
+      'remained_files_count' => 0,
+    ];
+    foreach ($files as $file) {
+      vactory_cloudinary_move_file($file, $source, $statistics, $this->output());
+    }
+    $this->output()->writeln('<info>-------------------------------------------</info>');
+    $this->output()->writeln('<info>Total public files: ' . $statistics['public_files_count'] . '</info>');
+    $this->output()->writeln('<info>Moved files: ' . $statistics['moved_files_count'] . '</info>');
+    $this->output()->writeln('<info>Remaining files: ' . $statistics['remained_files_count'] . '</info>');
+    $this->output()->writeln('<info>-------------------------------------------</info>');
   }
 
 }
