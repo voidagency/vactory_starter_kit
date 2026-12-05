@@ -14,9 +14,9 @@ class SspaProtectedUserFieldConstraintValidator extends ProtectedUserFieldConstr
   /**
    * Whether or not restricted password managment is enabled.
    *
-   * @var bool
+   * Always enabled: there is no setting for it.
    *
-   * @todo Make it a setting.
+   * @var bool
    */
   protected $restrictedPasswordManagement = TRUE;
 

@@ -37,8 +37,9 @@ class KeycloakAuthSettingsForm extends SocialAuthSettingsForm {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, ?NetworkInterface $network = NULL): array {
-    $network = $this->networkManager->createInstance('vactory_keycloak');
-    $form = parent::buildForm($form, $form_state, $network);
+    // The form always edits the Keycloak network.
+    $keycloak = $this->networkManager->createInstance('vactory_keycloak');
+    $form = parent::buildForm($form, $form_state, $keycloak);
     $config = $this->config('vactory_keycloak.settings');
 
     // social_auth's client_id / client_secret keys are not used: the

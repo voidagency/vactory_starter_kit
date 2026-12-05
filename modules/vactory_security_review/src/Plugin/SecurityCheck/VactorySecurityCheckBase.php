@@ -63,7 +63,7 @@ abstract class VactorySecurityCheckBase extends SecurityCheckBase {
    */
   protected function hostFromSetting(string $name): ?string {
     $url = Settings::get($name);
-    return is_string($url) && $url !== '' ? preg_replace('#http[s]?://#', '', $url) : NULL;
+    return is_string($url) && $url !== '' ? preg_replace('#https?://#', '', $url) : NULL;
   }
 
   /**

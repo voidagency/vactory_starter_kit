@@ -5,7 +5,7 @@ namespace Drupal\vactory_decoupled\Controller;
 use Drupal\Core\Controller\ControllerBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use League\OAuth2\Server\Grant\PasswordGrant;
+use Drupal\vactory_decoupled\OAuth2\OneTimeTokenGrant;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
@@ -180,29 +180,15 @@ class OneTimeToken extends ControllerBase {
     $salt = Settings::getHashSalt();
     $encryptionKey = Core::ourSubstr($salt, 0, 32);
 
-    $grant = new PasswordGrant($this->userRepository, $this->refreshTokenRepository);
+    $grant = new OneTimeTokenGrant($this->userRepository, $this->refreshTokenRepository);
     $grant->setAccessTokenRepository($this->accessTokenRepository);
     $grant->setPrivateKey($crypt_key);
     // simple_oauth 6 stores the token lifetime on the client (consumer).
     $access_ttl = $drupal_client->get('access_token_expiration')->isEmpty() ? 300 : (int) $drupal_client->get('access_token_expiration')->value;
     $accessTokenTTL = new \DateInterval(sprintf('PT%dS', $access_ttl));
 
-    $abstractGrantReflection = new \ReflectionClass($grant);
-    $issueAccessTokenMethod = $abstractGrantReflection->getMethod('issueAccessToken');
-    $issueAccessTokenMethod->setAccessible(TRUE);
-
     $scope = $this->scopeRepository->getScopeEntityByIdentifier("authenticated");
-    $accessToken = $issueAccessTokenMethod->invoke(
-      $grant,
-      $accessTokenTTL,
-      $client,
-      (string) $uid,
-      [$scope]
-    );
-
-    $issueRefreshTokenMethod = $abstractGrantReflection->getMethod('issueRefreshToken');
-    $issueRefreshTokenMethod->setAccessible(TRUE);
-    $refreshToken = $issueRefreshTokenMethod->invoke($grant, $accessToken);
+    [$accessToken, $refreshToken] = $grant->issueTokens($accessTokenTTL, $client, (string) $uid, [$scope]);
 
     $responseType = new BearerTokenResponse();
     $responseType->setPrivateKey($crypt_key);
