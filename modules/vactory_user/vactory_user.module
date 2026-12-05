@@ -12,18 +12,48 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * Implements hook_preprocess_HOOK().
+ *
+ * Social_auth 3 passes social_networks (route, img_path) to login_with; this
+ * adds the network name. social_auth 4 passes networks (plugin objects): a
+ * social_networks variable is rebuilt from it for the templates written for
+ * social_auth 3 (route, img_path, name, and url), for the networks whose
+ * login route has no parameter (vactory_keycloak). Deprecated in
+ * vactory_starter_kit:3.4.0, removed in vactory_starter_kit:4.0.0: templates
+ * use networks (network.getRedirectUrl(options), network.getProviderLogoPath,
+ * network.getPluginDefinition.social_network).
  */
 function vactory_user_preprocess_login_with(&$variables) {
-  $moduleHandler = \Drupal::service('module_handler');
-
-  if ($moduleHandler->moduleExists('social_api')) {
-    $social_networks = $variables['social_networks'];
-    $social_networks_definitions = Drupal::service('plugin.network.manager')
-      ->getDefinitions();
-
-    foreach ($social_networks as $network_id => $data) {
-      $variables['social_networks'][$network_id]['name'] = $social_networks_definitions[$network_id]['social_network'];
+  if (!\Drupal::moduleHandler()->moduleExists('social_api')) {
+    return;
+  }
+  $definitions = \Drupal::service('plugin.network.manager')->getDefinitions();
+  if (!empty($variables['social_networks'])) {
+    foreach (array_keys($variables['social_networks']) as $network_id) {
+      $variables['social_networks'][$network_id]['name'] = $definitions[$network_id]['social_network'] ?? NULL;
     }
+    return;
+  }
+  $variables['social_networks'] = [];
+  foreach ($variables['networks'] ?? [] as $network_id => $network) {
+    $definition = $network->getPluginDefinition();
+    $url = $network->getRedirectUrl();
+    // path(route) of the social_auth 3 templates needs a route without
+    // parameter (vactory_keycloak); social_auth 4 networks (route with a
+    // {network} parameter) are only in networks.
+    if ($url->getRouteParameters()) {
+      continue;
+    }
+    $module_path = \Drupal::service('extension.list.module')->getPath($definition['provider']);
+    $variables['social_networks'][$network_id] = [
+      'route' => $url->getRouteName(),
+      'url' => $url->toString(),
+      'img_path' => $module_path . '/' . ($definition['img_path'] ?? ''),
+      'name' => $definition['social_network'] ?? NULL,
+    ];
+  }
+  if ($variables['social_networks']) {
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+    @trigger_error('The social_networks variable of the login_with template is deprecated in vactory_starter_kit:3.4.0 and is removed from vactory_starter_kit:4.0.0. Use networks (social_auth 4). See https://www.drupal.org/project/social_auth', E_USER_DEPRECATED);
   }
 }
 
