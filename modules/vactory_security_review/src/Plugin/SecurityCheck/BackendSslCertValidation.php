@@ -4,7 +4,6 @@ namespace Drupal\vactory_security_review\Plugin\SecurityCheck;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\security_review\Attribute\SecurityCheck;
-use Drupal\security_review\CheckResult;
 
 /**
  * Validates the SSL certificate of BASE_BACKOFFICE_URL.
@@ -31,20 +30,7 @@ class BackendSslCertValidation extends VactorySecurityCheckBase {
    * {@inheritdoc}
    */
   protected function evaluate(): array {
-    $host = $this->hostFromSetting('BASE_BACKOFFICE_URL');
-    if (!$host) {
-      return [
-        CheckResult::FAIL,
-        [],
-        'SSL validation: BASE_BACKOFFICE_URL env variable is not defined! Please define it first then try again, example: BASE_BACKOFFICE_URL=https://backend.example.com',
-      ];
-    }
-    $validation = $this->sslValidation($host);
-    return [
-      $validation['success'] ? CheckResult::SUCCESS : CheckResult::FAIL,
-      [],
-      'SSL validation: ' . $validation['message'],
-    ];
+    return $this->sslCertificateResult('BASE_BACKOFFICE_URL', 'https://backend.example.com');
   }
 
 }

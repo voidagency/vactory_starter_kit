@@ -87,6 +87,59 @@ abstract class VactorySecurityCheckBase extends SecurityCheckBase {
   }
 
   /**
+   * SSL certificate check of the host of a URL setting.
+   *
+   * @return array
+   *   Same as evaluate().
+   */
+  protected function sslCertificateResult(string $setting, string $example): array {
+    $host = $this->hostFromSetting($setting);
+    if (!$host) {
+      return [
+        CheckResult::FAIL,
+        [],
+        "SSL validation: $setting env variable is not defined! Please define it first then try again, example: $setting=$example",
+      ];
+    }
+    $validation = $this->sslValidation($host);
+    return [
+      $validation['success'] ? CheckResult::SUCCESS : CheckResult::FAIL,
+      [],
+      'SSL validation: ' . $validation['message'],
+    ];
+  }
+
+  /**
+   * Response header check of the host of a URL setting.
+   *
+   * @param array $check
+   *   Keys: setting, example, label, header, path (appended to the host),
+   *   trim (characters trimmed from the host), hint (added when missing).
+   *
+   * @return array
+   *   Same as evaluate().
+   */
+  protected function headerResult(array $check): array {
+    $check += ['path' => '', 'trim' => '', 'hint' => ''];
+    $host = $this->hostFromSetting($check['setting']);
+    if (!$host) {
+      return [
+        CheckResult::FAIL,
+        [],
+        "{$check['label']}: {$check['setting']} env variable is not defined! Please define it first then try again, example: {$check['setting']}={$check['example']}",
+      ];
+    }
+    if ($check['trim'] !== '') {
+      $host = trim($host, $check['trim']);
+    }
+    $present = $this->hasHeader($host, "https://$host{$check['path']}", $check['header']);
+    $message = $present
+      ? "The {$check['header']} header is present in the response for $host."
+      : "The {$check['header']} header is NOT present in the response for $host.{$check['hint']}";
+    return [$present ? CheckResult::SUCCESS : CheckResult::FAIL, [], "{$check['label']}: $message"];
+  }
+
+  /**
    * Result of a check enabled by a setting of security_review.checks.
    */
   protected function settingResult(string $key): int {
