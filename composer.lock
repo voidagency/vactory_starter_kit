@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "95a09299f539c67b9fc7db5c73cd7b19",
+    "content-hash": "18d1728ff2e7c8586a4db308716d04b3",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -14207,65 +14207,6 @@
             "time": "2026-11-28T14:18:10+00:00"
         },
         {
-            "name": "lullabot/amp",
-            "version": "2.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/Lullabot/amp-library.git",
-                "reference": "1655e3b36a06d65426fabf703c59b7b404d4e10d"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/Lullabot/amp-library/zipball/1655e3b36a06d65426fabf703c59b7b404d4e10d",
-                "reference": "1655e3b36a06d65426fabf703c59b7b404d4e10d",
-                "shasum": ""
-            },
-            "require": {
-                "guzzlehttp/guzzle": "~6.1 || ^7.4.5",
-                "marc1706/fast-image-size": "1.*",
-                "masterminds/html5": "^2.5",
-                "php": ">=5.6",
-                "querypath/querypath": "^3.0.4",
-                "sabberworm/php-css-parser": "^8.0.0",
-                "sebastian/diff": "^1.2 || ^2 || ^3 || ^4"
-            },
-            "require-dev": {
-                "phpunit/phpunit": "^5.6.3 || ^6",
-                "symfony/console": "^2.7.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Lullabot\\AMP\\": "src"
-                },
-                "classmap": [
-                    "src/Spec/validator-generated.php"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "Apache-2.0"
-            ],
-            "authors": [
-                {
-                    "name": "Sidharth Kshatriya",
-                    "email": "sid.kshatriya@gmail.com"
-                }
-            ],
-            "description": "A set of useful classes and utilities to convert html to AMP html (See https://www.ampproject.org/)",
-            "homepage": "https://github.com/Lullabot/amp-library",
-            "keywords": [
-                "amp",
-                "drupal",
-                "mobile"
-            ],
-            "support": {
-                "issues": "https://github.com/Lullabot/amp-library/issues",
-                "source": "https://github.com/Lullabot/amp-library/tree/2.1.0"
-            },
-            "time": "2023-11-01T16:42:52+00:00"
-        },
-        {
             "name": "maennchen/zipstream-php",
             "version": "3.2.2",
             "source": {
@@ -20552,6 +20493,68 @@
                 "source": "https://github.com/voidagency/amp"
             },
             "time": "2026-12-04T23:13:55+00:00"
+        },
+        {
+            "name": "voidagency/amp-library",
+            "version": "2.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/voidagency/amp-library.git",
+                "reference": "791e988d913bbc42faa49e82d39198c87c4fe393"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/voidagency/amp-library/zipball/791e988d913bbc42faa49e82d39198c87c4fe393",
+                "reference": "791e988d913bbc42faa49e82d39198c87c4fe393",
+                "shasum": ""
+            },
+            "require": {
+                "guzzlehttp/guzzle": "~6.1 || ^7.4.5",
+                "marc1706/fast-image-size": "1.*",
+                "masterminds/html5": "^2.5",
+                "php": ">=5.6",
+                "querypath/querypath": "^3.0.4",
+                "sabberworm/php-css-parser": "^8.0.0",
+                "sebastian/diff": "^2 || ^3 || ^4 || ^5 || ^6"
+            },
+            "replace": {
+                "lullabot/amp": "self.version"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^5.6.3 || ^6",
+                "symfony/console": "^2.7.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Lullabot\\AMP\\": "src"
+                },
+                "classmap": [
+                    "src/Spec/validator-generated.php"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "authors": [
+                {
+                    "name": "Sidharth Kshatriya",
+                    "email": "sid.kshatriya@gmail.com"
+                }
+            ],
+            "description": "A set of useful classes and utilities to convert html to AMP html (See https://www.ampproject.org/)",
+            "homepage": "https://github.com/Lullabot/amp-library",
+            "keywords": [
+                "amp",
+                "drupal",
+                "mobile"
+            ],
+            "support": {
+                "issues": "https://github.com/voidagency/amp-library/issues",
+                "source": "https://github.com/voidagency/amp-library/tree/2.2.0"
+            },
+            "time": "2026-12-05T10:55:43+00:00"
         },
         {
             "name": "voidagency/amptheme",

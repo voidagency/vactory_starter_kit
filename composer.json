@@ -13,7 +13,7 @@
     "google/apiclient": "~2.0",
     "commerceguys/addressing": "^1.0 || ^2.0",
     "commerceguys/intl": "^0.7.5",
-    "lullabot/amp": "^2.0.4",
+    "voidagency/amp-library": "^2.2",
     "drupal/address": "^1.9 || ^2.0",
     "drupal/addtoany": "^2.0",
     "voidagency/advagg": "^6.1.1",
