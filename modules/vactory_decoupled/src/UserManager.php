@@ -5,21 +5,26 @@ namespace Drupal\vactory_decoupled;
 use Drupal\social_auth\User\UserManager as SocialAuthUserManager;
 
 /**
- * Manages database related tasks.
+ * Social Auth user manager, with helpers opened to the decoupled login.
+ *
+ * The overrides make protected methods of social_auth public.
  */
-class UserManager extends SocialAuthUserManager
-{
+class UserManager extends SocialAuthUserManager {
 
-    public function generateUniqueUsername($name) {
-        return parent::generateUniqueUsername($name);
-    }
+  /**
+   * {@inheritdoc}
+   */
+  // phpcs:ignore Generic.CodeAnalysis.UselessOverridingMethod.Found
+  public function generateUniqueUsername(string $name): string {
+    return parent::generateUniqueUsername($name);
+  }
 
-    public function userPictureEnabled() {
-        return parent::userPictureEnabled();
-    }
-
-    public function downloadProfilePic($picture_url, $id) {
-        return parent::downloadProfilePic($picture_url, $id);
-    }
+  /**
+   * {@inheritdoc}
+   */
+  // phpcs:ignore Generic.CodeAnalysis.UselessOverridingMethod.Found
+  public function userPictureEnabled(): bool {
+    return parent::userPictureEnabled();
+  }
 
 }

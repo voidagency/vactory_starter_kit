@@ -57,14 +57,13 @@ class PhoneLoginCharacterizationTest extends VactoryExistingSiteBase {
       'field_telephone' => $phone,
     ]);
 
-    // On simple_oauth 5 the phone number is refused: the service provider
-    // reads phone_auth_enable while the container is built and does not get
-    // it, so simple_oauth's own repository stays (and it would then look the
-    // account up by email, which user.auth does not accept).
+    // simple_oauth 5 refused the phone number and the email (Redmine
+    // #72184): the repository of simple_oauth_password_grant, extended by the
+    // module, accepts both.
     $by_phone = $this->passwordToken($phone, self::PASSWORD);
-    $this->assertSame(400, $by_phone['status'], $by_phone['raw']);
+    $this->assertSame(200, $by_phone['status'], $by_phone['raw']);
     $this->assertSame(200, $this->passwordToken($account->getAccountName(), self::PASSWORD)['status']);
-    $this->assertSame(400, $this->passwordToken($account->getEmail(), self::PASSWORD)['status']);
+    $this->assertSame(200, $this->passwordToken($account->getEmail(), self::PASSWORD)['status']);
     $this->assertSame(400, $this->passwordToken($phone, 'wrong')['status']);
   }
 

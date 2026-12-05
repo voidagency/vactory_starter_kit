@@ -79,6 +79,12 @@ services:
       - '@event_dispatcher'
       - '@token'
       - '@file_system'
+      - '@password_generator'
+
+  vactory_decoupled.oauth_token_compatibility:
+    class: Drupal\vactory_decoupled\EventSubscriber\OauthTokenCompatibilitySubscriber
+    tags:
+      - { name: event_subscriber }
 
   cache.vactory_decoupled_oauth:
     class: Drupal\Core\Cache\CacheBackendInterface

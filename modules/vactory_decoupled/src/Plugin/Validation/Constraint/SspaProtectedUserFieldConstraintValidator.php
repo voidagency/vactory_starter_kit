@@ -2,9 +2,7 @@
 
 namespace Drupal\vactory_decoupled\Plugin\Validation\Constraint;
 
-use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\user\Plugin\Validation\Constraint\ProtectedUserFieldConstraintValidator;
-use Drupal\user\UserStorageInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
 
@@ -17,21 +15,10 @@ class SspaProtectedUserFieldConstraintValidator extends ProtectedUserFieldConstr
    * Whether or not restricted password managment is enabled.
    *
    * @var bool
-   */
-  protected $restrictedPasswordManagement = TRUE; // @todo: setting for this
-
-  /**
-   * Constructs the object.
    *
-   * @param \Drupal\user\UserStorageInterface $user_storage
-   *   The user storage handler.
-   * @param \Drupal\Core\Session\AccountProxyInterface $current_user
-   *   The current user.
-   * @param \Drupal\externalauth\AuthmapInterface $authmap
+   * @todo Make it a setting.
    */
-  public function __construct(UserStorageInterface $user_storage, AccountProxyInterface $current_user) {
-    parent::__construct($user_storage, $current_user);
-  }
+  protected $restrictedPasswordManagement = TRUE;
 
   /**
    * {@inheritdoc}
@@ -46,7 +33,7 @@ class SspaProtectedUserFieldConstraintValidator extends ProtectedUserFieldConstr
   /**
    * {@inheritdoc}
    */
-  public function validate($items, Constraint $constraint) {
+  public function validate($items, Constraint $constraint): void {
     if (!isset($items)) {
       return;
     }

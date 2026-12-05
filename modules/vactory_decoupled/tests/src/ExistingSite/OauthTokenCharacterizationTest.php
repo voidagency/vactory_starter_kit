@@ -88,8 +88,9 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
       'client_secret' => $this->clientSecret,
       'refresh_token' => $token['body']['refresh_token'],
     ]);
-    $this->assertSame(401, $again['status'], $again['raw']);
-    $this->assertSame('invalid_request', $again['body']['error']);
+    // simple_oauth 5 (league 8): 401 invalid_request.
+    $this->assertSame(400, $again['status'], $again['raw']);
+    $this->assertSame('invalid_grant', $again['body']['error']);
   }
 
   /**
@@ -112,13 +113,12 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
     $this->assertSame(401, $client['status'], $client['raw']);
     $this->assertSame('invalid_client', $client['body']['error']);
 
-    // A blocked account still gets a token on /oauth/token (simple_oauth 5:
-    // the password grant does not check the status); the token is then
-    // refused by the Bearer authentication.
+    // A blocked account gets no token (simple_oauth_password_grant checks
+    // the status; simple_oauth 5 issued one, then refused it on use).
     $this->account->block()->save();
     $blocked = $this->passwordToken($this->account->getAccountName(), self::PASSWORD);
-    $this->assertSame(200, $blocked['status'], 'Blocked account: token issued.');
-    $this->assertSame(401, $this->bearerGet('/oauth/userinfo', $blocked['body']['access_token'])['status']);
+    $this->assertSame(400, $blocked['status'], $blocked['raw']);
+    $this->assertSame('invalid_grant', $blocked['body']['error']);
   }
 
   /**
@@ -140,9 +140,8 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
     $this->assertSame((string) $this->account->id(), (string) $info['body']['sub']);
 
     $this->assertSame(401, $this->bearerGet('/oauth/userinfo', $access . 'x')['status']);
-    // JSON:API answers a malformed token with 406 (no error format for the
-    // authentication exception), not 401.
-    $this->assertSame(406, $this->bearerGet($url, 'not-a-jwt', ['Accept' => 'application/vnd.api+json'])['status']);
+    // simple_oauth 5: 406 (no error format for the exception of JSON:API).
+    $this->assertSame(401, $this->bearerGet($url, 'not-a-jwt', ['Accept' => 'application/vnd.api+json'])['status']);
     $this->assertSame(403, $this->bearerGet('/oauth/userinfo', NULL)['status']);
   }
 
@@ -230,7 +229,11 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * The roles of the client are given to the tokens it issues.
+   * The roles of the client are not given to the password grant tokens.
+   *
+   * Simple_oauth 5 gave them to every token of the client; simple_oauth 6
+   * reads the scopes of a client only for client_credentials and
+   * authorization_code.
    */
   public function testClientRoles(): void {
     $rid = $this->createRole(['administer users']);
@@ -240,7 +243,7 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
 
     $response = $this->bearerGet($url, $this->accessToken(), ['Accept' => 'application/vnd.api+json']);
     $this->assertSame(200, $response['status'], $response['raw']);
-    $this->assertSame($other->getEmail(), $response['body']['data']['attributes']['mail'] ?? NULL, 'Role of the client applied.');
+    $this->assertArrayNotHasKey('mail', $response['body']['data']['attributes'], 'Role of the client not applied.');
   }
 
   /**
