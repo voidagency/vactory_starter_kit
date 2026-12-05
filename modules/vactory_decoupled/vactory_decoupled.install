@@ -7,6 +7,7 @@
 
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\link\LinkItemInterface;
+use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
 
 /**
  * Add node_settings field.
@@ -172,4 +173,77 @@ function vactory_decoupled_update_10201() {
 
   \Drupal::entityDefinitionUpdateManager()
     ->installFieldStorageDefinition('hide_menu_item', 'menu_link_content', 'vactory_decoupled', $storage_definition);
+}
+
+/**
+ * Installs simple_oauth_password_grant and gives the password grant back.
+ *
+ * Simple OAuth 6 moved the password grant, used by the decoupled login, to
+ * simple_oauth_password_grant, and lists the grant types allowed per client:
+ * existing clients get the password grant they could use with 5.x (post
+ * update vactory_decoupled_post_update_password_grant_on_clients()).
+ */
+function vactory_decoupled_update_10202() {
+  if (!\Drupal::moduleHandler()->moduleExists('simple_oauth_password_grant')) {
+    \Drupal::service('module_installer')->install(['simple_oauth_password_grant']);
+  }
+  // The clients get the grant in
+  // vactory_decoupled_post_update_password_grant_on_clients(): saving them
+  // here fails, the module just installed leaves stale field definitions.
+  return t('simple_oauth_password_grant installed.');
+}
+
+/**
+ * Implements hook_update_dependencies().
+ */
+function vactory_decoupled_update_dependencies() {
+  // Needs the grant_types field that simple_oauth 6 adds to clients, and
+  // the client_id field of consumers (looked up by the password grant).
+  $dependencies['vactory_decoupled'][10202] = [
+    'simple_oauth' => 8604,
+    'consumers' => 8112,
+  ];
+  return $dependencies;
+}
+
+/**
+ * Implements hook_install().
+ *
+ * With simple_oauth 6 a client only accepts the grants listed in its
+ * grant_types, empty on the clients created at install (Default Consumer):
+ * they get every available grant, as every client had with simple_oauth 5.
+ */
+function vactory_decoupled_install($is_syncing) {
+  if ($is_syncing || !class_exists(Oauth2GrantManager::class)) {
+    return;
+  }
+  _vactory_decoupled_add_grant_types(array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions()));
+}
+
+/**
+ * Adds grant types to every client that has the grant_types field.
+ *
+ * @param string[] $grant_types
+ *   Grant plugin ids.
+ *
+ * @return int
+ *   Number of clients updated.
+ */
+function _vactory_decoupled_add_grant_types(array $grant_types): int {
+  $updated = 0;
+  foreach (\Drupal::entityTypeManager()->getStorage('consumer')->loadMultiple() as $consumer) {
+    if (!$consumer->hasField('grant_types')) {
+      continue;
+    }
+    $current = array_column($consumer->get('grant_types')->getValue(), 'value');
+    $missing = array_diff($grant_types, $current);
+    foreach ($missing as $grant_type) {
+      $consumer->get('grant_types')->appendItem($grant_type);
+    }
+    if ($missing) {
+      $consumer->save();
+      $updated++;
+    }
+  }
+  return $updated;
 }

@@ -2,10 +2,12 @@
 
 namespace Drupal\vactory_keycloak;
 
-use Drupal\Core\Config\ConfigFactory;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\social_auth\AuthManager\OAuth2Manager;
-use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
+use Drupal\social_auth\User\SocialAuthUser;
+use Drupal\social_auth\User\SocialAuthUserInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Contains all the logic for Keycloak OAuth2 authentication.
@@ -13,31 +15,32 @@ use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 class KeycloakAuthManager extends OAuth2Manager {
 
   /**
-   * The Keycloak client.
-   *
-   * @var \Stevenmaguire\OAuth2\Client\Provider\Keycloak
-   */
-  protected $client;
-
-  /**
    * Constructor.
    *
-   * @param \Drupal\Core\Config\ConfigFactory $configFactory
+   * Same arguments as the ones social_auth's controller passes to the
+   * auth_manager of a network plugin.
+   *
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
    *   Used for accessing configuration object factory.
    * @param \Drupal\Core\Logger\LoggerChannelFactoryInterface $logger_factory
    *   The logger factory.
+   * @param \Symfony\Component\HttpFoundation\RequestStack $request_stack
+   *   The request stack.
    */
-  public function __construct(ConfigFactory $configFactory, LoggerChannelFactoryInterface $logger_factory) {
-    parent::__construct($configFactory->get('vactory_keycloak.settings'), $logger_factory);
+  public function __construct(ConfigFactoryInterface $configFactory, LoggerChannelFactoryInterface $logger_factory, RequestStack $request_stack) {
+    parent::__construct($configFactory->get('vactory_keycloak.settings'), $logger_factory, $request_stack->getCurrentRequest());
   }
 
   /**
    * {@inheritdoc}
    */
-  public function authenticate() {
+  public function authenticate(): void {
+    $code = $this->request?->query->get('code');
+    if (!$code) {
+      return;
+    }
     try {
-      $this->setAccessToken($this->client->getAccessToken('authorization_code',
-        ['code' => $_GET['code']]));
+      $this->setAccessToken($this->client->getAccessToken('authorization_code', ['code' => $code]));
     }
     catch (\Exception $e) {
       $this->loggerFactory->get('vactory_keycloak')
@@ -48,18 +51,45 @@ class KeycloakAuthManager extends OAuth2Manager {
   /**
    * {@inheritdoc}
    */
-  public function getUserInfo() {
-    if (!$this->user) {
-      $this->user = $this->client->getResourceOwner($this->getAccessToken());
+  public function getUserInfo(): ?SocialAuthUserInterface {
+    $access_token = $this->getAccessToken();
+    if (!$this->user && $access_token) {
+      /** @var \Stevenmaguire\OAuth2\Client\Provider\KeycloakResourceOwner $owner */
+      $owner = $this->client->getResourceOwner($access_token);
+      $this->user = new SocialAuthUser(
+        (string) ($owner->getName() ?: $owner->getUsername()),
+        (string) $owner->getId(),
+        (string) $access_token,
+        $owner->getEmail(),
+        NULL,
+        $this->getExtraDetails()
+      );
+      $this->user->setFirstName($owner->getFirstName());
+      $this->user->setLastName($owner->getLastName());
     }
-
     return $this->user;
   }
 
   /**
    * {@inheritdoc}
+   *
+   * Vactory_keycloak.settings may have no endpoints or scopes key.
    */
-  public function getAuthorizationUrl() {
+  public function getEndPoints(): string {
+    return (string) $this->settings->get('endpoints');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getScopes(): string {
+    return (string) $this->settings->get('scopes');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getAuthorizationUrl(): string {
     $scopes = ['profile'];
 
     $extra_scopes = $this->getScopes();
@@ -76,14 +106,15 @@ class KeycloakAuthManager extends OAuth2Manager {
   /**
    * {@inheritdoc}
    */
-  public function requestEndPoint($method, $path, $domain = NULL, array $options = []) {
+  public function requestEndPoint(string $method, string $path, ?string $domain = NULL, array $options = []): mixed {
     // Keycloak offers only 'login with' services.
+    return NULL;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getState() {
+  public function getState(): string {
     return $this->client->getState();
   }
 
