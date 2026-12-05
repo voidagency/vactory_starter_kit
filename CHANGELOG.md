@@ -5,8 +5,21 @@
 
 ## [Non publié]
 
+### Sécurité
+- `composer.json` du profil : la vérification TLS des téléchargements de composer n'est plus désactivée (`disable-tls`, `secure-http` retirés). Concerne les installations où le profil est le projet racine (CI, développement) ; sans effet sur les projets, qui ont leur propre `config` (Redmine #72181).
+
+### Ajouts
+- Profil : toutes les extensions du profil déclarent la compatibilité Drupal 10.3 et Drupal 11 (`core_version_requirement: ^10.3 || ^11`) ; la clé Drupal 8 `core: 8.x` est retirée de `vactory_extended_seo` et `vactory_page_import`. Première étape du passage en Drupal 11 : les dépendances et le code suivent dans d'autres PR (Redmine #69518).
+
 ### Correctifs
 - `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
+
+### Dépendances
+- `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
+
+### Interne
+- `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
+- `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
 
 ## [3.3.0] - 2026-12-02
 
