@@ -29,8 +29,15 @@ steps:
     # Drone pipeline of droneci): no Rosetta on the Apple Silicon CI machine,
     # about 25-35% faster, no git/JVM freezes (Redmine #71371). Pinned by
     # digest: see the top of this file.
-    image: vactory/vactory-ci:arm64-cb7854b4@sha256:c4b5fb9a4a23ea0256ae6888f987b6fae19df765329432370b933d212fb68ab5
+    # TEST (Redmine #71381): unpublished image built on the CI machine from
+    # droneci PR #27. Back to a published image pinned by digest before merge.
+    image: vactory/vactory-ci:arm64-dbf18988
     pull: if-not-exists
+    # MySQL data directory in RAM: the throwaway database no longer writes
+    # to the SSD of the CI machine (Redmine #71381).
+    volumes:
+      - name: mysql-ram
+        path: /var/lib/mysql
     environment:
       BITBUCKET_AUTHTOKEN:
         from_secret: BITBUCKET_AUTHTOKEN
@@ -48,6 +55,11 @@ steps:
       PHP_VERSION: 8.3
       COMPOSER_VERSION: 2.7.1
       DRUSH_VERSION: 8.4.1
+
+volumes:
+  - name: mysql-ram
+    temp:
+      medium: memory
 
 ---
 # SonarQube analysis, in its own pipeline on a native arm64 image.
