@@ -140,7 +140,6 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
     $this->assertSame((string) $this->account->id(), (string) $info['body']['sub']);
 
     $this->assertSame(401, $this->bearerGet('/oauth/userinfo', $access . 'x')['status']);
-    // simple_oauth 5: 406 (no error format for the exception of JSON:API).
     $this->assertSame(401, $this->bearerGet($url, 'not-a-jwt', ['Accept' => 'application/vnd.api+json'])['status']);
     $this->assertSame(403, $this->bearerGet('/oauth/userinfo', NULL)['status']);
   }
