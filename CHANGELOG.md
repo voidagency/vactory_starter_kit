@@ -77,6 +77,7 @@
 - Patches du profil sur advagg et search_api_ai rattachés à `voidagency/advagg` et `voidagency/search_api_ai` (s'appliquent sur les nouvelles versions, vérifié) (Redmine #69518).
 
 ### Interne
+- Tests : deux méthodes de test renommées (`status()` dans `ApiKeyAuthTest`, `result()` dans `AnalysisManagerTest`), finales dans `TestCase` depuis PHPUnit 10 : leur fichier faisait une erreur fatale sous PHPUnit 11 (Drupal 11) ; garde-fou `TestMethodNamesTest` dans `vactory_core` (Redmine #72196).
 - `vactory_core` : test qui fait découvrir les commandes de `vactory_mailchimp_newsletter` et `vactory_cloudinary` par le mécanisme de Drush lui-même (`ServiceManager::discoverModuleCommands`), sans activer les modules sur le site (#1024, Redmine #71531).
 - `vactory_core` : test qui refuse le tag `drush.command` dans un `*.services.yml` de module, ignoré par Drush 12 et 13 (#1024, Redmine #71531).
 - Tests de caractérisation de l'authentification, par HTTP sur le site (groupe `vactory_auth_characterization`) : jeton OAuth (password, refresh, corps JSON, rôles du client), Bearer sur JSON:API et `/oauth/userinfo`, révocation, révocation des jetons au changement de mot de passe, d'e-mail, de rôle ou au blocage, connexion `user.login.http` et déconnexion, connexion par téléphone, Bearer Keycloak et connexion `vactory_keycloak` sur un vrai Keycloak (ignorés sans lui). Ils figent le comportement avant simple_oauth 6 et social_auth 4. `scripts/stack/keycloak-test-settings` branche une instance de pile sur un Keycloak local (Redmine #72180).
