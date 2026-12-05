@@ -21,4 +21,5 @@ class VactoryDecoupledServiceProvider extends ServiceProviderBase {
       $definition->setClass('Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider');
     }
   }
+
 }
