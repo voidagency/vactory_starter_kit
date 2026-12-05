@@ -9,14 +9,14 @@
   "require": {
     "php": ">=7.3",
     "webflo/drupal-finder": "^1.0.0",
-    "symfony/finder": "~4.0|~5.0|~6.0",
+    "symfony/finder": "^6.4 || ^7.0",
     "google/apiclient": "~2.0",
     "commerceguys/addressing": "~1.0",
     "commerceguys/intl": "^0.7.5",
     "lullabot/amp": "^2.0.4",
     "drupal/address": "^1.9",
     "drupal/addtoany": "^2.0",
-    "drupal/advagg": "^6.0@alpha",
+    "voidagency/advagg": "^6.1.1",
     "drupal/backup_migrate": "^5.1",
     "drupal/better_exposed_filters": "^6.0",
     "drupal/block_class": "^3.0",
@@ -33,7 +33,7 @@
     "drupal/features": "^3.11.0",
     "drupal/file_entity": "^2.0-beta8",
     "drupal/focal_point": "^2.0",
-    "drupal/improved_multi_select": "^1.7",
+    "voidagency/improved_multi_select": "^1.9.1",
     "drupal/inline_entity_form": "^1.0.0-rc2",
     "drupal/colorapi": "^2.1",
     "drupal/lang_dropdown": "^2.0@beta",
@@ -96,7 +96,7 @@
     "drupal/field_group": "^4.0",
     "drupal/csv_serialization": "^4.0",
     "drupal/votingapi": "^3.0@beta",
-    "drupal/amp": "^3.8",
+    "voidagency/amp": "^3.10.1",
     "drupal/crop": "^2.1",
     "drupal/devel": "^5.5",
     "drupal/draggableviews": "^2.0",
@@ -155,8 +155,8 @@
     "drupal/jsonapi_cross_bundles": "^1.2",
     "drupal/gin": "^4.1.4 || ^5.0.16",
     "drupal/jsonapi_include": "^1.7",
-    "drupal/search_api_ai": "^1.0@alpha",
-    "drupal/onesignal": "^3.0",
+    "voidagency/search_api_ai": "^1.0@alpha",
+    "voidagency/onesignal": "^3.1.1",
     "stevenmaguire/oauth2-keycloak": "^6.0",
     "drupal/openai": "^1.0@beta",
     "voidagency/jquery_colorpicker": "^5.0 || ^6.0",
@@ -165,10 +165,9 @@
     "voidagency/shortcode": "^2.1",
     "voidagency/yaml_editor": "^2.0",
     "voidagency/mobile_native_share": "^2.0",
-    "voidagency/amptheme": "^3.0",
-    "voidagency/cloudinary": "^3.0",
+    "voidagency/amptheme": "^3.1.1",
+    "voidagency/cloudinary": "^4.0",
     "drupal/block_list_override": "^1.0.3",
-    "drupal/amptheme": "^3.1",
     "drupal/yaml_editor": "^1.2",
     "drupal/menu_manipulator": "^3.0",
     "drupal/log_stdout": "^1.5",
@@ -215,7 +214,7 @@
       "drupal/features": {
         "Export config translation": "https://www.drupal.org/files/issues/features_export-config-translation-2869336-2.patch"
       },
-      "drupal/advagg": {
+      "voidagency/advagg": {
         "Remove version comments from minified files.": "https://gist.githubusercontent.com/voidagency/136f41faf39bcff92e334f364a173afb/raw/421944a391d8ed071ec648cf3ca8311f912372fe/advagg-remove-version-comment-from-minified-js.patch"
       },
       "drupal/colorapi": {
@@ -230,8 +229,7 @@
         "the /oauth/jwks endpoint should be accessible without authentication": "https://gist.githubusercontent.com/voidagency/fc4c7543f6bcd53d0f12ac4bb499aa77/raw/3a84f6cd17b3b02c42c5ea830d45b06eb3a0c3be/jwks-endpoint-accessible-without-authentication.patch"
       },
       "voidagency/cloudinary": {
-        "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch",
-        "Fix symfony 6 compatibility": "https://gist.githubusercontent.com/voidagency/94489fb9998406959ebefb31a758f39c/raw/6692adac21ef17ea4d66d69584159a6802707404/cloudinary-fix-symfony6-compatibility.patch"
+        "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch"
       },
       "drupal/jsonapi_search_api": {
         "Modifying a facet does not invalidate caches": "https://gist.githubusercontent.com/voidagency/299883e039129c50da852a42c704af91/raw/1812ca417adce536e82cede6da50f8e7952c7479/fix-jsonapi-search-api-facets-cache-3176987.patch"
@@ -242,7 +240,7 @@
       "drupal/jsonapi_cross_bundles": {
         "Fix jsonapi cross bundles": "https://gist.githubusercontent.com/ismail-void/7e56262e60c81fbbd43874d37f145a6d/raw/95b5db1a582cdfe5c9ff987443b5ebc7f76e7766/fix-jsonapi-cross-bundles.patch"
       },
-      "drupal/search_api_ai": {
+      "voidagency/search_api_ai": {
         "Seach ai pinecone free account issue": "https://gist.githubusercontent.com/khalidbouhouch77/097184b7b3e611ff5e052902486601f3/raw/d7255c4f884aeb39eb68830d8cd77821eeee3634/search-api-pineconebackend-namespace-lang.patch"
       },
       "drupal/search_api": {
@@ -278,8 +276,6 @@
     ]
   },
   "config": {
-    "disable-tls": true,
-    "secure-http": false,
     "allow-plugins": {
       "php-http/discovery": true
     }
