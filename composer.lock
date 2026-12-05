@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "43f79ce7540804e2a70e1647e2bd4140",
+    "content-hash": "1727017b2e5caa386df521bc4561f812",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -1253,90 +1253,6 @@
             }
         },
         {
-            "name": "drupal/advagg",
-            "version": "6.0.0-alpha1",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/advagg.git",
-                "reference": "6.0.0-alpha1"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/advagg-6.0.0-alpha1.zip",
-                "reference": "6.0.0-alpha1",
-                "shasum": "cadfe490b2b0c3fe099087f1c767ab7eaa73160a"
-            },
-            "require": {
-                "drupal/core": "^9.3 || ^10",
-                "tubalmartin/cssmin": "^4.1"
-            },
-            "type": "drupal-module",
-            "extra": {
-                "drupal": {
-                    "version": "6.0.0-alpha1",
-                    "datestamp": "1672698356",
-                    "security-coverage": {
-                        "status": "not-covered",
-                        "message": "Alpha releases are not covered by Drupal security advisories."
-                    }
-                },
-                "drush": {
-                    "services": {
-                        "drush.services.yml": "^9 || ^10 || ^11"
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0-or-later"
-            ],
-            "authors": [
-                {
-                    "name": "Mike Carper (mikeytown2)",
-                    "homepage": "https://www.drupal.org/u/mikeytown2",
-                    "role": "Creator, Maintainer"
-                },
-                {
-                    "name": "Nick Wilde (nickwilde)",
-                    "homepage": "https://www.drupal.org/u/nickwilde",
-                    "email": "design@briarmoon.ca",
-                    "role": "Drupal 8 Port/maintainer"
-                },
-                {
-                    "name": "Other Contributors",
-                    "homepage": "https://www.drupal.org/node/1066416/committers",
-                    "role": "Contributors"
-                },
-                {
-                    "name": "NickDickinsonWilde",
-                    "homepage": "https://www.drupal.org/user/3094661"
-                },
-                {
-                    "name": "poker10",
-                    "homepage": "https://www.drupal.org/user/272316"
-                },
-                {
-                    "name": "rupl",
-                    "homepage": "https://www.drupal.org/user/411999"
-                },
-                {
-                    "name": "thalles",
-                    "homepage": "https://www.drupal.org/user/3589086"
-                },
-                {
-                    "name": "Wim Leers",
-                    "homepage": "https://www.drupal.org/user/99777"
-                }
-            ],
-            "description": "Improved aggregation of CSS/JS files to speed up page load times.",
-            "homepage": "https://drupal.org/project/advagg",
-            "support": {
-                "source": "https://git.drupalcode.org/project/advagg",
-                "issues": "https://drupal.org/project/issues/advagg",
-                "irc": "irc://irc.freenode.org/drupal-contribute"
-            }
-        },
-        {
             "name": "drupal/advban",
             "version": "1.9.0",
             "source": {
@@ -1439,154 +1355,6 @@
             "support": {
                 "source": "http://cgit.drupalcode.org/allowed_formats",
                 "issues": "https://www.drupal.org/project/issues/allowed_formats"
-            }
-        },
-        {
-            "name": "drupal/amp",
-            "version": "3.8.0",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/amp.git",
-                "reference": "8.x-3.8"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/amp-8.x-3.8.zip",
-                "reference": "8.x-3.8",
-                "shasum": "26477de4042df8415b356bad5d0c26b380120c0d"
-            },
-            "require": {
-                "drupal/core": "^8.7.7 || ^9 || ^10",
-                "drupal/schema_metatag": "^1.0 || ^2.0 || ^3.0",
-                "drupal/token": "^1.0",
-                "lullabot/amp": "^1.1 || ^2.0.4"
-            },
-            "require-dev": {
-                "drupal/adsense": "^1.0",
-                "drupal/amptheme": "^3.0",
-                "drupal/rdf": "*"
-            },
-            "type": "drupal-module",
-            "extra": {
-                "drupal": {
-                    "version": "8.x-3.8",
-                    "datestamp": "1693978478",
-                    "security-coverage": {
-                        "status": "covered",
-                        "message": "Covered by Drupal's security advisory policy"
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0+"
-            ],
-            "authors": [
-                {
-                    "name": "e0ipso",
-                    "homepage": "https://www.drupal.org/user/550110"
-                },
-                {
-                    "name": "KarenS",
-                    "homepage": "https://www.drupal.org/user/45874"
-                },
-                {
-                    "name": "m4olivei",
-                    "homepage": "https://www.drupal.org/user/410384"
-                },
-                {
-                    "name": "marcelovani",
-                    "homepage": "https://www.drupal.org/user/854220"
-                },
-                {
-                    "name": "moshe weitzman",
-                    "homepage": "https://www.drupal.org/user/23"
-                },
-                {
-                    "name": "mtift",
-                    "homepage": "https://www.drupal.org/user/751908"
-                },
-                {
-                    "name": "quicksketch",
-                    "homepage": "https://www.drupal.org/user/35821"
-                },
-                {
-                    "name": "RainbowArray",
-                    "homepage": "https://www.drupal.org/user/360968"
-                },
-                {
-                    "name": "rudygalfi",
-                    "homepage": "https://www.drupal.org/user/3390576"
-                },
-                {
-                    "name": "sidharth_k",
-                    "homepage": "https://www.drupal.org/user/294068"
-                }
-            ],
-            "description": "Google AMP integration",
-            "homepage": "http://drupal.org/project/amp",
-            "keywords": [
-                "Drupal"
-            ],
-            "support": {
-                "source": "http://cgit.drupalcode.org/amp",
-                "issues": "http://drupal.org/project/issues/amp"
-            }
-        },
-        {
-            "name": "drupal/amptheme",
-            "version": "3.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/amptheme.git",
-                "reference": "8.x-3.1"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/amptheme-8.x-3.1.zip",
-                "reference": "8.x-3.1",
-                "shasum": "35c33f3ba0b719f9aa2db977129eb338e0dcfcdc"
-            },
-            "require": {
-                "drupal/core": "^8.8 || ^9 || ^10"
-            },
-            "type": "drupal-theme",
-            "extra": {
-                "drupal": {
-                    "version": "8.x-3.1",
-                    "datestamp": "1691137407",
-                    "security-coverage": {
-                        "status": "covered",
-                        "message": "Covered by Drupal's security advisory policy"
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0-or-later"
-            ],
-            "authors": [
-                {
-                    "name": "e0ipso",
-                    "homepage": "https://www.drupal.org/user/550110"
-                },
-                {
-                    "name": "KarenS",
-                    "homepage": "https://www.drupal.org/user/45874"
-                },
-                {
-                    "name": "mtift",
-                    "homepage": "https://www.drupal.org/user/751908"
-                },
-                {
-                    "name": "RainbowArray",
-                    "homepage": "https://www.drupal.org/user/360968"
-                }
-            ],
-            "description": "The AMP Base theme converts core templates to use AMP HTML.",
-            "homepage": "https://www.drupal.org/project/amptheme",
-            "support": {
-                "source": "https://git.drupalcode.org/project/amptheme"
             }
         },
         {
@@ -5315,78 +5083,6 @@
             }
         },
         {
-            "name": "drupal/improved_multi_select",
-            "version": "1.8.0",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/improved_multi_select.git",
-                "reference": "8.x-1.8"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/improved_multi_select-8.x-1.8.zip",
-                "reference": "8.x-1.8",
-                "shasum": "92618d4a986f4b6c9394e2586dae067bc9976f8c"
-            },
-            "require": {
-                "drupal/core": "^9.2 || ^10"
-            },
-            "type": "drupal-module",
-            "extra": {
-                "drupal": {
-                    "version": "8.x-1.8",
-                    "datestamp": "1682802768",
-                    "security-coverage": {
-                        "status": "covered",
-                        "message": "Covered by Drupal's security advisory policy"
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0+"
-            ],
-            "authors": [
-                {
-                    "name": "andypost",
-                    "homepage": "https://www.drupal.org/user/118908"
-                },
-                {
-                    "name": "chilic",
-                    "homepage": "https://www.drupal.org/user/651738"
-                },
-                {
-                    "name": "dmitrii",
-                    "homepage": "https://www.drupal.org/user/411965"
-                },
-                {
-                    "name": "rooby",
-                    "homepage": "https://www.drupal.org/user/350381"
-                },
-                {
-                    "name": "Spleshka",
-                    "homepage": "https://www.drupal.org/user/810676"
-                },
-                {
-                    "name": "Stanislav Mixnovich",
-                    "homepage": "https://www.drupal.org/user/2859977"
-                },
-                {
-                    "name": "tatarbj",
-                    "homepage": "https://www.drupal.org/user/649590"
-                },
-                {
-                    "name": "WorldFallz",
-                    "homepage": "https://www.drupal.org/user/155304"
-                }
-            ],
-            "description": "The Improved Multi Select module improve UX by replacing default multi-select boxes with two panel list and search box.",
-            "homepage": "https://www.drupal.org/project/improved_multi_select",
-            "support": {
-                "source": "https://git.drupalcode.org/project/improved_multi_select"
-            }
-        },
-        {
             "name": "drupal/inline_entity_form",
             "version": "1.0.0-rc17",
             "source": {
@@ -7687,73 +7383,6 @@
             }
         },
         {
-            "name": "drupal/onesignal",
-            "version": "3.0.2",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/onesignal.git",
-                "reference": "3.0.2"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/onesignal-3.0.2.zip",
-                "reference": "3.0.2",
-                "shasum": "16e0870bee399d5db464df3953e7b40ff36380ff"
-            },
-            "require": {
-                "drupal/core": "^9 || ^10",
-                "norkunas/onesignal-php-api": "^2.9",
-                "nyholm/psr7": "^1.5",
-                "symfony/http-client": "^5.4"
-            },
-            "type": "drupal-module",
-            "extra": {
-                "drupal": {
-                    "version": "3.0.2",
-                    "datestamp": "1671297957",
-                    "security-coverage": {
-                        "status": "covered",
-                        "message": "Covered by Drupal's security advisory policy"
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0+"
-            ],
-            "authors": [
-                {
-                    "name": "George Anderson (geoanders)",
-                    "homepage": "https://www.drupal.org/u/geoanders",
-                    "role": "Maintainer"
-                },
-                {
-                    "name": "jcmartinez",
-                    "homepage": "https://www.drupal.org/user/275152"
-                },
-                {
-                    "name": "Robert Ngo",
-                    "homepage": "https://www.drupal.org/user/610230"
-                },
-                {
-                    "name": "tregismoreira",
-                    "homepage": "https://www.drupal.org/user/277221"
-                }
-            ],
-            "description": "Integrates OneSignal, a push notification service.",
-            "homepage": "https://www.drupal.org/project/onesignal",
-            "keywords": [
-                "Drupal",
-                "Notifications",
-                "OneSignal",
-                "Push Notifications"
-            ],
-            "support": {
-                "source": "https://git.drupalcode.org/project/onesignal",
-                "issues": "https://www.drupal.org/project/issues/onesignal"
-            }
-        },
-        {
             "name": "drupal/openai",
             "version": "1.0.0-beta4",
             "source": {
@@ -8919,67 +8548,6 @@
                 "source": "https://git.drupalcode.org/project/search_api",
                 "issues": "https://www.drupal.org/project/issues/search_api",
                 "irc": "irc://irc.freenode.org/drupal-search-api"
-            }
-        },
-        {
-            "name": "drupal/search_api_ai",
-            "version": "1.0.0-alpha2",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/search_api_ai.git",
-                "reference": "1.0.0-alpha2"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/search_api_ai-1.0.0-alpha2.zip",
-                "reference": "1.0.0-alpha2",
-                "shasum": "61920c0e889ad27eb990a7b324c1dccefa7ad3e8"
-            },
-            "require": {
-                "drupal/core": "^9 || ^10",
-                "drupal/openai": "*",
-                "drupal/search_api": "*"
-            },
-            "require-dev": {
-                "drupal/openai_embeddings": "*"
-            },
-            "type": "drupal-module",
-            "extra": {
-                "drupal": {
-                    "version": "1.0.0-alpha2",
-                    "datestamp": "1689940925",
-                    "security-coverage": {
-                        "status": "not-covered",
-                        "message": "Project has not opted into security advisory coverage!"
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0-or-later"
-            ],
-            "authors": [
-                {
-                    "name": "andrewbelcher",
-                    "homepage": "https://www.drupal.org/user/655282"
-                },
-                {
-                    "name": "jskinner",
-                    "homepage": "https://www.drupal.org/user/595360"
-                },
-                {
-                    "name": "justanothermark",
-                    "homepage": "https://www.drupal.org/user/1369624"
-                },
-                {
-                    "name": "yanniboi",
-                    "homepage": "https://www.drupal.org/user/1837556"
-                }
-            ],
-            "description": "Provides AI integrations using Search API as a backend.",
-            "homepage": "https://www.drupal.org/project/search_api_ai",
-            "support": {
-                "source": "https://git.drupalcode.org/project/search_api_ai"
             }
         },
         {
@@ -20813,21 +20381,127 @@
             "time": "2026-11-24T12:48:40+00:00"
         },
         {
-            "name": "voidagency/amptheme",
-            "version": "3.0.0",
+            "name": "voidagency/advagg",
+            "version": "6.1.1",
             "source": {
                 "type": "git",
-                "url": "https://github.com/voidagency/amptheme.git",
-                "reference": "5d97de34ffdc004d104a515ee1b437f1a85211c3"
+                "url": "https://github.com/voidagency/advagg.git",
+                "reference": "e125f62767242a92d05f9593127eb4bc9ff7607f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/amptheme/zipball/5d97de34ffdc004d104a515ee1b437f1a85211c3",
-                "reference": "5d97de34ffdc004d104a515ee1b437f1a85211c3",
+                "url": "https://api.github.com/repos/voidagency/advagg/zipball/e125f62767242a92d05f9593127eb4bc9ff7607f",
+                "reference": "e125f62767242a92d05f9593127eb4bc9ff7607f",
                 "shasum": ""
             },
             "require": {
-                "drupal/core": "^8 || ^9 || ^10"
+                "drupal/core": "^10.3 || ^11",
+                "tubalmartin/cssmin": "^4.1"
+            },
+            "replace": {
+                "drupal/advagg": "self.version"
+            },
+            "type": "drupal-module",
+            "extra": {
+                "drush": {
+                    "services": {
+                        "drush.services.yml": "^9 || ^10 || ^11"
+                    }
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "Mike Carper (mikeytown2)",
+                    "homepage": "https://www.drupal.org/u/mikeytown2",
+                    "role": "Creator, Maintainer"
+                },
+                {
+                    "name": "Nick Wilde (nickwilde)",
+                    "email": "design@briarmoon.ca",
+                    "homepage": "https://www.drupal.org/u/nickwilde",
+                    "role": "Drupal 8 Port/maintainer"
+                },
+                {
+                    "name": "Other Contributors",
+                    "homepage": "https://www.drupal.org/node/1066416/committers",
+                    "role": "Contributors"
+                }
+            ],
+            "description": "Improved aggregation of CSS/JS files to speed up page load times.",
+            "homepage": "https://www.drupal.org/project/advagg",
+            "support": {
+                "irc": "irc://irc.freenode.org/drupal-contribute",
+                "issues": "https://drupal.org/project/issues/advagg",
+                "source": "https://github.com/voidagency/advagg"
+            },
+            "time": "2026-12-04T23:13:53+00:00"
+        },
+        {
+            "name": "voidagency/amp",
+            "version": "3.10.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/voidagency/amp.git",
+                "reference": "21297ba55ba84e79b845997175ccef9b7b9f5dd4"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/voidagency/amp/zipball/21297ba55ba84e79b845997175ccef9b7b9f5dd4",
+                "reference": "21297ba55ba84e79b845997175ccef9b7b9f5dd4",
+                "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11",
+                "drupal/schema_metatag": "^1.0 || ^2.0 || ^3.0",
+                "drupal/token": "^1.0",
+                "lullabot/amp": "^1.1 || ^2.0.4"
+            },
+            "replace": {
+                "drupal/amp": "self.version"
+            },
+            "require-dev": {
+                "drupal/adsense": "^1.0",
+                "voidagency/amptheme": "^3.0"
+            },
+            "type": "drupal-module",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "Google AMP integration",
+            "homepage": "https://www.drupal.org/project/amp",
+            "keywords": [
+                "drupal"
+            ],
+            "support": {
+                "issues": "http://drupal.org/project/issues/amp",
+                "source": "https://github.com/voidagency/amp"
+            },
+            "time": "2026-12-04T23:13:55+00:00"
+        },
+        {
+            "name": "voidagency/amptheme",
+            "version": "3.1.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/voidagency/amptheme.git",
+                "reference": "32c8ebfc8c973a2dced6ad860286616b61d3755f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/voidagency/amptheme/zipball/32c8ebfc8c973a2dced6ad860286616b61d3755f",
+                "reference": "32c8ebfc8c973a2dced6ad860286616b61d3755f",
+                "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11"
+            },
+            "replace": {
+                "drupal/amptheme": "self.version"
             },
             "type": "drupal-theme",
             "notification-url": "https://packagist.org/downloads/",
@@ -20837,35 +20511,36 @@
             "description": "The AMP Base theme converts core templates to use AMP HTML.",
             "homepage": "https://www.drupal.org/project/amptheme",
             "support": {
-                "source": "https://github.com/voidagency/amptheme/tree/3.0.0"
+                "source": "https://github.com/voidagency/amptheme/tree/3.1.1"
             },
-            "time": "2024-01-15T08:47:03+00:00"
+            "time": "2026-12-04T23:13:58+00:00"
         },
         {
             "name": "voidagency/cloudinary",
-            "version": "3.0.0",
+            "version": "4.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/cloudinary.git",
-                "reference": "08597d1af6484ed7ef5f0050ca04fc54a143b5eb"
+                "reference": "c88ea769e45650e4bf31682a2d515acff9e3fe4b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/cloudinary/zipball/08597d1af6484ed7ef5f0050ca04fc54a143b5eb",
-                "reference": "08597d1af6484ed7ef5f0050ca04fc54a143b5eb",
+                "url": "https://api.github.com/repos/voidagency/cloudinary/zipball/c88ea769e45650e4bf31682a2d515acff9e3fe4b",
+                "reference": "c88ea769e45650e4bf31682a2d515acff9e3fe4b",
                 "shasum": ""
             },
             "require": {
-                "cloudinary/cloudinary_php": "^2"
+                "cloudinary/cloudinary_php": "^2",
+                "drupal/core": "^10.3 || ^11"
             },
             "type": "drupal-module",
             "notification-url": "https://packagist.org/downloads/",
             "description": "The module provides a library and stream wrapper of Cloudinary service.",
             "homepage": "https://www.drupal.org/project/cloudinary",
             "support": {
-                "source": "https://github.com/voidagency/cloudinary/tree/3.0.0"
+                "source": "https://github.com/voidagency/cloudinary/tree/4.0.0"
             },
-            "time": "2024-01-15T08:48:15+00:00"
+            "time": "2026-12-04T23:05:30+00:00"
         },
         {
             "name": "voidagency/easy_install",
@@ -20892,6 +20567,39 @@
                 "source": "https://github.com/voidagency/easy_install/tree/10.6.0"
             },
             "time": "2024-01-15T08:41:44+00:00"
+        },
+        {
+            "name": "voidagency/improved_multi_select",
+            "version": "1.9.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/voidagency/improved_multi_select.git",
+                "reference": "26f1b05d0146443fb56c076b5ad74edee1fd7f0c"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/voidagency/improved_multi_select/zipball/26f1b05d0146443fb56c076b5ad74edee1fd7f0c",
+                "reference": "26f1b05d0146443fb56c076b5ad74edee1fd7f0c",
+                "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11"
+            },
+            "replace": {
+                "drupal/improved_multi_select": "self.version"
+            },
+            "type": "drupal-module",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "The Improved Multi Select module improve UX by replacing default multi-select boxes with two panel list and search box.",
+            "homepage": "https://www.drupal.org/project/improved_multi_select",
+            "support": {
+                "issues": "https://www.drupal.org/project/issues/improved_multi_select",
+                "source": "https://git.drupalcode.org/project/improved_multi_select"
+            },
+            "time": "2026-12-04T23:14:02+00:00"
         },
         {
             "name": "voidagency/jquery_colorpicker",
@@ -20949,6 +20657,90 @@
                 "source": "https://cgit.drupalcode.org/mobile_native_share"
             },
             "time": "2024-01-15T08:45:46+00:00"
+        },
+        {
+            "name": "voidagency/onesignal",
+            "version": "3.1.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/voidagency/onesignal.git",
+                "reference": "292af3e60e76b324fd380dcbc6078ee1d3cd4963"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/voidagency/onesignal/zipball/292af3e60e76b324fd380dcbc6078ee1d3cd4963",
+                "reference": "292af3e60e76b324fd380dcbc6078ee1d3cd4963",
+                "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11",
+                "norkunas/onesignal-php-api": "^2.9",
+                "nyholm/psr7": "^1.5",
+                "symfony/http-client": "^5.4 || ^6.4 || ^7.0"
+            },
+            "replace": {
+                "drupal/onesignal": "self.version"
+            },
+            "type": "drupal-module",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "George Anderson (geoanders)",
+                    "homepage": "https://www.drupal.org/u/geoanders",
+                    "role": "Maintainer"
+                }
+            ],
+            "description": "Integrates OneSignal, a push notification service.",
+            "homepage": "https://www.drupal.org/project/onesignal",
+            "keywords": [
+                "drupal",
+                "notifications",
+                "onesignal",
+                "push notifications"
+            ],
+            "support": {
+                "issues": "https://www.drupal.org/project/issues/onesignal",
+                "source": "https://git.drupalcode.org/project/onesignal"
+            },
+            "time": "2026-12-04T23:14:00+00:00"
+        },
+        {
+            "name": "voidagency/search_api_ai",
+            "version": "1.0.0-alpha4",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/voidagency/search_api_ai.git",
+                "reference": "a9c14a23161f563c77016235d05f6bc50f46bccf"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/voidagency/search_api_ai/zipball/a9c14a23161f563c77016235d05f6bc50f46bccf",
+                "reference": "a9c14a23161f563c77016235d05f6bc50f46bccf",
+                "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11",
+                "drupal/openai": "*",
+                "drupal/search_api": "*"
+            },
+            "replace": {
+                "drupal/search_api_ai": "self.version"
+            },
+            "type": "drupal-module",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "Provides AI integrations using Search API as a backend.",
+            "homepage": "https://www.drupal.org/project/search_api_ai",
+            "support": {
+                "issues": "https://github.com/voidagency/search_api_ai/issues",
+                "source": "https://github.com/voidagency/search_api_ai/tree/1.0.0-alpha4"
+            },
+            "time": "2026-12-04T23:14:05+00:00"
         },
         {
             "name": "voidagency/shortcode",
