@@ -143,6 +143,16 @@ Consigne à donner à un agent :
 
 > Monte ta propre instance : `scripts/stack/stack up <nom> --branch <branche> [--front]` (nom : 1 à 20 caractères a-z, 0-9, -, ni `baseline` ni `front`). Lis `~/dev/.vactory-stacks/<nom>/stack.json` pour les adresses et les chemins. Travaille et committe dans le dossier `profile` de ton instance. Lance tes tests avec `stack test <nom> <chemin>` (pas de tests `tests/Functional`), ton phpcs avec `stack phpcs <nom> <chemins>`, tes vérifications avec `stack drush <nom> …` et les adresses de ton instance. N'utilise jamais une autre instance ni le site local habituel. N'affiche jamais le contenu de `secrets.env`, des `.env*`, d'une clé ou d'un cookie. À la fin, pousse ta branche puis `stack rm <nom> --yes`.
 
+## Keycloak de test
+
+Les tests du chemin Keycloak (`KeycloakBearerCharacterizationTest`, `KeycloakLoginCharacterizationTest`, groupe `vactory_auth_characterization`) passent par un vrai Keycloak ; sans lui ils sont ignorés (`skipped`), en CI comme en local.
+
+1. Lancer un Keycloak local de test : conteneur `quay.io/keycloak/keycloak` en mode dev sur `:8080`, realm `vactory-test` importé au démarrage (client public `vactory-api-test` avec accès direct, client confidentiel, un compte à e-mail vérifié et un à e-mail non vérifié), ses mots de passe dans un `secrets.env` local jamais affiché ni commité.
+2. `scripts/stack/keycloak-test-settings <instance> <dossier-du-keycloak>` : écrit `sites/default/settings.stack.local.php` (600) dans l'instance (réglages `KEYCLOAK_ISSUER`, `KEYCLOAK_JWKS_URI` et `vactory_test_keycloak`), et ajoute `http://localhost/*` aux adresses de retour du client confidentiel par l'API d'administration (à refaire si le conteneur est recréé).
+3. `stack test <instance> modules/vactory_decoupled/tests/src/ExistingSite/KeycloakBearerCharacterizationTest.php` (et `modules/vactory_keycloak/tests/src/ExistingSite`).
+
+Les jetons sont émis pour `http://localhost:8080` (adresse publique du Keycloak) ; le site et les tests l'appellent par `http://host.docker.internal:8080` depuis le conteneur web.
+
 ## Dépannage
 
 - **`stack up` échoue :** la fin du journal s'affiche (`<instance>/logs/up.log`) et l'instance à moitié créée est supprimée. Une création tuée (`kill -9`, machine éteinte) laisse une instance « incomplète » : `stack rm <nom> --yes`.
@@ -160,4 +170,4 @@ Consigne à donner à un agent :
 - La base de référence est une installation du profil (ou un dump fourni), pas les contenus d'un projet. Les fichiers (`sites/default/files`) partent de ceux de la base de référence.
 - Le front tourne en mode dev (`next dev`) : la première visite de chaque page compile.
 - Le projet Drupal source fixe le code de Drupal et des modules contrib (son `vendor/`) ; seul le profil change d'une instance à l'autre. Une branche qui change `composer.json` demande un projet source à jour.
-- Pas de Solr, de Memcache ni de Keycloak dans l'instance.
+- Pas de Solr, de Memcache ni de Keycloak dans l'instance (Keycloak : voir « Keycloak de test »).
