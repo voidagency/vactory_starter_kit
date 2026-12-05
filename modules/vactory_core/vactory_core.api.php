@@ -27,5 +27,34 @@ function hook_vactory_core_public_user_fields_alter(array &$fields) {
 }
 
 /**
+ * Alters a link of the menus built by simplify_menu.
+ *
+ * Called for each link of the tree returned by the simplify_menu.menu_items
+ * service (getMenuTree(), Twig function simplify_menu()), once the link is
+ * kept: disabled links, links the current user cannot access and links
+ * restricted to other roles (menu_role_show_role) are removed before, and
+ * never reach this hook. The submenu of the link is already built.
+ *
+ * Not called for the menus of the decoupled front (route /_menus of
+ * vactory_decoupled): see hook_menu_api_alter().
+ *
+ * @param array $link
+ *   The simplified link: text, url, options, fields, active, active_trail and
+ *   submenu. Keys can be added or changed.
+ * @param \Drupal\menu_link_content\MenuLinkContentInterface|null $entity
+ *   The menu link content entity, in the current language; NULL for a link
+ *   that is not a menu_link_content (links.menu.yml of a module).
+ * @param \Drupal\Core\Menu\MenuLinkTreeElement $item
+ *   The element of the menu tree.
+ *
+ * @see \Drupal\vactory_core\MenuItems::alterLink()
+ */
+function hook_vactory_menu_link_alter(array &$link, ?\Drupal\menu_link_content\MenuLinkContentInterface $entity, \Drupal\Core\Menu\MenuLinkTreeElement $item) {
+  if ($entity && $entity->hasField('field_icon') && !$entity->get('field_icon')->isEmpty()) {
+    $link['icon'] = $entity->get('field_icon')->value;
+  }
+}
+
+/**
  * @} End of "addtogroup hooks".
  */

@@ -6,8 +6,11 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Menu\MenuLinkTreeElement;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
+use Drupal\menu_link_content\MenuLinkContentInterface;
 use Drupal\simplify_menu\MenuItems as MenuItemsBase;
 use Drupal\menu_link_content\Plugin\Menu\MenuLinkContent as MenuLinkContentPlugin;
 
@@ -61,6 +64,16 @@ class MenuItems extends MenuItemsBase {
   protected $currentUser;
 
   /**
+   * Module handler, to invoke hook_vactory_menu_link_alter().
+   *
+   * Not typed: a class of a project that extends this one may already declare
+   * the property.
+   *
+   * @var \Drupal\Core\Extension\ModuleHandlerInterface|null
+   */
+  protected $moduleHandler;
+
+  /**
    * Injects our dependencies.
    *
    * Setter injection (see VactoryCoreServiceProvider): the parent constructor
@@ -71,12 +84,22 @@ class MenuItems extends MenuItemsBase {
     EntityRepositoryInterface $entityRepository,
     EntityFieldManagerInterface $entityFieldManager,
     EntityTypeManagerInterface $entityTypeManager,
-    AccountProxyInterface $currentUser
+    AccountProxyInterface $currentUser,
   ): void {
     $this->entityRepository = $entityRepository;
     $this->entityFieldManager = $entityFieldManager;
     $this->entityTypeManager = $entityTypeManager;
     $this->currentUser = $currentUser;
+  }
+
+  /**
+   * Injects the module handler (see VactoryCoreServiceProvider).
+   *
+   * A setter of its own: setVactoryServices() keeps its signature, so a class
+   * of a project that overrides it still loads.
+   */
+  public function setModuleHandler(ModuleHandlerInterface $moduleHandler): void {
+    $this->moduleHandler = $moduleHandler;
   }
 
   /**
@@ -116,7 +139,7 @@ class MenuItems extends MenuItemsBase {
           $entity = $item->link->getEntity();
         }
         else {
-          list(, $uuid) = explode(':', $menu_plugin_id, 2);
+          [, $uuid] = explode(':', $menu_plugin_id, 2);
           $entity = $this->entityRepository->loadEntityByUuid('menu_link_content', $uuid);
         }
         $entity = $this->entityRepository->getTranslationFromContext($entity);
@@ -159,10 +182,31 @@ class MenuItems extends MenuItemsBase {
       if ($item->hasChildren) {
         $simplifiedLink[$submenuKey] = $this->simplifyLinks($item->subtree);
       }
+      $this->alterLink($simplifiedLink, $entity, $item);
       $result[] = $simplifiedLink;
     }
 
     return $result;
+  }
+
+  /**
+   * Lets modules alter a link kept in the simplified tree.
+   *
+   * Only called for the links the current user gets: disabled, inaccessible
+   * and role-restricted links are skipped before.
+   *
+   * @param array $link
+   *   The simplified link, its submenu included.
+   * @param \Drupal\menu_link_content\MenuLinkContentInterface|null $entity
+   *   The menu link content entity, in the current language, or NULL for a
+   *   link that is not a menu_link_content (links.menu.yml of a module).
+   * @param \Drupal\Core\Menu\MenuLinkTreeElement $item
+   *   The element of the menu tree.
+   *
+   * @see hook_vactory_menu_link_alter()
+   */
+  protected function alterLink(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item): void {
+    $this->moduleHandler?->alter('vactory_menu_link', $link, $entity, $item);
   }
 
   /**

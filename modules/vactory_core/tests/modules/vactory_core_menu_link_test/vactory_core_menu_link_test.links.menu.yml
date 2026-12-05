@@ -1,0 +1,5 @@
+vactory_core_menu_link_test.static:
+  title: 'Static link'
+  route_name: '<front>'
+  menu_name: vactory-core-alter-test
+  weight: 50
