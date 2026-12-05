@@ -14,6 +14,7 @@
 ### Correctifs
 - `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
 - `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#1051).
+- Config livrée par le profil : valeurs au type de leur schéma, sans effet sur les sites existants (qui gardent leur configuration active) : `system.cron` (`logging`), `revision` des types de bloc (`vactory_dynamic_field`, `vactory_banner`, `vactory_ads`, `vactory_sondage`, `vactory_toolbox`, `vactory_user_guide`), `advagg_css_minify.settings`, `jsonapi_include.settings`, champ et affichage `views_reference` de `vactory_paragraphs` (#1019, Redmine #71517).
 
 ### Dépendances
 - `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
@@ -21,6 +22,7 @@
 ### Interne
 - `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
 - `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
+- `vactory_core` : test qui vérifie la config livrée par le profil et ses modules actifs contre leur schéma ; une valeur du mauvais type, ou une nouvelle clé sans schéma, le fait échouer. Les clés sans schéma déjà connues sont listées dans `tests/fixtures/shipped-config-missing-schema.txt` (#1019, Redmine #71517, #71770).
 
 ## [3.3.0] - 2026-12-02
 
