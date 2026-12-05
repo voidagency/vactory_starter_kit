@@ -64,30 +64,47 @@ class DecoupledOauth2Token extends Oauth2Token {
    */
   public function token(Request $request): ResponseInterface {
     $response = parent::token($request);
-
     $body = $request->request->all();
-    if (empty($body['username']) || empty($body['password'])) {
-      return $response;
+    if (!empty($body['username']) && !empty($body['password'])) {
+      $refusal = $this->checkLogin($body, $response);
+      if ($refusal) {
+        $response = $this->httpMessageFactory->createResponse($refusal);
+      }
     }
+    return $response;
+  }
+
+  /**
+   * Checks the account of a password login and records its result.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse|null
+   *   The refusal (blocked or flooded account), or NULL.
+   */
+  protected function checkLogin(array $body, ResponseInterface $response): ?JsonResponse {
     $account = $this->loginAccount((string) $body['username']);
     if (!$account) {
       $this->logAuthFailure($body);
-      return $response;
+      return NULL;
     }
     $refusal = $this->accountRefusal($account);
-    if ($refusal) {
-      return $this->httpMessageFactory->createResponse($refusal);
+    if (!$refusal) {
+      $this->recordResult($body, $account, $response);
     }
+    return $refusal;
+  }
+
+  /**
+   * Logs the result of a login and counts a failure for the flood control.
+   */
+  protected function recordResult(array $body, UserInterface $account, ResponseInterface $response): void {
     if ($response->getStatusCode() === 200) {
       $this->logAuthSuccess($body);
+      return;
     }
-    else {
-      $this->logAuthFailure($body);
-      $limits = $this->floodLimits();
-      $this->flood->register('user.failed_login_user', $limits['user_window'], $account->id());
-      $this->flood->register('user.failed_login_ip', $limits['ip_window']);
-    }
-    return $response;
+    $this->logAuthFailure($body);
+    $limits = $this->floodLimits();
+    $this->flood->register('user.failed_login_user', $limits['user_window'], $account->id());
+    $this->flood->register('user.failed_login_ip', $limits['ip_window']);
   }
 
   /**
