@@ -11,6 +11,9 @@
 ### Ajouts
 - Profil : toutes les extensions du profil déclarent la compatibilité Drupal 10.3 et Drupal 11 (`core_version_requirement: ^10.3 || ^11`) ; la clé Drupal 8 `core: 8.x` est retirée de `vactory_extended_seo` et `vactory_page_import`. Première étape du passage en Drupal 11 : les dépendances et le code suivent dans d'autres PR (Redmine #69518).
 
+### Correctifs
+- `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
+
 ### Dépendances
 - `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
 
