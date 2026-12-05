@@ -6,7 +6,7 @@
 ## [Non publié]
 
 ### Mise à jour des projets
-- **Projet qui patche `vactory_decoupled_cross_content.module` pour un widget cross content appelé sans `q[entity_id]` :** retirer ce patch de `composer.patches.json`. Le profil rend maintenant le même widget vide (#1053), et le patch ne s'appliquerait plus.
+- **Si le projet patche `vactory_decoupled_cross_content.module`** (`composer.patches.json`, clé `voidagency/vactory_starter_kit`) : le hook est réécrit (#1053), ces patches ne s'appliquent plus. Retirer ceux que le profil couvre maintenant (widget appelé sans `q[entity_id]` valide, nœud d'un type sans `field_contenu_lie`) ; refaire les autres sur le code 3.4.0. Vérifier : `composer install` sans « Could not apply patch », et une page avec le bloc « Contenu similaire » s'affiche (Redmine #72114).
 
 ### Correctifs
 - `vactory_decoupled_cross_content` : le widget cross content appelé sans `q[entity_id]` valide (absent, non numérique, nœud inconnu) rend une valeur vide au lieu d'une erreur fatale ; un `q[entity_id]` valide garde le même résultat (#1053).
