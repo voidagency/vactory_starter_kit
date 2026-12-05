@@ -140,7 +140,6 @@ class LocatorEntityController extends ControllerBase implements ContainerInjecti
     return $this->entityTypeManager()->getStorage('locator_entity');
   }
 
-
   /**
    * First cell of a revision row: date (linked), author and log message.
    */
