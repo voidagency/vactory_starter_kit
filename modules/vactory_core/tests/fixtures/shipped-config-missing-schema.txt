@@ -41,7 +41,6 @@ modules/vactory_decoupled/modules/vactory_decoupled_breadcrumb/config/install/va
 modules/vactory_decoupled/modules/vactory_decoupled_espace_prive/config/install/webform.webform.vactory_espace_prive_edit.yml | webform.webform.vactory_espace_prive_edit:category
 modules/vactory_decoupled/modules/vactory_decoupled_espace_prive/config/install/webform.webform.vactory_espace_prive_register.yml | webform.webform.vactory_espace_prive_register:category
 modules/vactory_dynamic_field/config/install/field.field.block_content.vactory_block_component.field_dynamic_block_components.yml | field.field.block_content.vactory_block_component.field_dynamic_block_components:default_value.0.value
-modules/vactory_dynamic_field/config/install/field.field.block_content.vactory_block_component.field_dynamic_block_components.yml | field.field.block_content.vactory_block_component.field_dynamic_block_components:settings.allowed_providers
 modules/vactory_dynamic_field/config/install/vactory_dynamic_field.settings.yml | (no schema)
 modules/vactory_espace_prive/config/install/vactory_espace_prive.settings.yml | vactory_espace_prive.settings:dependencies
 modules/vactory_espace_prive/config/install/vactory_espace_prive.settings.yml | vactory_espace_prive.settings:password_lifetime
@@ -60,8 +59,6 @@ modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vac
 modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_paragraph_multi_template.default.yml | core.entity_form_display.paragraph.vactory_paragraph_multi_template.default:content.paragraph_background_color.settings.color
 modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.views_reference.default.yml | core.entity_form_display.paragraph.views_reference.default:content.paragraph_background_color.settings.color
 modules/vactory_paragraphs/config/install/field.field.paragraph.vactory_component.field_vactory_component.yml | field.field.paragraph.vactory_component.field_vactory_component:default_value.0.value
-modules/vactory_paragraphs/config/install/field.field.paragraph.vactory_component.field_vactory_component.yml | field.field.paragraph.vactory_component.field_vactory_component:settings.allowed_providers
-modules/vactory_paragraphs/config/install/field.field.paragraph.vactory_paragraph_tab.field_tab_templates.yml | field.field.paragraph.vactory_paragraph_tab.field_tab_templates:settings.allowed_providers
 modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.bypass_access
 modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.preserve_facet_query_args
 modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.skip_access

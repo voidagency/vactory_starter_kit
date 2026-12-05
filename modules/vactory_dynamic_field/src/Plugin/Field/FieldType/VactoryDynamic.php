@@ -120,4 +120,20 @@ class VactoryDynamic extends FieldItemBase {
     ];
   }
 
+  /**
+   * Returns the providers checked in the "allowed_providers" setting.
+   *
+   * An unchecked provider is stored as 0, or as "0" once the setting has been
+   * saved with its config schema (string values).
+   *
+   * @param array $allowed_providers
+   *   The "allowed_providers" setting of a Dynamic Field.
+   *
+   * @return array
+   *   The checked providers, keyed by provider ID.
+   */
+  public static function selectedProviders(array $allowed_providers): array {
+    return array_filter($allowed_providers);
+  }
+
 }

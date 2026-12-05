@@ -19,6 +19,7 @@ use Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget\FormWidgetTrait;
 use Drupal\vactory_dynamic_field\WidgetsManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\vactory_dynamic_field\Plugin\Field\FieldType\VactoryDynamic;
 
 /**
  * ModalForm class for vactory dynamic fields.
@@ -742,9 +743,7 @@ class ModalForm extends FormBase {
       $fieldConfig = $fields[$fieldName] ?? NULL;
       // Get list of allowed providers selected in the field settings.
       if (is_array($fieldConfig->getSetting('allowed_providers'))) {
-        $allowedProviders = array_filter($fieldConfig->getSetting('allowed_providers'), function ($value) {
-          return $value !== 0;
-        });
+        $allowedProviders = VactoryDynamic::selectedProviders($fieldConfig->getSetting('allowed_providers'));
       }
     }
 
