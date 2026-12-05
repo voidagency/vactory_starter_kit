@@ -57,15 +57,54 @@ class PhoneLoginCharacterizationTest extends VactoryExistingSiteBase {
       'field_telephone' => $phone,
     ]);
 
-    // On simple_oauth 5 the phone number is refused: the service provider
-    // reads phone_auth_enable while the container is built and does not get
-    // it, so simple_oauth's own repository stays (and it would then look the
-    // account up by email, which user.auth does not accept).
+    // simple_oauth 5 refused the phone number and the email (Redmine
+    // #72184): the repository of simple_oauth_password_grant, extended by the
+    // module, accepts both.
     $by_phone = $this->passwordToken($phone, self::PASSWORD);
-    $this->assertSame(400, $by_phone['status'], $by_phone['raw']);
+    $this->assertSame(200, $by_phone['status'], $by_phone['raw']);
     $this->assertSame(200, $this->passwordToken($account->getAccountName(), self::PASSWORD)['status']);
-    $this->assertSame(400, $this->passwordToken($account->getEmail(), self::PASSWORD)['status']);
+    $this->assertSame(200, $this->passwordToken($account->getEmail(), self::PASSWORD)['status']);
     $this->assertSame(400, $this->passwordToken($phone, 'wrong')['status']);
+  }
+
+  /**
+   * A numeric user name wins over the same number used as a phone.
+   */
+  public function testNumericUserNameNotTakenByPhone(): void {
+    $number = '0' . random_int(600000000, 799999999);
+    $owner = $this->createUser([], $number, FALSE, ['pass' => self::PASSWORD]);
+    $this->createUser([], NULL, FALSE, [
+      'pass' => self::PASSWORD,
+      'field_telephone' => $number,
+    ]);
+
+    $token = $this->passwordToken($number, self::PASSWORD);
+    $this->assertSame(200, $token['status'], $token['raw']);
+    $this->assertSame((string) $owner->id(), (string) $this->tokenSubject($token['body']['access_token']));
+  }
+
+  /**
+   * A phone number held by two accounts logs nobody in.
+   */
+  public function testSharedPhoneRefused(): void {
+    $phone = '0' . random_int(600000000, 799999999);
+    foreach ([1, 2] as $i) {
+      $this->createUser([], NULL, FALSE, [
+        'pass' => self::PASSWORD,
+        'field_telephone' => $phone,
+      ]);
+    }
+    $token = $this->passwordToken($phone, self::PASSWORD);
+    $this->assertSame(400, $token['status'], $token['raw']);
+    $this->assertSame('invalid_grant', $token['body']['error']);
+  }
+
+  /**
+   * The account id (sub) of an access token.
+   */
+  private function tokenSubject(string $jwt): string {
+    $claims = json_decode(base64_decode(strtr(explode('.', $jwt)[1], '-_', '+/')), TRUE);
+    return (string) $claims['sub'];
   }
 
 }

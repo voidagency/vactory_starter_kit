@@ -1,0 +1,36 @@
+--- a/src/TokenExpiryTriggerHandler.php
++++ b/src/TokenExpiryTriggerHandler.php
+@@ -54,13 +54,32 @@
+    * {@inheritdoc}
+    */
+   public function handleUserUpdate(UserInterface $user): void {
+-    if ($user->isAnonymous()) {
++    if ($user->isAnonymous() || !$this->hasSensitiveChange($user)) {
+       return;
+     }
+     $this->collector->deleteMultipleTokens($this->collector->collectForAccount($user));
+   }
+ 
+   /**
++   * Whether the update changes what the tokens of the account may do.
++   *
++   * Following the Drupal core pattern, access is revoked when the password,
++   * the e-mail or the roles change, or when the account is blocked; not on
++   * every save of the account (vactory_starter_kit, drupal.org #2946882).
++   */
++  protected function hasSensitiveChange(UserInterface $user): bool {
++    $original = method_exists($user, 'getOriginal') ? $user->getOriginal() : ($user->original ?? NULL);
++    if (!$original instanceof UserInterface) {
++      return TRUE;
++    }
++    $roles_changed = array_diff($user->getRoles(), $original->getRoles()) || array_diff($original->getRoles(), $user->getRoles());
++    return $user->getPassword() !== $original->getPassword()
++      || $user->getEmail() !== $original->getEmail()
++      || ($original->isActive() && $user->isBlocked())
++      || $roles_changed;
++  }
++
++  /**
+    * {@inheritdoc}
+    */
+   public function handleConsumerUpdate(ConsumerInterface $consumer): void {

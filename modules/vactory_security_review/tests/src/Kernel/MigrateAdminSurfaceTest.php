@@ -5,12 +5,11 @@ namespace Drupal\Tests\vactory_security_review\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\security_review\CheckResult;
 use Drupal\user\Entity\Role;
-use Drupal\vactory_security_review\Checks\MigrateAdminSurface;
 
 /**
  * Tests the "Migrate administration surface" security review check.
  *
- * @coversDefaultClass \Drupal\vactory_security_review\Checks\MigrateAdminSurface
+ * @coversDefaultClass \Drupal\vactory_security_review\Plugin\SecurityCheck\MigrateAdminSurface
  * @group vactory_security_review
  */
 class MigrateAdminSurfaceTest extends KernelTestBase {
@@ -48,7 +47,11 @@ class MigrateAdminSurfaceTest extends KernelTestBase {
    * Runs the check.
    */
   protected function runCheck(): CheckResult {
-    return (new MigrateAdminSurface())->run();
+    $check = $this->container->get('plugin.manager.security_review.security_check')
+      ->createInstance('migrate_admin_surface');
+    $check->run();
+    $last = $check->getResult();
+    return new CheckResult($check, $last['result'], $last['findings']);
   }
 
   /**
@@ -75,7 +78,7 @@ class MigrateAdminSurfaceTest extends KernelTestBase {
   /**
    * Hardening module installed, no dangerous permission: success.
    *
-   * @covers ::run
+   * @covers ::evaluate
    */
   public function testSuccess(): void {
     $this->createRoleWith('editor', [
@@ -90,7 +93,7 @@ class MigrateAdminSurfaceTest extends KernelTestBase {
   /**
    * Hardening module missing: fail with the module finding only.
    *
-   * @covers ::run
+   * @covers ::evaluate
    */
   public function testModuleMissing(): void {
     $this->uninstallHardening();
@@ -102,7 +105,7 @@ class MigrateAdminSurfaceTest extends KernelTestBase {
   /**
    * Each dangerous permission on a non-admin role is reported.
    *
-   * @covers ::run
+   * @covers ::evaluate
    */
   public function testDangerousPermissionsOnNonAdminRole(): void {
     $this->createRoleWith('importer', ['import configuration']);
@@ -130,7 +133,7 @@ class MigrateAdminSurfaceTest extends KernelTestBase {
   /**
    * Admin roles are expected to hold the permissions and are ignored.
    *
-   * @covers ::run
+   * @covers ::evaluate
    */
   public function testAdminRoleIgnored(): void {
     $this->createRoleWith('administrator', [
@@ -143,7 +146,7 @@ class MigrateAdminSurfaceTest extends KernelTestBase {
   /**
    * Both kinds of findings are reported together.
    *
-   * @covers ::run
+   * @covers ::evaluate
    */
   public function testModuleMissingAndDangerousPermission(): void {
     $this->createRoleWith('importer', ['import configuration']);
