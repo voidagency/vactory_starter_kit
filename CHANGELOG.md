@@ -21,6 +21,7 @@
 - `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#1051).
 - Config livrée par le profil : valeurs au type de leur schéma, sans effet sur les sites existants (qui gardent leur configuration active) : `system.cron` (`logging`), `revision` des types de bloc (`vactory_dynamic_field`, `vactory_banner`, `vactory_ads`, `vactory_sondage`, `vactory_toolbox`, `vactory_user_guide`), `advagg_css_minify.settings`, `jsonapi_include.settings`, champ et affichage `views_reference` de `vactory_paragraphs` (#1019, Redmine #71517).
 - `vactory_decoupled_cross_content` : le widget cross content appelé sans `q[entity_id]` valide (absent, non numérique, nœud inconnu) rend une valeur vide au lieu d'une erreur fatale ; un `q[entity_id]` valide garde le même résultat (#1053).
+- `vactory_locator` : l'historique des révisions d'une entité Locator (`/admin/structure/locator_entity/{id}/revisions`) et le formulaire de suppression d'une révision répondaient 500 (lien passé tel quel dans une chaîne traduite, appel de formatage de date sans argument) ; ils s'affichent de nouveau (Redmine #69518).
 
 ### Dépendances
 - `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
@@ -33,6 +34,7 @@
 - `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
 - `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
 - `vactory_core` : test qui vérifie la config livrée par le profil et ses modules actifs contre leur schéma ; une valeur du mauvais type, ou une nouvelle clé sans schéma, le fait échouer. Les clés sans schéma déjà connues sont listées dans `tests/fixtures/shipped-config-missing-schema.txt` (#1019, Redmine #71517, #71770).
+- Drupal 11 : API retirées en Drupal 11 remplacées dans le code du profil, sans changement de comportement en Drupal 10.3+ : `system_retrieve_file()` (`vactory_content_package`, `vactory_page_import`, par une classe interne de téléchargement), `drupal_rewrite_settings()` (`vactory_core.drush.inc`, par `SettingsEditor::rewrite()`), `ClassResolver::setContainer()` (`vactory_decoupled_theme_switcher`), méthodes retirées de `FileUploadResource` (upload de fichier des webforms découplés), `user_role_permissions()` (`vactory_timeout`, appel sans effet retiré), `REQUEST_TIME` (`vactory_decoupled`), `loadRevision()` / `deleteRevision()` sur un stockage non typé (`vactory_locator`). Tests ajoutés sur ces chemins (Redmine #69518).
 
 ## [3.3.0] - 2026-12-02
 
