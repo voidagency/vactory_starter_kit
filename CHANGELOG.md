@@ -8,8 +8,25 @@
 ### Mise à jour des projets
 - **Si le projet patche `vactory_decoupled_cross_content.module`** (`composer.patches.json`, clé `voidagency/vactory_starter_kit`) : le hook est réécrit (#1053), ces patches ne s'appliquent plus. Retirer ceux que le profil couvre maintenant (widget appelé sans `q[entity_id]` valide, nœud d'un type sans `field_contenu_lie`) ; refaire les autres sur le code 3.4.0. Vérifier : `composer install` sans « Could not apply patch », et une page avec le bloc « Contenu similaire » s'affiche (Redmine #72114).
 
+### Sécurité
+- `composer.json` du profil : la vérification TLS des téléchargements de composer n'est plus désactivée (`disable-tls`, `secure-http` retirés). Concerne les installations où le profil est le projet racine (CI, développement) ; sans effet sur les projets, qui ont leur propre `config` (Redmine #72181).
+
+### Ajouts
+- Profil : toutes les extensions du profil déclarent la compatibilité Drupal 10.3 et Drupal 11 (`core_version_requirement: ^10.3 || ^11`) ; la clé Drupal 8 `core: 8.x` est retirée de `vactory_extended_seo` et `vactory_page_import`. Première étape du passage en Drupal 11 : les dépendances et le code suivent dans d'autres PR (Redmine #69518).
+
 ### Correctifs
+- `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
+- `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#1051).
+- Config livrée par le profil : valeurs au type de leur schéma, sans effet sur les sites existants (qui gardent leur configuration active) : `system.cron` (`logging`), `revision` des types de bloc (`vactory_dynamic_field`, `vactory_banner`, `vactory_ads`, `vactory_sondage`, `vactory_toolbox`, `vactory_user_guide`), `advagg_css_minify.settings`, `jsonapi_include.settings`, champ et affichage `views_reference` de `vactory_paragraphs` (#1019, Redmine #71517).
 - `vactory_decoupled_cross_content` : le widget cross content appelé sans `q[entity_id]` valide (absent, non numérique, nœud inconnu) rend une valeur vide au lieu d'une erreur fatale ; un `q[entity_id]` valide garde le même résultat (#1053).
+
+### Dépendances
+- `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
+
+### Interne
+- `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
+- `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
+- `vactory_core` : test qui vérifie la config livrée par le profil et ses modules actifs contre leur schéma ; une valeur du mauvais type, ou une nouvelle clé sans schéma, le fait échouer. Les clés sans schéma déjà connues sont listées dans `tests/fixtures/shipped-config-missing-schema.txt` (#1019, Redmine #71517, #71770).
 
 ## [3.3.0] - 2026-12-02
 
