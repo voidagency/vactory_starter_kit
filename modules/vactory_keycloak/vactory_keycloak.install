@@ -5,18 +5,17 @@
  * Install, update, and uninstall functions for the Social Auth Keycloak module.
  */
 
-use Drupal\social_auth\Controller\SocialAuthController;
-
-/**
- * Implements hook_install().
- */
-function vactory_keycloak_install() {
-  SocialAuthController::setLoginButtonSettings('vactory_keycloak', 'vactory_keycloak.redirect_to_kc', 'img/keycloak_logo.svg');
-}
-
 /**
  * Implements hook_uninstall().
+ *
+ * Social_auth 4 builds the login buttons from the network plugins; only the
+ * button stored by social_auth 3 in social_auth.settings:auth is removed.
  */
 function vactory_keycloak_uninstall() {
-  SocialAuthController::deleteLoginButtonSettings('vactory_keycloak');
+  $config = \Drupal::configFactory()->getEditable('social_auth.settings');
+  $auth = $config->get('auth');
+  if (is_array($auth) && isset($auth['vactory_keycloak'])) {
+    unset($auth['vactory_keycloak']);
+    $config->set('auth', $auth)->save();
+  }
 }

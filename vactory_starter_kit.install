@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Serialization\Yaml;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
@@ -17,6 +18,10 @@ use Drupal\user\UserInterface;
  * Implements hook_install().
  */
 function vactory_starter_kit_install() {
+  // log_stdout 3 prints only up to its severity_level (3 = errors by
+  // default); log_stdout 1.x printed every level: keep that.
+  _vactory_starter_kit_log_stdout_all_levels(TRUE);
+
   // Allow visitor account creation with administrative approval.
   $user_settings = \Drupal::configFactory()->getEditable('user.settings');
   $user_settings->set('register', UserInterface::REGISTER_VISITORS_ADMINISTRATIVE_APPROVAL)
@@ -178,4 +183,84 @@ function vactory_starter_kit_update_10001() {
  */
 function vactory_starter_kit_update_10002() {
   _vactory_starter_kit_install_file_path_field();
+}
+
+/**
+ * Implements hook_update_dependencies().
+ */
+function vactory_starter_kit_update_dependencies() {
+  // The scopes field of the tokens is prepared before simple_oauth 6 replaces
+  // it (see vactory_starter_kit_update_10401()).
+  $dependencies['simple_oauth'][8605] = ['vactory_starter_kit' => 10401];
+  return $dependencies;
+}
+
+/**
+ * Prepares the token scopes for simple_oauth 6 (update 8605).
+ *
+ * Coming from simple_oauth 5, simple_oauth_update_8605() renames the
+ * scopes_target_id column, then uninstalls the old field definition, which
+ * still counts its data through that column: the update fails ("Unknown
+ * column 'scopes_target_id'"). Tokens are deleted (8605 deletes them anyway:
+ * users log in again) and the scopes field is replaced here, so that 8605
+ * finds the new field and goes through.
+ */
+function vactory_starter_kit_update_10401() {
+  $schema = \Drupal::database()->schema();
+  if (!\Drupal::moduleHandler()->moduleExists('simple_oauth')
+    || !$schema->tableExists('oauth2_token__scopes')
+    || !$schema->fieldExists('oauth2_token__scopes', 'scopes_target_id')) {
+    return t('Nothing to do.');
+  }
+  $database = \Drupal::database();
+  foreach (['oauth2_token__scopes', 'oauth2_token'] as $table) {
+    if ($schema->tableExists($table)) {
+      $database->truncate($table)->execute();
+    }
+  }
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $manager->uninstallFieldStorageDefinition($manager->getFieldStorageDefinition('scopes', 'oauth2_token'));
+  $manager->installFieldStorageDefinition('scopes', 'oauth2_token', 'simple_oauth', BaseFieldDefinition::create('oauth2_scope_reference')
+    ->setLabel(t('Scopes'))
+    ->setDescription(t('The scopes for this Access Token.'))
+    ->setRevisionable(TRUE)
+    ->setCardinality(FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED)
+    ->setTranslatable(FALSE));
+  return t('OAuth tokens deleted and their scopes field replaced for simple_oauth 6.');
+}
+
+/**
+ * Log_stdout 3: keeps printing every log level on stdout, as log_stdout 1.x.
+ */
+function vactory_starter_kit_update_10402() {
+  return _vactory_starter_kit_log_stdout_all_levels(FALSE)
+    ? t('log_stdout: severity_level set to 7 (debug), every level is printed as with log_stdout 1.x.')
+    : t('Nothing to do.');
+}
+
+/**
+ * Sets log_stdout's severity_level to 7 (debug) when absent, or always.
+ *
+ * Without the key (sites coming from log_stdout 1.x), log_stdout 3 compares
+ * the level to NULL and only prints emergencies.
+ *
+ * @return bool
+ *   Whether the setting was written.
+ */
+function _vactory_starter_kit_log_stdout_all_levels(bool $always): bool {
+  if (!\Drupal::moduleHandler()->moduleExists('log_stdout')) {
+    return FALSE;
+  }
+  // log_stdout 1.x has no severity_level: its shipped config tells (the 3.0.0
+  // schema is declared under syslog.settings, it cannot be used).
+  $shipped = \Drupal::service('extension.list.module')->getPath('log_stdout') . '/config/install/log_stdout.settings.yml';
+  if (!is_readable($shipped) || !array_key_exists('severity_level', Yaml::decode(file_get_contents($shipped)) ?? [])) {
+    return FALSE;
+  }
+  $config = \Drupal::configFactory()->getEditable('log_stdout.settings');
+  if (!$always && $config->get('severity_level') !== NULL) {
+    return FALSE;
+  }
+  $config->set('severity_level', 7)->save();
+  return TRUE;
 }

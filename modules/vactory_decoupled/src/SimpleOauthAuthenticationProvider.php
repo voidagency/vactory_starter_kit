@@ -270,6 +270,9 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
   private function socialPicture(string $picture_url, string $id) {
     $manager = $this->userManager;
     if ($manager && method_exists($manager, 'userPictureEnabled') && $manager->userPictureEnabled()) {
+      // social_api 4 types the plugin id, which names the file; social_api 3
+      // left it NULL: same file name (_<id>.jpg).
+      $manager->setPluginId('');
       return $manager->downloadProfilePic($picture_url, $id);
     }
     return NULL;

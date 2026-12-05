@@ -2,57 +2,35 @@
 
 namespace Drupal\vactory_keycloak\Settings;
 
-use Drupal\social_api\Settings\SettingsBase;
+use Drupal\social_auth\Settings\SettingsBase;
 
 /**
- * Defines methods to get Social Auth Keycloak app settings.
+ * Defines methods to get Social Auth Keycloak settings.
+ *
+ * The client id and secret stay in app_client_id and app_client_secret of
+ * vactory_keycloak.settings (projects export this config): social_auth's
+ * getClientId() and getClientSecret() read them.
  */
 class KeycloakAuthSettings extends SettingsBase implements KeycloakAuthSettingsInterface {
 
   /**
-   * Application Server URL.
+   * Application server url.
    *
-   * @var string
+   * @var string|null
    */
   protected $appServerUrl;
 
   /**
-   * Application client realm.
+   * Application realm.
    *
-   * @var string
+   * @var string|null
    */
   protected $appRealm;
 
   /**
-   * Application client id.
+   * Disable the certificate verification.
    *
-   * @var string
-   */
-  protected $appClientId;
-
-  /**
-   * Application client secret.
-   *
-   * @var string
-   */
-  protected $appClientSecret;
-
-  /**
-   * The default access token.
-   *
-   * @var string
-   */
-  protected $defaultToken;
-
-  /**
-   * The redirect URL for social_auth implmeneter.
-   *
-   * @var string
-   */
-  protected $oauthRedirectUrl;
-
-  /**
-   * No verify option.
+   * @var bool|null
    */
   protected $noVerify;
 
@@ -79,25 +57,39 @@ class KeycloakAuthSettings extends SettingsBase implements KeycloakAuthSettingsI
   /**
    * {@inheritdoc}
    */
-  public function getAppClientId() {
-    if (!$this->appClientId) {
-      $this->appClientId = $this->config->get('app_client_id');
+  public function getClientId(): ?string {
+    if (!$this->clientId) {
+      $this->clientId = $this->config->get('app_client_id') ?: NULL;
     }
-    return $this->appClientId;
+    return $this->clientId;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getClientSecret(): ?string {
+    if (!$this->clientSecret) {
+      $this->clientSecret = $this->config->get('app_client_secret') ?: NULL;
+    }
+    return $this->clientSecret;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getAppClientId() {
+    return $this->getClientId();
   }
 
   /**
    * {@inheritdoc}
    */
   public function getAppClientSecret() {
-    if (!$this->appClientSecret) {
-      $this->appClientSecret = $this->config->get('app_client_secret');
-    }
-    return $this->appClientSecret;
+    return $this->getClientSecret();
   }
 
   /**
-   * {@inheritdoc}
+   * Whether the TLS certificate of Keycloak is not verified.
    */
   public function noCertVerification() {
     if (!$this->noVerify) {
