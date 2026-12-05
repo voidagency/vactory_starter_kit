@@ -63,7 +63,7 @@ class ContentPackageManager implements ContentPackageManagerInterface {
     FileUrlGeneratorInterface $fileUrlGenerator,
     EntityFieldManagerInterface $entityFieldManager,
     WidgetsManager $widgetsManager,
-    EntityRepositoryInterface $entityRepository
+    EntityRepositoryInterface $entityRepository,
   ) {
     $this->entityTypeManager = $entityTypeManager;
     $this->fileUrlGenerator = $fileUrlGenerator;
@@ -461,7 +461,7 @@ class ContentPackageManager implements ContentPackageManagerInterface {
 
     $typeValue = $entity_values['type'] ?? NULL;
     if (is_array($typeValue)) {
-      $bundle = isset($typeValue[0]['target_id']) ? $typeValue[0]['target_id'] : NULL;
+      $bundle = $typeValue[0]['target_id'] ?? NULL;
     }
     elseif (is_string($typeValue)) {
       $bundle = $typeValue;

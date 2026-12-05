@@ -73,6 +73,7 @@ function vactory_decoupled_theme_switcher_decoupled_extra_field_value_alter(&$va
 /**
  * Get active theme.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function determine_active_theme(array $negotiators, $route_match) {
   $resolver = \Drupal::classResolver();
   foreach ($negotiators as $negotiator_id) {
@@ -104,6 +105,7 @@ function vactory_decoupled_theme_switcher_form_theme_switcher_admin_overview_for
 /**
  * Theme switcher rules configuration custom submit.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function decoupled_theme_switcher_rules_configuration_submit($form, FormStateInterface $form_state) {
   Cache::invalidateTags(['theme_switcher']);
 }
