@@ -21,6 +21,7 @@ use Drupal\webform\Entity\Webform;
  * security boundary; it always wins, even if a site adds an element with one
  * of these keys to a webform.
  */
+// phpcs:ignore Drupal.Semantics.ConstantName.ConstConstantStart -- existing public name, kept.
 const VACTORY_ESPACE_PRIVE_FORBIDDEN_USER_FIELDS = [
   'uid',
   'roles',
@@ -73,6 +74,18 @@ function _vactory_decoupled_espace_prive_filter_user_data(array $webform_data, s
  */
 function vactory_decoupled_espace_prive_decoupled_webform_data_presubmit_alter(array &$webform_data, &$error_message) {
   if (isset($webform_data['webform_id']) && $webform_data['webform_id'] === 'vactory_espace_prive_register') {
+    // "Who can register accounts?" set to "Administrators only": no account is
+    // created, and the answer does not tell whether the mail already has one.
+    if (\Drupal::config('user.settings')->get('register') === UserInterface::REGISTER_ADMINISTRATORS_ONLY) {
+      $error_message = [
+        'error' => [
+          'message' => t('Registration is closed.'),
+        ],
+        'code' => 403,
+      ];
+      return;
+    }
+
     $existing_user = user_load_by_mail($webform_data['mail']);
 
     if ($existing_user instanceof UserInterface) {
