@@ -153,10 +153,10 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * An extension allowed by the element, without a File Entity file type.
+   * An extension allowed by the element is accepted, as by the webform form.
    *
-   * Current behaviour: refused by the file entity validation (file_type
-   * undefined), nothing stored.
+   * The file entity is created from the uploaded file, so File Entity finds
+   * its file type.
    */
   public function testElementExtensionWithoutFileType(): void {
     $this->createWebform([
@@ -166,9 +166,9 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
         '#file_extensions' => 'exe',
       ],
     ]);
-    $response = $this->assertUploadCreatesNothing('attachment', 'tool.exe', 'MZ binary');
-    $this->assertSame(422, $response['status'], $response['body']);
-    $this->assertStringContainsString('file_type', $response['body']);
+    $response = $this->upload('attachment', 'tool.exe', 'MZ binary');
+    $this->assertSame(201, $response['status'], $response['body']);
+    $this->loadUploadedFile(json_decode($response['body'], TRUE));
   }
 
   /**
@@ -259,28 +259,24 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * An image smaller than #min_resolution.
-   *
-   * Current behaviour: the image is accepted.
+   * An image smaller than #min_resolution is refused, nothing is stored.
    */
   public function testImageBelowMinResolution(): void {
     $this->createImageWebform('100x100', '');
-    $response = $this->upload('picture', 'small.png', $this->png(20, 20));
-    $this->assertSame(201, $response['status'], $response['body']);
-    $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $response = $this->assertUploadCreatesNothing('picture', 'small.png', $this->png(20, 20));
+    $this->assertSame(422, $response['status'], $response['body']);
+    $this->assertStringContainsString('100x100', $response['body']);
   }
 
   /**
-   * An image larger than #max_resolution.
-   *
-   * Current behaviour: the image is stored at its original size.
+   * An image larger than #max_resolution is scaled down, as webform does.
    */
   public function testImageAboveMaxResolution(): void {
     $this->createImageWebform('', '50x50');
     $response = $this->upload('picture', 'big.png', $this->png(200, 100));
     $this->assertSame(201, $response['status'], $response['body']);
     $file = $this->loadUploadedFile(json_decode($response['body'], TRUE));
-    $this->assertSame([200, 100], $this->imageSize($file->getFileUri()));
+    $this->assertSame([50, 25], $this->imageSize($file->getFileUri()));
   }
 
   /**
