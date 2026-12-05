@@ -51,9 +51,7 @@ function vactory_dynamic_field_update_9501() {
  */
 function vactory_dynamic_field_update_9502(&$sandbox) {
   $recorded = \Drupal::service('vactory_dynamic_field.inline_file_usage')->recordExistingContent($sandbox);
-  if ($sandbox['#finished'] >= 1) {
-    return t('@count file usages recorded for Dynamic Fields.', ['@count' => $recorded]);
-  }
+  return $sandbox['#finished'] >= 1 ? t('@count file usages recorded for Dynamic Fields.', ['@count' => $recorded]) : NULL;
 }
 
 /**

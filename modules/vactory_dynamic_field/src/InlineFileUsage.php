@@ -95,10 +95,7 @@ class InlineFileUsage {
    *   The UUIDs of the referenced files, without duplicates.
    */
   public function parseWidgetData(?string $widget_data): array {
-    if (empty($widget_data) || !str_contains($widget_data, 'data-entity-uuid')) {
-      return [];
-    }
-    $data = Json::decode($widget_data);
+    $data = !empty($widget_data) && str_contains($widget_data, 'data-entity-uuid') ? Json::decode($widget_data) : NULL;
     if (!is_array($data)) {
       return [];
     }
@@ -138,22 +135,37 @@ class InlineFileUsage {
       if ($definition->getType() !== self::FIELD_TYPE) {
         continue;
       }
-      $uuids[$field_name] = [];
-      $translations = [$entity];
-      if ($entity instanceof TranslatableInterface && $definition->isTranslatable()) {
-        $translations = [];
-        foreach (array_keys($entity->getTranslationLanguages()) as $langcode) {
-          $translations[] = $entity->getTranslation($langcode);
-        }
-      }
-      foreach ($translations as $translation) {
+      $field_uuids = [];
+      foreach ($this->getTranslations($entity, $definition->isTranslatable()) as $translation) {
         foreach ($translation->get($field_name) as $item) {
-          $uuids[$field_name] = array_merge($uuids[$field_name], $this->parseWidgetData($item->widget_data));
+          $field_uuids = array_merge($field_uuids, $this->parseWidgetData($item->widget_data));
         }
       }
-      $uuids[$field_name] = array_values(array_unique($uuids[$field_name]));
+      $uuids[$field_name] = array_values(array_unique($field_uuids));
     }
     return $uuids;
+  }
+
+  /**
+   * Returns the translations of an entity to read a field in.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity.
+   * @param bool $translatable
+   *   Whether the field is translatable.
+   *
+   * @return \Drupal\Core\Entity\FieldableEntityInterface[]
+   *   Every translation for a translatable field, else the entity itself.
+   */
+  protected function getTranslations(FieldableEntityInterface $entity, bool $translatable): array {
+    if (!$translatable || !$entity instanceof TranslatableInterface) {
+      return [$entity];
+    }
+    $translations = [];
+    foreach (array_keys($entity->getTranslationLanguages()) as $langcode) {
+      $translations[] = $entity->getTranslation($langcode);
+    }
+    return $translations;
   }
 
   /**
@@ -263,16 +275,7 @@ class InlineFileUsage {
    */
   public function recordExistingContent(array &$sandbox, int $limit = 50): int {
     if (!isset($sandbox['fields'])) {
-      $sandbox['fields'] = [];
-      $field_map = $this->fileUsage ? $this->entityFieldManager->getFieldMapByFieldType(self::FIELD_TYPE) : [];
-      foreach ($field_map as $entity_type_id => $fields) {
-        foreach (array_keys($fields) as $field_name) {
-          $sandbox['fields'][] = [$entity_type_id, $field_name];
-        }
-      }
-      $sandbox['current'] = 0;
-      $sandbox['last_id'] = NULL;
-      $sandbox['recorded'] = 0;
+      $this->initSandbox($sandbox);
     }
     if (!isset($sandbox['fields'][$sandbox['current']])) {
       $sandbox['#finished'] = 1;
@@ -280,21 +283,8 @@ class InlineFileUsage {
     }
 
     [$entity_type_id, $field_name] = $sandbox['fields'][$sandbox['current']];
-    $ids = [];
     $location = $this->getFieldTable($entity_type_id, $field_name);
-    if ($location) {
-      [$table, $column] = $location;
-      $query = $this->database->select($table, 't')
-        ->fields('t', ['entity_id'])
-        ->condition('t.' . $column, '%data-entity-uuid%', 'LIKE')
-        ->distinct()
-        ->orderBy('t.entity_id')
-        ->range(0, $limit);
-      if ($sandbox['last_id'] !== NULL) {
-        $query->condition('t.entity_id', $sandbox['last_id'], '>');
-      }
-      $ids = $query->execute()->fetchCol();
-    }
+    $ids = $location ? $this->getNextEntityIds($location, $sandbox['last_id'], $limit) : [];
     if (!$ids) {
       // Next field.
       $sandbox['current']++;
@@ -310,6 +300,52 @@ class InlineFileUsage {
     }
     $sandbox['#finished'] = $sandbox['current'] >= count($sandbox['fields']) ? 1 : $sandbox['current'] / count($sandbox['fields']);
     return $sandbox['recorded'];
+  }
+
+  /**
+   * Lists the Dynamic Fields to read, at the first pass of the update.
+   *
+   * @param array $sandbox
+   *   The sandbox of the update hook.
+   */
+  protected function initSandbox(array &$sandbox): void {
+    $sandbox['fields'] = [];
+    $field_map = $this->fileUsage ? $this->entityFieldManager->getFieldMapByFieldType(self::FIELD_TYPE) : [];
+    foreach ($field_map as $entity_type_id => $fields) {
+      foreach (array_keys($fields) as $field_name) {
+        $sandbox['fields'][] = [$entity_type_id, $field_name];
+      }
+    }
+    $sandbox['current'] = 0;
+    $sandbox['last_id'] = NULL;
+    $sandbox['recorded'] = 0;
+  }
+
+  /**
+   * Returns the next entities whose field references a file.
+   *
+   * @param string[] $location
+   *   The table and the "widget_data" column, as returned by getFieldTable().
+   * @param int|string|null $last_id
+   *   The last entity ID of the previous pass, NULL at the first one.
+   * @param int $limit
+   *   Number of entities.
+   *
+   * @return array
+   *   Entity IDs, in ascending order.
+   */
+  protected function getNextEntityIds(array $location, $last_id, int $limit): array {
+    [$table, $column] = $location;
+    $query = $this->database->select($table, 't')
+      ->fields('t', ['entity_id'])
+      ->condition('t.' . $column, '%data-entity-uuid%', 'LIKE')
+      ->distinct()
+      ->orderBy('t.entity_id')
+      ->range(0, $limit);
+    if ($last_id !== NULL) {
+      $query->condition('t.entity_id', $last_id, '>');
+    }
+    return $query->execute()->fetchCol();
   }
 
   /**
