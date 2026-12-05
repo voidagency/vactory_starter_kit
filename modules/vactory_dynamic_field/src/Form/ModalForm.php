@@ -19,6 +19,7 @@ use Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget\FormWidgetTrait;
 use Drupal\vactory_dynamic_field\WidgetsManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\vactory_dynamic_field\Plugin\Field\FieldType\VactoryDynamic;
 
 /**
  * ModalForm class for vactory dynamic fields.
@@ -163,7 +164,7 @@ class ModalForm extends FormBase {
     WidgetsManagerInterface $widgets_manager,
     EntityFieldManager $entity_field_manager,
     ExtensionPathResolver $extensionPathResolver,
-    AutoPopulateManager $autoPopulateManager
+    AutoPopulateManager $autoPopulateManager,
   ) {
     $this->textformatFields = [];
     $this->widgetsManager = $widgets_manager;
@@ -204,7 +205,7 @@ class ModalForm extends FormBase {
     $widget_id = \Drupal::request()->query->get('widget_id');
     $this->context = \Drupal::request()->query->all('context');
     $dialog_options = \Drupal::request()->request->all('dialogOptions');
-    $widget_data = isset($dialog_options['data']) ? $dialog_options['data'] : NULL;
+    $widget_data = $dialog_options['data'] ?? NULL;
     $this->cardinality = \Drupal::request()->query->get('cardinality') ?: NULL;
     $this->wrapperId = \Drupal::request()->query->get('wrapper_id') ?: NULL;
     if (!$field_id || !is_string($field_id)) {
@@ -365,7 +366,7 @@ class ModalForm extends FormBase {
             $label = $field_info['label'] ?? '';
             $element_label = t('@field_label', ['@field_label' => $label]);
             $element_default_value = (isset($this->widgetData['extra_field'][$field_id][$field_key])) ? $this->widgetData['extra_field'][$field_id][$field_key] : NULL;
-            $element_options = isset($field_info['options']) ? $field_info['options'] : [];
+            $element_options = $field_info['options'] ?? [];
 
             $ds_field_name = '';
             if ($element_type == 'image' || $element_type == 'file'|| $element_type == 'remote_video') {
@@ -419,7 +420,7 @@ class ModalForm extends FormBase {
           $element_type = $field['type'];
           $element_label = t('@field_label', ['@field_label' => $field['label']]);
           $element_default_value = (isset($this->widgetData['extra_field'][$field_id])) ? $this->widgetData['extra_field'][$field_id] : NULL;
-          $element_options = isset($field['options']) ? $field['options'] : [];
+          $element_options = $field['options'] ?? [];
 
           $ds_field_name = '';
           if ($element_type == 'image' || $element_type == 'file'|| $element_type == 'remote_video') {
@@ -531,7 +532,7 @@ class ModalForm extends FormBase {
 
             $element_default_value = isset($this->widgetData[$i][$field_id][$field_key]) && !isset($user_input['components']) ? $this->widgetData[$i][$field_id][$field_key] : NULL;
             $element_default_value = $user_input['components'][$i][$field_id][$field_key] ?? $element_default_value;
-            $element_options = isset($field_info['options']) ? $field_info['options'] : [];
+            $element_options = $field_info['options'] ?? [];
 
             $ds_field_name = '';
             if ($element_type == 'image' || $element_type == 'file' || $element_type == 'remote_video') {
@@ -584,7 +585,7 @@ class ModalForm extends FormBase {
 
           $element_default_value = isset($this->widgetData[$i][$field_id]) && !isset($user_input['components']) ? $this->widgetData[$i][$field_id] : NULL;
           $element_default_value = $user_input['components'][$i][$field_id] ?? $element_default_value;
-          $element_options = isset($field['options']) ? $field['options'] : [];
+          $element_options = $field['options'] ?? [];
 
           $ds_field_name = '';
           if ($element_type == 'image' || $element_type == 'remote_video' || $element_type == 'file' || $element_type == 'video') {
@@ -742,9 +743,7 @@ class ModalForm extends FormBase {
       $fieldConfig = $fields[$fieldName] ?? NULL;
       // Get list of allowed providers selected in the field settings.
       if (is_array($fieldConfig->getSetting('allowed_providers'))) {
-        $allowedProviders = array_filter($fieldConfig->getSetting('allowed_providers'), function ($value) {
-          return $value !== 0;
-        });
+        $allowedProviders = VactoryDynamic::selectedProviders($fieldConfig->getSetting('allowed_providers'));
       }
     }
 

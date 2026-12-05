@@ -9,6 +9,7 @@ define("VACTORY_DYNAMIC_FIELD_V_IMAGE_PLACEHOLDER", "data:image/gif;base64,R0lGO
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Field\WidgetBase;
 use Drupal\Component\Utility\NestedArray;
@@ -130,9 +131,9 @@ function vactory_dynamic_field_field_widget_single_element_form_alter(&$element,
   if ($type == 'field_wysiwyg_dynamic' && $cardinality == FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED) {
     // Add remove button only for templates with no empty data.
     if (!empty($element['widget_id']['#default_value'])) {
-      $field_parents = isset($element['#field_parents']) ? $element['#field_parents'] : [];
+      $field_parents = $element['#field_parents'] ?? [];
       $field_name = $fieldDefinition->getName();
-      $language = isset($element['#language']) ? $element['#language'] : Language::LANGCODE_NOT_SPECIFIED;
+      $language = $element['#language'] ?? Language::LANGCODE_NOT_SPECIFIED;
       $delta = $element['#delta'];
       // Get parent which will we use into Remove Button Element.
       $parents = array_merge($field_parents, [
@@ -158,6 +159,8 @@ function vactory_dynamic_field_field_widget_single_element_form_alter(&$element,
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing callback names, kept.
+
 /**
  * Remove multiple templates Ajax callback.
  */
@@ -170,6 +173,10 @@ function remove_template_callback(array $form, FormStateInterface &$form_state) 
 
   return $element_parent;
 }
+
+// phpcs:enable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing callback names, kept.
 
 /**
  * Callback remove template.
@@ -273,7 +280,7 @@ function remove_template_submit(array $form, FormStateInterface &$form_state) {
     $form_state->setUserInput($formInputs);
   }
 
-  $element_id = isset($form[$field_name]['#id']) ? $form[$field_name]['#id'] : '';
+  $element_id = $form[$field_name]['#id'] ?? '';
   if (!$element_id) {
     $element_id = $parent_element['#id'];
   }
@@ -283,6 +290,8 @@ function remove_template_submit(array $form, FormStateInterface &$form_state) {
   $form_state->setRebuild();
 }
 
+// phpcs:enable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
+
 /**
  * Implements hook_element_info_alter().
  */
@@ -291,6 +300,8 @@ function vactory_dynamic_field_element_info_alter(array &$info) {
     $info['container']['#process'][] = 'remove_template_process_container';
   }
 }
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing callback names, kept.
 
 /**
  * Element container process function to set remove ajax wrapper ID.
@@ -309,6 +320,8 @@ function remove_template_process_container(&$element) {
 
   return $element;
 }
+
+// phpcs:enable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 
 /**
  * Implements hook_theme_suggestions_alter().
@@ -352,4 +365,40 @@ function vactory_dynamic_field_paragraph_access(EntityInterface $entity, $operat
     }
   }
   return AccessResult::neutral();
+}
+
+/**
+ * Implements hook_entity_insert().
+ */
+function vactory_dynamic_field_entity_insert(EntityInterface $entity) {
+  if ($entity instanceof FieldableEntityInterface) {
+    \Drupal::service('vactory_dynamic_field.inline_file_usage')->entityInsert($entity);
+  }
+}
+
+/**
+ * Implements hook_entity_update().
+ */
+function vactory_dynamic_field_entity_update(EntityInterface $entity) {
+  if ($entity instanceof FieldableEntityInterface) {
+    \Drupal::service('vactory_dynamic_field.inline_file_usage')->entityUpdate($entity);
+  }
+}
+
+/**
+ * Implements hook_entity_delete().
+ */
+function vactory_dynamic_field_entity_delete(EntityInterface $entity) {
+  if ($entity instanceof FieldableEntityInterface) {
+    \Drupal::service('vactory_dynamic_field.inline_file_usage')->entityDelete($entity);
+  }
+}
+
+/**
+ * Implements hook_entity_revision_delete().
+ */
+function vactory_dynamic_field_entity_revision_delete(EntityInterface $entity) {
+  if ($entity instanceof FieldableEntityInterface) {
+    \Drupal::service('vactory_dynamic_field.inline_file_usage')->entityRevisionDelete($entity);
+  }
 }
