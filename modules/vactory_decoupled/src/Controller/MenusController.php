@@ -124,8 +124,6 @@ class MenusController extends ControllerBase {
    */
   public function index(Request $request) {
     $menu_name = $request->query->get('menu_name');
-    // Access check param.
-    $access_check = $request->query->get('ac', 1);
     if (empty($menu_name)) {
       throw new NotFoundHttpException('Unable to work with empty menu_name. Please send a ?menu_name query string parameter with your request.');
     }
@@ -160,12 +158,10 @@ class MenusController extends ControllerBase {
     $manipulators = [
       // Use the default sorting of menu links.
       ['callable' => 'menu.default_tree_manipulators:generateIndexAndSort'],
+      // Only show links that are accessible for the current user. The "ac"
+      // query parameter is ignored (Redmine #71439).
+      ['callable' => 'menu.default_tree_manipulators:checkAccess'],
     ];
-
-    if ($access_check) {
-      // Only show links that are accessible for the current user.
-      $manipulators[] = ['callable' => 'menu.default_tree_manipulators:checkAccess'];
-    }
 
     $tree = $menu_tree->transform($tree, $manipulators);
 
@@ -301,7 +297,7 @@ class MenusController extends ControllerBase {
     $returnArray['title'] = $link->getTitle();
 
     // Options.
-    $returnArray['options'] = $link->getOptions();
+    $returnArray['options'] = $this->withLegacyAttributeNames($link->getOptions());
 
     // URL.
     $url = $link->getUrlObject()->toString();
@@ -320,6 +316,42 @@ class MenusController extends ControllerBase {
     $this->moduleHandler()->alter('menu_api', $returnArray, $link, $menu_link_name);
 
     return $returnArray;
+  }
+
+  /**
+   * Adds the former name of the attributes renamed by menu_link_attributes.
+   *
+   * The 1.10 release of menu_link_attributes renames, on every existing
+   * link, the attributes whose name has "_" (wrapper_class becomes
+   * wrapper-class). A front that still reads the former name would get
+   * nothing. Until 3.4, each attribute with "-" is also sent under its former
+   * name, unless the link has a value for that name, or it is an aria-* or
+   * data-* attribute. Deprecated: fronts must read the name with "-".
+   *
+   * @param array $options
+   *   The options of the menu link.
+   *
+   * @return array
+   *   The options, with the former names added to the attributes.
+   */
+  protected function withLegacyAttributeNames(array $options): array {
+    if (empty($options['attributes']) || !is_array($options['attributes'])) {
+      return $options;
+    }
+    foreach ($options['attributes'] as $name => $value) {
+      // HTML attributes that have a "-" in their own name (aria-label,
+      // data-*) were never renamed: a front that copies every attribute on
+      // the element must not get them twice.
+      if (!is_string($name) || !str_contains($name, '-')
+        || str_starts_with($name, 'aria-') || str_starts_with($name, 'data-')) {
+        continue;
+      }
+      $legacy = str_replace('-', '_', $name);
+      if (!array_key_exists($legacy, $options['attributes'])) {
+        $options['attributes'][$legacy] = $value;
+      }
+    }
+    return $options;
   }
 
   /**

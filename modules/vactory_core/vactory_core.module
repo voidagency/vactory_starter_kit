@@ -6,6 +6,7 @@
  */
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\Xss;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Field\Plugin\Field\FieldWidget\StringTextareaWidget;
@@ -16,6 +17,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Url;
+use Drupal\vactory_core\PendingDatabaseUpdates;
 use Drupal\file\FileInterface;
 use Drupal\jquery_colorpicker\Plugin\Field\FieldWidget\JQueryColorpickerWidget;
 use Drupal\media\MediaInterface;
@@ -356,6 +358,7 @@ function vactory_core_entity_base_field_info(EntityTypeInterface $entity_type) {
  * Implements hook_page_attachments().
  */
 function vactory_core_page_attachments(array &$page) {
+  _vactory_core_attach_pending_updates($page);
   $active_theme = \Drupal::service('theme.manager')->getActiveTheme();
   $front_theme = \Drupal::config('system.theme')->get('default');
   if ($active_theme->getName() != $front_theme) {
@@ -411,7 +414,10 @@ function vactory_core_page_attachments_alter(array &$attachments) {
       unset($attachments['#attached']['html_head'][$key]);
     }
   }
-  $addtoany_lib = array_search('addtoany/addtoany', $attachments['#attached']['library']);
+  // AddToAny attaches its external script to every page. Remove it here: it is
+  // attached only where AddToAny buttons are rendered, see
+  // _vactory_core_addtoany_attach().
+  $addtoany_lib = array_search('addtoany/addtoany.front', $attachments['#attached']['library']);
   if ($addtoany_lib !== FALSE) {
     unset($attachments['#attached']['library'][$addtoany_lib]);
   }
@@ -430,43 +436,75 @@ function vactory_core_xmlsitemap_link_alter(array &$link, array $context) {
 }
 
 /**
- * Implements hook_preprocess_HOOK().
+ * Implements hook_preprocess_HOOK() for addtoany_standard.
+ *
+ * The addtoany_standard template is used by the AddToAny share block, by the
+ * AddToAny field of entity displays and by the AddToAny views field.
  */
-function vactory_core_preprocess_block(&$variables) {
-  if (isset($variables['plugin_id']) && $variables['plugin_id'] === 'addtoany_block') {
-    $config = \Drupal::config('addtoany.settings');
-    // Initial JavaScript.
-    $additional_js = $config->get('additional_js');
-    if (\Drupal::moduleHandler()->moduleExists('token')) {
-      $node = \Drupal::routeMatch()->getParameter('node');
-      $data = [];
-      if ($node) {
-        if (is_numeric($node)) {
-          $node = Drupal::service('entity_type.manager')->getStorage('node')
-            ->load($node);
-        }
-        $data = ['node' => $node];
-        $additional_js = \Drupal::token()->replace($additional_js, $data);
-      }
+function vactory_core_preprocess_addtoany_standard(&$variables) {
+  _vactory_core_addtoany_attach($variables);
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for addtoany_follow.
+ *
+ * The addtoany_follow template is used by the AddToAny follow block. Its
+ * icons are drawn by the AddToAny script, like the share buttons.
+ */
+function vactory_core_preprocess_addtoany_follow(&$variables) {
+  _vactory_core_addtoany_attach($variables);
+}
+
+/**
+ * Attaches the AddToAny script and its configuration to rendered buttons.
+ *
+ * Same attachments as addtoany_page_attachments(), which are removed from
+ * the page in vactory_core_page_attachments_alter(): the external script is
+ * loaded only where AddToAny buttons are rendered.
+ *
+ * @param array $variables
+ *   The variables of an AddToAny template. ThemeManager::render() bubbles
+ *   their "#attached" and "#cache" keys to the rendered element.
+ */
+function _vactory_core_addtoany_attach(array &$variables) {
+  $config = \Drupal::config('addtoany.settings');
+  $additional_js = (string) $config->get('additional_js');
+  // A change of the AddToAny settings rebuilds the cached buttons.
+  $variables['#cache']['tags'][] = 'config:addtoany.settings';
+  if (\Drupal::moduleHandler()->moduleExists('token') && \Drupal::token()->scan($additional_js)) {
+    // The tokens are replaced with the node of the current route, as AddToAny
+    // does at page level. Here the result is cached with the buttons (entity,
+    // field, block): it has to vary by route. Nothing changes for the sites
+    // without tokens in the "Additional JavaScript" setting.
+    $variables['#cache']['contexts'][] = 'route';
+    $node = \Drupal::routeMatch()->getParameter('node');
+    if (is_numeric($node)) {
+      $node = \Drupal::entityTypeManager()->getStorage('node')->load($node);
     }
-    $javascript_header = 'window.a2a_config=window.a2a_config||{};a2a_config.callbacks=[];a2a_config.overlays=[];a2a_config.templates={};'
-      . (($config->get('no_3p')) ? 'a2a_config.no_3p=1;' : '')
-      . $additional_js;
-    $variables['#attached']['html_head'][] = [
-      // The data.
-      [
-        // Add a <script> tag.
-        '#tag' => 'script',
-        // Add JavaScript to the <script> tag.
-        '#value' => Markup::create($javascript_header),
-        // Give weight so it appears after meta tags, etc.
-        '#weight' => 10,
-      ],
-      // Assign a key to reference this HTML <HEAD> element when altering.
-      'addtoany-js',
-    ];
-    $variables['#attached']['library'][] = 'addtoany/addtoany';
+    if ($node) {
+      $additional_js = \Drupal::token()->replace($additional_js, ['node' => $node]);
+    }
   }
+  // "no_3p" is a setting of AddToAny 1.x, absent from the 2.x schema and
+  // form: no update removes it, so a site upgraded from 1.x may still have it
+  // in its active configuration, and the AddToAny script still honors it.
+  $javascript_header = 'window.a2a_config=window.a2a_config||{};a2a_config.callbacks=[];a2a_config.overlays=[];a2a_config.templates={};'
+    . ($config->get('no_3p') ? 'a2a_config.no_3p=1;' : '')
+    . $additional_js;
+  $variables['#attached']['html_head'][] = [
+    // The data.
+    [
+      // Add a <script> tag.
+      '#tag' => 'script',
+      // Add JavaScript to the <script> tag.
+      '#value' => Markup::create($javascript_header),
+      // Give weight so it appears after meta tags, etc.
+      '#weight' => 10,
+    ],
+    // Assign a key to reference this HTML <HEAD> element when altering.
+    'addtoany-js',
+  ];
+  $variables['#attached']['library'][] = 'addtoany/addtoany.front';
 }
 
 /**
@@ -482,45 +520,48 @@ function vactory_core_field_widget_single_element_form_alter(&$element, FormStat
     // Get active theme.
     $current_theme = \Drupal::service('theme.manager')->getActiveTheme()->getName();
     if ($current_theme === $admin_theme_name && (isset($element['#maxlength']) || isset($element['value']['#maxlength']))) {
-      addCounterToTextElement($element);
+      addCounterToTextElement($element, $context['items']->getFieldDefinition()->getName());
     }
   }
 }
 
 /**
  * Attach textfield counter library to given element.
+ *
+ * The JavaScript of textfield_counter iterates "key" as a list and uses each
+ * value as a CSS class selector, the settings being keyed by that class. The
+ * class holds the field name and the maximum length, so two inputs sharing a
+ * class always share the same settings.
+ *
+ * @param array $element
+ *   The widget element: the counter goes on its "value" child when it has
+ *   one, on the element itself otherwise.
+ * @param string $field_name
+ *   (optional) The name of the field.
  */
 // phpcs:disable
-function addCounterToTextElement(&$element) {
+function addCounterToTextElement(&$element, $field_name = '') {
   // phpcs:enable
-  $delta = $element['#delta'];
-  $key = 'text-field-' . $delta;
   if (isset($element['value'])) {
-    $maxlength = $element['value']['#maxlength'];
-    $element['value']['#attributes']['class'][] = $key;
-    $element['value']['#attributes']['class'][] = 'textfield-counter-element';
-    $element['value']['#attributes']['data-field-definition-id'] = $key;
-    $element['value']['#attached']['library'][] = 'textfield_counter/counter';
-    $element['value']['#attached']['drupalSettings']['textfieldCounter'][$key]['key'][$delta] = $key;
-    $element['value']['#attached']['drupalSettings']['textfieldCounter'][$key]['maxlength'] = (int) $maxlength;
-    $element['value']['#attached']['drupalSettings']['textfieldCounter'][$key]['counterPosition'] = 'after';
-    $element['value']['#attached']['drupalSettings']['textfieldCounter'][$key]['textCountStatusMessage'] = '<span class="current_count">@current_length</span>/<span class="maxlength_count">@maxlength</span>';
-    $element['value']['#attached']['drupalSettings']['textfieldCounter'][$key]['preventSubmit'] = TRUE;
-    $element['value']['#attached']['drupalSettings']['textfieldCounter'][$key]['countHTMLCharacters'] = 0;
+    $input = &$element['value'];
   }
   else {
-    $maxlength = $element['#maxlength'];
-    $element['#attributes']['class'][] = $key;
-    $element['#attributes']['class'][] = 'textfield-counter-element';
-    $element['#attributes']['data-field-definition-id'] = $key;
-    $element['#attached']['library'][] = 'textfield_counter/counter';
-    $element['#attached']['drupalSettings']['textfieldCounter'][$key]['key'][$delta] = $key;
-    $element['#attached']['drupalSettings']['textfieldCounter'][$key]['maxlength'] = (int) $maxlength;
-    $element['#attached']['drupalSettings']['textfieldCounter'][$key]['counterPosition'] = 'after';
-    $element['#attached']['drupalSettings']['textfieldCounter'][$key]['textCountStatusMessage'] = '<span class="current_count">@current_length</span>/<span class="maxlength_count">@maxlength</span>';
-    $element['#attached']['drupalSettings']['textfieldCounter'][$key]['preventSubmit'] = TRUE;
-    $element['#attached']['drupalSettings']['textfieldCounter'][$key]['countHTMLCharacters'] = 0;
+    $input = &$element;
   }
+  $maxlength = (int) $input['#maxlength'];
+  $key = Html::cleanCssIdentifier('text-field-' . ($field_name !== '' ? $field_name : 'maxlength') . '-' . $maxlength);
+  $input['#attributes']['class'][] = $key;
+  $input['#attributes']['class'][] = 'textfield-counter-element';
+  $input['#attributes']['data-field-definition-id'] = $key;
+  $input['#attached']['library'][] = 'textfield_counter/counter';
+  $input['#attached']['drupalSettings']['textfieldCounter'][$key] = [
+    'key' => [$key],
+    'maxlength' => $maxlength,
+    'counterPosition' => 'after',
+    'textCountStatusMessage' => '<span class="current_count">@current_length</span>/<span class="maxlength_count">@maxlength</span>',
+    'preventSubmit' => TRUE,
+    'countHTMLCharacters' => 0,
+  ];
 }
 
 /**
@@ -750,4 +791,187 @@ function vactory_core_shield_settings_validate(array &$form, FormStateInterface 
       $form_state->setErrorByName('credentials][providers][shield][' . $key, t('Shield cannot be enabled without a user and a password.'));
     }
   }
+}
+
+/**
+ * Default captcha wrong answer message, in English and every site language.
+ *
+ * The captcha module only translates this message when the setting
+ * "wrong_captcha_response_message" is empty. A stored value equal to one of
+ * these strings is the default message, not a customised one.
+ *
+ * @return string[]
+ *   The default message and its interface translations.
+ */
+function _vactory_core_captcha_default_error_messages() {
+  // The source string must be the one used by _captcha_get_error_message().
+  $default = 'The answer you entered for the CAPTCHA was not correct.';
+  $messages = [$default];
+  foreach (array_keys(\Drupal::languageManager()->getLanguages()) as $langcode) {
+    // phpcs:ignore Drupal.Semantics.FunctionT.NotLiteralString
+    $messages[] = trim((string) t($default, [], ['langcode' => $langcode]));
+  }
+  return array_values(array_unique($messages));
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for captcha_settings.
+ *
+ * The captcha settings form prefills the wrong answer message with the
+ * default one and requires it: saving the form would store the message in the
+ * language of the administrator, and it would no longer be translated. Let it
+ * be empty instead, which makes captcha use its translated default message.
+ */
+function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterface $form_state) {
+  if (!isset($form['wrong_captcha_response_message'])) {
+    return;
+  }
+  $message = trim((string) \Drupal::configFactory()->getEditable('captcha.settings')->get('wrong_captcha_response_message'));
+  if (in_array($message, _vactory_core_captcha_default_error_messages(), TRUE)) {
+    $message = '';
+  }
+  $element = &$form['wrong_captcha_response_message'];
+  $element['#required'] = FALSE;
+  $element['#default_value'] = $message;
+  $element['#attributes']['placeholder'] = t('The answer you entered for the CAPTCHA was not correct.');
+  $element['#description'] = t('Leave empty to use the default message, translated in every language by the interface translation. A message typed here is displayed as is, and is translated with the configuration translation.');
+}
+
+/**
+ * Context of the pending database updates message, or NULL.
+ *
+ * NULL when the current page is not an admin route, when the account may not
+ * see the message, on the status report, the update page (update.php) and
+ * the logout, and when the database is up to date (Redmine #71720).
+ */
+function _vactory_core_pending_updates_context(): ?array {
+  if (!_vactory_core_pending_updates_applies()) {
+    return NULL;
+  }
+  $pending = \Drupal::service('vactory_core.pending_database_updates')->byModule();
+  if (!$pending) {
+    return NULL;
+  }
+  $modules = [];
+  foreach ($pending as $module => $count) {
+    $modules[] = $module . ' (' . $count . ')';
+  }
+  $logout = Url::fromRoute('user.logout')->toString(TRUE);
+  return [
+    'title' => (string) t('Site blocked: database updates are pending'),
+    'message' => (string) t('Run @updatedb, then @cr, on the server of this site. The back office is blocked until then.', [
+      '@updatedb' => 'drush updatedb',
+      '@cr' => 'drush cr',
+    ]),
+    'modules' => (string) t('Pending updates: @modules.', ['@modules' => implode(', ', $modules)]),
+    'links' => [
+      [
+        'url' => Url::fromRoute('system.status')->toString(),
+        'label' => (string) t('Status report'),
+      ],
+      [
+        'url' => $logout->getGeneratedUrl(),
+        'label' => (string) t('Log out'),
+      ],
+    ],
+    // The logout link carries a CSRF token: its cache metadata (session)
+    // must follow the message.
+    'cache' => $logout,
+  ];
+}
+
+/**
+ * Whether the pending database updates message may show on this page.
+ *
+ * Admin routes only, for the accounts with the permission, except the status
+ * report, the update page and the logout.
+ */
+function _vactory_core_pending_updates_applies(): bool {
+  return \Drupal::service('router.admin_context')->isAdminRoute()
+    && \Drupal::currentUser()->hasPermission('view pending database updates')
+    && !in_array(\Drupal::routeMatch()->getRouteName(), [
+      'system.status',
+      'system.db_update',
+      'user.logout',
+    ], TRUE);
+}
+
+/**
+ * Cache metadata of the pending database updates message.
+ *
+ * Only added where the message may show: the other pages, the front above
+ * all, keep their own cache metadata.
+ */
+function _vactory_core_pending_updates_cache(): array {
+  return [
+    'contexts' => ['user.permissions', 'route'],
+    'tags' => [PendingDatabaseUpdates::CACHE_TAG],
+    'max-age' => PendingDatabaseUpdates::MAX_AGE,
+  ];
+}
+
+/**
+ * Implements hook_page_top().
+ *
+ * Blocking message in the back office while database updates are pending,
+ * for the accounts allowed to see it (Redmine #71720). The status report and
+ * the logout stay reachable.
+ */
+function vactory_core_page_top(array &$page_top) {
+  if (!\Drupal::service('router.admin_context')->isAdminRoute()) {
+    return;
+  }
+  // The decision depends on the permissions of the account.
+  $page_top['vactory_core_pending_updates'] = ['#cache' => ['contexts' => ['user.permissions']]];
+  if (!_vactory_core_pending_updates_applies()) {
+    return;
+  }
+  $page_top['vactory_core_pending_updates']['#cache'] = _vactory_core_pending_updates_cache();
+  $context = _vactory_core_pending_updates_context();
+  if ($context === NULL) {
+    return;
+  }
+  BubbleableMetadata::createFromRenderArray($page_top['vactory_core_pending_updates'])
+    ->merge($context['cache'])
+    ->applyTo($page_top['vactory_core_pending_updates']);
+  unset($context['cache']);
+  $page_top['vactory_core_pending_updates'] += [
+    '#type' => 'inline_template',
+    '#template' => '<div class="vactory-pending-updates" id="vactory-pending-updates" role="alertdialog" aria-modal="true" aria-labelledby="vactory-pending-updates-title"><div class="vactory-pending-updates__dialog"><h2 class="vactory-pending-updates__title" id="vactory-pending-updates-title">{{ title }}</h2><p>{{ message }}</p><p>{{ modules }}</p><p class="vactory-pending-updates__links">{% for link in links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}</p></div></div>',
+    '#context' => $context,
+  ];
+}
+
+/**
+ * Attaches the pending database updates message to the page.
+ *
+ * The library and the settings are attached here, and not on page_top: a
+ * theme that does not print page_top (vactory_admin, used by the dashboard)
+ * still gets them, and the script builds the same message.
+ *
+ * @see vactory_core_page_attachments()
+ */
+function _vactory_core_attach_pending_updates(array &$page): void {
+  if (!\Drupal::service('router.admin_context')->isAdminRoute()) {
+    return;
+  }
+  // The decision depends on the permissions of the account.
+  $page['#cache']['contexts'] = array_merge($page['#cache']['contexts'] ?? [], ['user.permissions']);
+  if (!_vactory_core_pending_updates_applies()) {
+    return;
+  }
+  $cache = _vactory_core_pending_updates_cache();
+  $page['#cache']['contexts'] = array_merge($page['#cache']['contexts'], $cache['contexts']);
+  $page['#cache']['tags'] = array_merge($page['#cache']['tags'] ?? [], $cache['tags']);
+  $page['#cache']['max-age'] = min($page['#cache']['max-age'] ?? PendingDatabaseUpdates::MAX_AGE, PendingDatabaseUpdates::MAX_AGE);
+  $context = _vactory_core_pending_updates_context();
+  if ($context === NULL) {
+    return;
+  }
+  BubbleableMetadata::createFromRenderArray($page)
+    ->merge($context['cache'])
+    ->applyTo($page);
+  unset($context['cache']);
+  $page['#attached']['library'][] = 'vactory_core/pending_database_updates';
+  $page['#attached']['drupalSettings']['vactoryPendingDatabaseUpdates'] = $context;
 }
