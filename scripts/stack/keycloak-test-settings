@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Branche une instance de scripts/stack sur un Keycloak local de test, pour les
+# tests ExistingSite du chemin Keycloak (KeycloakBearerCharacterizationTest).
+#
+# Usage : scripts/stack/keycloak-test-settings <instance> <dossier-keycloak>
+#   <dossier-keycloak> : Keycloak lancé par son up.sh (conteneur sur :8080,
+#   realm « vactory-test », client public « vactory-api-test » avec accès
+#   direct, client confidentiel « drupal-local », comptes de test ; son
+#   secrets.env : KC_BOOTSTRAP_ADMIN_*, KC_DRUPAL_CLIENT_*, KC_USER_*).
+# Ajoute aussi, par l'API d'administration, l'adresse de retour
+# http://localhost/* au client drupal-local (adresse du site vue du conteneur
+# web, celle des tests) ; perdu quand le conteneur Keycloak est recréé.
+#
+# Écrit <instance>/drupal/sites/default/settings.stack.local.php (600), lu par
+# settings.stack.php : réglages KEYCLOAK_* du site et comptes de test. Aucun
+# secret affiché. Retrait : supprimer ce fichier.
+set -euo pipefail
+name="${1:?instance}"; kc_dir="${2:?dossier du Keycloak de test}"
+stacks="${VACTORY_STACKS_DIR:-$HOME/dev/.vactory-stacks}"
+site="$stacks/$name/drupal/sites/default"
+[ -d "$site" ] || { echo "instance introuvable : $name" >&2; exit 1; }
+[ -r "$kc_dir/secrets.env" ] || { echo "pas de secrets.env dans $kc_dir" >&2; exit 1; }
+port="${KC_PORT:-8080}"; realm="${KC_REALM:-vactory-test}"
+# Émetteur : adresse publique du Keycloak (KC_HOSTNAME) ; appels serveur depuis
+# le conteneur web : host.docker.internal.
+issuer="http://localhost:${port}/realms/${realm}"
+backchannel="http://host.docker.internal:${port}/realms/${realm}"
+python3 - "$kc_dir/secrets.env" "$site/settings.stack.local.php" "$issuer" "$backchannel" <<'PY'
+import os, sys
+env = {}
+for line in open(sys.argv[1]):
+    line = line.strip()
+    if line and not line.startswith('#') and '=' in line:
+        k, v = line.split('=', 1)
+        env[k] = v
+q = lambda s: "'" + s.replace('\\', '\\\\').replace("'", "\\'") + "'"
+issuer, back = sys.argv[3], sys.argv[4]
+php = f"""<?php
+
+// Généré par scripts/stack/keycloak-test-settings. Keycloak local de test.
+$settings['KEYCLOAK_ISSUER'] = {q(issuer)};
+$settings['KEYCLOAK_JWKS_URI'] = {q(back + '/protocol/openid-connect/certs')};
+$settings['vactory_test_keycloak'] = [
+  'token_url' => {q(back + '/protocol/openid-connect/token')},
+  'client_id' => 'vactory-api-test',
+  'server_url' => {q(back.rsplit('/realms/', 1)[0])},
+  'frontend_url' => {q(issuer.rsplit('/realms/', 1)[0])},
+  'realm' => {q(issuer.rsplit('/realms/', 1)[1])},
+  'confidential_client' => [{q(env['KC_DRUPAL_CLIENT_ID'])}, {q(env['KC_DRUPAL_CLIENT_SECRET'])}],
+  'users' => [
+    'verified' => [{q(env['KC_USER_VERIFIED'])}, {q(env['KC_USER_VERIFIED_PASSWORD'])}],
+    'unverified' => [{q(env['KC_USER_UNVERIFIED'])}, {q(env['KC_USER_UNVERIFIED_PASSWORD'])}],
+  ],
+];
+"""
+# Adresse de retour des tests (http://localhost/*) sur le client confidentiel.
+import json, urllib.parse, urllib.request
+host = 'http://localhost:' + issuer.split(':')[2].split('/')[0]
+realm = issuer.rsplit('/realms/', 1)[1]
+data = urllib.parse.urlencode({'grant_type': 'password', 'client_id': 'admin-cli',
+  'username': env['KC_BOOTSTRAP_ADMIN_USERNAME'], 'password': env['KC_BOOTSTRAP_ADMIN_PASSWORD']}).encode()
+admin = json.load(urllib.request.urlopen(host + '/realms/master/protocol/openid-connect/token', data))['access_token']
+def call(method, path, body=None):
+    req = urllib.request.Request(host + '/admin/realms/' + realm + path, method=method,
+      data=json.dumps(body).encode() if body is not None else None,
+      headers={'Authorization': 'Bearer ' + admin, 'Content-Type': 'application/json'})
+    raw = urllib.request.urlopen(req).read()
+    return json.loads(raw) if raw else None
+client = call('GET', '/clients?clientId=' + urllib.parse.quote(env['KC_DRUPAL_CLIENT_ID']))[0]
+if 'http://localhost/*' not in client['redirectUris']:
+    client['redirectUris'].append('http://localhost/*')
+    call('PUT', '/clients/' + client['id'], client)
+fd = os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.write(fd, php.encode()); os.close(fd)
+PY
+grep -q settings.stack.local.php "$site/settings.stack.php" || cat >> "$site/settings.stack.php" <<'PHP'
+
+// Réglages locaux de l'instance (scripts/stack/keycloak-test-settings…).
+if (is_readable(__DIR__ . '/settings.stack.local.php')) {
+  include __DIR__ . '/settings.stack.local.php';
+}
+PHP
+echo "ok : $name branchée sur le Keycloak de test ($issuer)"

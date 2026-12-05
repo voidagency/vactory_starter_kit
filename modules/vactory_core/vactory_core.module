@@ -21,6 +21,7 @@ use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\vactory_core\Access\UserFieldAccess;
+use Drupal\vactory_core\PendingDatabaseUpdates;
 use Drupal\file\FileInterface;
 use Drupal\jquery_colorpicker\Plugin\Field\FieldWidget\JQueryColorpickerWidget;
 use Drupal\media\MediaInterface;
@@ -361,6 +362,7 @@ function vactory_core_entity_base_field_info(EntityTypeInterface $entity_type) {
  * Implements hook_page_attachments().
  */
 function vactory_core_page_attachments(array &$page) {
+  _vactory_core_attach_pending_updates($page);
   $active_theme = \Drupal::service('theme.manager')->getActiveTheme();
   $front_theme = \Drupal::config('system.theme')->get('default');
   if ($active_theme->getName() != $front_theme) {
@@ -849,4 +851,143 @@ function vactory_core_form_captcha_settings_alter(array &$form, FormStateInterfa
  */
 function vactory_core_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
   return UserFieldAccess::check($operation, $field_definition, $account, $items);
+}
+
+/**
+ * Context of the pending database updates message, or NULL.
+ *
+ * NULL when the current page is not an admin route, when the account may not
+ * see the message, on the status report, the update page (update.php) and
+ * the logout, and when the database is up to date (Redmine #71720).
+ */
+function _vactory_core_pending_updates_context(): ?array {
+  if (!_vactory_core_pending_updates_applies()) {
+    return NULL;
+  }
+  $pending = \Drupal::service('vactory_core.pending_database_updates')->byModule();
+  if (!$pending) {
+    return NULL;
+  }
+  $modules = [];
+  foreach ($pending as $module => $count) {
+    $modules[] = $module . ' (' . $count . ')';
+  }
+  $logout = Url::fromRoute('user.logout')->toString(TRUE);
+  return [
+    'title' => (string) t('Site blocked: database updates are pending'),
+    'message' => (string) t('Run @updatedb, then @cr, on the server of this site. The back office is blocked until then.', [
+      '@updatedb' => 'drush updatedb',
+      '@cr' => 'drush cr',
+    ]),
+    'modules' => (string) t('Pending updates: @modules.', ['@modules' => implode(', ', $modules)]),
+    'links' => [
+      [
+        'url' => Url::fromRoute('system.status')->toString(),
+        'label' => (string) t('Status report'),
+      ],
+      [
+        'url' => $logout->getGeneratedUrl(),
+        'label' => (string) t('Log out'),
+      ],
+    ],
+    // The logout link carries a CSRF token: its cache metadata (session)
+    // must follow the message.
+    'cache' => $logout,
+  ];
+}
+
+/**
+ * Whether the pending database updates message may show on this page.
+ *
+ * Admin routes only, for the accounts with the permission, except the status
+ * report, the update page and the logout.
+ */
+function _vactory_core_pending_updates_applies(): bool {
+  return \Drupal::service('router.admin_context')->isAdminRoute()
+    && \Drupal::currentUser()->hasPermission('view pending database updates')
+    && !in_array(\Drupal::routeMatch()->getRouteName(), [
+      'system.status',
+      'system.db_update',
+      'user.logout',
+    ], TRUE);
+}
+
+/**
+ * Cache metadata of the pending database updates message.
+ *
+ * Only added where the message may show: the other pages, the front above
+ * all, keep their own cache metadata.
+ */
+function _vactory_core_pending_updates_cache(): array {
+  return [
+    'contexts' => ['user.permissions', 'route'],
+    'tags' => [PendingDatabaseUpdates::CACHE_TAG],
+    'max-age' => PendingDatabaseUpdates::MAX_AGE,
+  ];
+}
+
+/**
+ * Implements hook_page_top().
+ *
+ * Blocking message in the back office while database updates are pending,
+ * for the accounts allowed to see it (Redmine #71720). The status report and
+ * the logout stay reachable.
+ */
+function vactory_core_page_top(array &$page_top) {
+  if (!\Drupal::service('router.admin_context')->isAdminRoute()) {
+    return;
+  }
+  // The decision depends on the permissions of the account.
+  $page_top['vactory_core_pending_updates'] = ['#cache' => ['contexts' => ['user.permissions']]];
+  if (!_vactory_core_pending_updates_applies()) {
+    return;
+  }
+  $page_top['vactory_core_pending_updates']['#cache'] = _vactory_core_pending_updates_cache();
+  $context = _vactory_core_pending_updates_context();
+  if ($context === NULL) {
+    return;
+  }
+  BubbleableMetadata::createFromRenderArray($page_top['vactory_core_pending_updates'])
+    ->merge($context['cache'])
+    ->applyTo($page_top['vactory_core_pending_updates']);
+  unset($context['cache']);
+  $page_top['vactory_core_pending_updates'] += [
+    '#type' => 'inline_template',
+    '#template' => '<div class="vactory-pending-updates" id="vactory-pending-updates" role="alertdialog" aria-modal="true" aria-labelledby="vactory-pending-updates-title"><div class="vactory-pending-updates__dialog"><h2 class="vactory-pending-updates__title" id="vactory-pending-updates-title">{{ title }}</h2><p>{{ message }}</p><p>{{ modules }}</p><p class="vactory-pending-updates__links">{% for link in links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}</p></div></div>',
+    '#context' => $context,
+  ];
+}
+
+/**
+ * Attaches the pending database updates message to the page.
+ *
+ * The library and the settings are attached here, and not on page_top: a
+ * theme that does not print page_top (vactory_admin, used by the dashboard)
+ * still gets them, and the script builds the same message.
+ *
+ * @see vactory_core_page_attachments()
+ */
+function _vactory_core_attach_pending_updates(array &$page): void {
+  if (!\Drupal::service('router.admin_context')->isAdminRoute()) {
+    return;
+  }
+  // The decision depends on the permissions of the account.
+  $page['#cache']['contexts'] = array_merge($page['#cache']['contexts'] ?? [], ['user.permissions']);
+  if (!_vactory_core_pending_updates_applies()) {
+    return;
+  }
+  $cache = _vactory_core_pending_updates_cache();
+  $page['#cache']['contexts'] = array_merge($page['#cache']['contexts'], $cache['contexts']);
+  $page['#cache']['tags'] = array_merge($page['#cache']['tags'] ?? [], $cache['tags']);
+  $page['#cache']['max-age'] = min($page['#cache']['max-age'] ?? PendingDatabaseUpdates::MAX_AGE, PendingDatabaseUpdates::MAX_AGE);
+  $context = _vactory_core_pending_updates_context();
+  if ($context === NULL) {
+    return;
+  }
+  BubbleableMetadata::createFromRenderArray($page)
+    ->merge($context['cache'])
+    ->applyTo($page);
+  unset($context['cache']);
+  $page['#attached']['library'][] = 'vactory_core/pending_database_updates';
+  $page['#attached']['drupalSettings']['vactoryPendingDatabaseUpdates'] = $context;
 }

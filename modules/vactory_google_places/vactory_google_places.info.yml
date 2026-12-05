@@ -3,6 +3,6 @@ type: module
 description: Provides google places field type and form element
 package: Vactory
 configure: vactory_google_places.settings_form
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - views_autocomplete_filters:views_autocomplete_filters
