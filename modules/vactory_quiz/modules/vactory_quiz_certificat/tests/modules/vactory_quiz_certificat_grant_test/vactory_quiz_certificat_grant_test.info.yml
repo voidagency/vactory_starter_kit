@@ -3,4 +3,4 @@ description: 'Test module: grants the download of every private file.'
 type: module
 package: Testing
 hidden: true
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
