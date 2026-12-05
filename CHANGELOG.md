@@ -6,11 +6,13 @@
 ## [Non publié]
 
 ### Mise à jour des projets
+- **Tous les sites : `drush updb` lance la post-update `allowed_formats_post_update_formats2core`** (drupal/allowed_formats 3.0.2) : les formats autorisés réglés par le module sur les champs texte passent dans le réglage du cœur (« Formats de texte autorisés », Drupal 10.1+). Vérifier : sur un champ texte qui limitait les formats, le formulaire d'édition ne propose que ces formats. **Si une feature du projet exporte un champ avec `third_party_settings.allowed_formats`** : la réexporter après `updb`, sinon `drush fr` remettrait l'ancien réglage (Redmine #72112).
 - **Si le projet patche `vactory_decoupled_cross_content.module`** (`composer.patches.json`, clé `voidagency/vactory_starter_kit`) : le hook est réécrit (#1053), ces patches ne s'appliquent plus. Retirer ceux que le profil couvre maintenant (widget appelé sans `q[entity_id]` valide, nœud d'un type sans `field_contenu_lie`) ; refaire les autres sur le code 3.4.0. Vérifier : `composer install` sans « Could not apply patch », et une page avec le bloc « Contenu similaire » s'affiche (Redmine #72114).
 - **Si `composer.patches.json` (ou `extra.patches`) du projet patche `drupal/advagg`, `drupal/amp`, `drupal/amptheme`, `drupal/onesignal`, `drupal/improved_multi_select` ou `drupal/search_api_ai` :** renommer la clé du patch en `voidagency/<module>` (le profil installe désormais ce paquet) ; sinon le patch n'est plus appliqué. Vérifier : `composer install` sans « Could not apply patch » ni patch ignoré pour ce paquet (Redmine #69518).
 - **`voidagency/cloudinary` passe en 4.0 (montée majeure) :** son normaliseur (`AssetNormalizer`) est réécrit pour Symfony 7 et ne prend plus en charge que les classes `Asset` et `Custom` de Cloudinary (l'ancien répondait pour tous les types). Si le code du projet sérialise d'autres objets par ce normaliseur, l'adapter. Si `composer.patches.json` du projet patche `voidagency/cloudinary` : vérifier `composer install` sans « Could not apply patch » (vérifié le 05/12 sur les projets du parc qui le patchent : leurs patches s'appliquent sur la 4.0.0) (Redmine #69518).
 
 ### Sécurité
+- `drupal/allowed_formats` : `^2.0` → `^3.0.2`, correctif de l'avis SA-CONTRIB-2026-372 (la 2.x n'est plus corrigée). Config livrée des champs de `vactory_business` et `vactory_project_progress` convertie au réglage du cœur (Redmine #72112).
 - `composer.json` du profil : la vérification TLS des téléchargements de composer n'est plus désactivée (`disable-tls`, `secure-http` retirés). Concerne les installations où le profil est le projet racine (CI, développement) ; sans effet sur les projets, qui ont leur propre `config` (Redmine #72181).
 
 ### Ajouts
@@ -33,6 +35,7 @@
 - Patches du profil sur advagg et search_api_ai rattachés à `voidagency/advagg` et `voidagency/search_api_ai` (s'appliquent sur les nouvelles versions, vérifié) (Redmine #69518).
 
 ### Interne
+- Tests de caractérisation de l'authentification, par HTTP sur le site (groupe `vactory_auth_characterization`) : jeton OAuth (password, refresh, corps JSON, rôles du client), Bearer sur JSON:API et `/oauth/userinfo`, révocation, révocation des jetons au changement de mot de passe, d'e-mail, de rôle ou au blocage, connexion `user.login.http` et déconnexion, connexion par téléphone, Bearer Keycloak et connexion `vactory_keycloak` sur un vrai Keycloak (ignorés sans lui). Ils figent le comportement avant simple_oauth 6 et social_auth 4. `scripts/stack/keycloak-test-settings` branche une instance de pile sur un Keycloak local (Redmine #72180).
 - `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
 - `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
 - `vactory_core` : test qui vérifie la config livrée par le profil et ses modules actifs contre leur schéma ; une valeur du mauvais type, ou une nouvelle clé sans schéma, le fait échouer. Les clés sans schéma déjà connues sont listées dans `tests/fixtures/shipped-config-missing-schema.txt` (#1019, Redmine #71517, #71770).

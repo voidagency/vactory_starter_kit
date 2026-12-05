@@ -46,3 +46,8 @@ if (is_readable($stack_secrets_file)) {
   }
 }
 unset($stack_secrets_file, $stack_line);
+
+// Réglages locaux de l'instance (scripts/stack/keycloak-test-settings…).
+if (is_readable(__DIR__ . '/settings.stack.local.php')) {
+  include __DIR__ . '/settings.stack.local.php';
+}
