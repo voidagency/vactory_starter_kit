@@ -127,11 +127,11 @@ class ImageSitemapGenerator {
     LanguageInterface $language,
     $image_fields,
     $used_images,
-    &$context
+    &$context,
   ) {
     $default_langcode = \Drupal::languageManager()->getDefaultLanguage();
     $langcode = $language->getId();
-    $image_sitemap = isset($context['results']['image_sitemap']) ? $context['results']['image_sitemap'] : [];
+    $image_sitemap = $context['results']['image_sitemap'] ?? [];
     $file_url_generator = \Drupal::service('file_url_generator');
     foreach ($image_fields as $image_field_info) {
       if (!$image_field_info['translatable']) {
@@ -184,7 +184,7 @@ class ImageSitemapGenerator {
    * Generate image sitemap xml file operation process.
    */
   public static function imageSitemapGenerateBatchProcess(&$context) {
-    $image_sitemap = isset($context['results']['image_sitemap']) ? $context['results']['image_sitemap'] : [];
+    $image_sitemap = $context['results']['image_sitemap'] ?? [];
     $file_url_generator = \Drupal::service('file_url_generator');
     foreach ($image_sitemap as $langcode => $sitemap_infos) {
       $total_urls = 0;
