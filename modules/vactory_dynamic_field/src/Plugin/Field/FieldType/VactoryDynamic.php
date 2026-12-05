@@ -34,7 +34,7 @@ class VactoryDynamic extends FieldItemBase {
   /**
    * {@inheritdoc}
    */
-  public function __construct($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL, WidgetsManagerInterface $provider_manager = NULL) {
+  public function __construct($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL, ?WidgetsManagerInterface $provider_manager = NULL) {
     parent::__construct($definition, $name, $parent);
     $this->providerManager = $provider_manager;
   }
@@ -42,7 +42,7 @@ class VactoryDynamic extends FieldItemBase {
   /**
    * {@inheritdoc}
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $provider_manager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
     return new static($definition, $name, $parent, $provider_manager);
   }
