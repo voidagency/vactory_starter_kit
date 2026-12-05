@@ -5,7 +5,6 @@ namespace Drupal\vactory_security_review\Plugin\SecurityCheck;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\security_review\Attribute\SecurityCheck;
 use Drupal\security_review\CheckResult;
-use Drupal\user\Entity\Role;
 
 /**
  * Checks that the migrate administration surface is not exposed.
@@ -29,7 +28,7 @@ class MigrateAdminSurface extends VactorySecurityCheckBase {
    */
   protected function evaluate(): array {
     $findings = [];
-    if (!\Drupal::moduleHandler()->moduleExists('vactory_admin_hardening')) {
+    if (!$this->moduleHandler->moduleExists('vactory_admin_hardening')) {
       $findings[] = 'The "vactory_admin_hardening" module is not installed: the migrate administration UI is reachable over HTTP. Migrations should be run through Drush only.';
     }
     // No non-admin role should be able to import configuration or manage
@@ -39,7 +38,7 @@ class MigrateAdminSurface extends VactorySecurityCheckBase {
       'synchronize configuration',
       'administer migrations',
     ];
-    foreach (Role::loadMultiple() as $role) {
+    foreach ($this->entityTypeManager->getStorage('user_role')->loadMultiple() as $role) {
       if ($role->isAdmin()) {
         continue;
       }

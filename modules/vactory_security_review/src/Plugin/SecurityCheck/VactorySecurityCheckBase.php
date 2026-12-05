@@ -2,9 +2,14 @@
 
 namespace Drupal\vactory_security_review\Plugin\SecurityCheck;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\security_review\CheckResult;
 use Drupal\security_review\SecurityCheckBase;
+use Drupal\vactory_security_review\Services\SecurityReviewHelper;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Base of the Vactory checks (security_review 3 plugins).
@@ -14,6 +19,47 @@ use Drupal\security_review\SecurityCheckBase;
  * message depends on the site, e.g. the domain tested).
  */
 abstract class VactorySecurityCheckBase extends SecurityCheckBase {
+
+  /**
+   * The config factory.
+   */
+  protected ConfigFactoryInterface $configFactory;
+
+  /**
+   * The module handler.
+   */
+  protected ModuleHandlerInterface $moduleHandler;
+
+  /**
+   * The entity type manager.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The site settings.
+   */
+  protected Settings $settings;
+
+  /**
+   * The SSL helper of vactory_security_review.
+   */
+  protected SecurityReviewHelper $helper;
+
+  /**
+   * {@inheritdoc}
+   *
+   * The constructor of security_review is kept; the services of the checks
+   * are set here.
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->configFactory = $container->get('config.factory');
+    $instance->moduleHandler = $container->get('module_handler');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->settings = $container->get('settings');
+    $instance->helper = $container->get('vactory_security_review.helper');
+    return $instance;
+  }
 
   /**
    * Evaluates the check.
@@ -62,7 +108,7 @@ abstract class VactorySecurityCheckBase extends SecurityCheckBase {
    * Host of a URL setting (scheme removed), or NULL when not set.
    */
   protected function hostFromSetting(string $name): ?string {
-    $url = Settings::get($name);
+    $url = $this->settings->get($name);
     return is_string($url) && $url !== '' ? preg_replace('#https?://#', '', $url) : NULL;
   }
 
@@ -70,7 +116,7 @@ abstract class VactorySecurityCheckBase extends SecurityCheckBase {
    * SSL certificate validation of a host: ['success' => bool, 'message'].
    */
   protected function sslValidation(string $host): array {
-    return \Drupal::service('vactory_security_review.helper')->hasValidSslCert($host);
+    return $this->helper->hasValidSslCert($host);
   }
 
   /**
@@ -143,7 +189,7 @@ abstract class VactorySecurityCheckBase extends SecurityCheckBase {
    * Result of a check enabled by a setting of security_review.checks.
    */
   protected function settingResult(string $key): int {
-    return \Drupal::config('security_review.checks')->get($key) ? CheckResult::SUCCESS : CheckResult::FAIL;
+    return $this->configFactory->get('security_review.checks')->get($key) ? CheckResult::SUCCESS : CheckResult::FAIL;
   }
 
 }
