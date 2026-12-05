@@ -25,6 +25,10 @@
 - `vactory_decoupled_cross_content` : le widget cross content appelé sans `q[entity_id]` valide (absent, non numérique, nœud inconnu) rend une valeur vide au lieu d'une erreur fatale ; un `q[entity_id]` valide garde le même résultat (#1053).
 - `vactory_locator` : l'historique des révisions d'une entité Locator (`/admin/structure/locator_entity/{id}/revisions`) et le formulaire de suppression d'une révision répondaient 500 (lien passé tel quel dans une chaîne traduite, appel de formatage de date sans argument) ; ils s'affichent de nouveau (Redmine #69518).
 - `vactory_image_sitemap` : la génération du sitemap des images échouait dès qu'un champ image de contenu n'était pas traduisible (`Object of class Language could not be converted to string`) : `image-sitemap.xml` n'était jamais produit. Les images d'un champ non traduisible sont listées une seule fois, dans le sitemap de la langue d'origine du nœud. Le fichier est de nouveau écrit là où `/image-sitemap.xml` le lit (`public://image_sitemap/`) : la génération le cherchait à une adresse web et ne l'écrivait jamais (#1025, Redmine #71532).
+- `vactory_mailchimp_newsletter`, `vactory_cloudinary` : les commandes `drush send_newsletters` et `drush move-to-cloudinary` étaient introuvables avec Drush 12 et 13 (« Command is not defined ») ; elles sont déclarées dans `src/Drush/Commands` (#1024, Redmine #71531).
+
+### Dépréciations
+- `vactory_mailchimp_newsletter`, `vactory_cloudinary` : les services `newsletters_send.commands` et `vactory_cloudinary.commands`, et les classes `…\Commands\SendNewslettersCommands` et `…\Commands\VactoryCloudinaryMoveFiles`, dépréciés en 3.4.0, retirés en 3.5.0 : lancer `drush send_newsletters` ou `drush move-to-cloudinary`. L'ancienne classe `…\Commands\SendNewslettersCommands` se construit toujours sans argument, avec un avertissement de dépréciation (#1024, Redmine #71531).
 
 ### Dépendances
 - `symfony/finder` : `~4.0|~5.0|~6.0` → `^6.4 || ^7.0` (Drupal 11 exige Symfony 7 ; Drupal 10.3+ fournit déjà la 6.4). Aucune version installée ne change (Redmine #69518).
@@ -34,6 +38,8 @@
 - Patches du profil sur advagg et search_api_ai rattachés à `voidagency/advagg` et `voidagency/search_api_ai` (s'appliquent sur les nouvelles versions, vérifié) (Redmine #69518).
 
 ### Interne
+- `vactory_core` : test qui fait découvrir les commandes de `vactory_mailchimp_newsletter` et `vactory_cloudinary` par le mécanisme de Drush lui-même (`ServiceManager::discoverModuleCommands`), sans activer les modules sur le site (#1024, Redmine #71531).
+- `vactory_core` : test qui refuse le tag `drush.command` dans un `*.services.yml` de module, ignoré par Drush 12 et 13 (#1024, Redmine #71531).
 - Tests de caractérisation de l'authentification, par HTTP sur le site (groupe `vactory_auth_characterization`) : jeton OAuth (password, refresh, corps JSON, rôles du client), Bearer sur JSON:API et `/oauth/userinfo`, révocation, révocation des jetons au changement de mot de passe, d'e-mail, de rôle ou au blocage, connexion `user.login.http` et déconnexion, connexion par téléphone, Bearer Keycloak et connexion `vactory_keycloak` sur un vrai Keycloak (ignorés sans lui). Ils figent le comportement avant simple_oauth 6 et social_auth 4. `scripts/stack/keycloak-test-settings` branche une instance de pile sur un Keycloak local (Redmine #72180).
 - `vactory_core` : test garde-fou qui fait échouer la CI si une extension du profil ne déclare pas `^10.3 || ^11` ou garde la clé `core` (Redmine #69518).
 - `CHANGELOG.md`, guide 3.3.0 : l'étape sur les dépendances de `vactory_decoupled_flag`, `vactory_decoupled_search_ai` et `vactory_toolbox` précise de n'activer que les dépendances manquantes, jamais ces modules ; ajout dans « Problèmes connus » (Redmine #71712).
