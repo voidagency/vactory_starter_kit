@@ -4,6 +4,7 @@ namespace Drupal\vactory_oauth_apikey\Plugin\Oauth2Grant;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\simple_oauth\Plugin\Oauth2GrantBase;
 use Drupal\user\UserAuthInterface;
@@ -21,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *   label = @Translation("Api Key Grant")
  * )
  */
-class Apikey extends Oauth2GrantBase {
+class Apikey extends Oauth2GrantBase implements ContainerFactoryPluginInterface {
 
   /**
    * User repository service.
@@ -69,7 +70,7 @@ class Apikey extends Oauth2GrantBase {
     RefreshTokenRepositoryInterface $refresh_token_repository,
     ConfigFactoryInterface $config_factory,
     UserAuthInterface $userAuth,
-    EntityTypeManagerInterface $entityTypeManager
+    EntityTypeManagerInterface $entityTypeManager,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->userRepository = $user_repository;

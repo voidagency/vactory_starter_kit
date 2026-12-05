@@ -40,7 +40,7 @@ class FaceIdGrant extends PasswordGrant {
     UserRepositoryInterface $userRepository,
     RefreshTokenRepositoryInterface $refreshTokenRepository,
     UserAuthInterface $userAuth,
-    EntityTypeManagerInterface $entityTypeManager
+    EntityTypeManagerInterface $entityTypeManager,
   ) {
     parent::__construct($userRepository, $refreshTokenRepository);
     $this->userAuth = $userAuth;
