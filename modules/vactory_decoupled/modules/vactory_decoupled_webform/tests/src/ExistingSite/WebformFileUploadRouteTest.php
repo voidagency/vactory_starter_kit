@@ -117,17 +117,13 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Upload to a closed webform.
-   *
-   * Current behaviour: the upload is accepted, isOpen() returns a message
-   * (truthy) for a closed webform.
+   * A closed webform refuses uploads, nothing is stored.
    */
   public function testClosedWebform(): void {
     $webform = Webform::load($this->webformId);
     $webform->setStatus(WebformInterface::STATUS_CLOSED)->save();
-    $response = $this->upload('attachment', 'notes.txt', 'hello');
-    $this->assertSame(201, $response['status'], $response['body']);
-    $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $response = $this->assertUploadCreatesNothing('attachment', 'notes.txt', 'hello');
+    $this->assertSame(403, $response['status'], $response['body']);
   }
 
   /**
@@ -172,25 +168,30 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Anonymous upload when the webform only lets authenticated users submit.
-   *
-   * Current behaviour: the upload is accepted.
+   * Anonymous upload refused when only authenticated users may submit.
    */
   public function testAnonymousWithoutCreateAccess(): void {
-    $webform = Webform::load($this->webformId);
-    $rules = $webform->getAccessRules();
-    $rules['create']['roles'] = ['authenticated'];
-    $webform->setAccessRules($rules)->save();
-
-    $response = $this->upload('attachment', 'notes.txt', 'hello');
-    $this->assertSame(201, $response['status'], $response['body']);
-    $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $this->restrictCreateToAuthenticated();
+    $response = $this->assertUploadCreatesNothing('attachment', 'notes.txt', 'hello');
+    $this->assertSame(403, $response['status'], $response['body']);
   }
 
   /**
-   * Upload to an element hidden by #access FALSE.
-   *
-   * Current behaviour: the upload is accepted.
+   * An authenticated user allowed to submit the webform may upload.
+   */
+  public function testAuthenticatedWithCreateAccess(): void {
+    $this->restrictCreateToAuthenticated();
+    $account = $this->createUser();
+    $this->drupalLogin($account);
+
+    $response = $this->upload('attachment', 'notes.txt', 'hello', NULL, TRUE);
+    $this->assertSame(201, $response['status'], $response['body']);
+    $file = $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $this->assertSame((int) $account->id(), (int) $file->getOwnerId());
+  }
+
+  /**
+   * Upload refused to an element hidden by #access FALSE, nothing stored.
    */
   public function testElementWithoutAccess(): void {
     $this->createWebform([
@@ -201,15 +202,12 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
         '#access' => FALSE,
       ],
     ]);
-    $response = $this->upload('attachment', 'notes.txt', 'hello');
-    $this->assertSame(201, $response['status'], $response['body']);
-    $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $response = $this->assertUploadCreatesNothing('attachment', 'notes.txt', 'hello');
+    $this->assertSame(403, $response['status'], $response['body']);
   }
 
   /**
-   * Upload to an element whose access rules exclude anonymous users.
-   *
-   * Current behaviour: the upload is accepted.
+   * Upload refused when the element access rules exclude anonymous users.
    */
   public function testElementAccessRules(): void {
     $this->createWebform([
@@ -220,15 +218,12 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
         '#access_create_roles' => ['authenticated'],
       ],
     ]);
-    $response = $this->upload('attachment', 'notes.txt', 'hello');
-    $this->assertSame(201, $response['status'], $response['body']);
-    $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $response = $this->assertUploadCreatesNothing('attachment', 'notes.txt', 'hello');
+    $this->assertSame(403, $response['status'], $response['body']);
   }
 
   /**
-   * Upload to an element inside a container hidden by #access FALSE.
-   *
-   * Current behaviour: the upload is accepted.
+   * Upload refused to an element inside a container without access.
    */
   public function testElementInHiddenContainer(): void {
     $this->createWebform([
@@ -242,9 +237,8 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
         ],
       ],
     ]);
-    $response = $this->upload('attachment', 'notes.txt', 'hello');
-    $this->assertSame(201, $response['status'], $response['body']);
-    $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $response = $this->assertUploadCreatesNothing('attachment', 'notes.txt', 'hello');
+    $this->assertSame(403, $response['status'], $response['body']);
   }
 
   /**
@@ -294,6 +288,16 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * Lets only authenticated users submit the current webform.
+   */
+  protected function restrictCreateToAuthenticated(): void {
+    $webform = Webform::load($this->webformId);
+    $rules = $webform->getAccessRules();
+    $rules['create']['roles'] = ['authenticated'];
+    $webform->setAccessRules($rules)->save();
+  }
+
+  /**
    * Creates a webform with an image element and resolution limits.
    */
   protected function createImageWebform(string $min, string $max): void {
@@ -322,8 +326,19 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   /**
    * Sends the upload request of the front and returns status and body.
    */
-  protected function upload(string $field, ?string $filename, string $body, ?string $webform_id = NULL): array {
+  protected function upload(string $field, ?string $filename, string $body, ?string $webform_id = NULL, bool $logged_in = FALSE): array {
     $headers = ['Content-Type' => 'application/octet-stream'];
+    if ($logged_in) {
+      // Cookie authentication of the browser session, with its CSRF token.
+      $session = $this->getSession();
+      $cookies = [];
+      foreach ($session->getDriver()->getClient()->getCookieJar()->all() as $cookie) {
+        $cookies[] = $cookie->getName() . '=' . $cookie->getValue();
+      }
+      $headers['Cookie'] = implode('; ', $cookies);
+      $session->visit($this->baseUrl . '/session/token');
+      $headers['X-CSRF-Token'] = $session->getPage()->getContent();
+    }
     if ($filename !== NULL) {
       $headers['Content-Disposition'] = 'file; filename="' . $filename . '"';
     }

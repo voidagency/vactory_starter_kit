@@ -16,11 +16,11 @@ use Drupal\file\Upload\FileUploadResult;
 use Drupal\file\Upload\InputStreamUploadedFile;
 use Drupal\rest\ModifiedResourceResponse;
 use Drupal\vactory_private_files_decoupled\VactoryPrivateFilesServices;
-use Drupal\webform\Entity\Webform;
-use Drupal\webform\Entity\WebformSubmission;
 use Drupal\webform\Plugin\WebformElement\WebformManagedFileBase;
 use Drupal\webform\Plugin\WebformElementManagerInterface;
+use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformSubmissionForm;
+use Drupal\webform\WebformSubmissionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\File\Exception\CannotWriteFileException;
 use Symfony\Component\HttpFoundation\File\Exception\NoFileException;
@@ -95,32 +95,8 @@ class WebformFileUploadResource extends FileUploadResource {
    *   Throws HttpException in case of error.
    */
   public function post(Request $request, $webform_id, $field_name, $placeholder = '') {
-    // Check for a valid webform.
-    $webform = Webform::load($webform_id);
-    if (!$webform) {
-      throw new BadRequestHttpException('Invalid webform_id value.');
-    }
-
-    // Check webform is open.
-    $is_open = WebformSubmissionForm::isOpen($webform);
-    if (!$is_open) {
-      throw new AccessDeniedHttpException(
-        'This webform is closed, or too many submissions have been made.'
-      );
-    }
-
+    $element = $this->loadUploadElement((string) $webform_id, (string) $field_name);
     $filename = ContentDispositionFilenameParser::parseFilename($request);
-
-    $element = $webform->getElement($field_name);
-    if (!$element || !$this->getElementPlugin($element) instanceof WebformManagedFileBase) {
-      throw new BadRequestHttpException('Invalid field_name value: not a file element.');
-    }
-
-    // Prepare upload location and validators for the element.
-    $webform_submission = WebformSubmission::create([
-      'webform_id' => $webform->id(),
-    ]);
-    $this->getElementPlugin($element)->prepare($element, $webform_submission);
 
     $destination = $element['#upload_location'];
     if (!$this->fileSystem->prepareDirectory($destination, FileSystemInterface::CREATE_DIRECTORY)) {
@@ -154,6 +130,96 @@ class WebformFileUploadResource extends FileUploadResource {
     // body. These responses are not cacheable, so we add no cacheability
     // metadata here.
     return new ModifiedResourceResponse($this->buildResponseData($file, $element), 201);
+  }
+
+  /**
+   * Loads the file element and checks that the user may upload to it.
+   *
+   * Nothing is written before these checks.
+   *
+   * @param string $webform_id
+   *   The webform ID.
+   * @param string $field_name
+   *   The element key.
+   *
+   * @return array
+   *   The element, prepared for a new submission (upload location and
+   *   validators).
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+   *   400 for an unknown webform or element, 403 when the webform is closed
+   *   or the user may not submit it or fill the element.
+   */
+  protected function loadUploadElement(string $webform_id, string $field_name): array {
+    /** @var \Drupal\webform\WebformInterface|null $webform */
+    $webform = $this->entityTypeManager->getStorage('webform')->load($webform_id);
+    if (!$webform) {
+      throw new BadRequestHttpException('Invalid webform_id value.');
+    }
+    $this->checkWebformAccess($webform);
+
+    $element = $webform->getElement($field_name);
+    if (!$element || !$this->getElementPlugin($element) instanceof WebformManagedFileBase) {
+      throw new BadRequestHttpException('Invalid field_name value: not a file element.');
+    }
+
+    /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
+    $webform_submission = $this->entityTypeManager->getStorage('webform_submission')->create([
+      'webform_id' => $webform->id(),
+    ]);
+    if (!$this->isElementAccessible($webform, $element, $webform_submission)) {
+      throw new AccessDeniedHttpException('You are not allowed to upload a file to this element.');
+    }
+
+    $this->getElementPlugin($element)->prepare($element, $webform_submission);
+    return $element;
+  }
+
+  /**
+   * Checks that the webform is open and that the user may submit it.
+   *
+   * @param \Drupal\webform\WebformInterface $webform
+   *   The webform.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+   *   When the webform is closed or its submission is not allowed.
+   */
+  protected function checkWebformAccess(WebformInterface $webform): void {
+    // isOpen() returns TRUE, or the message shown when the webform is closed
+    // or its submission limit is reached.
+    if (WebformSubmissionForm::isOpen($webform) !== TRUE) {
+      throw new AccessDeniedHttpException('This webform is closed, or too many submissions have been made.');
+    }
+    if (!$webform->access('submission_create')) {
+      throw new AccessDeniedHttpException('You are not allowed to submit this webform.');
+    }
+  }
+
+  /**
+   * Whether the user may fill the element, as in the webform form.
+   *
+   * The element and each of its parents is prepared for the submission:
+   * webform then sets #access from the element #access, its access rules,
+   * #private and the webform handlers.
+   *
+   * @param \Drupal\webform\WebformInterface $webform
+   *   The webform.
+   * @param array $element
+   *   The element, as returned by WebformInterface::getElement().
+   * @param \Drupal\webform\WebformSubmissionInterface $webform_submission
+   *   The new submission.
+   *
+   * @return bool
+   *   FALSE when the element or one of its parents is not accessible.
+   */
+  protected function isElementAccessible(WebformInterface $webform, array $element, WebformSubmissionInterface $webform_submission): bool {
+    $accessible = TRUE;
+    foreach ($element['#webform_parents'] ?? [$element['#webform_key']] as $key) {
+      $item = $webform->getElement($key);
+      $this->getElementPlugin($item)->prepare($item, $webform_submission);
+      $accessible = $accessible && ($item['#access'] ?? TRUE) !== FALSE;
+    }
+    return $accessible;
   }
 
   /**
