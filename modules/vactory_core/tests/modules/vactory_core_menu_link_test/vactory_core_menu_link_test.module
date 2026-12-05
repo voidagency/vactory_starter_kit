@@ -1,0 +1,26 @@
+<?php
+
+/**
+ * @file
+ * Implements hook_vactory_menu_link_alter() for the tests of vactory_core.
+ */
+
+use Drupal\Core\Menu\MenuLinkTreeElement;
+use Drupal\menu_link_content\MenuLinkContentInterface;
+
+/**
+ * Implements hook_vactory_menu_link_alter().
+ *
+ * Adds a key to each link and records the links it is called for.
+ */
+function vactory_core_menu_link_test_vactory_menu_link_alter(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item) {
+  $link['test_alter'] = [
+    'uuid' => $entity?->uuid(),
+    'plugin_id' => $item->link->getPluginId(),
+    'submenu' => count($link['submenu'] ?? []),
+  ];
+  $state = \Drupal::state();
+  $calls = $state->get('vactory_core_menu_link_test.calls', []);
+  $calls[] = (string) $link['text'];
+  $state->set('vactory_core_menu_link_test.calls', $calls);
+}
