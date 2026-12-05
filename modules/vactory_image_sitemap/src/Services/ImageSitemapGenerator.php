@@ -14,6 +14,11 @@ use Drupal\Core\Url;
 class ImageSitemapGenerator {
 
   /**
+   * Directory of the generated files, read by the sitemap controller.
+   */
+  public const DIRECTORY = 'public://image_sitemap';
+
+  /**
    * Generate image sitemap process.
    */
   public function process() {
@@ -93,10 +98,10 @@ class ImageSitemapGenerator {
     LanguageInterface $language,
     $image_fields,
     $used_images,
-    &$context
+    &$context,
   ) {
     $langcode = $language->getId();
-    $image_sitemap = isset($context['results']['image_sitemap']) ? $context['results']['image_sitemap'] : [];
+    $image_sitemap = $context['results']['image_sitemap'] ?? [];
     // Each language has a sitemap file, even without image.
     $image_sitemap[$langcode] = $image_sitemap[$langcode] ?? [];
     foreach ($image_fields as $image_field_info) {
@@ -184,7 +189,7 @@ class ImageSitemapGenerator {
    * Generate image sitemap xml file operation process.
    */
   public static function imageSitemapGenerateBatchProcess(&$context) {
-    $image_sitemap = isset($context['results']['image_sitemap']) ? $context['results']['image_sitemap'] : [];
+    $image_sitemap = $context['results']['image_sitemap'] ?? [];
     foreach ($image_sitemap as $langcode => $sitemap_infos) {
       $total_urls = 0;
       $output = '<?xml version="1.0" encoding="UTF-8"?>';
@@ -200,7 +205,7 @@ class ImageSitemapGenerator {
       }
       $output .= '</urlset>';
       // Read by the controller from public://image_sitemap.
-      $path = 'public://image_sitemap';
+      $path = self::DIRECTORY;
       \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
       $time = time();
       $filename = $langcode . '_image_sitemap.xml';
