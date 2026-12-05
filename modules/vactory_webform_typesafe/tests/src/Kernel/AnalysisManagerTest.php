@@ -236,7 +236,7 @@ class AnalysisManagerTest extends KernelTestBase {
   /**
    * A validated classifier result.
    */
-  private static function result(float $confidence = 0.9, float $noul = 0.8): array {
+  private static function classification(float $confidence = 0.9, float $noul = 0.8): array {
     return JevResponseValidator::validate([
       'model' => 'jev-test',
       'answers' => [
@@ -609,7 +609,7 @@ class AnalysisManagerTest extends KernelTestBase {
   public function testProcessSuccess(): void {
     $submission = $this->enqueued();
     $sid = (int) $submission->id();
-    $result = self::result();
+    $result = self::classification();
     $this->classifier->expects($this->once())->method('classify')
       ->with(['message' => ['label' => 'Message', 'value' => 'Please refund']], self::questions(), 'jev-latest')
       ->willReturnCallback(function () use ($sid, $result) {
@@ -658,7 +658,7 @@ class AnalysisManagerTest extends KernelTestBase {
    */
   public function testProcessReviewStatus(float $confidence, float $noul, string $expected, string $callback): void {
     $sid = (int) $this->enqueued()->id();
-    $this->classifier->method('classify')->willReturn(self::result($confidence, $noul));
+    $this->classifier->method('classify')->willReturn(self::classification($confidence, $noul));
     $this->manager->process($this->item($sid));
     $this->assertSame($expected, $this->field($sid, 'review_status'));
     $labels = array_column($this->manager->load($sid)->get('labels')->getValue(), 'value');
@@ -778,7 +778,7 @@ class AnalysisManagerTest extends KernelTestBase {
   public function testProcessResumesProcessingRecord(): void {
     $sid = (int) $this->enqueued()->id();
     $this->setRecord($sid, ['status' => 'processing', 'attempts' => 1]);
-    $this->classifier->expects($this->once())->method('classify')->willReturn(self::result());
+    $this->classifier->expects($this->once())->method('classify')->willReturn(self::classification());
     $this->manager->process($this->item($sid));
     $this->assertSame('completed', $this->field($sid, 'status'));
     $this->assertEquals(2, $this->field($sid, 'attempts'));
@@ -988,7 +988,7 @@ class AnalysisManagerTest extends KernelTestBase {
     $sid = (int) $this->enqueued()->id();
     $this->classifier->method('classify')->willReturnCallback(function () use ($sid) {
       $this->lock->busy[self::SAVE . $sid] = TRUE;
-      return self::result();
+      return self::classification();
     });
     $this->assertSame(60, $this->processDelay($this->item($sid)));
     $this->assertSame('processing', $this->field($sid, 'status'));
@@ -1013,7 +1013,7 @@ class AnalysisManagerTest extends KernelTestBase {
     $sid = (int) $submission->id();
     $this->classifier->method('classify')->willReturnCallback(function () use ($submission) {
       $this->manager->enqueue($submission, TRUE);
-      return self::result();
+      return self::classification();
     });
     $this->assertNull($this->processDelay($this->item($sid)));
     $this->assertSame('pending', $this->field($sid, 'status'));
@@ -1031,7 +1031,7 @@ class AnalysisManagerTest extends KernelTestBase {
     $sid = (int) $this->enqueued()->id();
     $this->classifier->method('classify')->willReturnCallback(function () use ($sid) {
       $this->rawDeleteSubmission($sid);
-      return self::result();
+      return self::classification();
     });
     $this->assertNull($this->processDelay($this->item($sid)));
     $this->assertNull($this->manager->load($sid));
@@ -1053,7 +1053,7 @@ class AnalysisManagerTest extends KernelTestBase {
         'snapshot throws' => $this->config('vactory_webform_typesafe.settings')->set('max_input_bytes', 5)->save(),
         'handler disabled' => $this->setHandlerStatus(FALSE),
       };
-      return self::result();
+      return self::classification();
     });
     $this->assertNull($this->processDelay($this->item($sid)));
     $record = $this->manager->load($sid);

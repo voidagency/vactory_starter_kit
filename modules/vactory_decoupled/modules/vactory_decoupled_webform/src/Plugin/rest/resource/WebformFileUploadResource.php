@@ -4,26 +4,31 @@ namespace Drupal\vactory_decoupled_webform\Plugin\rest\resource;
 
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Utility\Bytes;
-use Drupal\Component\Utility\Crypt;
 use Drupal\Component\Utility\Environment;
-use Drupal\Core\File\Event\FileUploadSanitizeNameEvent;
+use Drupal\Core\File\Exception\FileException;
 use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
-use Drupal\file\Entity\File;
+use Drupal\Core\Lock\LockAcquiringException;
+use Drupal\file\FileInterface;
 use Drupal\file\Plugin\rest\resource\FileUploadResource;
 use Drupal\file\Upload\ContentDispositionFilenameParser;
-use Drupal\webform\Entity\Webform;
-use Drupal\webform\Entity\WebformSubmission;
+use Drupal\file\Upload\FileUploadResult;
+use Drupal\file\Upload\InputStreamUploadedFile;
+use Drupal\rest\ModifiedResourceResponse;
+use Drupal\vactory_private_files_decoupled\VactoryPrivateFilesServices;
 use Drupal\webform\Plugin\WebformElement\WebformManagedFileBase;
+use Drupal\webform\Plugin\WebformElementManagerInterface;
+use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformSubmissionForm;
+use Drupal\webform\WebformSubmissionInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\File\Exception\CannotWriteFileException;
 use Symfony\Component\HttpFoundation\File\Exception\NoFileException;
 use Symfony\Component\HttpFoundation\File\Exception\UploadException;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Drupal\rest\ModifiedResourceResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
@@ -39,6 +44,37 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  * )
  */
 class WebformFileUploadResource extends FileUploadResource {
+
+  /**
+   * Session key of the files an anonymous user uploaded (core upload handler).
+   *
+   * @see \Drupal\file\Upload\FileUploadHandler::handleFileUpload()
+   */
+  const ANONYMOUS_FILES_SESSION_KEY = 'anonymous_allowed_file_ids';
+
+  /**
+   * The webform element plugin manager.
+   *
+   * @var \Drupal\webform\Plugin\WebformElementManagerInterface
+   */
+  protected WebformElementManagerInterface $elementManager;
+
+  /**
+   * The private files service, for the preview URL.
+   *
+   * @var \Drupal\vactory_private_files_decoupled\VactoryPrivateFilesServices
+   */
+  protected VactoryPrivateFilesServices $privateFiles;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->elementManager = $container->get('plugin.manager.webform.element');
+    $instance->privateFiles = $container->get('vactory_private_files_decoupled');
+    return $instance;
+  }
 
   /**
    * Creates a file from an endpoint.
@@ -59,180 +95,200 @@ class WebformFileUploadResource extends FileUploadResource {
    *   Throws HttpException in case of error.
    */
   public function post(Request $request, $webform_id, $field_name, $placeholder = '') {
-    // Check for a valid webform.
-    $webform = Webform::load($webform_id);
+    $element = $this->loadUploadElement((string) $webform_id, (string) $field_name);
+    $filename = ContentDispositionFilenameParser::parseFilename($request);
+
+    $destination = $element['#upload_location'];
+    if (!$this->fileSystem->prepareDirectory($destination, FileSystemInterface::CREATE_DIRECTORY)) {
+      throw new HttpException(500, 'Destination file path is not writable');
+    }
+
+    $session_had_files = $request->hasSession() && $request->getSession()->has(static::ANONYMOUS_FILES_SESSION_KEY);
+    $result = $this->handleUpload($filename, $this->getElementValidators($element), $destination);
+    if (!$session_had_files && $request->hasSession()) {
+      // The core handler lists the file in the session of an anonymous
+      // uploader (non-public scheme), which opens a session and sets a
+      // cookie. The front reads the file through the preview URL instead:
+      // keep anonymous uploads without session, as before.
+      $request->getSession()->remove(static::ANONYMOUS_FILES_SESSION_KEY);
+    }
+    if ($result->hasViolations()) {
+      $errors = [];
+      foreach ($result->getViolations() as $violation) {
+        $errors[] = PlainTextOutput::renderFromHtml($violation->getMessage());
+      }
+      throw new UnprocessableEntityHttpException("Unprocessable Entity: file validation failed.\n" . implode("\n", $errors));
+    }
+
+    // The upload handler names the file after its stored name: keep the
+    // name sent by the client, as the front displays it.
+    $file = $result->getFile();
+    $file->setFilename($filename);
+    $file->save();
+
+    // 201 Created responses return the newly created entity in the response
+    // body. These responses are not cacheable, so we add no cacheability
+    // metadata here.
+    return new ModifiedResourceResponse($this->buildResponseData($file, $element), 201);
+  }
+
+  /**
+   * Loads the file element and checks that the user may upload to it.
+   *
+   * Nothing is written before these checks.
+   *
+   * @param string $webform_id
+   *   The webform ID.
+   * @param string $field_name
+   *   The element key.
+   *
+   * @return array
+   *   The element, prepared for a new submission (upload location and
+   *   validators).
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+   *   400 for an unknown webform or element, 403 when the webform is closed
+   *   or the user may not submit it or fill the element.
+   */
+  protected function loadUploadElement(string $webform_id, string $field_name): array {
+    /** @var \Drupal\webform\WebformInterface|null $webform */
+    $webform = $this->entityTypeManager->getStorage('webform')->load($webform_id);
     if (!$webform) {
       throw new BadRequestHttpException('Invalid webform_id value.');
     }
-
-    // Check webform is open.
-    $is_open = WebformSubmissionForm::isOpen($webform);
-
-    if (!$is_open) {
-      throw new AccessDeniedHttpException(
-        'This webform is closed, or too many submissions have been made.'
-      );
-    }
-
-    $filename = ContentDispositionFilenameParser::parseFilename($request);
+    $this->checkWebformAccess($webform);
 
     $element = $webform->getElement($field_name);
     if (!$element || !$this->getElementPlugin($element) instanceof WebformManagedFileBase) {
       throw new BadRequestHttpException('Invalid field_name value: not a file element.');
     }
 
-    $webform_submission = WebformSubmission::create([
+    /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
+    $webform_submission = $this->entityTypeManager->getStorage('webform_submission')->create([
       'webform_id' => $webform->id(),
     ]);
-
-    // Prepare upload location and validators for the element.
-    $element_plugin = $this->getElementPlugin($element);
-    $element_plugin->prepare($element, $webform_submission);
-
-    $destination = $element['#upload_location'];
-
-    // Check the destination file path is writable.
-    if (!\Drupal::service('file_system')
-      ->prepareDirectory($destination, FileSystemInterface::CREATE_DIRECTORY)) {
-      throw new HttpException(500, 'Destination file path is not writable');
+    if (!$this->isElementAccessible($webform, $element, $webform_submission)) {
+      throw new AccessDeniedHttpException('You are not allowed to upload a file to this element.');
     }
 
-    $validators = $this->getElementValidators($element);
+    $this->getElementPlugin($element)->prepare($element, $webform_submission);
+    return $element;
+  }
 
-    $prepared_filename = uniqid() . '-' . $this->sanitizeFilename($filename, $validators);
-
-    // Create the file.
-    if (substr($destination, -1) === '/') {
-      $file_uri = "{$destination}{$prepared_filename}";
+  /**
+   * Checks that the webform is open and that the user may submit it.
+   *
+   * @param \Drupal\webform\WebformInterface $webform
+   *   The webform.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+   *   When the webform is closed or its submission is not allowed.
+   */
+  protected function checkWebformAccess(WebformInterface $webform): void {
+    // isOpen() returns TRUE, or the message shown when the webform is closed
+    // or its submission limit is reached.
+    if (WebformSubmissionForm::isOpen($webform) !== TRUE) {
+      throw new AccessDeniedHttpException('This webform is closed, or too many submissions have been made.');
     }
-    else {
-      $file_uri = "{$destination}/{$prepared_filename}";
+    if (!$webform->access('submission_create')) {
+      throw new AccessDeniedHttpException('You are not allowed to submit this webform.');
     }
+  }
 
-    $temp_file_path = $this->writeUploadToTemporaryFile();
-
-    // This will take care of altering $file_uri if a file already exists.
-    \Drupal::service('file_system')
-      ->getDestinationFilename($temp_file_path, FileExists::Rename);
-
-    // Lock based on the prepared file URI.
-    $lock_id = 'file:rest:' . Crypt::hashBase64($file_uri);
-    $lock = \Drupal::lock();
-
-    if (!$lock->acquire($lock_id)) {
-      throw new HttpException(503, sprintf('File "%s" is already locked for writing', $file_uri), NULL, ['Retry-After' => 1]);
+  /**
+   * Whether the user may fill the element, as in the webform form.
+   *
+   * The element and each of its parents is prepared for the submission:
+   * webform then sets #access from the element #access, its access rules,
+   * #private and the webform handlers.
+   *
+   * @param \Drupal\webform\WebformInterface $webform
+   *   The webform.
+   * @param array $element
+   *   The element, as returned by WebformInterface::getElement().
+   * @param \Drupal\webform\WebformSubmissionInterface $webform_submission
+   *   The new submission.
+   *
+   * @return bool
+   *   FALSE when the element or one of its parents is not accessible.
+   */
+  protected function isElementAccessible(WebformInterface $webform, array $element, WebformSubmissionInterface $webform_submission): bool {
+    $accessible = TRUE;
+    foreach ($element['#webform_parents'] ?? [$element['#webform_key']] as $key) {
+      $item = $webform->getElement($key);
+      $this->getElementPlugin($item)->prepare($item, $webform_submission);
+      $accessible = $accessible && ($item['#access'] ?? TRUE) !== FALSE;
     }
+    return $accessible;
+  }
 
-    // Begin building file entity.
-    $file = File::create([]);
-    $file->setOwnerId(\Drupal::currentUser()->id());
-    $file->setFilename($filename);
-    $file->setMimeType(\Drupal::service("file.mime_type.guesser")->guessMimeType($prepared_filename));
-    $file->setFileUri($file_uri);
-    // Set the size. This is done in File::preSave() but we validate the file
-    // before it is saved.
-    $file->setSize(@filesize($temp_file_path));
-
-    // Validate the file entity against entity-level validation and
-    // field-level validators.
+  /**
+   * Stores the request body through the core upload handler.
+   *
+   * The file is validated while still temporary (image dimensions included),
+   * then moved to the destination under a unique name.
+   *
+   * @param string $filename
+   *   The file name sent by the client.
+   * @param array $validators
+   *   The file validators of the element.
+   * @param string $destination
+   *   The upload directory of the element.
+   *
+   * @return \Drupal\file\Upload\FileUploadResult
+   *   The upload result, with its violations.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+   *   When the upload cannot be read, written or locked.
+   */
+  protected function handleUpload(string $filename, array $validators, string $destination): FileUploadResult {
     try {
-      $this->resourceValidate($file);
+      $temp_path = $this->inputStreamFileWriter->writeStreamToFile();
+      $uploaded_file = new InputStreamUploadedFile(uniqid() . '-' . $filename, $filename, $temp_path, filesize($temp_path));
+      return $this->fileUploadHandler->handleFileUpload($uploaded_file, $validators, $destination, FileExists::Rename, FALSE);
     }
-    catch (UnprocessableEntityHttpException $e) {
-      $lock->release($lock_id);
-      throw $e;
+    catch (LockAcquiringException $e) {
+      throw new HttpException(503, $e->getMessage(), NULL, ['Retry-After' => 1]);
     }
-    $violations = $this->fileValidator->validate($file, $validators);
-    if ($violations->count() > 0) {
-      $lock->release($lock_id);
-      $errors = [];
-      foreach ($violations as $violation) {
-        $errors[] = PlainTextOutput::renderFromHtml($violation->getMessage());
-      }
-      throw new UnprocessableEntityHttpException("Unprocessable Entity: file validation failed.\n" . implode("\n", $errors));
+    catch (UploadException | CannotWriteFileException | NoFileException $e) {
+      $this->logger->error('Webform upload: the request body could not be stored in a temporary file.');
+      throw new HttpException(500, 'Input file data could not be stored', $e);
     }
-
-    // Move the file to the correct location after validation. Use
-    // FILE_EXISTS_ERROR as the file location has already been
-    // determined above in file_unmanaged_prepare().
-    if (!\Drupal::service('file_system')
-      ->move($temp_file_path, $file_uri, FileExists::Error)) {
-      throw new HttpException(500, 'Temporary file could not be moved to file location');
+    catch (FileException $e) {
+      throw new HttpException(500, 'Temporary file could not be moved to file location', $e);
     }
+  }
 
-    $file->save();
-
-    $previewInfos = \Drupal::service('vactory_private_files_decoupled')
-      ->generatePrivateFileUrl($file);
-
-    $lock->release($lock_id);
-
-    // Build optimized response with only required fields.
-    // This maintains compatibility with frontend while reducing payload size.
-    $optimizedFileData = [
+  /**
+   * Builds the response read by the front.
+   *
+   * @param \Drupal\file\FileInterface $file
+   *   The saved file.
+   * @param array $element
+   *   The prepared webform element.
+   *
+   * @return array
+   *   The fid, a subset of the file fields and the preview URL.
+   */
+  protected function buildResponseData(FileInterface $file, array $element): array {
+    $file_data = [
       'fid' => [['value' => (int) $file->id()]],
       'filename' => [['value' => $file->getFilename()]],
       'filemime' => [['value' => $file->getMimeType()]],
       'filesize' => [['value' => (int) $file->getSize()]],
     ];
 
-    // Extract only _default from preview if available.
-    $optimizedPreview = [];
-    if (isset($previewInfos['_default'])) {
-      $optimizedPreview['_default'] = $previewInfos['_default'];
+    $preview = '';
+    if (isset($element['#file_preview'])) {
+      $preview_infos = $this->privateFiles->generatePrivateFileUrl($file);
+      $preview = isset($preview_infos['_default']) ? ['_default' => $preview_infos['_default']] : [];
     }
 
-    $preview_enabled = isset($element['#file_preview']);
-
-    // 201 Created responses return the newly created entity in the response
-    // body. These responses are not cacheable, so we add no cacheability
-    // metadata here.
-    return new ModifiedResourceResponse([
-      'fid' => $optimizedFileData['fid'],
-      'file' => $optimizedFileData,
-      'preview' => $preview_enabled ? $optimizedPreview : '',
-    ], 201);
-
-  }
-
-  /**
-   * Sanitizes the client file name, as core does for uploaded files.
-   *
-   * Dispatches FileUploadSanitizeNameEvent (transliteration, extension
-   * munging) with the allowed extensions of the element.
-   */
-  protected function sanitizeFilename(string $filename, array $validators): string {
-    $extensions = $validators['FileExtension']['extensions'] ?? '';
-    $event = new FileUploadSanitizeNameEvent($filename, $extensions);
-    \Drupal::service('event_dispatcher')->dispatch($event);
-    return $event->getFilename();
-  }
-
-  /**
-   * Streams the request body to a temporary file.
-   *
-   * @return string
-   *   The temporary file path.
-   *
-   * @throws \Symfony\Component\HttpKernel\Exception\HttpException
-   *   When the input cannot be read or the temporary file cannot be written.
-   */
-  protected function writeUploadToTemporaryFile(): string {
-    try {
-      return $this->inputStreamFileWriter->writeStreamToFile();
-    }
-    catch (UploadException $e) {
-      $this->logger->error('Input data could not be read');
-      throw new HttpException(500, 'Input file data could not be read', $e);
-    }
-    catch (CannotWriteFileException $e) {
-      $this->logger->error('Temporary file data for could not be written');
-      throw new HttpException(500, 'Temporary file data could not be written', $e);
-    }
-    catch (NoFileException $e) {
-      $this->logger->error('Temporary file could not be opened for file upload');
-      throw new HttpException(500, 'Temporary file could not be opened', $e);
-    }
+    return [
+      'fid' => $file_data['fid'],
+      'file' => $file_data,
+      'preview' => $preview,
+    ];
   }
 
   /**
@@ -288,13 +344,7 @@ class WebformFileUploadResource extends FileUploadResource {
    * Loads the webform element plugin for the provided element.
    */
   protected function getElementPlugin(array $element) {
-    /** @var \Drupal\Core\Render\ElementInfoManager $plugin_manager */
-    $plugin_manager = \Drupal::service('plugin.manager.webform.element');
-    $plugin_definition = $plugin_manager->getDefinition($element['#type']);
-
-    $element_plugin = $plugin_manager->createInstance($element['#type'], $plugin_definition);
-
-    return $element_plugin;
+    return $this->elementManager->getElementInstance($element);
   }
 
 }

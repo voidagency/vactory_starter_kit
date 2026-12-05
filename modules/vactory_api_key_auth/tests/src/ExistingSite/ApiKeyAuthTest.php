@@ -43,14 +43,14 @@ class ApiKeyAuthTest extends VactoryExistingSiteBase {
       'access vactory diff config export',
     ]));
 
-    $this->assertSame(200, $this->status(self::KEY_ROUTE, $key));
+    $this->assertSame(200, $this->statusCode(self::KEY_ROUTE, $key));
     // Not on a route that does not declare the provider.
-    $this->assertSame(403, $this->status(self::ADMIN_ROUTE, $key));
+    $this->assertSame(403, $this->statusCode(self::ADMIN_ROUTE, $key));
     // Not from the query string.
-    $this->assertNotSame(200, $this->status(self::KEY_ROUTE, NULL, ['api_key' => $key]));
-    $this->assertSame(403, $this->status(self::ADMIN_ROUTE, NULL, ['api_key' => $key]));
+    $this->assertNotSame(200, $this->statusCode(self::KEY_ROUTE, NULL, ['api_key' => $key]));
+    $this->assertSame(403, $this->statusCode(self::ADMIN_ROUTE, NULL, ['api_key' => $key]));
     // Not with a wrong key.
-    $this->assertNotSame(200, $this->status(self::KEY_ROUTE, $key . 'x'));
+    $this->assertNotSame(200, $this->statusCode(self::KEY_ROUTE, $key . 'x'));
   }
 
   /**
@@ -61,12 +61,12 @@ class ApiKeyAuthTest extends VactoryExistingSiteBase {
     $key = $this->createKey($account);
     $url = Url::fromRoute('jsonapi.user--user.individual', ['entity' => $account->uuid()])->toString();
 
-    $this->status($url, $key);
+    $this->statusCode($url, $key);
     $this->assertSession()->statusCodeEquals(200);
     // The email address is only shown to its owner or to user administrators.
     $this->assertSession()->responseContains($account->getEmail());
 
-    $this->status($url, NULL);
+    $this->statusCode($url, NULL);
     $this->assertSession()->responseNotContains($account->getEmail());
   }
 
@@ -76,10 +76,10 @@ class ApiKeyAuthTest extends VactoryExistingSiteBase {
   public function testBlockedAccount(): void {
     $account = $this->createUser(['access vactory diff config export']);
     $key = $this->createKey($account);
-    $this->assertSame(200, $this->status(self::KEY_ROUTE, $key));
+    $this->assertSame(200, $this->statusCode(self::KEY_ROUTE, $key));
 
     $account->block()->save();
-    $this->assertNotSame(200, $this->status(self::KEY_ROUTE, $key));
+    $this->assertNotSame(200, $this->statusCode(self::KEY_ROUTE, $key));
   }
 
   /**
@@ -101,7 +101,7 @@ class ApiKeyAuthTest extends VactoryExistingSiteBase {
   /**
    * Returns the HTTP status of an anonymous GET, with the key in the header.
    */
-  private function status(string $path, ?string $key, array $query = []): int {
+  private function statusCode(string $path, ?string $key, array $query = []): int {
     $this->getSession()->setRequestHeader('apikey', $key ?? '');
     $this->drupalGet(str_starts_with($path, $this->baseUrl) ? $path : $this->baseUrl . $path, ['query' => $query]);
     $this->getSession()->setRequestHeader('apikey', '');
