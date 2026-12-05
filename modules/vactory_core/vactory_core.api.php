@@ -53,6 +53,8 @@ function hook_vactory_menu_link_alter(array &$link, ?\Drupal\menu_link_content\M
   if ($entity && $entity->hasField('field_icon') && !$entity->get('field_icon')->isEmpty()) {
     $link['icon'] = $entity->get('field_icon')->value;
   }
+  // The plugin id identifies links that are not menu_link_content entities.
+  $link['plugin_id'] = $item->link->getPluginId();
 }
 
 /**
