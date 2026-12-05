@@ -24,15 +24,6 @@ class VactorySecurityChecksTest extends KernelTestBase {
   ];
 
   /**
-   * {@inheritdoc}
-   *
-   * Security_review 3 ships no schema for security_review.checks, where the
-   * module keeps log_failed_auth and log_user_privileges_change.
-   */
-  // phpcs:ignore DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * Ids of the checks of the module (machine names of security_review 2).
    */
   private const CHECKS = [
