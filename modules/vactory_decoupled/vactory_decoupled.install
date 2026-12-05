@@ -173,3 +173,41 @@ function vactory_decoupled_update_10201() {
   \Drupal::entityDefinitionUpdateManager()
     ->installFieldStorageDefinition('hide_menu_item', 'menu_link_content', 'vactory_decoupled', $storage_definition);
 }
+
+/**
+ * Installs simple_oauth_password_grant and gives the password grant back.
+ *
+ * Simple OAuth 6 moved the password grant, used by the decoupled login, to
+ * simple_oauth_password_grant, and lists the grant types allowed per client:
+ * existing clients get the password grant they could use with 5.x.
+ */
+function vactory_decoupled_update_10202() {
+  if (!\Drupal::moduleHandler()->moduleExists('simple_oauth_password_grant')) {
+    \Drupal::service('module_installer')->install(['simple_oauth_password_grant']);
+  }
+  $storage = \Drupal::entityTypeManager()->getStorage('consumer');
+  $updated = 0;
+  foreach ($storage->loadMultiple() as $consumer) {
+    if (!$consumer->hasField('grant_types')) {
+      continue;
+    }
+    $grant_types = array_column($consumer->get('grant_types')->getValue(), 'value');
+    if (!in_array('password', $grant_types, TRUE)) {
+      $consumer->get('grant_types')->appendItem('password');
+      $consumer->save();
+      $updated++;
+    }
+  }
+  return t('Password grant enabled on @count client(s).', ['@count' => $updated]);
+}
+
+/**
+ * Implements hook_update_dependencies().
+ */
+function vactory_decoupled_update_dependencies() {
+  // Needs the grant_types field that simple_oauth 6 adds to clients.
+  $dependencies['vactory_decoupled'][10202] = [
+    'simple_oauth' => 8604,
+  ];
+  return $dependencies;
+}

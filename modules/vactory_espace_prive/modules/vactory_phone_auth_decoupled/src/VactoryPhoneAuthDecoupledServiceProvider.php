@@ -17,10 +17,13 @@ class VactoryPhoneAuthDecoupledServiceProvider extends ServiceProviderBase {
    */
   public function alter(ContainerBuilder $container) {
     $phone_auth = \Drupal::config('vactory_phone_auth_decoupled.settings')->get('phone_auth_enable');
-    if (isset($phone_auth) && $phone_auth === 1) {
-      $simple_oauth = $container->getDefinition('simple_oauth.repositories.user');
-      $simple_oauth->setClass(UserRepository::class);
-      $simple_oauth->addArgument([new Reference('user.auth')]);
+    // simple_oauth 6: the password grant and its user repository come from
+    // simple_oauth_password_grant.
+    $service_id = 'simple_oauth_password_grant.repositories.user';
+    if (isset($phone_auth) && $phone_auth === 1 && $container->hasDefinition($service_id)) {
+      $container->getDefinition($service_id)
+        ->setClass(UserRepository::class)
+        ->setArguments([new Reference('user.auth')]);
     }
   }
 

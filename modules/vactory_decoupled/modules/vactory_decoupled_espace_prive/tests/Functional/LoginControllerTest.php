@@ -295,6 +295,8 @@ class LoginControllerTest extends VactoryExistingSiteBase {
       'roles' => [],
       'confidential' => TRUE,
       'secret' => $clientSecret,
+      // Simple OAuth 6: grants allowed for this client.
+      'grant_types' => ['password', 'refresh_token'],
     ]);
 
     // Save the consumer entity.

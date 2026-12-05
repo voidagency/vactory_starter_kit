@@ -4,9 +4,11 @@ namespace Drupal\vactory_oauth_apikey\Plugin\Oauth2Grant;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\consumers\Entity\Consumer;
 use Drupal\simple_oauth\Plugin\Oauth2GrantBase;
 use Drupal\user\UserAuthInterface;
 use Drupal\vactory_oauth_apikey\OAuth2\Server\Grant\ApikeyGrant;
+use League\OAuth2\Server\Grant\GrantTypeInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -85,7 +87,7 @@ class Apikey extends Oauth2GrantBase {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('simple_oauth.repositories.user'),
+      $container->get('simple_oauth_password_grant.repositories.user'),
       $container->get('simple_oauth.repositories.refresh_token'),
       $container->get('config.factory'),
       $container->get('user.auth'),
@@ -96,15 +98,16 @@ class Apikey extends Oauth2GrantBase {
   /**
    * {@inheritdoc}
    */
-  public function getGrantType() {
+  public function getGrantType(Consumer $client): GrantTypeInterface {
     $grant = new ApikeyGrant(
       $this->userRepository,
       $this->refreshTokenRepository,
       $this->userAuth,
       $this->entityTypeManager
     );
-    $settings = $this->configFactory->get('simple_oauth.settings');
-    $grant->setRefreshTokenTTL(new \DateInterval(sprintf('PT%dS', $settings->get('refresh_token_expiration'))));
+    // Refresh token lifetime of the client, as simple_oauth 6 grants do.
+    $refresh_ttl = $client->get('refresh_token_expiration')->isEmpty() ? 1209600 : (int) $client->get('refresh_token_expiration')->value;
+    $grant->setRefreshTokenTTL(new \DateInterval(sprintf('PT%dS', $refresh_ttl)));
     return $grant;
   }
 

@@ -3,10 +3,13 @@
 namespace Drupal\vactory_decoupled\Controller;
 
 use Drupal\simple_oauth\Controller\Oauth2Token;
-use Drupal\simple_oauth\Plugin\Oauth2GrantManagerInterface;
+use Drupal\Core\Lock\LockBackendInterface;
+use Drupal\simple_oauth\Server\AuthorizationServerFactoryInterface;
 use Drupal\user\UserFloodControl;
 use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Symfony\Bridge\PsrHttpMessage\HttpMessageFactoryInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -81,17 +84,17 @@ class DecoupledOauth2Token extends Oauth2Token {
    * DecoupledOauth2Token constructor.
    */
   public function __construct(
-    Oauth2GrantManagerInterface $grant_manager,
+    AuthorizationServerFactoryInterface $authorization_server_factory,
+    HttpMessageFactoryInterface $http_message_factory,
     ClientRepositoryInterface $client_repository,
+    LockBackendInterface $lock,
+    LoggerInterface $logger,
     UserFloodControl $flood,
     ConfigFactoryInterface $configFactory,
     EntityTypeManagerInterface $entityTypeManager,
     ModuleHandlerInterface $moduleHandler,
-    ?LoggerInterface $logger = NULL
   ) {
-    // simple_oauth >= 5.2.6 requires a logger as third argument; PHP ignores
-    // it on 5.2.5, whose constructor only takes two.
-    parent::__construct($grant_manager, $client_repository, $logger ?? \Drupal::logger('simple_oauth'));
+    parent::__construct($authorization_server_factory, $http_message_factory, $client_repository, $lock, $logger);
     $this->flood = $flood;
     $this->configFactory = $configFactory;
     $this->entityTypeManager = $entityTypeManager;
@@ -118,20 +121,22 @@ class DecoupledOauth2Token extends Oauth2Token {
    */
   public static function create(ContainerInterface $container) {
     return new static(
-      $container->get('plugin.manager.oauth2_grant.processor'),
+      $container->get('simple_oauth.server.authorization_server.factory'),
+      $container->get('psr7.http_message_factory'),
       $container->get('simple_oauth.repositories.client'),
+      $container->get('lock'),
+      $container->get('logger.channel.simple_oauth'),
       $container->get('user.flood_control'),
       $container->get('config.factory'),
       $container->get('entity_type.manager'),
       $container->get('module_handler'),
-      $container->get('logger.factory')->get('simple_oauth')
     );
   }
 
   /**
    * Processes POST requests to /oauth/token.
    */
-  public function token(ServerRequestInterface $request) {
+  public function token(Request $request): ResponseInterface {
     $response = parent::token($request);
 
     $flood_message_display = $this->configFactory->get('vactory_flood_control.settings')->get('flood_message_display') ?? FALSE;
@@ -142,7 +147,7 @@ class DecoupledOauth2Token extends Oauth2Token {
       $flood_ip_message = 'The account information provided was invalid.';
     }
 
-    $body = $request->getParsedBody();
+    $body = $request->request->all();
     if (!empty($body['username']) && !empty($body['password'])) {
       $isEmail = strpos($body['username'], '@') !== FALSE;
 
@@ -153,10 +158,10 @@ class DecoupledOauth2Token extends Oauth2Token {
       if ($account = reset($account_search)) {
         // Blocked account.
         if ($account->isBlocked()) {
-          return new JsonResponse([
+          return $this->httpMessageFactory->createResponse(new JsonResponse([
             'error' => 'account_blocked',
             'message' => 'This account is blocked. Please contact the administrator.',
-          ], 403);
+          ], 403));
         }
         $isAllowed = $this->flood->isAllowed('user.failed_login_user', $this->userLimit, $this->userWindow, $account->id());
         $isAllowedIp = $this->flood->isAllowed('user.failed_login_ip', $this->userIpLimit, $this->userIpWindow);
@@ -168,7 +173,7 @@ class DecoupledOauth2Token extends Oauth2Token {
           if (!$isAllowedIp) {
             $responseError['message'] = $flood_ip_message;
           }
-          return new JsonResponse($responseError, 400);
+          return $this->httpMessageFactory->createResponse(new JsonResponse($responseError, 400));
         }
         if ($response->getStatusCode() !== 200) {
           $this->logAuthFailure($body);
