@@ -7,6 +7,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\SchemaCheckTestTrait;
+use Drupal\vactory_dynamic_field\Plugin\Field\FieldType\VactoryDynamic;
 
 /**
  * The settings of a Dynamic Field have a config schema.
@@ -58,6 +59,8 @@ class DynamicFieldSettingsSchemaTest extends KernelTestBase {
     // Unchecked providers (0) stay unchecked: the form filters them out.
     $this->assertSame(array_keys(array_filter($shipped['allowed_providers'])), array_keys(array_filter($saved)));
     $this->assertSame('0', $saved['vactory_froala']);
+    // The modal of the field offers the checked providers only.
+    $this->assertSame(array_keys(array_filter($shipped['allowed_providers'])), array_keys(VactoryDynamic::selectedProviders($saved)));
   }
 
   /**
