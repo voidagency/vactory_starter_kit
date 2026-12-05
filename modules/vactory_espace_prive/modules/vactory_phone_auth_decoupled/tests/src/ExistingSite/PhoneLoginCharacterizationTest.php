@@ -67,4 +67,44 @@ class PhoneLoginCharacterizationTest extends VactoryExistingSiteBase {
     $this->assertSame(400, $this->passwordToken($phone, 'wrong')['status']);
   }
 
+  /**
+   * A numeric user name wins over the same number used as a phone.
+   */
+  public function testNumericUserNameNotTakenByPhone(): void {
+    $number = '0' . random_int(600000000, 799999999);
+    $owner = $this->createUser([], $number, FALSE, ['pass' => self::PASSWORD]);
+    $this->createUser([], NULL, FALSE, [
+      'pass' => self::PASSWORD,
+      'field_telephone' => $number,
+    ]);
+
+    $token = $this->passwordToken($number, self::PASSWORD);
+    $this->assertSame(200, $token['status'], $token['raw']);
+    $this->assertSame((string) $owner->id(), (string) $this->tokenSubject($token['body']['access_token']));
+  }
+
+  /**
+   * A phone number held by two accounts logs nobody in.
+   */
+  public function testSharedPhoneRefused(): void {
+    $phone = '0' . random_int(600000000, 799999999);
+    foreach ([1, 2] as $i) {
+      $this->createUser([], NULL, FALSE, [
+        'pass' => self::PASSWORD,
+        'field_telephone' => $phone,
+      ]);
+    }
+    $token = $this->passwordToken($phone, self::PASSWORD);
+    $this->assertSame(400, $token['status'], $token['raw']);
+    $this->assertSame('invalid_grant', $token['body']['error']);
+  }
+
+  /**
+   * The account id (sub) of an access token.
+   */
+  private function tokenSubject(string $jwt): string {
+    $claims = json_decode(base64_decode(strtr(explode('.', $jwt)[1], '-_', '+/')), TRUE);
+    return (string) $claims['sub'];
+  }
+
 }

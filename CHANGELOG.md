@@ -64,7 +64,7 @@
 
 ### Changements de comportement
 - Simple OAuth 6, relevé par les tests de caractérisation (`vactory_auth_characterization`, 3.x contre 3.4.0) : refresh token déjà utilisé → 400 `invalid_grant` (avant : 401 `invalid_request`) ; compte bloqué → refusé dès `POST /oauth/token` (400 ; avant : jeton émis puis refusé à l'usage) ; `username` accepte aussi l'e-mail du compte ; les rôles du client ne sont plus donnés aux jetons du grant « password » (simple_oauth 6 ne lit les scopes du client que pour `client_credentials` et `authorization_code`). Inchangé : durée 300 s, jeton malformé refusé (401), révocation, jeton gardé au changement de profil et révoqué au changement de mot de passe, d'e-mail, de rôle et au blocage, corps JSON accepté et clé `message` des erreurs (rétablis par le profil), Bearer Keycloak, connexion `vactory_keycloak`, `user.login.http` (Redmine #72180).
-- `vactory_phone_auth_decoupled` : la connexion par numéro de téléphone sur `/oauth/token` fonctionne (elle était refusée, Redmine #72184).
+- `vactory_phone_auth_decoupled` : la connexion par numéro de téléphone sur `/oauth/token` fonctionne (elle était refusée, Redmine #72184). Le nom d'utilisateur et l'e-mail sont cherchés d'abord ; le numéro (`field_telephone`) seulement ensuite, et s'il est porté par un seul compte (sinon refus).
 - `vactory_security_review` : contrôles en plugins security_review 3, mêmes identifiants et résultats ; les en-têtes HTTP sont comparés sans tenir compte de la casse (Redmine #72180).
 
 ### Dépréciations
