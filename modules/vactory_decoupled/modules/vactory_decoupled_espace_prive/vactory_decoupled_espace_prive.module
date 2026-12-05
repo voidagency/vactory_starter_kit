@@ -21,6 +21,7 @@ use Drupal\webform\Entity\Webform;
  * security boundary; it always wins, even if a site adds an element with one
  * of these keys to a webform.
  */
+// phpcs:ignore Drupal.Semantics.ConstantName.ConstConstantStart -- existing public name, kept.
 const VACTORY_ESPACE_PRIVE_FORBIDDEN_USER_FIELDS = [
   'uid',
   'roles',
