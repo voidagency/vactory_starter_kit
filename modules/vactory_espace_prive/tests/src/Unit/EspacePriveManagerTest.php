@@ -170,9 +170,21 @@ class EspacePriveManagerTest extends UnitTestCase {
    */
   public function testValidateEmailWithoutAt(): void {
     $manager = $this->manager(['domain_black_list' => 'spam.test']);
-    $this->expectWarning();
-    $this->expectWarningMessage('Undefined array key 1');
-    $manager->validateEmail('no-at-sign');
+    // expectWarning() is gone since PHPUnit 10: the warning is caught here.
+    $warnings = [];
+    set_error_handler(function (int $level, string $message) use (&$warnings): bool {
+      $warnings[] = $message;
+      return TRUE;
+    }, E_WARNING);
+    try {
+      $valid = $manager->validateEmail('no-at-sign');
+    }
+    finally {
+      restore_error_handler();
+    }
+    $this->assertSame(['Undefined array key 1'], $warnings);
+    // No domain to compare: the address is not refused.
+    $this->assertTrue($valid);
   }
 
   /**
