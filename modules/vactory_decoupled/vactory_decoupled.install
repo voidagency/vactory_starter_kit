@@ -6,8 +6,12 @@
  */
 
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\link\LinkItemInterface;
+use Drupal\simple_oauth\Entity\Oauth2Scope;
+use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
+use Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository;
 
 /**
  * Add node_settings field.
@@ -218,6 +222,7 @@ function vactory_decoupled_install($is_syncing) {
     return;
   }
   _vactory_decoupled_add_grant_types(array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions()));
+  _vactory_decoupled_user_grant_scopes();
 }
 
 /**
@@ -242,6 +247,60 @@ function _vactory_decoupled_add_grant_types(array $grant_types): int {
     }
     if ($missing) {
       $consumer->save();
+      $updated++;
+    }
+  }
+  return $updated;
+}
+
+/**
+ * Opens the role scopes to the grants that issue a token to a user.
+ *
+ * Simple_oauth 6 gives no scope, so no permission, to a password token
+ * requested without one; UserGrantScopeRepository gives it the
+ * "authenticated" scope and the default scopes of its client (Redmine
+ * #72212). Creates the "authenticated" scope when missing (new site), and
+ * enables the user grants (password, refresh_token, apikey...) on the role
+ * scopes that simple_oauth_update_8604() created from the roles: it ran
+ * before the password grant was installed. A scope of a role only gives a
+ * token the permissions of the role that its user also has.
+ *
+ * @return int
+ *   Number of role scopes opened to the user grants.
+ */
+function _vactory_decoupled_user_grant_scopes(): int {
+  $grants = array_diff(
+    array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions()),
+    ['client_credentials', 'authorization_code', 'implicit'],
+  );
+  $storage = \Drupal::entityTypeManager()->getStorage('oauth2_scope');
+  $updated = 0;
+  if (!$storage->loadByProperties(['name' => UserGrantScopeRepository::AUTHENTICATED_SCOPE])) {
+    Oauth2Scope::create([
+      'id' => UserGrantScopeRepository::AUTHENTICATED_SCOPE,
+      'name' => UserGrantScopeRepository::AUTHENTICATED_SCOPE,
+      'description' => 'Authenticated user',
+      'grant_types' => ['authorization_code' => ['status' => TRUE]],
+      'granularity_id' => Oauth2ScopeInterface::GRANULARITY_ROLE,
+      'granularity_configuration' => [
+        Oauth2ScopeInterface::GRANULARITY_ROLE => UserGrantScopeRepository::AUTHENTICATED_SCOPE,
+      ],
+    ])->save();
+  }
+  foreach ($storage->loadMultiple() as $scope) {
+    $role = $scope->get('granularity_configuration')[Oauth2ScopeInterface::GRANULARITY_ROLE] ?? NULL;
+    if ($scope->get('granularity_id') !== Oauth2ScopeInterface::GRANULARITY_ROLE
+      || $role !== $scope->getName()
+      || $role === AccountInterface::ANONYMOUS_ROLE) {
+      continue;
+    }
+    $grant_types = $scope->getGrantTypes();
+    $missing = array_filter($grants, fn($grant) => empty($grant_types[$grant]['status']));
+    foreach ($missing as $grant) {
+      $grant_types[$grant] = ['status' => TRUE];
+    }
+    if ($missing) {
+      $scope->set('grant_types', $grant_types)->save();
       $updated++;
     }
   }

@@ -86,6 +86,12 @@ services:
     tags:
       - { name: event_subscriber }
 
+  vactory_decoupled.oauth_user_grant_scope_repository:
+    class: Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository
+    decorates: simple_oauth.repositories.scope
+    public: false
+    arguments: ['@vactory_decoupled.oauth_user_grant_scope_repository.inner']
+
   cache.vactory_decoupled_oauth:
     class: Drupal\Core\Cache\CacheBackendInterface
     tags:
