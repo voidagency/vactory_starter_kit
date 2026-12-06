@@ -64,6 +64,8 @@
 - `vactory_mailchimp_newsletter`, `vactory_cloudinary` : les commandes `drush send_newsletters` et `drush move-to-cloudinary` étaient introuvables avec Drush 12 et 13 (« Command is not defined ») ; elles sont déclarées dans `src/Drush/Commands` (#1024, Redmine #71531).
 - Profil : deux erreurs du rapport d'état dues au profil. Admin Toolbar Links Access Filter n'est plus installé (sa fonction est dans le core depuis 10.3) et `drush updb` le désinstalle ; la définition du champ « URL alias » des fichiers (file_entity avec pathauto) est installée à l'installation et par `drush updb` (#1027, Redmine #71707).
 - `vactory_quiz` : sur un site existant, `drush updb` active les dépendances `views_autocomplete_filters` et `vactory_views` déclarées depuis #956 et #965 (#1031, Redmine #71362).
+- `vactory_google_places` : en Drupal 11, les filtres texte des vues gardent la classe du module (option Google Places) ; `views_autocomplete_filters` la remplaçait, l'ordre des hooks n'étant plus appliqué (#1071, Redmine #72209).
+- Profil : la config livrée `system.file` n'a plus la clé `path.temporary`, lue par personne depuis Drupal 9 et sans schéma en Drupal 11 (son installation échouait sous un contrôle strict du schéma) ; sans effet sur les sites existants (#1071, Redmine #72209).
 
 ### Dépréciations
 - `vactory_mailchimp_newsletter`, `vactory_cloudinary` : les services `newsletters_send.commands` et `vactory_cloudinary.commands`, et les classes `…\Commands\SendNewslettersCommands` et `…\Commands\VactoryCloudinaryMoveFiles`, dépréciés en 3.4.0, retirés en 3.5.0 : lancer `drush send_newsletters` ou `drush move-to-cloudinary`. L'ancienne classe `…\Commands\SendNewslettersCommands` se construit toujours sans argument, avec un avertissement de dépréciation (#1024, Redmine #71531).
@@ -94,6 +96,7 @@
 - Drupal 11 : réglage de filtre contextuel `default_argument_skip_url`, retiré en Drupal 11, enlevé des vues livrées (`vactory_annual_report`, `vactory_cross_content`, `vactory_glossary`, `vactory_governance`, `vactory_job_ads`, `vactory_locator`, `vactory_mailchimp_newsletter`, `vactory_project_progress`). Rien à faire sur les sites existants : depuis Drupal 10.3, le post-update du core `views_post_update_remove_default_argument_skip_url` l'a déjà retiré de leurs vues ; aucun réimport de feature. Test garde-fou `ShippedViewsSkipUrlTest` (Redmine #69518).
 - `vactory_decoupled_webform` : le téléversement de fichiers des webforms découplés passe par le service `file.upload_handler` du core (Drupal 10.3+ et 11) au lieu d'écrire, verrouiller et déplacer le fichier lui-même ; services injectés. Tests par HTTP sur la route (`WebformFileUploadRouteTest`) : format de la réponse, codes d'erreur, accès, résolution des images (#1066, Redmine #71158).
 - `vactory_core` : test Kernel de `hook_vactory_menu_link_alter()` par un module de test (`vactory_core_menu_link_test`) : clé ajoutée à tous les niveaux et dans la fonction Twig `simplify_menu()`, entité absente pour un lien de `links.menu.yml`, hook non appelé pour un lien désactivé, inaccessible ou réservé à un autre rôle (#1065, Redmine #72111).
+- `vactory_sso`, `vactory_espace_prive` : tests `UserLoginMappingTest` et `EspacePriveManagerTest` passants en Drupal 11 / PHPUnit 11 : session posée sur la requête du test, `expectWarning()` remplacé (#1071, Redmine #72209).
 
 ## [3.3.0] - 2026-12-02
 
