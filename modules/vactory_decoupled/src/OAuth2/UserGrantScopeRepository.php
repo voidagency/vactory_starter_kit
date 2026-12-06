@@ -18,7 +18,7 @@ use League\OAuth2\Server\Repositories\ScopeRepositoryInterface;
  * and so no permission at all (Redmine #72212, drupal.org #3557748 and
  * #3555140).
  *
- * When such a token is requested without a scope, it gets the
+ * When such a token is requested without any scope, it gets the
  * "authenticated" scope and the default scopes of its client that allow
  * the grant. Simple_oauth 6 then intersects the permissions of these scopes
  * with those of the user: the token never gets more than the user has.
@@ -63,7 +63,9 @@ class UserGrantScopeRepository implements ScopeRepositoryInterface {
    */
   public function finalizeScopes(array $scopes, string $grantType, ClientEntityInterface $clientEntity, ?string $userIdentifier = NULL, ?string $authCodeId = NULL): array {
     $finalized = $this->inner->finalizeScopes($scopes, $grantType, $clientEntity, $userIdentifier, $authCodeId);
-    if ($finalized || $userIdentifier === NULL || in_array($grantType, self::OWN_DEFAULTS, TRUE)) {
+    // Only an empty request gets the defaults: requested scopes that the
+    // decorated repository reduced to nothing are never widened.
+    if ($scopes || $finalized || $userIdentifier === NULL || in_array($grantType, self::OWN_DEFAULTS, TRUE)) {
       return $finalized;
     }
     return $this->defaultScopes($grantType, $clientEntity);

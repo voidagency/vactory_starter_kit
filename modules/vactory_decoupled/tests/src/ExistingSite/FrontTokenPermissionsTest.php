@@ -147,6 +147,40 @@ class FrontTokenPermissionsTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * A requested scope is kept as is: no "authenticated" or client default.
+   *
+   * The defaults only replace an empty request. A user who asks for the
+   * scope of a role he does not have gets a token with that scope only; the
+   * permission proper to the role stays refused (a role scope also carries
+   * the "authenticated" permissions, simple_oauth's Role granularity).
+   */
+  public function testRequestedScopeNotWidened(): void {
+    $rid = $this->createRole(['access content', 'view any unpublished content']);
+    $this->createRoleScope($rid);
+    $this->setUpOauth(['password', 'refresh_token'], [], [$rid]);
+    $node = $this->createPage(FALSE);
+
+    $login = $this->frontLogin([
+      'grant_type' => 'password',
+      'username' => $this->account->getAccountName(),
+      'password' => self::PASSWORD,
+      'scope' => $rid,
+    ]);
+    $this->assertSame(200, $login['status'], $login['raw']);
+    $this->assertSame([$rid], $this->tokenScopes($login['body']['access_token']));
+    $this->assertContentStatus(403, $node, $login['body']['access_token'], 'scope of a role the user does not have', FALSE);
+  }
+
+  /**
+   * Returns the "scope" claim of an access token.
+   */
+  private function tokenScopes(string $access_token): array {
+    $payload = explode('.', $access_token)[1] ?? '';
+    $claims = json_decode(base64_decode(strtr($payload, '-_', '+/')), TRUE);
+    return $claims['scope'] ?? [];
+  }
+
+  /**
    * Logs in as the front does and returns the access token.
    */
   private function passwordAccessToken(UserInterface $account): string {
