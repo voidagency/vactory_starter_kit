@@ -5,12 +5,20 @@
  * Vactory Newsletter instal.
  */
 
+use Drupal\Component\Utility\Crypt;
+use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Field\BaseFieldDefinition;
 
 /**
- * Install newsletter Test mail and audience node fields.
+ * Implements hook_install().
+ *
+ * Writes the config of other modules that the module sets, then installs the
+ * newsletter test mail and audience node fields.
  */
-function vactory_mailchimp_newsletter_install() {
+function vactory_mailchimp_newsletter_install($is_syncing = FALSE) {
+  if (!$is_syncing) {
+    _vactory_mailchimp_newsletter_replace_config();
+  }
   $entityUpdateManager = \Drupal::entityDefinitionUpdateManager();
   // The tester mail.
   $tester_email_field = BaseFieldDefinition::create('string')
@@ -65,4 +73,35 @@ function vactory_mailchimp_newsletter_install() {
   $entityUpdateManager->installFieldStorageDefinition(
     'send_test', 'node', 'vactory_mailchimp_newsletter', $send_test_field
   );
+}
+
+/**
+ * Writes the config of other modules that the module sets at install.
+ *
+ * The files of config/replace (mailchimp.settings, and the newsletter webform
+ * of vactory_newsletter) used to be shipped in config/install. Drupal 11.1+
+ * installs several modules per call: with mailchimp or vactory_newsletter in
+ * the same call, the install failed with PreExistingConfigException (Redmine
+ * #72205). They are written as the config installer wrote them: same data,
+ * same default config hash, an existing config entity updated (its uuid
+ * kept), so a new site gets the same values as before.
+ */
+function _vactory_mailchimp_newsletter_replace_config(): void {
+  $storage = new FileStorage(__DIR__ . '/config/replace');
+  $config_manager = \Drupal::service('config.manager');
+  foreach ($storage->listAll() as $name) {
+    $data = $storage->read($name);
+    $data = ['_core' => ['default_config_hash' => Crypt::hashBase64(serialize($data))]] + $data;
+    $entity_type_id = $config_manager->getEntityTypeIdByName($name);
+    if (!$entity_type_id) {
+      \Drupal::configFactory()->getEditable($name)->setData($data)->save(TRUE);
+      continue;
+    }
+    /** @var \Drupal\Core\Config\Entity\ConfigEntityStorageInterface $entity_storage */
+    $entity_storage = \Drupal::entityTypeManager()->getStorage($entity_type_id);
+    $id = $entity_storage->getIDFromConfigName($name, $entity_storage->getEntityType()->getConfigPrefix());
+    $entity = $entity_storage->load($id);
+    $entity = $entity ? $entity_storage->updateFromStorageRecord($entity, $data) : $entity_storage->createFromStorageRecord($data);
+    $entity->trustData()->save();
+  }
 }

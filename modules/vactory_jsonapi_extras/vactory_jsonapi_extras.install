@@ -1,0 +1,27 @@
+<?php
+
+/**
+ * @file
+ * Install functions of vactory_jsonapi_extras.
+ */
+
+use Drupal\Component\Utility\Crypt;
+
+/**
+ * Implements hook_install().
+ *
+ * Sets the JSON:API Include settings of the new site. The module used to ship
+ * jsonapi_include.settings in config/install: Drupal 11.1+ installs several
+ * modules per call, and with jsonapi_include in the same call the install
+ * failed with PreExistingConfigException (Redmine #72205). The settings are
+ * written as the config installer wrote the shipped file: same data, same
+ * default config hash.
+ */
+function vactory_jsonapi_extras_install($is_syncing) {
+  if ($is_syncing) {
+    return;
+  }
+  $data = ['use_include_query' => TRUE];
+  $data = ['_core' => ['default_config_hash' => Crypt::hashBase64(serialize($data))]] + $data;
+  \Drupal::configFactory()->getEditable('jsonapi_include.settings')->setData($data)->save(TRUE);
+}
