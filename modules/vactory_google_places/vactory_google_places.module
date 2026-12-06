@@ -99,12 +99,12 @@ function vactory_google_places_views_query_alter(ViewExecutable $view, QueryPlug
  * Implements hook_module_implements_alter().
  */
 function vactory_google_places_module_implements_alter(&$implementations, $hook) {
-  if ($hook === 'views_plugins_filter_alter') {
-    $implementation = isset($implementations['vactory_google_places']) ? $implementations['vactory_google_places'] : NULL;
-    if ($implementation) {
-      unset($implementations['vactory_google_places']);
-      $implementations += ['vactory_google_places' => $implementation];
-    }
+  // The value is the group of the hook: "views" in Drupal 10, always an empty
+  // string in Drupal 11 (HookCollectorPass). Only the key counts.
+  if ($hook === 'views_plugins_filter_alter' && array_key_exists('vactory_google_places', $implementations)) {
+    $group = $implementations['vactory_google_places'];
+    unset($implementations['vactory_google_places']);
+    $implementations['vactory_google_places'] = $group;
   }
 }
 
