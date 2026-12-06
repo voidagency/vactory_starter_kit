@@ -13,6 +13,8 @@ use Drupal\vactory_sso\NestedAttribute;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Response;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Route;
 
 /**
@@ -85,6 +87,9 @@ class UserLoginMappingTest extends KernelTestBase {
     $request = Request::create('/mo_callback');
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, $route_name);
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/mo_callback'));
+    // A routed request always has a session (DrupalKernel::preHandle()); the
+    // tear down of Drupal 11 clears the session of the current request.
+    $request->setSession(new Session(new MockArraySessionStorage()));
     $this->container->get('request_stack')->push($request);
   }
 
