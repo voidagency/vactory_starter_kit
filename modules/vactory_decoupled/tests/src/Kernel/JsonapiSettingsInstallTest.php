@@ -58,6 +58,13 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
     // profile is the install profile.
     $this->setInstallProfile('vactory_starter_kit');
     $this->installEntitySchema('user');
+    if (version_compare(\Drupal::VERSION, '11.1', '<')) {
+      // Drupal 10 installs one module per call: no grouped install. Here the
+      // optional config of the profile would also come before vactory_field
+      // (media displays), which a site install does not do. The values of a
+      // new Drupal 10 site are checked by a site install (Redmine #72201).
+      $this->markTestSkipped('Drupal 11.1+ only: grouped module install.');
+    }
     $this->installConfig(['system', 'user']);
     // The dependencies of vactory_decoupled that do not need jsonapi. Features
     // is not among them: in a site install it is in the same call as jsonapi,
