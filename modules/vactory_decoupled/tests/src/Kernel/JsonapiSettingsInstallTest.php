@@ -30,11 +30,31 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    *
-   * The settings given to a new site lack keys of their schema, as the
-   * shipped files did (Redmine #72206); the dependencies of the module ship
-   * config without schema.
+   * Config installed with the dependencies of vactory_decoupled whose keys
+   * have no schema. Only those: the JSON:API settings, the subject of this
+   * test, are checked (their missing keys, Redmine #72206, are not errors).
    */
-  protected $strictConfigSchema = FALSE;
+  protected static $configSchemaCheckerExclusions = [
+    // Listed in vactory_core/tests/fixtures/shipped-config-missing-schema.txt
+    // (Redmine #71770).
+    'core.entity_form_display.block_content.vactory_banner.default',
+    'core.entity_form_display.paragraph.vactory_component.default',
+    'core.entity_form_display.paragraph.vactory_paragraph_block.default',
+    'core.entity_form_display.paragraph.vactory_paragraph_multi_template.default',
+    'core.entity_form_display.paragraph.views_reference.default',
+    'core.entity_view_display.media.audio.default',
+    'core.entity_view_display.media.video.default',
+    'field.field.block_content.vactory_block_component.field_dynamic_block_components',
+    'field.field.paragraph.vactory_component.field_vactory_component',
+    'field.field.paragraph.vactory_paragraph_tab.field_tab_templates',
+    'vactory_decoupled_breadcrumb.settings',
+    'vactory_dynamic_field.settings',
+    // Open Graph tags: their schema comes with metatag_open_graph, not
+    // installed here.
+    'metatag.metatag_defaults.node',
+    // No schema in Drupal 11 (Redmine #72208).
+    'pathauto.pattern.pathauto_content_pattern',
+  ];
 
   /**
    * {@inheritdoc}
