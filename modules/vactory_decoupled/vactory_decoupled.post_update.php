@@ -17,3 +17,14 @@ function vactory_decoupled_post_update_password_grant_on_clients() {
   $updated = _vactory_decoupled_add_grant_types(['password']);
   return t('Password grant enabled on @count client(s).', ['@count' => $updated]);
 }
+
+/**
+ * Gives back the "authenticated" scope to the user tokens (simple_oauth 6).
+ *
+ * See _vactory_decoupled_user_grant_scopes() (Redmine #72212).
+ */
+function vactory_decoupled_post_update_user_grant_scopes() {
+  \Drupal::moduleHandler()->loadInclude('vactory_decoupled', 'install');
+  $updated = _vactory_decoupled_user_grant_scopes();
+  return t('Role scopes opened to the user grants: @count.', ['@count' => $updated]);
+}
