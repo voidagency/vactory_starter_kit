@@ -209,15 +209,46 @@ function vactory_decoupled_update_dependencies() {
 /**
  * Implements hook_install().
  *
- * With simple_oauth 6 a client only accepts the grants listed in its
- * grant_types, empty on the clients created at install (Default Consumer):
- * they get every available grant, as every client had with simple_oauth 5.
+ * Sets the JSON:API settings of the new site. With simple_oauth 6 a client
+ * only accepts the grants listed in its grant_types, empty on the clients
+ * created at install (Default Consumer): they get every available grant, as
+ * every client had with simple_oauth 5.
  */
 function vactory_decoupled_install($is_syncing) {
-  if ($is_syncing || !class_exists(Oauth2GrantManager::class)) {
+  if ($is_syncing) {
     return;
   }
-  _vactory_decoupled_add_grant_types(array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions()));
+  _vactory_decoupled_install_jsonapi_settings();
+  if (class_exists(Oauth2GrantManager::class)) {
+    _vactory_decoupled_add_grant_types(array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions()));
+  }
+}
+
+/**
+ * Sets the JSON:API settings of a new site.
+ *
+ * The module used to ship jsonapi.settings and jsonapi_extras.settings in
+ * config/install. Drupal 11.1+ installs several modules per call: when
+ * jsonapi or jsonapi_extras is in the same call, shipping their settings
+ * fails with PreExistingConfigException. The data replaces the settings, as
+ * the shipped files did, so a new site gets the same values as before.
+ */
+function _vactory_decoupled_install_jsonapi_settings(): void {
+  $settings = [
+    'jsonapi.settings' => [
+      'langcode' => 'fr',
+      'read_only' => FALSE,
+    ],
+    'jsonapi_extras.settings' => [
+      'path_prefix' => 'api',
+      'include_count' => TRUE,
+      'langcode' => 'fr',
+    ],
+  ];
+  $config_factory = \Drupal::configFactory();
+  foreach ($settings as $name => $data) {
+    $config_factory->getEditable($name)->setData($data)->save();
+  }
 }
 
 /**

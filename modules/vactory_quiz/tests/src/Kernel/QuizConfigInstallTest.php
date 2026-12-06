@@ -185,8 +185,23 @@ class QuizConfigInstallTest extends KernelTestBase {
     foreach ($installed as $name) {
       $this->assertConfigExists($name);
     }
+    // The body field and the displays that use it are optional config: Drupal
+    // 11 core no longer ships the body storage, the module ships it in
+    // config/optional, kept when core already provides it (Redmine #72201).
+    $body = [
+      'core.entity_form_display.node.vactory_quiz.default',
+      'core.entity_view_display.node.vactory_quiz.default',
+      'core.entity_view_display.node.vactory_quiz.teaser',
+      'field.field.node.vactory_quiz.body',
+      'field.storage.node.body',
+    ];
+    $optional = array_merge($body, [self::CARD_DISPLAY, self::JSONAPI_RESOURCE]);
+    sort($optional);
+    $this->assertSame($optional, $this->shippedConfig('optional'));
+    foreach ($body as $name) {
+      $this->assertConfigExists($name);
+    }
     // Optional config waits for its dependencies.
-    $this->assertSame([self::CARD_DISPLAY, self::JSONAPI_RESOURCE], $this->shippedConfig('optional'));
     $this->assertConfigExists(self::CARD_DISPLAY, FALSE);
     $this->assertConfigExists(self::JSONAPI_RESOURCE, FALSE);
   }

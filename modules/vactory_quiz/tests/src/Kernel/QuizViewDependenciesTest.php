@@ -167,17 +167,18 @@ class QuizViewDependenciesTest extends KernelTestBase {
       }
     }
     $this->assertSame([
-      'core.entity_view_mode.node.teaser' => 'node',
-      'field.storage.node.body' => 'node',
       'field.storage.node.field_vactory_tags' => 'vactory_field',
       'taxonomy.vocabulary.tags' => 'vactory_field',
+      'core.entity_view_mode.node.teaser' => 'node',
     ], array_intersect_key($checked, array_flip([
       'core.entity_view_mode.node.teaser',
-      'field.storage.node.body',
       'field.storage.node.field_vactory_tags',
       'taxonomy.vocabulary.tags',
     ])));
-    $this->assertCount(4, $checked);
+    // The body storage, which Drupal 11 core no longer ships, is no longer a
+    // dependency of config/install (Redmine #72201).
+    $this->assertArrayNotHasKey('field.storage.node.body', $checked);
+    $this->assertCount(3, $checked);
   }
 
   /**
