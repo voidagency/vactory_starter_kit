@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_espace_prive\Unit;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Password\PasswordGeneratorInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\UserInterface;
 use Drupal\vactory_espace_prive\Services\EspacePriveManager;
@@ -31,8 +32,11 @@ class EspacePriveManagerTest extends UnitTestCase {
    *   Users returned for the webmaster role.
    * @param array|null $load_properties
    *   Receives the properties given to loadByProperties().
+   * @param \Drupal\Core\Password\PasswordGeneratorInterface|null $generator
+   *   The password generator; by default, one that gives "Generated-1",
+   *   then "Generated-2", and so on.
    */
-  protected function manager(array $settings = [], array $users = [], ?array &$load_properties = NULL): EspacePriveManager {
+  protected function manager(array $settings = [], array $users = [], ?array &$load_properties = NULL, ?PasswordGeneratorInterface $generator = NULL): EspacePriveManager {
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('loadByProperties')->willReturnCallback(function (array $properties) use ($users, &$load_properties) {
       $load_properties = $properties;
@@ -42,10 +46,18 @@ class EspacePriveManagerTest extends UnitTestCase {
     $entity_type_manager->method('getStorage')->with('user')->willReturn($storage);
     $time = $this->createMock(TimeInterface::class);
     $time->method('getRequestTime')->willReturn(self::NOW);
+    if ($generator === NULL) {
+      $generator = $this->createMock(PasswordGeneratorInterface::class);
+      $count = 0;
+      $generator->method('generate')->willReturnCallback(function () use (&$count) {
+        return 'Generated-' . ++$count;
+      });
+    }
     return new EspacePriveManager(
       $entity_type_manager,
       $this->getConfigFactoryStub(['vactory_espace_prive.settings' => $settings]),
-      $time
+      $time,
+      $generator
     );
   }
 
@@ -198,8 +210,10 @@ class EspacePriveManagerTest extends UnitTestCase {
       $user->expects($this->never())->method('save');
       $user->expects($this->never())->method('setPassword');
       $user->expects($this->never())->method('set');
+      $generator = $this->createMock(PasswordGeneratorInterface::class);
+      $generator->expects($this->never())->method('generate');
       $properties = NULL;
-      $this->manager($settings, [$user], $properties)->resetWebmastersPasswords();
+      $this->manager($settings, [$user], $properties, $generator)->resetWebmastersPasswords();
       // Users are loaded before the setting is read.
       $this->assertSame(['roles' => 'webmaster'], $properties);
     }
@@ -231,15 +245,15 @@ class EspacePriveManagerTest extends UnitTestCase {
     $garbage->expects($this->once())->method('set')->with('field_reset_password_date', $now_storage);
     $garbage->expects($this->once())->method('save');
 
-    // Exactly the lifetime: reset.
+    // Exactly the lifetime: reset, with a generated password (Redmine #69089).
     $expired = $this->user(gmdate('Y-m-d\TH:i:s', self::NOW - 30 * $day));
-    $expired->expects($this->once())->method('setPassword')->with('reSet' . self::NOW);
+    $expired->expects($this->once())->method('setPassword')->with('Generated-1');
     $expired->expects($this->once())->method('set')->with('field_reset_password_date', $now_storage);
     $expired->expects($this->once())->method('save');
 
-    // Legacy numeric value, long expired: reset.
+    // Legacy numeric value, long expired: reset, with its own password.
     $legacy = $this->user((string) (self::NOW - 365 * $day));
-    $legacy->expects($this->once())->method('setPassword')->with('reSet' . self::NOW);
+    $legacy->expects($this->once())->method('setPassword')->with('Generated-2');
     $legacy->expects($this->once())->method('save');
 
     // One second short of the lifetime: kept.
