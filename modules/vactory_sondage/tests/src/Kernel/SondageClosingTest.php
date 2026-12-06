@@ -132,7 +132,9 @@ class SondageClosingTest extends SondageKernelTestBase {
    */
   public function testClosingOfChangedDateIsDropped(): void {
     $sondage = $this->createSondage(-3600);
-    $sondage->set('field_sondage_close_date', $this->closeDate(3600))->save();
+    // Computed once: two calls a second apart would differ (Redmine #72222).
+    $close_date = $this->closeDate(3600);
+    $sondage->set('field_sondage_close_date', $close_date)->save();
 
     $this->processReminderQueue();
 
@@ -140,7 +142,7 @@ class SondageClosingTest extends SondageKernelTestBase {
     // Only the closing at the new date is left.
     $items = $this->queuedItems();
     $this->assertCount(1, $items);
-    $this->assertSame($this->closeDate(3600), $items[0]['extra']['close_date']);
+    $this->assertSame($close_date, $items[0]['extra']['close_date']);
   }
 
   /**
