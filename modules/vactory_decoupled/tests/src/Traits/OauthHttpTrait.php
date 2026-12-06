@@ -35,8 +35,10 @@ trait OauthHttpTrait {
    *   (simple_oauth 6); simple_oauth 5 accepts every enabled grant.
    * @param string[] $roles
    *   Roles of the consumer, given to the tokens it issues.
+   * @param string[] $scopes
+   *   Default scopes of the consumer (simple_oauth 6), by scope id.
    */
-  protected function setUpOauth(array $grant_types = ['password', 'refresh_token'], array $roles = []): void {
+  protected function setUpOauth(array $grant_types = ['password', 'refresh_token'], array $roles = [], array $scopes = []): void {
     if (!$this->oauthKeysDir) {
       $this->oauthKeysDir = DRUPAL_ROOT . '/test-oauth-keys-' . $this->randomMachineName(8);
       mkdir($this->oauthKeysDir, 0700, TRUE);
@@ -66,6 +68,9 @@ trait OauthHttpTrait {
     if ($consumer->hasField('grant_types')) {
       $consumer->set('grant_types', $grant_types);
     }
+    if ($scopes && $consumer->hasField('scopes')) {
+      $consumer->set('scopes', array_map(fn($scope) => ['scope_id' => $scope], $scopes));
+    }
     $consumer->save();
     $this->markEntityForCleanup($consumer);
   }
@@ -89,6 +94,38 @@ trait OauthHttpTrait {
       'client_secret' => $this->clientSecret,
       'username' => $name,
       'password' => $password,
+    ]);
+  }
+
+  /**
+   * Logs in as the starter front does (NextAuth "Credentials" provider).
+   *
+   * POST /oauth/login-token, form-encoded, JSON:API Accept header, no scope,
+   * and "undefined" as captcha answer when there is no captcha.
+   *
+   * @param array $credentials
+   *   Grant type and credentials: password (username, password) or apikey.
+   */
+  protected function frontLogin(array $credentials): array {
+    return $this->post('/oauth/login-token', $credentials + [
+      'client_id' => $this->clientId,
+      'client_secret' => $this->clientSecret,
+      'g-recaptcha-response' => 'undefined',
+    ], [
+      'Content-Type' => 'application/x-www-form-urlencoded',
+      'Accept' => 'application/vnd.api+json',
+    ]);
+  }
+
+  /**
+   * Refreshes a token as the starter front does (POST /oauth/token).
+   */
+  protected function frontRefresh(string $refresh_token): array {
+    return $this->post('/oauth/token', [
+      'grant_type' => 'refresh_token',
+      'client_id' => $this->clientId,
+      'client_secret' => $this->clientSecret,
+      'refresh_token' => $refresh_token,
     ]);
   }
 
