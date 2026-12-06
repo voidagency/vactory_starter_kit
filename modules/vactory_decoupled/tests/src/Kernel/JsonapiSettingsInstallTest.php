@@ -52,8 +52,6 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
     // Open Graph tags: their schema comes with metatag_open_graph, not
     // installed here.
     'metatag.metatag_defaults.node',
-    // No schema in Drupal 11 (Redmine #72208).
-    'pathauto.pattern.pathauto_content_pattern',
   ];
 
   /**
