@@ -219,7 +219,8 @@
         "Remove version comments from minified files.": "https://gist.githubusercontent.com/voidagency/136f41faf39bcff92e334f364a173afb/raw/421944a391d8ed071ec648cf3ca8311f912372fe/advagg-remove-version-comment-from-minified-js.patch"
       },
       "drupal/colorapi": {
-        "Colorapi deprecation fixes" : "https://gist.githubusercontent.com/ismail-void/e4ba570057c58e33fb293de9d15ac5d8/raw/f59146223b1d42d34466314f77fb1fde17c3729f/colorapi-deprecation-fixes.patch"
+        "Colorapi deprecation fixes" : "https://gist.githubusercontent.com/ismail-void/e4ba570057c58e33fb293de9d15ac5d8/raw/f59146223b1d42d34466314f77fb1fde17c3729f/colorapi-deprecation-fixes.patch",
+        "Refresh the field types when colorapi.settings is saved (#3274811)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/3f07d90fbc4c8d81ee59792d908f611e8b706493/patches/contrib/colorapi-3274811-config-change-cache-invalidation.patch"
       },
       "drupal/webform": {
         "Invoke alter hook after webform handlers execution": "https://gist.githubusercontent.com/voidagency/6871bd7544b621e2c4221126c5dfec50/raw/7595d19a34e18ab9f719b7f917c02b10a4a40caf/webform-post-handlers-hook.patch"
