@@ -3,6 +3,7 @@
 namespace Drupal\vactory_migrate_ui\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
@@ -75,10 +76,17 @@ class ViewsExportDataSettings extends ConfigFormBase {
   protected $formState = NULL;
 
   /**
+   * The request stack.
+   *
+   * @var \Symfony\Component\HttpFoundation\RequestStack
+   */
+  protected $request;
+
+  /**
    * Class constructor.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, EntityTypeManagerInterface $entityTypeManager, AliasRepository $aliasStorage, LanguageManagerInterface $languageManager, RequestStack $requestStack) {
-    parent::__construct($config_factory);
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, EntityTypeManagerInterface $entityTypeManager, AliasRepository $aliasStorage, LanguageManagerInterface $languageManager, RequestStack $requestStack) {
+    parent::__construct($config_factory, $typed_config_manager);
     $this->entityTypeManager = $entityTypeManager;
     $this->viewsData = $this->loadViewData();
     $this->aliasStorage = $aliasStorage;
@@ -93,6 +101,7 @@ class ViewsExportDataSettings extends ConfigFormBase {
   public static function create(ContainerInterface $container) {
     return new static(
       $container->get('config.factory'),
+      $container->get('config.typed'),
       $container->get('entity_type.manager'),
       $container->get('path_alias.repository'),
       $container->get('language_manager'),

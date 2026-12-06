@@ -2,6 +2,8 @@
 
 namespace Drupal\vactory_simulation_credit\Form;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
@@ -64,9 +66,17 @@ class VactorySimulationCreditAdminForm extends ConfigFormBase {
   protected $formState = NULL;
 
   /**
+   * The request stack.
+   *
+   * @var \Symfony\Component\HttpFoundation\RequestStack
+   */
+  protected $request;
+
+  /**
    * Class constructor.
    */
-  public function __construct(EntityTypeManagerInterface $entityTypeManager, RequestStack $requestStack) {
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, EntityTypeManagerInterface $entityTypeManager, RequestStack $requestStack) {
+    parent::__construct($config_factory, $typed_config_manager);
     $this->tempProfilesConfig = $this->config('vactory_simulation_credit.settings')->get('profiles');
     $this->simulateurCfModeProfile = $this->config('vactory_simulation_credit.settings')->get('v_simulateur_cf_mode_profile');
     $this->simulateurCfModeSimulateur = $this->config('vactory_simulation_credit.settings')->get('v_simulateur_cf_mode_simulateur');
@@ -79,6 +89,8 @@ class VactorySimulationCreditAdminForm extends ConfigFormBase {
    */
   public static function create(ContainerInterface $container) {
     return new static(
+      $container->get('config.factory'),
+      $container->get('config.typed'),
       $container->get('entity_type.manager'),
       $container->get('request_stack')
     );

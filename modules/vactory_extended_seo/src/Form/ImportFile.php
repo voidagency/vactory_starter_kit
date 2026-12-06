@@ -5,11 +5,15 @@ namespace Drupal\vactory_extended_seo\Form;
 use Drupal\Core\Batch\BatchBuilder;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\Importer\ConfigImporterBatch;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\file\Entity\File;
 use Drupal\path_alias\Entity\PathAlias;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provide settings form for static hreflang.
@@ -53,13 +57,34 @@ class ImportFile extends ConfigFormBase {
   }
 
   /**
+   * Constructs the import form.
+   *
    * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+   *   The factory for configuration objects.
+   * @param \Drupal\Core\Config\TypedConfigManagerInterface $typed_config_manager
+   *   The typed config manager.
+   * @param \Drupal\Core\Language\LanguageManagerInterface $language_manager
+   *   The language manager.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   *   The entity type manager.
    */
-  public function __construct(ConfigFactoryInterface $config_factory) {
-    parent::__construct($config_factory);
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, LanguageManagerInterface $language_manager, EntityTypeManagerInterface $entity_type_manager) {
+    parent::__construct($config_factory, $typed_config_manager);
     $this->imported_ids = [];
-    $this->activeLanguages = \Drupal::service('language_manager')->getLanguages();
-    $this->manager = \Drupal::service('entity_type.manager');
+    $this->activeLanguages = $language_manager->getLanguages();
+    $this->manager = $entity_type_manager;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('config.factory'),
+      $container->get('config.typed'),
+      $container->get('language_manager'),
+      $container->get('entity_type.manager'),
+    );
   }
 
 
