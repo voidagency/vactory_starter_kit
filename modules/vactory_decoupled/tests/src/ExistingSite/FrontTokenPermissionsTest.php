@@ -150,7 +150,7 @@ class FrontTokenPermissionsTest extends VactoryExistingSiteBase {
    * A requested scope is kept as is: no "authenticated" or client default.
    *
    * The defaults only replace an empty request. A user who asks for the
-   * scope of a role he does not have gets a token with that scope only; the
+   * scope of a role they do not have gets a token with that scope only; the
    * permission proper to the role stays refused (a role scope also carries
    * the "authenticated" permissions, simple_oauth's Role granularity).
    */
