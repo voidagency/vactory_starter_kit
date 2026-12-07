@@ -3,6 +3,8 @@
 namespace Drupal\vactory_content_inline_edit\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\vactory_dynamic_field\WidgetsManagerInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\ParagraphInterface;
@@ -16,6 +18,29 @@ use Drupal\Component\Serialization\Json;
  * The VactoryContentFeedbackController class.
  */
 class VactoryContentInlineEditController extends ControllerBase {
+
+  /**
+   * Number of pages loaded at once when listing the editable pages.
+   */
+  private const LOAD_BATCH = 50;
+
+  /**
+   * Constructs the controller.
+   */
+  public function __construct(
+    protected WidgetsManagerInterface $widgetsManager,
+    protected WidgetDataUpdater $widgetDataUpdater,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('vactory_dynamic_field.vactory_provider_manager'),
+      $container->get('vactory_content_inline_edit.widget_data_updater'),
+    );
+  }
 
   /**
    * Get nodes.
@@ -54,22 +79,37 @@ class VactoryContentInlineEditController extends ControllerBase {
 
   /**
    * Fetch the pages the current user may update.
+   *
+   * The pages the user may not update are left out before the pagination.
    */
   private function fetchNodes($page = 1, $limit = 10, $nodeId = NULL) {
-    $storage = $this->entityTypeManager()->getStorage('node');
-    $query = $storage->getQuery()
-      ->condition('type', 'vactory_page');
+    $query = $this->entityTypeManager()->getStorage('node')->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('type', 'vactory_page')
+      ->sort('nid');
 
     if ($nodeId) {
       $query->condition('nid', $nodeId);
     }
 
     // Ensure the page is at least 1 and calculate offset accordingly.
-    $page = max($page, 1);
-    $offset = ($page - 1) * $limit;
-    $nids = $query->range($offset, $limit)->accessCheck(TRUE)->execute();
+    $offset = (max((int) $page, 1) - 1) * $limit;
+    $nodes = new \LimitIterator($this->editableNodes(array_values($query->execute())), $offset, $limit);
+    return iterator_to_array($nodes);
+  }
 
-    return array_filter($storage->loadMultiple($nids), static fn (NodeInterface $node) => $node->access('update'));
+  /**
+   * Yields the given pages the current user may update, loaded by batches.
+   */
+  private function editableNodes(array $nids): \Generator {
+    $storage = $this->entityTypeManager()->getStorage('node');
+    foreach (array_chunk($nids, self::LOAD_BATCH) as $batch) {
+      foreach ($storage->loadMultiple($batch) as $nid => $node) {
+        if ($node->access('update')) {
+          yield $nid => $node;
+        }
+      }
+    }
   }
 
   /**
@@ -93,7 +133,7 @@ class VactoryContentInlineEditController extends ControllerBase {
             $widgetId = $component['widget_id'];
 
             // Fetch the widget configuration.
-            $widgetConfig = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($widgetId);
+            $widgetConfig = $this->widgetsManager->loadSettings($widgetId);
 
             // Now combine $widgetData with $widgetConfig.
             $formattedData = $this->formatWidgetData($widgetData, $widgetConfig, $paragraphData['target_id']);
@@ -133,10 +173,9 @@ class VactoryContentInlineEditController extends ControllerBase {
     $paragraph = $this->entityTypeManager()->getStorage('paragraph')->load($content['paragraphId']);
     $widget = $paragraph->get('field_vactory_component')->first()->getValue();
     $widgetData = Json::decode($widget['widget_data'] ?? '');
-    $settings = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($widget['widget_id']);
-    $updater = new WidgetDataUpdater($this->currentUser(), $this->entityTypeManager());
+    $settings = $this->widgetsManager->loadSettings($widget['widget_id']);
     try {
-      $widgetData = $updater->update(is_array($widgetData) ? $widgetData : [], $content['updatedData'], is_array($settings) ? $settings : []);
+      $widgetData = $this->widgetDataUpdater->update(is_array($widgetData) ? $widgetData : [], $content['updatedData'], is_array($settings) ? $settings : []);
     }
     catch (\InvalidArgumentException | AccessDeniedHttpException $e) {
       return new JsonResponse([

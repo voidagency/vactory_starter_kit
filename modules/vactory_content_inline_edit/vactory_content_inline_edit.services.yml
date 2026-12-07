@@ -1,0 +1,4 @@
+services:
+  vactory_content_inline_edit.widget_data_updater:
+    class: Drupal\vactory_content_inline_edit\WidgetDataUpdater
+    arguments: ['@current_user', '@entity_type.manager']

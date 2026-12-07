@@ -136,6 +136,30 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * Pages the user may not update do not take places in the listing.
+   */
+  public function testReadPaginatesEditablePages(): void {
+    $editor = $this->createUser([
+      ...self::EDITOR,
+      'edit own vactory_page content',
+    ]);
+    [$own] = $this->createPage(TRUE, (int) $editor->id());
+    // More pages than a listing page holds, created after the editor's own.
+    for ($i = 0; $i < 11; $i++) {
+      $this->createPage(TRUE);
+    }
+    $this->loginAs($editor);
+
+    $this->drupalGet($this->baseUrl . self::API);
+    $this->assertSession()->statusCodeEquals(200);
+    $pages = Json::decode($this->getSession()->getPage()->getContent());
+    $this->assertSame([(string) $own->id()], array_map('strval', array_column($pages, 'nodeId')));
+
+    $this->drupalGet($this->baseUrl . self::API, ['query' => ['page' => 2]]);
+    $this->assertSame([], Json::decode($this->getSession()->getPage()->getContent()));
+  }
+
+  /**
    * A session request without the CSRF header is refused, nothing is saved.
    */
   public function testSaveRequiresCsrfToken(): void {
