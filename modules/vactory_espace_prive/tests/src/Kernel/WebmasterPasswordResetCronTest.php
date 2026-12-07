@@ -11,6 +11,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
+use Drupal\vactory_espace_prive\Services\EspacePriveManager;
 
 /**
  * Password given by the cron to webmasters whose password has expired.
@@ -190,6 +191,33 @@ class WebmasterPasswordResetCronTest extends KernelTestBase {
       $this->assertSame($this->storageDate($this->now - 400 * 86400), $reloaded->get('field_reset_password_date')->value, var_export($lifetime, TRUE) . ': date kept.');
     }
     $this->assertCount(0, $this->generated, 'No password generated.');
+  }
+
+  /**
+   * The manager built with the three arguments of before 3.4.0 still works.
+   *
+   * As a project that extends the class, or defines the service again, would
+   * build it. It takes the password generator of core, with a deprecation
+   * warning, until 3.5.0.
+   *
+   * @group legacy
+   */
+  public function testManagerWithoutPasswordGenerator(): void {
+    $account = $this->createAccount('webmaster_expired', ['webmaster'], $this->now - 400 * 86400);
+
+    $this->expectDeprecation('Calling Drupal\vactory_espace_prive\Services\EspacePriveManager::__construct() without the $passwordGenerator argument is deprecated in vactory_starter_kit:3.4.0 and is removed from vactory_starter_kit:3.5.0. Pass the password_generator service. See https://github.com/voidagency/vactory_starter_kit/pull/1077');
+    $this->container->set('vactory_espace_prive.manager', new EspacePriveManager(
+      $this->container->get('entity_type.manager'),
+      $this->container->get('config.factory'),
+      $this->container->get('datetime.time'),
+    ));
+
+    $this->runCron();
+
+    $hash = $this->reload($account)->getPassword();
+    $this->assertFalse($this->checkPassword(self::INITIAL_PASS, $hash), 'The expired password is replaced.');
+    $this->assertCount(1, $this->generated, 'The password comes from the password generator of core.');
+    $this->assertTrue($this->checkPassword($this->generated[0], $hash), 'The new password is the generated one.');
   }
 
   /**

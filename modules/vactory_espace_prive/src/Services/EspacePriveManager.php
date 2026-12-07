@@ -51,18 +51,29 @@ class EspacePriveManager {
    *   The config factory.
    * @param \Drupal\Component\Datetime\TimeInterface $time
    *   The time service.
-   * @param \Drupal\Core\Password\PasswordGeneratorInterface $passwordGenerator
-   *   The password generator.
+   * @param \Drupal\Core\Password\PasswordGeneratorInterface|null $passwordGenerator
+   *   The password generator. Omitting it is deprecated in
+   *   vactory_starter_kit:3.4.0, and it is required from
+   *   vactory_starter_kit:3.5.0.
    */
   public function __construct(
     EntityTypeManagerInterface $entityTypeManager,
     ConfigFactoryInterface $configFactory,
     TimeInterface $time,
-    PasswordGeneratorInterface $passwordGenerator,
+    ?PasswordGeneratorInterface $passwordGenerator = NULL,
   ) {
     $this->entityTypeManager = $entityTypeManager;
     $this->configFactory = $configFactory;
     $this->time = $time;
+    if ($passwordGenerator === NULL) {
+      // A project that extends this class, or defines the service with the
+      // three arguments of before 3.4.0, keeps working until 3.5.0. The
+      // profile version scheme does not follow drupal.org's: the sniff on the
+      // message layout does not apply.
+      // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+      @trigger_error('Calling ' . __METHOD__ . '() without the $passwordGenerator argument is deprecated in vactory_starter_kit:3.4.0 and is removed from vactory_starter_kit:3.5.0. Pass the password_generator service. See https://github.com/voidagency/vactory_starter_kit/pull/1077', E_USER_DEPRECATED);
+      $passwordGenerator = \Drupal::service('password_generator');
+    }
     $this->passwordGenerator = $passwordGenerator;
   }
 
