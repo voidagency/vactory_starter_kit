@@ -57,6 +57,7 @@
 - `vactory_core` : `hook_vactory_menu_link_alter(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item)`, appelé par le service `simplify_menu.menu_items` (`getMenuTree()`, fonction Twig `simplify_menu()`) pour chaque lien gardé, après les contrôles d'accès et de rôle, sous-menu déjà construit : un module ajoute ou modifie des clés du lien sans patcher `MenuItems.php`. Les menus du front découplé (`/_menus`) ne passent pas par ce service : ils ont `hook_menu_api_alter()` (#1065, Redmine #72111).
 
 ### Correctifs
+- `voidagency/advagg` 6.1.1 → 6.1.2 : en Drupal 11, l'optimiseur CSS/JS d'advagg attendait `ContainerAwareEventDispatcher`, classe retirée du cœur ; avec l'agrégation active, toute page HTML répondait 500 (TypeError à la construction de `advagg.optimizer.css`/`js`). Le fork type-hinte l'interface de Symfony Contracts, compatible Drupal 10.3 et 11 (Redmine #72228).
 - `vactory_decoupled` : un compte dont le fichier de photo de profil a été supprimé obtient de nouveau son jeton OAuth (connexion au front) : la génération du profil du jeton provoquait une erreur fatale (réponse 500) ; `avatar` vaut alors `null` (Redmine #72182).
 - `vactory_image_sitemap` : la génération du sitemap des images (cron) ne s'arrête plus sur un champ média ouvert à tous les types (sans liste de types) ; ce champ est lu comme pouvant porter des images (#1052).
 - `vactory_forums` : le compteur de vues d'un sujet de forum répond 404, sans rien enregistrer, pour un nœud inexistant ou sans compteur, au lieu d'une erreur 500 (#1051).
@@ -81,6 +82,7 @@
 - Variable `social_networks` du gabarit `login_with` (reconstruite par `vactory_user` pour social_auth 4) : dépréciée en 3.4.0, retirée en 4.0.0 ; utiliser `networks` (Redmine #72180).
 
 ### Dépendances
+- `voidagency/advagg` : `^6.1.1` → `^6.1.2` (Redmine #72228).
 - `lullabot/amp` `^2.0.4` → `voidagency/amp-library` `^2.2` (fork de lullabot/amp 2.1.1, `replace: lullabot/amp`) : admet sebastian/diff 2 à 6, exigé par `drupal/core-dev` 11.4 ; lullabot/amp bloquait sebastian/diff à 4 et empêchait la résolution Drupal 11 avec les outils de test. Résolution vérifiée (composer, simulation) en Drupal 10.6.18 et 11.4.14 avec `drupal/core-dev` (Redmine #69518).
 - `drupal/simple_oauth_password_grant` `^2.1` ajouté : le grant « password » utilisé par la connexion des fronts, sorti de simple_oauth 6 ; exigé par `vactory_decoupled`, `vactory_oauth_apikey`, `vactory_faceid_auth` et `vactory_phone_auth_decoupled` (Redmine #69518).
 - Versions non stables admises, seules compatibles Drupal 11 à ce jour : `drupal/migrate_file` `^2.1 || ^3.0@alpha` (3.0.0-alpha1), `drupal/email_registration` `^1.2 || ^2.0@RC` (2.0.0-rc9), `drupal/seven` `^1.0 || ^1.1@beta` (1.1.0-beta5), `drupal/rdf` `^2.1 || ^3.0 || ^4.0` (3.0.0-beta2 non stable ; 4.0.0 majeure) ; en Drupal 10, la version stable actuelle reste possible (Redmine #69518).

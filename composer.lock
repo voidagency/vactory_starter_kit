@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "39093bf32fa2fff8ae9a11ac8fa60149",
+    "content-hash": "e743f0506318650284fd4c698d45abc7",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -20400,16 +20400,16 @@
         },
         {
             "name": "voidagency/advagg",
-            "version": "6.1.1",
+            "version": "6.1.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/advagg.git",
-                "reference": "e125f62767242a92d05f9593127eb4bc9ff7607f"
+                "reference": "3b9f54ebb993bb0630e0db17f20bf41bdc64498e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/advagg/zipball/e125f62767242a92d05f9593127eb4bc9ff7607f",
-                "reference": "e125f62767242a92d05f9593127eb4bc9ff7607f",
+                "url": "https://api.github.com/repos/voidagency/advagg/zipball/3b9f54ebb993bb0630e0db17f20bf41bdc64498e",
+                "reference": "3b9f54ebb993bb0630e0db17f20bf41bdc64498e",
                 "shasum": ""
             },
             "require": {
@@ -20456,7 +20456,7 @@
                 "issues": "https://drupal.org/project/issues/advagg",
                 "source": "https://github.com/voidagency/advagg"
             },
-            "time": "2026-12-04T23:13:53+00:00"
+            "time": "2026-12-07T09:50:52+00:00"
         },
         {
             "name": "voidagency/amp",
