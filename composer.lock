@@ -20460,16 +20460,16 @@
         },
         {
             "name": "voidagency/amp",
-            "version": "3.10.1",
+            "version": "3.10.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/amp.git",
-                "reference": "21297ba55ba84e79b845997175ccef9b7b9f5dd4"
+                "reference": "9c7cde0f4037ecd9b9642067113282e55e27b5cf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/amp/zipball/21297ba55ba84e79b845997175ccef9b7b9f5dd4",
-                "reference": "21297ba55ba84e79b845997175ccef9b7b9f5dd4",
+                "url": "https://api.github.com/repos/voidagency/amp/zipball/9c7cde0f4037ecd9b9642067113282e55e27b5cf",
+                "reference": "9c7cde0f4037ecd9b9642067113282e55e27b5cf",
                 "shasum": ""
             },
             "require": {
@@ -20499,7 +20499,7 @@
                 "issues": "http://drupal.org/project/issues/amp",
                 "source": "https://github.com/voidagency/amp"
             },
-            "time": "2026-12-04T23:13:55+00:00"
+            "time": "2026-12-07T17:42:46+00:00"
         },
         {
             "name": "voidagency/amp-library",
@@ -20597,16 +20597,16 @@
         },
         {
             "name": "voidagency/cloudinary",
-            "version": "4.0.0",
+            "version": "4.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/cloudinary.git",
-                "reference": "c88ea769e45650e4bf31682a2d515acff9e3fe4b"
+                "reference": "502df22008b0d03570741e694cc652c2ac01db6d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/cloudinary/zipball/c88ea769e45650e4bf31682a2d515acff9e3fe4b",
-                "reference": "c88ea769e45650e4bf31682a2d515acff9e3fe4b",
+                "url": "https://api.github.com/repos/voidagency/cloudinary/zipball/502df22008b0d03570741e694cc652c2ac01db6d",
+                "reference": "502df22008b0d03570741e694cc652c2ac01db6d",
                 "shasum": ""
             },
             "require": {
@@ -20618,9 +20618,9 @@
             "description": "The module provides a library and stream wrapper of Cloudinary service.",
             "homepage": "https://www.drupal.org/project/cloudinary",
             "support": {
-                "source": "https://github.com/voidagency/cloudinary/tree/4.0.0"
+                "source": "https://github.com/voidagency/cloudinary/tree/4.0.1"
             },
-            "time": "2026-12-04T23:05:30+00:00"
+            "time": "2026-12-07T17:43:00+00:00"
         },
         {
             "name": "voidagency/easy_install",
