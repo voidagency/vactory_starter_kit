@@ -202,7 +202,10 @@ class FileContentTypeUploadTest extends ExistingSiteBase {
     $uploaded = new InputStreamUploadedFile($filename, $filename, $path, filesize($path));
     $destination = 'public://vactory-core-test';
     \Drupal::service('file_system')->prepareDirectory($destination, FileSystemInterface::CREATE_DIRECTORY);
-    return \Drupal::service('file.upload_handler')->handleFileUpload($uploaded, $validators, $destination, FileExists::Rename);
+    // $throw = FALSE (Drupal 10.3+): violations in the result, as the REST
+    // resource does. With TRUE, Drupal 10 calls isValid(), not implemented by
+    // InputStreamUploadedFile; Drupal 11 ignores the argument.
+    return \Drupal::service('file.upload_handler')->handleFileUpload($uploaded, $validators, $destination, FileExists::Rename, FALSE);
   }
 
   /**
