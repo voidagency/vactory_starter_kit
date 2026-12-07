@@ -119,8 +119,8 @@ class JsonApiClient {
     return [
       "data" => $response->getContent(),
       "cache" => [
-        "tags" => explode(" ", $response->headers->get('x-drupal-cache-tags')),
-        "contexts" => explode(" ", $response->headers->get('x-drupal-cache-contexts')),
+        "tags" => explode(" ", (string) $response->headers->get('x-drupal-cache-tags')),
+        "contexts" => explode(" ", (string) $response->headers->get('x-drupal-cache-contexts')),
       ],
     ];
   }
@@ -148,7 +148,7 @@ class JsonApiClient {
     return [
       "data" => $response->getContent(),
       "cache" => [
-        "tags" => explode(" ", $response->headers->get('x-drupal-cache-tags')),
+        "tags" => explode(" ", (string) $response->headers->get('x-drupal-cache-tags')),
       ],
     ];
   }
