@@ -3,7 +3,6 @@
 namespace Drupal\vactory_private_files_decoupled\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\file\Entity\File;
 use Drupal\vactory_private_files_decoupled\VactoryPrivateFilesServices;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -54,7 +53,7 @@ class PrivateFilesController extends ControllerBase {
     return new static(
       $container->get('current_user'),
       $container->get('entity_type.manager'),
-      $container->get('vactory_private_files_decoupled.access')
+      $container->get('vactory_private_files_decoupled')
     );
   }
 
@@ -64,44 +63,40 @@ class PrivateFilesController extends ControllerBase {
   public function getUserPrivateFiles(Request $request) {
     $files = $this->entityTypeManager->getStorage('file')
       ->loadByProperties(['uid' => $this->currentUser->id()]);
-    if ($files == []) {
-      return [];
-    }
-
-    $results = $this->vactoryPrivateFilesServices->generatePrivateFilesUrls($files);
+    $results = $files ? $this->vactoryPrivateFilesServices->generatePrivateFilesUrls($files) : [];
 
     return new JsonResponse([
       'files' => $results,
       'count' => count($results),
     ], Response::HTTP_OK);
-
   }
 
   /**
    * Get Private Files From Fids.
+   *
+   * Only the files of the current account: an anonymous visitor cannot be
+   * tied to the files it uploaded, it gets an empty list.
    */
   public function generateUrlForPrivateFileFromFids(Request $request) {
-    $fids = $request->query->get('files', []);
-    if ($fids == []) {
-      return [];
-    }
-    $fids = explode(',', $fids);
-    if ($this->currentUser->isAuthenticated()) {
-      $fids = \Drupal::entityQuery('file')
-        ->condition('uid', $this->currentUser->id())
-        ->condition('fid', $fids, 'IN')
-        ->accessCheck(TRUE)
-        ->execute();
+    $fids = array_filter(
+      array_map('trim', explode(',', (string) $request->query->get('files', ''))),
+      'ctype_digit'
+    );
+    if ($fids === [] || $this->currentUser->isAnonymous()) {
+      return new JsonResponse(['files' => []], Response::HTTP_OK);
     }
 
-    $files = File::loadMultiple($fids);
-    if (!isset($files) || empty($files)) {
-      return [];
-    }
+    $storage = $this->entityTypeManager->getStorage('file');
+    $fids = $storage->getQuery()
+      ->condition('uid', $this->currentUser->id())
+      ->condition('fid', array_values($fids), 'IN')
+      ->accessCheck(TRUE)
+      ->execute();
+    $files = $fids ? $storage->loadMultiple($fids) : [];
+    $results = $files ? $this->vactoryPrivateFilesServices->generatePrivateFilesUrls($files) : [];
 
-    $results = $this->vactoryPrivateFilesServices->generatePrivateFilesUrls($files);
     return new JsonResponse([
-      'files' => $results,
+      'files' => array_values($results),
     ], Response::HTTP_OK);
   }
 

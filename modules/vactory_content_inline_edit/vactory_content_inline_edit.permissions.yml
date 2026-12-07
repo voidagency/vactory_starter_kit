@@ -1,0 +1,4 @@
+use vactory content inline edit:
+  title: 'Use the inline edit of pages'
+  description: 'Open the inline edit page, read and save the components of the pages the user may update.'
+  restrict access: true
