@@ -492,6 +492,12 @@ class TypeSafeClassifierTest extends UnitTestCase {
    * @dataProvider providerRetryAfter
    */
   public function testRetryAfter(int $status, ?string $header, int $min, int $max): void {
+    // An HTTP date is built here, when the test runs: the data provider runs
+    // long before, and a date computed there could already be seconds old
+    // (Redmine #72235).
+    if ($header !== NULL && str_starts_with($header, 'date:')) {
+      $header = gmdate('D, d M Y H:i:s \G\M\T', time() + (int) substr($header, 5));
+    }
     $headers = $header === NULL ? [] : ['Retry-After' => $header];
     $e = $this->catchJev(fn() => $this->classifier(new Response($status, $headers), 'never')->getModels());
     $this->assertSame(self::BUSY, $e->getMessage());
@@ -504,7 +510,8 @@ class TypeSafeClassifierTest extends UnitTestCase {
    * Data provider for testRetryAfter().
    */
   public static function providerRetryAfter(): array {
-    $date = static fn(int $offset) => gmdate('D, d M Y H:i:s \G\M\T', time() + $offset);
+    // Offset from the time of the test run, turned into an HTTP date there.
+    $date = static fn(int $offset) => 'date:' . $offset;
     $cases = [];
     foreach ([429, 529] as $status) {
       $cases += [
