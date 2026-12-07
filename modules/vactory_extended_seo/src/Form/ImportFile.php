@@ -189,9 +189,40 @@ class ImportFile extends ConfigFormBase {
    *   Nothing.
    */
   public function rowHandler($data, $header) {
+    $node = $data[0];
+    [$nid, $seo_entity] = $this->findSeoEntity($data);
+    $alternates = $this->alternates($data, $header);
+    if (empty($seo_entity)) {
+      $seo_entity = $this->manager->getStorage('vactory_extended_seo')->create([
+        'name' => "node.$node",
+        'node_id' => $nid,
+        'user_id' => \Drupal::currentUser()->id(),
+      ] + $alternates);
+    }
+    else {
+      foreach ($alternates as $field => $value) {
+        $seo_entity->set($field, $value);
+      }
+    }
+    $seo_entity->save();
+    $this->imported_ids[] = $seo_entity?->id();
+  }
 
+  /**
+   * Finds the node and its SEO entity of a CSV row.
+   *
+   * By node ID, else by title and language, else by URL alias and language.
+   *
+   * @param array $data
+   *   The row: node ID, URL, title and language.
+   *
+   * @return array
+   *   The node ID (or NULL) and the SEO entity (or a falsy value).
+   */
+  protected function findSeoEntity(array $data): array {
     [$node, $url, $title, $lang] = $data;
     $nid = NULL;
+    $seo_entity = NULL;
     if (!empty($node)) {
       $nid = $node;
       $seo_entity = $this->manager->getStorage('vactory_extended_seo')->loadByProperties([
@@ -225,42 +256,35 @@ class ImportFile extends ConfigFormBase {
         ->loadByProperties(['node_id' => $nid]) : NULL;
       $seo_entity = reset($seo_entity);
     }
+    return [$nid, $seo_entity];
+  }
 
-    if (empty($seo_entity)) {
-      $seo_entity = [
-        'name' => "node.$node",
-        'node_id' => $nid,
-        'user_id' => \Drupal::currentUser()->id(),
-      ];
-      foreach ($this->activeLanguages as $lang => $val) {
-        if (!array_key_exists("hreflang_$lang", $header)) {
-          continue;
-        }
-        $sanitizeId = str_replace('-', '_', $lang);
-        $seo_entity["alternate_$sanitizeId"] = $data[$header["hreflang_$lang"]];
+  /**
+   * Returns the alternate URLs of a CSV row, keyed by SEO entity field.
+   *
+   * @param array $data
+   *   The row.
+   * @param array $header
+   *   The header of the CSV file: column index keyed by column name.
+   *
+   * @return array
+   *   The values of the alternate_* fields, for the languages of the site that
+   *   have a hreflang_* column.
+   */
+  protected function alternates(array $data, array $header): array {
+    $alternates = [];
+    foreach (array_keys($this->activeLanguages) as $lang) {
+      if (array_key_exists("hreflang_$lang", $header)) {
+        $alternates['alternate_' . str_replace('-', '_', $lang)] = $data[$header["hreflang_$lang"]];
       }
-      $seo_entity = $this->manager->getStorage('vactory_extended_seo')->create($seo_entity);
-      $seo_entity->save();
     }
-    else {
-      foreach ($this->activeLanguages as $lang => $val) {
-        if (!array_key_exists("hreflang_$lang", $header)) {
-          continue;
-        }
-        $sanitizeId = str_replace('-', '_', $lang);
-        $seo_entity->set("alternate_$sanitizeId", $data[$header["hreflang_$lang"]]);
-      }
-      $seo_entity->save();
-    }
-    $this->imported_ids[] = $seo_entity?->id();
-
+    return $alternates;
   }
 
   /**
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-    $created_ids = [];
     $import_type = $form_state->getValue('import_type');
     if ($import_type) {
       $this->batch_form_submit($form, $form_state);

@@ -243,8 +243,8 @@ class SettingsForm extends ConfigFormBase {
 
     // Removed description of a "Default setting" selection which was never
     // implemeneted in the current D8 version of Menu Breadcrumb.
-    // @todo perhaps find out if this option would be worth preserving
-    // (applied to default tick boxes for new menus added in the future).
+    // That option could be worth preserving (applied to default tick boxes
+    // for new menus added in the future).
     return parent::buildForm($form, $form_state);
   }
 
@@ -299,7 +299,7 @@ class SettingsForm extends ConfigFormBase {
       if (!empty($menu_breadcrumb_menus[$menu_name])) {
         $menu = $menu_breadcrumb_menus[$menu_name] + ['label' => $menu];
         // Earlier versions of the module might not have these array keys set.
-        // @todo Maybe set these for existing menu definitions in upgrade script?
+        // An update hook could set them for existing menu definitions.
         if (!isset($menu['taxattach'])) {
           $menu['taxattach'] = 0;
         }
