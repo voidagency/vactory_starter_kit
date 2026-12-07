@@ -1,6 +1,6 @@
 <?php
 
-namespace Drupal\vactory_decoupled_webform\Plugin\Validation\Constraint;
+namespace Drupal\vactory_core\Plugin\Validation\Constraint;
 
 use Symfony\Component\Validator\Constraint;
 
