@@ -26,8 +26,11 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    * Modules installed for the running test class.
    *
    * Installed once, by the first test of the class that needs them, and
-   * uninstalled after its last test: installing and uninstalling them around
-   * every test took about a minute per test (Redmine #72267).
+   * uninstalled by the first test of the next class: installing and
+   * uninstalling them around every test took about a minute per test
+   * (Redmine #72267). Not in tearDownAfterClass(): the request is gone by
+   * then and config event subscribers (jsonapi_extras) fail. The modules of
+   * the last class of a run stay installed.
    *
    * @var string[]
    */
@@ -101,14 +104,15 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->configFactory = $this->container->get('config.factory');
-    $this->languageManager = $this->container->get('language_manager');
-    // The previous class could not uninstall its modules after its last test
-    // (no container): do it before this class starts.
+    // Uninstall the modules of the previous class before this class starts;
+    // the uninstall rebuilds the container.
     if (self::$classModulesOwner !== static::class) {
       self::uninstallClassModules($this->container->get('module_installer'));
       self::$classModulesOwner = static::class;
+      $this->container = \Drupal::getContainer();
     }
+    $this->configFactory = $this->container->get('config.factory');
+    $this->languageManager = $this->container->get('language_manager');
     $this->prepareRequiredModules();
   }
 
@@ -476,18 +480,6 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
       }
     }
     $this->cleanUpConfigs = [];
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * Uninstalls the modules installed for this class.
-   */
-  public static function tearDownAfterClass(): void {
-    if (\Drupal::hasContainer() && \Drupal::hasService('module_installer')) {
-      self::uninstallClassModules(\Drupal::service('module_installer'));
-    }
-    parent::tearDownAfterClass();
   }
 
   /**
