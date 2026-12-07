@@ -1,6 +1,6 @@
 <?php
 
-namespace Drupal\vactory_decoupled_webform\Plugin\Validation\Constraint;
+namespace Drupal\vactory_core\Plugin\Validation\Constraint;
 
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\File\FileSystemInterface;
@@ -19,8 +19,11 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
  *
  * The type detected from the content must be one of the types known for the
  * file extension. Some detected types are generic containers of several
- * formats (plain text, zip, OLE): they are accepted for the formats they
- * carry. An extension with no known type is not checked.
+ * formats (zip, OLE): they are accepted for the formats they carry. Any
+ * text is accepted for a text format (txt, csv, json, xml, ics, vcf...),
+ * UTF-16 text included. A bitmap image is accepted for any bitmap image extension, audio or
+ * video for any audio or video extension. An extension with no known type is
+ * not checked.
  */
 class FileContentTypeConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 
@@ -28,6 +31,37 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
    * Types of an empty file.
    */
   const EMPTY_TYPES = ['application/x-empty', 'inode/x-empty'];
+
+  /**
+   * Image types that are not bitmap images (text, scriptable, documents).
+   */
+  const NOT_BITMAP_TYPES = [
+    'image/svg+xml',
+    'image/svg+xml-compressed',
+    'image/svg',
+    'image/pdf',
+    'image/x-eps',
+    'image/eps',
+  ];
+
+  /**
+   * Application types of text formats (any text/* type is one).
+   */
+  const TEXT_APPLICATION_TYPES = [
+    'application/json',
+    'application/xml',
+    'application/csv',
+  ];
+
+  /**
+   * Binary formats: pictures, sound, video, fonts, documents, archives.
+   */
+  const BINARY_TYPES = '@^(image|audio|video|font|model)/|^application/(pdf|msword|zip|octet-stream)|vnd\.ms-|openxmlformats|opendocument@';
+
+  /**
+   * Bytes read to recognize a UTF-16 text.
+   */
+  const UTF16_SAMPLE = 65536;
 
   /**
    * Prefixes of the formats stored in an OLE container (Office 97-2003).
@@ -42,7 +76,6 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
    * Generic detected types, with the prefixes of the types they may carry.
    */
   const CONTAINER_TYPES = [
-    'text/plain' => ['text/', 'application/json', 'application/xml'],
     'application/zip' => [
       'application/vnd.openxmlformats-officedocument.',
       'application/vnd.oasis.opendocument.',
@@ -52,6 +85,8 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     'application/x-ole-storage' => self::OLE_TYPES,
     'application/CDFV2' => self::OLE_TYPES,
     'application/vnd.ms-office' => self::OLE_TYPES,
+    // Illustrator files saved with PDF compatibility.
+    'application/pdf' => ['application/postscript', 'application/illustrator'],
     'text/xml' => ['image/svg+xml'],
     'application/xml' => ['image/svg+xml'],
   ];
@@ -84,7 +119,7 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     return new static(
       $container->get('file_system'),
       $container->get('file.mime_type.guesser'),
-      $container->get('logger.factory')->get('vactory_decoupled_webform'),
+      $container->get('logger.factory')->get('vactory_core'),
     );
   }
 
@@ -100,13 +135,19 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     }
 
     $extension = mb_strtolower(pathinfo($value->getFilename(), PATHINFO_EXTENSION));
-    $detected = $this->detectType($value);
+    $path = $this->fileSystem->realpath($value->getFileUri()) ?: $value->getFileUri();
+    $detected = $this->detectType($path);
+    if ($detected === 'application/octet-stream' && $this->isText($this->expectedTypes($extension))) {
+      // fileinfo does not recognize UTF-16 text without byte order mark.
+      $detected = $this->detectUtf16Text($path) ?? $detected;
+    }
     if ($detected !== NULL && $this->matches($detected, $extension)) {
       return;
     }
-    $this->logger->notice('Upload refused: content of type @detected for the extension @extension.', [
+    $this->logger->notice('File refused: content of type @detected for the extension @extension (@filename).', [
       '@detected' => $detected ?? 'unknown',
       '@extension' => $extension,
+      '@filename' => $value->getFilename(),
     ]);
     $this->context->addViolation($constraint->message, ['%extension' => $extension]);
   }
@@ -114,11 +155,13 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
   /**
    * The MIME type detected from the content of the file.
    *
+   * @param string $path
+   *   The local path of the file.
+   *
    * @return string|null
    *   The type, or NULL when it cannot be detected.
    */
-  protected function detectType(FileInterface $file): ?string {
-    $path = $this->fileSystem->realpath($file->getFileUri()) ?: $file->getFileUri();
+  protected function detectType(string $path): ?string {
     if (!$this->contentGuesser->isGuesserSupported() || !is_file($path)) {
       return NULL;
     }
@@ -128,6 +171,50 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     catch (\Exception $e) {
       return NULL;
     }
+  }
+
+  /**
+   * The text type of a UTF-16 file, read as UTF-8.
+   *
+   * @param string $path
+   *   The local path of the file.
+   *
+   * @return string|null
+   *   The text type, or NULL when the file is not UTF-16 text.
+   */
+  protected function detectUtf16Text(string $path): ?string {
+    $sample = (string) file_get_contents($path, FALSE, NULL, 0, static::UTF16_SAMPLE);
+    $sample = substr($sample, 0, strlen($sample) - strlen($sample) % 2);
+    foreach (['UTF-16LE', 'UTF-16BE'] as $encoding) {
+      if ($sample !== '' && mb_check_encoding($sample, $encoding)) {
+        $type = (new \finfo(FILEINFO_MIME_TYPE))->buffer(mb_convert_encoding($sample, 'UTF-8', $encoding));
+        if (is_string($type) && str_starts_with($type, 'text/')) {
+          return $type;
+        }
+      }
+    }
+    return NULL;
+  }
+
+  /**
+   * Whether the types known for an extension are those of a text format.
+   *
+   * One of them is a text type, and none is a binary one: an extension also
+   * known for a binary format (ico, ts, dot...) is not a text format.
+   *
+   * @param string[] $types
+   *   MIME types.
+   */
+  protected function isText(array $types): bool {
+    $text = FALSE;
+    foreach ($types as $type) {
+      if (preg_match(static::BINARY_TYPES, $type)) {
+        return FALSE;
+      }
+      $text = $text || str_starts_with($type, 'text/') || in_array($type, static::TEXT_APPLICATION_TYPES, TRUE)
+        || preg_match('@^application/[^/]+\+(json|xml)$@', $type);
+    }
+    return $text;
   }
 
   /**
@@ -148,11 +235,44 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     if (in_array($detected, $expected, TRUE) || in_array($extension, MimeTypes::getDefault()->getExtensions($detected), TRUE)) {
       return TRUE;
     }
+    // Source code, markup, data: any text is accepted for a text format,
+    // never for a binary one.
+    if (str_starts_with($detected, 'text/') && $this->isText($expected)) {
+      return TRUE;
+    }
     foreach (static::CONTAINER_TYPES[$detected] ?? [] as $prefix) {
-      foreach ($expected as $type) {
-        if (str_starts_with($type, $prefix)) {
-          return TRUE;
-        }
+      if ($this->hasPrefix($expected, $prefix)) {
+        return TRUE;
+      }
+    }
+    return $this->sameMediaFamily($detected, $expected);
+  }
+
+  /**
+   * Whether one of the types starts with the prefix.
+   */
+  protected function hasPrefix(array $types, string $prefix): bool {
+    foreach ($types as $type) {
+      if (str_starts_with($type, $prefix)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Whether the detected type is a picture, sound or video, as expected.
+   *
+   * A JPEG photo named .png, or a sound-only MP4, is common and harmless:
+   * a bitmap image is accepted for a bitmap image extension, and audio or
+   * video for an audio or video extension.
+   */
+  protected function sameMediaFamily(string $detected, array $expected): bool {
+    $bitmap = fn(string $type): bool => str_starts_with($type, 'image/') && !in_array($type, static::NOT_BITMAP_TYPES, TRUE);
+    $av = fn(string $type): bool => str_starts_with($type, 'audio/') || str_starts_with($type, 'video/');
+    foreach ([$bitmap, $av] as $family) {
+      if ($family($detected) && array_filter($expected, $family)) {
+        return TRUE;
       }
     }
     return FALSE;

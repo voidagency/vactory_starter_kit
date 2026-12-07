@@ -332,7 +332,8 @@ class WebformFileUploadResource extends FileUploadResource {
    *
    * Based on \Drupal\file\Plugin\Field\FieldType\FileItem as there is no
    * entity instance available here, completed with the validators prepared
-   * by the webform element plugin.
+   * by the webform element plugin. The type of the content is checked for
+   * every upload by vactory_core.
    *
    * @param array $element
    *   The element for which to get validators.
@@ -340,13 +341,13 @@ class WebformFileUploadResource extends FileUploadResource {
    * @return array
    *   An array of file validation constraints suitable for passing to the
    *   'file.validator' service.
+   *
+   * @see \Drupal\vactory_core\EventSubscriber\FileContentTypeSubscriber
    */
   protected function getElementValidators(array $element) {
     $validators = [
       // Webform's limit of the file name length, checked before the upload.
       'FileNameLength' => ['maxLength' => static::MAX_FILENAME_LENGTH],
-      // The type detected from the content must match the extension.
-      'VactoryFileContentType' => [],
     ];
 
     // Cap the upload size according to the PHP limit.
