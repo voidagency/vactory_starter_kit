@@ -104,7 +104,7 @@ final class WidgetDataUpdater {
       ),
       'text_format' => $this->mergeFormattedText($stored, $value, $settings),
       'text', 'textarea' => $this->asText($value),
-      default => $value,
+      default => $this->checkMedia($value),
     };
   }
 
@@ -121,6 +121,43 @@ final class WidgetDataUpdater {
     $stored['value'] = (string) ($this->asArray($value)['value'] ?? '');
     $stored['format'] = $format->id();
     return $stored;
+  }
+
+  /**
+   * Returns a media field value, once its media are checked.
+   *
+   * The value is a media ID, or the selection of the media library widget:
+   * items holding a "selection" list of "target_id".
+   */
+  private function checkMedia(mixed $value): mixed {
+    $mids = is_array($value) ? $this->selectedMediaIds($value) : [$value];
+    $storage = $this->entityTypeManager->getStorage('media');
+    foreach ($mids as $mid) {
+      $media = is_scalar($mid) && ctype_digit((string) $mid) ? $storage->load($mid) : NULL;
+      if (!$media) {
+        throw new \InvalidArgumentException('Unknown media.');
+      }
+      if (!$media->access('view', $this->account)) {
+        throw new AccessDeniedHttpException('Media not allowed.');
+      }
+    }
+    return $value;
+  }
+
+  /**
+   * Returns the media IDs of a media library selection.
+   */
+  private function selectedMediaIds(array $value): array {
+    $mids = [];
+    foreach ($value as $item) {
+      if (!is_array($item['selection'] ?? NULL)) {
+        throw new \InvalidArgumentException('Invalid media selection.');
+      }
+      foreach ($item['selection'] as $selected) {
+        $mids[] = is_array($selected) ? ($selected['target_id'] ?? NULL) : NULL;
+      }
+    }
+    return $mids;
   }
 
   /**

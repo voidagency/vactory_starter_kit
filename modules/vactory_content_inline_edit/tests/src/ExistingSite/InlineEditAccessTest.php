@@ -94,6 +94,7 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
       'fields' => [
         'title' => ['type' => 'text', 'label' => 'Title'],
         'body' => ['type' => 'text_format', 'label' => 'Body'],
+        'picture' => ['type' => 'image', 'label' => 'Picture'],
       ],
     ], 'inline_edit_test');
   }
@@ -266,6 +267,57 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
       'extra_fields' => ['not_a_field' => 'x'],
     ]));
     $this->assertSame($before, $this->storedComponent($paragraph));
+  }
+
+  /**
+   * A media field takes only media the user may view, in the widget shape.
+   */
+  public function testSaveRefusedForMediaNotAllowed(): void {
+    [$node, $paragraph] = $this->createPage(TRUE);
+    $this->loginAs($this->createUser([
+      ...self::EDITOR,
+      'edit any vactory_page content',
+    ]));
+    $token = $this->drupalGet($this->baseUrl . '/session/token');
+    $before = $this->storedComponent($paragraph);
+    $hidden = $this->createImageMedia(FALSE);
+    $visible = $this->createImageMedia(TRUE);
+
+    $this->assertSame(403, $this->save($node, $paragraph, $token, $this->pictureUpdate($hidden->id())));
+    $this->assertSame(400, $this->save($node, $paragraph, $token, $this->pictureUpdate('x', 'not-a-media')));
+    $this->assertSame(400, $this->save($node, $paragraph, $token, $this->pictureUpdate(PHP_INT_MAX)));
+    $this->assertSame($before, $this->storedComponent($paragraph));
+
+    $this->assertSame(200, $this->save($node, $paragraph, $token, $this->pictureUpdate($visible->id())));
+    $picture = reset($this->storedComponent($paragraph)['picture']);
+    $this->assertEquals($visible->id(), $picture['selection'][0]['target_id']);
+  }
+
+  /**
+   * Creates an image media.
+   */
+  private function createImageMedia(bool $published) {
+    $name = 'inline_edit_' . strtolower($this->randomMachineName()) . '.jpg';
+    $file = $this->createFile([
+      'uri' => 'public://' . $name,
+      'filename' => $name,
+      'type' => 'image',
+    ]);
+    return $this->createMedia([
+      'bundle' => 'image',
+      'name' => $name,
+      'uid' => 1,
+      'status' => (int) $published,
+      'field_media_image' => ['target_id' => $file->id()],
+    ]);
+  }
+
+  /**
+   * Returns a save request body that changes the media field.
+   */
+  private function pictureUpdate(mixed $mid, string $key = 'selection'): array {
+    $value = [(string) time() => [$key => [['target_id' => $mid]]]];
+    return ['components' => [['picture' => $value]]];
   }
 
   /**
