@@ -179,7 +179,7 @@ class DynamicFieldManager {
     ConfigFactoryInterface $configFactory,
     Token $token,
     Client $httpClient,
-    EditLiveModeHelper $editLiveModeHelper
+    EditLiveModeHelper $editLiveModeHelper,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->platformProvider = $plateform_provider;
@@ -225,6 +225,11 @@ class DynamicFieldManager {
       $widget_id = $data['widget_id'];
       $widget_data = json_decode($data['widget_data'], TRUE);
       $settings = $this->platformProvider->loadSettings($widget_id) ?? [];
+      if ($settings === []) {
+        // Unknown widget (module not enabled, already logged): its stored data
+        // is not exposed unformatted, the template comes without components.
+        $widget_data = [];
+      }
       $content = [];
 
       // Add auto populate info.
