@@ -294,6 +294,24 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * An optional media field left empty does not block the save.
+   *
+   * The inline edit form sends an empty selection ("target_id": "") for an
+   * optional media field with no media, as for the mobile image of a banner.
+   */
+  public function testSaveAcceptsEmptyMediaSelection(): void {
+    [$node, $paragraph] = $this->createPage(TRUE);
+    $this->loginAs($this->createUser([
+      ...self::EDITOR,
+      'edit any vactory_page content',
+    ]));
+    $token = $this->drupalGet($this->baseUrl . '/session/token');
+
+    $this->assertSame(200, $this->save($node, $paragraph, $token, $this->pictureUpdate('')));
+    $this->assertSame(400, $this->save($node, $paragraph, $token, ['components' => [['picture' => [(string) time() => ['selection' => ['not-an-item']]]]]]));
+  }
+
+  /**
    * Creates an image media.
    */
   private function createImageMedia(bool $published) {

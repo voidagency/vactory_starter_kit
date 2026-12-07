@@ -154,7 +154,14 @@ final class WidgetDataUpdater {
         throw new \InvalidArgumentException('Invalid media selection.');
       }
       foreach ($item['selection'] as $selected) {
-        $mids[] = is_array($selected) ? ($selected['target_id'] ?? NULL) : NULL;
+        if (!is_array($selected)) {
+          throw new \InvalidArgumentException('Invalid media selection.');
+        }
+        // An optional media field left empty is sent as an empty selection.
+        $mid = $selected['target_id'] ?? '';
+        if ($mid !== '') {
+          $mids[] = $mid;
+        }
       }
     }
     return $mids;
