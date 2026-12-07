@@ -92,7 +92,7 @@ class PendingContentDashboard extends ControllerBase {
     LanguageManagerInterface $languageManager,
     FormBuilder $formBuilder,
     WidgetsManager $widgetsManager,
-    ExtensionPathResolver $extensionPathResolver
+    ExtensionPathResolver $extensionPathResolver,
   ) {
     $this->pendingContentManager = $pendingContentManager;
     $this->entityTypeManager = $entityTypeManager;
@@ -163,7 +163,7 @@ class PendingContentDashboard extends ControllerBase {
       $info['edit_link'] = $info['alias'];
       $settings = $this->widgetsManager->loadSettings($info['widget_id']);
       $category = $settings['category'] ?? 'Others';
-      $widget = $this->widgetsList[$category][$info['widget_id']];
+      $widget = $this->widgetsList[$category][$info['widget_id']] ?? [];
       $screenshot = $widget['screenshot'] ?? $this->extensionPathResolver->getPath('module', 'vactory_dynamic_field') . '/images/undefined-screenshot.jpg';
       $file_url_generator = \Drupal::service('file_url_generator');
       $undefined_screenshot = $this->extensionPathResolver->getPath('module', 'vactory_dynamic_field') . '/images/undefined-screenshot.jpg';

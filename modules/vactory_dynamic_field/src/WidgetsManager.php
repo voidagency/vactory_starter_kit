@@ -48,7 +48,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     ModuleHandlerInterface $module_handler,
     FileUrlGeneratorInterface $fileUrlGenerator,
     LoggerChannelFactory $logger,
-    ConfigFactoryInterface $configFactory
+    ConfigFactoryInterface $configFactory,
   ) {
     parent::__construct('Plugin/vactory_dynamic_field/Platform', $namespaces, $module_handler,
       'Drupal\vactory_dynamic_field\VactoryDynamicFieldPluginInterface',
@@ -241,7 +241,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     $widgets_alter = $widgets;
     unset($widgets_alter['Froala']);
     unset($widgets_alter['Content']);
-    $widgets['Content'] = isset($widgets['Content']) ? $widgets['Content'] : [];
+    $widgets['Content'] = $widgets['Content'] ?? [];
     $widgets_alter['Content'] = isset($widgets['Froala']) && is_array($widgets['Froala']) ? array_merge($widgets['Content'], $widgets['Froala']) : $widgets['Content'];
 
     foreach ($widgets_alter as $catgeory => &$items) {
@@ -265,11 +265,17 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    * {@inheritdoc}
    */
   public function loadSettings($uuid) {
-    list($plugin_id, $id) = explode(':', $uuid);
-    $plugin = $this->createInstance($plugin_id);
-
-    $widget_path = $plugin->getWidgetsPath();
+    [$plugin_id, $id] = explode(':', (string) $uuid, 2) + ['', ''];
+    // The widget of a platform whose module is not enabled, or a widget
+    // folder removed from its module: the field renders nothing, and the page
+    // does not break.
+    $widget_path = $this->hasDefinition($plugin_id) ? $this->createInstance($plugin_id)->getWidgetsPath() : NULL;
     $settings_path = $widget_path . '/' . $id . '/settings.yml';
+    if ($widget_path === NULL || $id === '' || !is_file($settings_path)) {
+      $this->logger->get('vactory_dynamic_field')
+        ->error('Dynamic field widget @widget not found: no platform plugin or no settings.yml (module not enabled?). The field renders nothing.', ['@widget' => $uuid]);
+      return [];
+    }
     $screenshot_url = $widget_path . '/' . $id . '/screenshot.png';
     $screenshot_url_fallback = $widget_path . '/' . $id . '/screenshoot.png';
     $screenshot_url_gif = $widget_path . '/' . $id . '/screenshot.gif';
@@ -313,12 +319,9 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    * {@inheritdoc}
    */
   public function getWidgetsPath($uuid) {
-    list($plugin_id, $id) = explode(':', $uuid);
-    $plugin = $this->createInstance($plugin_id);
-
-    $widget_path = $plugin->getWidgetsPath();
-
-    return $widget_path;
+    [$plugin_id] = explode(':', $uuid);
+    // A widget of a disabled module has no platform plugin: no path.
+    return $this->hasDefinition($plugin_id) ? $this->createInstance($plugin_id)->getWidgetsPath() : NULL;
   }
 
   /**
@@ -360,7 +363,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
       foreach ($data as $key => $dfs) {
         if (isset($dfs['settings'])) {
           $item = [];
-          $item['disable_all'] = isset($dfs['settings']['disable_all']) ? $dfs['settings']['disable_all'] : FALSE;
+          $item['disable_all'] = $dfs['settings']['disable_all'] ?? FALSE;
           if ($item['disable_all'] != TRUE && isset($dfs['settings']['widgets'])) {
             foreach ($dfs['settings']['widgets'] as $df) {
               $item['widgets'][] = $key . ':' . $df;

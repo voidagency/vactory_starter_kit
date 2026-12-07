@@ -63,7 +63,7 @@ final class DynamicFieldGeneratorCommands extends DrushCommands {
     foreach ($widget_list as $widgets) {
       foreach ($widgets as $key => $widget) {
         $path = $this->vactoryProviderManager->getWidgetsPath($key);
-        if (str_starts_with($path, self::CUSTOM_MODULES_PATH)) {
+        if (str_starts_with($path ?? '', self::CUSTOM_MODULES_PATH)) {
           $widget_name = $this->vactoryGeneratorUtils->getWidgetName($key);
           if (isset($widget_name)) {
             $path = $path . DIRECTORY_SEPARATOR . $widget_name;

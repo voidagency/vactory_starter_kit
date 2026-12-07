@@ -65,7 +65,7 @@ class PageExportService {
           $paragraph_identifier = str_replace($node_id . '|', '', $paragraph_identifier);
         }
 
-        $ignored = $this->isIgnored($widget_settings);
+        $ignored = $widget_settings === [] || $this->isIgnored($widget_settings);
         if ($ignored) {
           $node_array['paragraphs'][$paragraph_identifier] = 'IGNORE';
           continue;
@@ -175,7 +175,7 @@ class PageExportService {
             $widget_settings = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($tab_template['widget_id']);
             $widget_id = $tab_template['widget_id'];
             $widget_data = json_decode($tab_template['widget_data'], TRUE);
-            $ignored = $this->isIgnored($widget_settings);
+            $ignored = $widget_settings === [] || $this->isIgnored($widget_settings);
             if ($ignored) {
               $normalized_tab_templates[$widget_id] = 'IGNORE';
               continue;

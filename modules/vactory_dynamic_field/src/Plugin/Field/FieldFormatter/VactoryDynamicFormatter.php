@@ -102,7 +102,7 @@ class VactoryDynamicFormatter extends FormatterBase {
           $format = $info['options']['#format'] ?? 'full_html';
           $build = [
             '#type'   => 'processed_text',
-            '#text'   => isset($value['value']) ? $value['value'] : '',
+            '#text'   => $value['value'] ?? '',
             '#format' => $format,
           ];
 
@@ -290,8 +290,12 @@ class VactoryDynamicFormatter extends FormatterBase {
     foreach ($items as $delta => $item) {
       $widget_id = $item->widget_id;
       $widget_data = json_decode($item->widget_data, TRUE);
-      list($platform, $template_id) = explode(':', $widget_id);
       $settings = $this->platformProvider->loadSettings($widget_id);
+      if ($settings === []) {
+        // Unknown widget (module not enabled): already logged, render nothing.
+        continue;
+      }
+      [$platform, $template_id] = explode(':', $widget_id);
       $widgets_path = $this->platformProvider->getWidgetsPath($widget_id);
 
       // Current template to find.

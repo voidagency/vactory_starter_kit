@@ -165,14 +165,8 @@ class VactoryContentInlineEditTableForm extends FormBase {
       ];
 
       foreach ($node_data['paragraphs'] as $paragraph) {
-        if ($paragraph['type'] == 'vactory_component') {
-          $paragraph_key = 'paragraph_' . $paragraph['paragraphId'];
-          $form['nodes_table_wrapper']['nodes_table'][$row_key]['paragraphs'][$paragraph_key] = $this->createParagraphFields($node_data['nodeId'], $paragraph, $form, $form_state);
-        }
-        if ($paragraph['type'] == 'vactory_paragraph_multi_template') {
-          $paragraph_key = 'paragraph_' . $paragraph['paragraphId'];
-          $form['nodes_table_wrapper']['nodes_table'][$row_key]['paragraphs'][$paragraph_key] = $this->createParagraphMultiplePreview($node_data['nodeId'], $paragraph, $form, $form_state);
-        }
+        $paragraph_key = 'paragraph_' . $paragraph['paragraphId'];
+        $form['nodes_table_wrapper']['nodes_table'][$row_key]['paragraphs'][$paragraph_key] = $this->createParagraph($node_data['nodeId'], $paragraph, $form, $form_state);
       }
     }
 
@@ -180,6 +174,39 @@ class VactoryContentInlineEditTableForm extends FormBase {
     $form['nodes_table_wrapper']['pager'] = [
       '#type' => 'pager',
       '#quantity' => $num_per_page,
+    ];
+  }
+
+  /**
+   * Build the element of a paragraph, by its type.
+   */
+  private function createParagraph($nodeId, array $paragraph, &$form, FormStateInterface $form_state) {
+    if ($paragraph['type'] === 'vactory_paragraph_multi_template') {
+      return $this->createParagraphMultiplePreview($nodeId, $paragraph, $form, $form_state);
+    }
+    if (!empty($paragraph['missing'])) {
+      return $this->createMissingWidgetPreview($nodeId, $paragraph);
+    }
+    return $this->createParagraphFields($nodeId, $paragraph, $form, $form_state);
+  }
+
+  /**
+   * Paragraph whose widget is not found: shown, not editable.
+   */
+  private function createMissingWidgetPreview($nodeId, array $paragraph) {
+    $editLink = Link::fromTextAndUrl($this->t('the page edit form'), Url::fromRoute('entity.node.edit_form', ['node' => $nodeId]))->toString();
+    return [
+      '#type' => 'container',
+      '#attributes' => [
+        'class' => ['paragraph-wrapper', 'paragraph-widget-missing'],
+        'data-no-control' => 'true',
+      ],
+      'message' => [
+        '#markup' => '<p>' . $this->t('The widget %widget is not found (module not enabled?): this paragraph cannot be edited here. Its content is kept; see @link.', [
+          '%widget' => $paragraph['widgetId'],
+          '@link' => $editLink,
+        ]) . '</p>',
+      ],
     ];
   }
 

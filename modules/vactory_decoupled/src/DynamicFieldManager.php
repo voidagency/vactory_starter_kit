@@ -179,7 +179,7 @@ class DynamicFieldManager {
     ConfigFactoryInterface $configFactory,
     Token $token,
     Client $httpClient,
-    EditLiveModeHelper $editLiveModeHelper
+    EditLiveModeHelper $editLiveModeHelper,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->platformProvider = $plateform_provider;
@@ -225,6 +225,15 @@ class DynamicFieldManager {
       $widget_id = $data['widget_id'];
       $widget_data = json_decode($data['widget_data'], TRUE);
       $settings = $this->platformProvider->loadSettings($widget_id) ?? [];
+      if ($settings === []) {
+        // Unknown widget (module not enabled, already logged): an empty
+        // value, without the stored data.
+        $this->cacheability->addCacheContexts(['url.query_args:q']);
+        return [
+          'data'         => ['widget_id' => '', 'widget_data' => '{}'],
+          'cacheability' => $this->cacheability,
+        ];
+      }
       $content = [];
 
       // Add auto populate info.

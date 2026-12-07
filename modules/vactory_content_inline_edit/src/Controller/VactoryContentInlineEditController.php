@@ -129,16 +129,7 @@ class VactoryContentInlineEditController extends ControllerBase {
         if ($paragraph && $paragraph->hasField('field_vactory_component') && $paragraph->bundle() == 'vactory_component') {
           $vactoryComponents = $paragraph->field_vactory_component->getValue();
           foreach ($vactoryComponents as $component) {
-            $widgetData = Json::decode($component['widget_data']);
-            $widgetId = $component['widget_id'];
-
-            // Fetch the widget configuration.
-            $widgetConfig = $this->widgetsManager->loadSettings($widgetId);
-
-            // Now combine $widgetData with $widgetConfig.
-            $formattedData = $this->formatWidgetData($widgetData, $widgetConfig, $paragraphData['target_id']);
-            $formattedData['type'] = 'vactory_component';
-            $formattedNodeData['paragraphs'][] = $formattedData;
+            $formattedNodeData['paragraphs'][] = $this->formatComponent($component, $paragraphData['target_id']);
           }
         }
         if ($paragraph && $paragraph->bundle() == 'vactory_paragraph_multi_template') {
@@ -153,6 +144,25 @@ class VactoryContentInlineEditController extends ControllerBase {
     }
 
     return $formattedNodeData;
+  }
+
+  /**
+   * Format a Dynamic Field value of a vactory_component paragraph.
+   */
+  private function formatComponent(array $component, $paragraphId) {
+    $widgetId = $component['widget_id'];
+    // Fetch the widget configuration.
+    $widgetConfig = $this->widgetsManager->loadSettings($widgetId);
+    // Now combine the widget data with $widgetConfig. A widget not found
+    // (module not enabled, settings.yml removed) has no field to edit: the
+    // paragraph is listed without its fields.
+    $formattedData = empty($widgetConfig) ? [
+      'paragraphId' => $paragraphId,
+      'widgetId' => $widgetId,
+      'missing' => TRUE,
+    ] : $this->formatWidgetData(Json::decode($component['widget_data']) ?? [], $widgetConfig, $paragraphId);
+    $formattedData['type'] = 'vactory_component';
+    return $formattedData;
   }
 
   /**
@@ -257,65 +267,49 @@ class VactoryContentInlineEditController extends ControllerBase {
   private function formatWidgetData($widgetData, $widgetConfig, $paragraphId) {
     $formattedData = [];
     $formattedData["paragraphId"] = $paragraphId;
-    $formattedData["screenshot"] = $widgetConfig['screenshot'];
-    $formattedData["name"] = $widgetConfig["name"];
+    $formattedData["screenshot"] = $widgetConfig['screenshot'] ?? FALSE;
+    $formattedData["name"] = $widgetConfig['name'] ?? '';
 
-    // Process regular fields.
     foreach ($widgetData as $key => $fieldGroup) {
+      if (!is_array($fieldGroup)) {
+        continue;
+      }
       if ($key === 'extra_field') {
         // Process extra fields.
-        foreach ($fieldGroup as $extraFieldName => $extraFieldValue) {
-          if (str_starts_with($extraFieldName, 'group_')) {
-            foreach ($extraFieldValue as $sub_key => $sub_value) {
-              if ($sub_key == 'g_title') {
-                continue;
-              }
-              $extraFieldConfig = $widgetConfig['extra_fields'][$extraFieldName][$sub_key];
-              $processedField = $this->processField($sub_value, $extraFieldConfig);
-              if ($processedField) {
-                $formattedData["elements"]["extra_fields"][$extraFieldName][$sub_key] = $processedField;
-              }
-            }
-          }
-          else {
-            $extraFieldConfig = $widgetConfig['extra_fields'][$extraFieldName];
-            $processedField = $this->processField($extraFieldValue, $extraFieldConfig);
-            if ($processedField) {
-              $formattedData["elements"]["extra_fields"][$extraFieldName] = $processedField;
-            }
-          }
+        $elements = $this->processFields($fieldGroup, $widgetConfig['extra_fields'] ?? []);
+        if ($elements) {
+          $formattedData["elements"]["extra_fields"] = $elements;
         }
       }
-      elseif (is_numeric($key) && is_array($fieldGroup)) {
+      elseif (is_numeric($key)) {
         // Process regular field groups (indexed numerically).
-        foreach ($fieldGroup as $fieldName => $fieldValue) {
-          if (str_starts_with($fieldName, 'group_')) {
-            foreach ($fieldValue as $sub_key => $sub_value) {
-              if ($sub_key == 'g_title') {
-                continue;
-              }
-              $fieldConfig = $widgetConfig['fields'][$fieldName][$sub_key] ?? NULL;
-              if ($fieldConfig) {
-                $processedField = $this->processField($sub_value, $fieldConfig);
-              }
-              if ($processedField) {
-                $formattedData["elements"]["components"][$key][$fieldName][$sub_key] = $processedField;
-              }
-            }
-          }
-          else {
-            $fieldConfig = $widgetConfig['fields'][$fieldName] ?? NULL;
-            if ($fieldConfig) {
-              $processedField = $this->processField($fieldValue, $fieldConfig);
-            }
-            if ($processedField) {
-              $formattedData["elements"]["components"][$key][$fieldName] = $processedField;
-            }
-          }
+        $elements = $this->processFields($fieldGroup, $widgetConfig['fields'] ?? []);
+        if ($elements) {
+          $formattedData["elements"]["components"][$key] = $elements;
         }
       }
     }
     return $formattedData;
+  }
+
+  /**
+   * Normalize the values of fields, and of the fields of their groups.
+   *
+   * A value with no field in settings.yml (such as _weight) is not editable:
+   * it is left out.
+   */
+  private function processFields(array $values, array $fieldsConfig) {
+    $elements = [];
+    foreach ($values as $fieldName => $fieldValue) {
+      $fieldConfig = is_array($fieldsConfig[$fieldName] ?? NULL) ? $fieldsConfig[$fieldName] : [];
+      $processedField = str_starts_with((string) $fieldName, 'group_') && is_array($fieldValue)
+        ? $this->processFields($fieldValue, $fieldConfig)
+        : $this->processField($fieldValue, $fieldConfig);
+      if ($processedField) {
+        $elements[$fieldName] = $processedField;
+      }
+    }
+    return $elements;
   }
 
   /**
