@@ -53,6 +53,13 @@ class WebformFileUploadResource extends FileUploadResource {
   const ANONYMOUS_FILES_SESSION_KEY = 'anonymous_allowed_file_ids';
 
   /**
+   * File name limit when the element sets none, as webform does.
+   *
+   * @see \Drupal\webform\Plugin\WebformElement\WebformManagedFileBase::prepare()
+   */
+  const MAX_FILENAME_LENGTH = 150;
+
+  /**
    * The webform element plugin manager.
    *
    * @var \Drupal\webform\Plugin\WebformElementManagerInterface
@@ -103,8 +110,11 @@ class WebformFileUploadResource extends FileUploadResource {
       throw new HttpException(500, 'Destination file path is not writable');
     }
 
+    $validators = $this->getElementValidators($element);
+    $this->checkFileNameLength($filename, $validators);
+
     $session_had_files = $request->hasSession() && $request->getSession()->has(static::ANONYMOUS_FILES_SESSION_KEY);
-    $result = $this->handleUpload($filename, $this->getElementValidators($element), $destination);
+    $result = $this->handleUpload($filename, $validators, $destination);
     if (!$session_had_files && $request->hasSession()) {
       // The core handler lists the file in the session of an anonymous
       // uploader (non-public scheme), which opens a session and sets a
@@ -223,6 +233,32 @@ class WebformFileUploadResource extends FileUploadResource {
   }
 
   /**
+   * Checks the length of the file name sent by the client.
+   *
+   * The core upload handler replaces the FileNameLength options of the
+   * element (webform's limit of 150 characters) with its own default, and
+   * checks the stored name, which carries a unique prefix: the name sent by
+   * the client is checked here, before anything is written.
+   *
+   * @param string $filename
+   *   The file name sent by the client.
+   * @param array $validators
+   *   The file validators of the element.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
+   *   When the name is longer than the limit of the element.
+   */
+  protected function checkFileNameLength(string $filename, array $validators): void {
+    $options = $validators['FileNameLength'] ?? [];
+    $max_length = (int) ($options['maxLength'] ?? static::MAX_FILENAME_LENGTH);
+    if (mb_strlen($filename) <= $max_length) {
+      return;
+    }
+    $message = $options['messageTooLong'] ?? "The file's name exceeds the %maxLength characters limit. Rename the file and try again.";
+    throw new UnprocessableEntityHttpException("Unprocessable Entity: file validation failed.\n" . strtr($message, ['%maxLength' => $max_length]));
+  }
+
+  /**
    * Stores the request body through the core upload handler.
    *
    * The file is validated while still temporary (image dimensions included),
@@ -296,7 +332,8 @@ class WebformFileUploadResource extends FileUploadResource {
    *
    * Based on \Drupal\file\Plugin\Field\FieldType\FileItem as there is no
    * entity instance available here, completed with the validators prepared
-   * by the webform element plugin.
+   * by the webform element plugin. The type of the content is checked for
+   * every upload by vactory_core.
    *
    * @param array $element
    *   The element for which to get validators.
@@ -304,11 +341,13 @@ class WebformFileUploadResource extends FileUploadResource {
    * @return array
    *   An array of file validation constraints suitable for passing to the
    *   'file.validator' service.
+   *
+   * @see \Drupal\vactory_core\EventSubscriber\FileContentTypeSubscriber
    */
   protected function getElementValidators(array $element) {
     $validators = [
-      // Add in our check of the file name length.
-      'FileNameLength' => [],
+      // Webform's limit of the file name length, checked before the upload.
+      'FileNameLength' => ['maxLength' => static::MAX_FILENAME_LENGTH],
     ];
 
     // Cap the upload size according to the PHP limit.
