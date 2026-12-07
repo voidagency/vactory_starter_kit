@@ -135,6 +135,66 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * A file whose content does not match its extension is refused.
+   */
+  public function testContentNotMatchingExtensionIsRefused(): void {
+    $this->createWebform([
+      'attachment' => [
+        '#type' => 'managed_file',
+        '#title' => 'Attachment',
+        '#file_extensions' => 'png pdf',
+      ],
+    ]);
+    $response = $this->assertUploadCreatesNothing('attachment', 'photo.png', 'Plain text, not an image.');
+    $this->assertSame(422, $response['status'], $response['body']);
+    $response = $this->assertUploadCreatesNothing('attachment', 'report.pdf', $this->png(10, 10));
+    $this->assertSame(422, $response['status'], $response['body']);
+  }
+
+  /**
+   * Images and PDF documents whose content matches their extension pass.
+   */
+  public function testContentMatchingExtensionIsAccepted(): void {
+    $this->createWebform([
+      'attachment' => [
+        '#type' => 'managed_file',
+        '#title' => 'Attachment',
+        '#file_extensions' => 'png jpg pdf csv',
+      ],
+    ]);
+    $jpeg = imagecreatetruecolor(10, 10);
+    ob_start();
+    imagejpeg($jpeg);
+    $files = [
+      'photo.png' => [$this->png(10, 10), 'image/png'],
+      'photo.jpg' => [ob_get_clean(), 'image/jpeg'],
+      'report.pdf' => [$this->pdf(), 'application/pdf'],
+      'list.csv' => ["name,city\nAmal,Rabat\n", 'text/csv'],
+    ];
+    foreach ($files as $filename => [$body, $mime]) {
+      $response = $this->upload('attachment', $filename, $body);
+      $this->assertSame(201, $response['status'], $filename . ': ' . $response['body']);
+      $file = $this->loadUploadedFile(json_decode($response['body'], TRUE));
+      $this->assertSame($mime, $file->getMimeType(), $filename);
+    }
+  }
+
+  /**
+   * File names longer than webform's limit of 150 characters are refused.
+   */
+  public function testFileNameLengthLimit(): void {
+    $name = str_repeat('a', 146) . '.txt';
+    $response = $this->assertUploadCreatesNothing('attachment', 'a' . $name, 'hello');
+    $this->assertSame(422, $response['status'], $response['body']);
+    $this->assertStringContainsString('150 characters', $response['body']);
+
+    $response = $this->upload('attachment', $name, 'hello');
+    $this->assertSame(201, $response['status'], $response['body']);
+    $file = $this->loadUploadedFile(json_decode($response['body'], TRUE));
+    $this->assertSame($name, $file->getFilename());
+  }
+
+  /**
    * Without #file_extensions, an extension outside webform's list is refused.
    */
   public function testDefaultExtensionsRefuseExecutable(): void {
@@ -162,7 +222,7 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
         '#file_extensions' => 'exe',
       ],
     ]);
-    $response = $this->upload('attachment', 'tool.exe', 'MZ binary');
+    $response = $this->upload('attachment', 'tool.exe', $this->executable());
     $this->assertSame(201, $response['status'], $response['body']);
     $this->loadUploadedFile(json_decode($response['body'], TRUE));
   }
@@ -397,6 +457,24 @@ class WebformFileUploadRouteTest extends VactoryExistingSiteBase {
     ob_start();
     imagepng($image);
     return ob_get_clean();
+  }
+
+  /**
+   * A minimal PDF document.
+   */
+  protected function pdf(): string {
+    return "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+      . "2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\n"
+      . "trailer << /Root 1 0 R >>\n%%EOF\n";
+  }
+
+  /**
+   * The header of a Windows executable.
+   */
+  protected function executable(): string {
+    $header = str_pad("MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff", 0x3c, "\x00");
+    $header .= pack('V', 0x40);
+    return $header . "PE\x00\x00" . str_repeat("\x00", 64);
   }
 
   /**
