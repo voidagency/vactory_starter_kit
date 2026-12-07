@@ -4,19 +4,21 @@ vactory_content_inline_edit.admin_page:
     _form: '\Drupal\vactory_content_inline_edit\Form\VactoryContentInlineEditTableForm'
     _title: 'Inline Edit Vactory Pages'
   requirements:
-    _permission: 'administer site content'
+    _permission: 'use vactory content inline edit'
 
 vactory_content_inline_edit.api:
   path: '/vactory-content-inline-edit/api'
   defaults:
     _controller: '\Drupal\vactory_content_inline_edit\Controller\VactoryContentInlineEditController::index'
+  methods: ['GET']
   requirements:
-    _permission: 'access content'
+    _permission: 'use vactory content inline edit'
 
 vactory_content_inline_edit.save_changes:
   path: '/vactory-content-inline-edit/save'
   defaults:
     _controller: '\Drupal\vactory_content_inline_edit\Controller\VactoryContentInlineEditController::saveChanges'
-  methods:  ['POST']
+  methods: ['POST']
   requirements:
-    _permission: 'edit content'
+    _permission: 'use vactory content inline edit'
+    _csrf_request_header_token: 'TRUE'

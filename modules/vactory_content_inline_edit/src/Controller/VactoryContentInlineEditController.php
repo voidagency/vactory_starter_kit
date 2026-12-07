@@ -3,8 +3,9 @@
 namespace Drupal\vactory_content_inline_edit\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\paragraphs\ParagraphInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Drupal\Component\Serialization\Json;
@@ -50,10 +51,11 @@ class VactoryContentInlineEditController extends ControllerBase {
   }
 
   /**
-   * Fetch nodes.
+   * Fetch the pages the current user may update.
    */
   private function fetchNodes($page = 1, $limit = 10, $nodeId = NULL) {
-    $query = \Drupal::entityQuery('node')
+    $storage = $this->entityTypeManager()->getStorage('node');
+    $query = $storage->getQuery()
       ->condition('type', 'vactory_page');
 
     if ($nodeId) {
@@ -63,9 +65,9 @@ class VactoryContentInlineEditController extends ControllerBase {
     // Ensure the page is at least 1 and calculate offset accordingly.
     $page = max($page, 1);
     $offset = ($page - 1) * $limit;
-    $nids = $query->range($offset, $limit)->accessCheck(FALSE)->execute();
+    $nids = $query->range($offset, $limit)->accessCheck(TRUE)->execute();
 
-    return Node::loadMultiple($nids);
+    return array_filter($storage->loadMultiple($nids), static fn (NodeInterface $node) => $node->access('update'));
   }
 
   /**
@@ -115,87 +117,38 @@ class VactoryContentInlineEditController extends ControllerBase {
    * Save DF changes.
    */
   public function saveChanges(Request $request) {
-    $content = json_decode($request->getContent(), TRUE);
+    $content = Json::decode($request->getContent());
+    $content = is_array($content) ? $content : [];
 
-    $nodeId = $content['nodeId'] ?? NULL;
-    $paragraphId = $content['paragraphId'] ?? NULL;
-    $updatedData = $content['updatedData'] ?? NULL;
-
-    if (!$nodeId || !$updatedData) {
+    $error = $this->checkSaveRequest($content);
+    if ($error) {
       return new JsonResponse([
         'success' => FALSE,
-        'message' => 'Missing data',
-        'c' => $content,
-      ], 400);
+        'message' => $error[1],
+      ], $error[0]);
     }
 
-    $node = Node::load($nodeId);
-    if (!$node) {
-      return new JsonResponse([
-        'success' => FALSE,
-        'message' => 'Node not found',
-      ], 400);
-    }
-
-    $paragraph = Paragraph::load($paragraphId);
-    if (!$paragraph) {
-      return new JsonResponse([
-        'success' => FALSE,
-        'message' => 'Paragraph not found',
-      ], 404);
-    }
-
-    $paragraphsField = $node->get('field_vactory_paragraphs');
-    $paragraphsData = $paragraphsField->getValue();
-
-    $widget = $paragraph->field_vactory_component->getValue()[0];
-    $widget_id = $widget['widget_id'];
-    $widgetDataJson = $widget['widget_data'];
-    $widgetData = Json::decode($widgetDataJson);
+    $paragraph = $this->entityTypeManager()->getStorage('paragraph')->load($content['paragraphId']);
+    $widget = $paragraph->get('field_vactory_component')->first()->getValue();
+    $widgetData = Json::decode($widget['widget_data'] ?? '') ?: [];
+    $updatedData = $content['updatedData'];
 
     // Update extra fields.
-    if (isset($updatedData['extra_fields'])) {
-      foreach ($updatedData['extra_fields'] as $fieldName => $fieldValue) {
-        // Url extended.
-        if (isset($fieldValue['url']) && isset($fieldValue['title'])) {
-          $widgetData['extra_field'][$fieldName]['title'] = $fieldValue['title'];
-          $widgetData['extra_field'][$fieldName]['url'] = $fieldValue['url'];
-        }
-        // text_format.
-        elseif (isset($fieldValue['format'])) {
-          $widgetData['extra_field'][$fieldName]['value'] = $fieldValue['value'];
-        }
-        else {
-          $widgetData['extra_field'][$fieldName] = $fieldValue;
-        }
-      }
+    if (is_array($updatedData['extra_fields'] ?? NULL)) {
+      $widgetData['extra_field'] = $this->mergeFields($widgetData['extra_field'] ?? [], $updatedData['extra_fields']);
     }
 
     // Update numbered components.
-    if (isset($updatedData['components'])) {
+    if (is_array($updatedData['components'] ?? NULL)) {
       foreach ($updatedData['components'] as $componentIndex => $componentFields) {
-        if (!isset($widgetData[$componentIndex])) {
-          $widgetData[$componentIndex] = [];
-        }
-        foreach ($componentFields as $fieldName => $fieldValue) {
-          // Url extended.
-          if (isset($fieldValue['url']) && isset($fieldValue['title'])) {
-            $widgetData[$componentIndex][$fieldName]['title'] = $fieldValue['title'];
-            $widgetData[$componentIndex][$fieldName]['url'] = $fieldValue['url'];
-          }
-          // text_format.
-          elseif (isset($fieldValue['format'])) {
-            $widgetData[$componentIndex][$fieldName]['value'] = $fieldValue['value'];
-          }
-          else {
-            $widgetData[$componentIndex][$fieldName] = $fieldValue;
-          }
+        if (is_array($componentFields)) {
+          $widgetData[$componentIndex] = $this->mergeFields($widgetData[$componentIndex] ?? [], $componentFields);
         }
       }
     }
-    $paragraph->field_vactory_component->setValue([
+    $paragraph->get('field_vactory_component')->setValue([
       [
-        'widget_id' => $widget_id,
+        'widget_id' => $widget['widget_id'],
         'widget_data' => Json::encode($widgetData),
       ],
     ]);
@@ -205,6 +158,80 @@ class VactoryContentInlineEditController extends ControllerBase {
       'success' => TRUE,
       'message' => 'Node and Paragraphs updated',
     ]);
+  }
+
+  /**
+   * Checks a save request.
+   *
+   * @param array $content
+   *   The decoded request body.
+   *
+   * @return array|null
+   *   The status code and the message of the error, NULL when the request may
+   *   be saved: the user may update the node, and the paragraph is one of its
+   *   inline editable paragraphs.
+   */
+  private function checkSaveRequest(array $content): ?array {
+    if (empty($content['nodeId']) || !is_array($content['updatedData'] ?? NULL)) {
+      return [400, 'Missing data'];
+    }
+    $node = $this->entityTypeManager()->getStorage('node')->load($content['nodeId']);
+    $paragraph = empty($content['paragraphId']) ? NULL : $this->entityTypeManager()->getStorage('paragraph')->load($content['paragraphId']);
+
+    return match (TRUE) {
+      !$node instanceof NodeInterface => [400, 'Node not found'],
+      !$this->isInlineEditable($paragraph) => [404, 'Paragraph not found'],
+      !$this->canSave($node, $paragraph) => [403, 'Access denied'],
+      default => NULL,
+    };
+  }
+
+  /**
+   * Whether the entity is a paragraph holding a dynamic field.
+   */
+  private function isInlineEditable($paragraph): bool {
+    return $paragraph instanceof ParagraphInterface
+      && $paragraph->hasField('field_vactory_component')
+      && !$paragraph->get('field_vactory_component')->isEmpty();
+  }
+
+  /**
+   * Whether the user may update the node, and the paragraph is one of its.
+   */
+  private function canSave(NodeInterface $node, ParagraphInterface $paragraph): bool {
+    return $node->access('update') && $this->nodeHasParagraph($node, $paragraph);
+  }
+
+  /**
+   * Whether the paragraph is one of the paragraphs of the node.
+   */
+  private function nodeHasParagraph(NodeInterface $node, ParagraphInterface $paragraph): bool {
+    if (!$node->hasField('field_vactory_paragraphs')) {
+      return FALSE;
+    }
+    $ids = array_column($node->get('field_vactory_paragraphs')->getValue(), 'target_id');
+    return in_array((string) $paragraph->id(), array_map('strval', $ids), TRUE);
+  }
+
+  /**
+   * Merges the submitted values of fields into the stored ones.
+   */
+  private function mergeFields(array $stored, array $submitted): array {
+    foreach ($submitted as $fieldName => $fieldValue) {
+      // Url extended.
+      if (isset($fieldValue['url']) && isset($fieldValue['title'])) {
+        $stored[$fieldName]['title'] = $fieldValue['title'];
+        $stored[$fieldName]['url'] = $fieldValue['url'];
+      }
+      // text_format.
+      elseif (isset($fieldValue['format'])) {
+        $stored[$fieldName]['value'] = $fieldValue['value'];
+      }
+      else {
+        $stored[$fieldName] = $fieldValue;
+      }
+    }
+    return $stored;
   }
 
   /**
