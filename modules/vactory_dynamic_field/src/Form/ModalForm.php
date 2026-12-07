@@ -16,6 +16,7 @@ use Drupal\Core\Ajax\ReplaceCommand;
 use Drupal\vactory_dynamic_field\AutoPopulateManager;
 use Drupal\vactory_dynamic_field\ModalEnum;
 use Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget\FormWidgetTrait;
+use Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget\VactoryDynamicWidget;
 use Drupal\vactory_dynamic_field\WidgetsManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -293,6 +294,15 @@ class ModalForm extends FormBase {
       '#type'   => 'status_messages',
       '#weight' => -10,
     ];
+
+    // Widget not found (module not enabled): nothing to edit.
+    if ($settings === []) {
+      $form['missing_widget'] = [
+        '#theme' => 'status_messages',
+        '#message_list' => ['warning' => [VactoryDynamicWidget::missingWidgetMessage($this->widget)]],
+      ];
+      return $form;
+    }
 
     // Form infos.
     if (isset($settings['infos'])) {

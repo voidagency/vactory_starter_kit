@@ -226,9 +226,13 @@ class DynamicFieldManager {
       $widget_data = json_decode($data['widget_data'], TRUE);
       $settings = $this->platformProvider->loadSettings($widget_id) ?? [];
       if ($settings === []) {
-        // Unknown widget (module not enabled, already logged): its stored data
-        // is not exposed unformatted, the template comes without components.
-        $widget_data = [];
+        // Unknown widget (module not enabled, already logged): an empty
+        // value, without the stored data.
+        $this->cacheability->addCacheContexts(['url.query_args:q']);
+        return [
+          'data'         => ['widget_id' => '', 'widget_data' => '{}'],
+          'cacheability' => $this->cacheability,
+        ];
       }
       $content = [];
 

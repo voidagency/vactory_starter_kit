@@ -13,14 +13,19 @@ require_once __DIR__ . '/../../../../vactory_dynamic_field/tests/src/Traits/Miss
  * JSON:API (Next front) of a widget whose module is not enabled.
  *
  * Fetched over HTTP, as the front does (Redmine #72244). The resource answers
- * 200; the missing widget comes with its template and no component (the
- * shape of a widget without items), a valid widget keeps its content.
+ * 200; the field of a missing widget is an empty value (no widget id, no
+ * data), a valid widget keeps its content.
  *
  * @group vactory_decoupled
  */
 class MissingWidgetJsonApiTest extends ExistingSiteBase {
 
   use MissingWidgetFixtureTrait;
+
+  /**
+   * Value of a Dynamic Field whose widget is not found.
+   */
+  const EMPTY_VALUE = ['widget_id' => '', 'widget_data' => '{}'];
 
   /**
    * Paragraphs of a page: missing widgets empty, the valid one formatted.
@@ -36,14 +41,9 @@ class MissingWidgetJsonApiTest extends ExistingSiteBase {
     $document = $this->getJsonApi('jsonapi.node--vactory_page.individual', $page->uuid(), ['include' => 'field_vactory_paragraphs']);
 
     $included = array_column($document['included'] ?? [], 'attributes', 'id');
-    $this->assertSame(
-      ['auto_populate' => FALSE, 'template' => static::$missingWidget],
-      $this->widgetData($included[$missing->uuid()]['field_vactory_component'])
-    );
-    $this->assertSame(
-      ['auto_populate' => FALSE, 'template' => 'vactory_banner:no-such-widget'],
-      $this->widgetData($included[$no_folder->uuid()]['field_vactory_component'])
-    );
+    // A missing widget gives an empty value, without the stored data.
+    $this->assertSame(static::EMPTY_VALUE, $included[$missing->uuid()]['field_vactory_component']);
+    $this->assertSame(static::EMPTY_VALUE, $included[$no_folder->uuid()]['field_vactory_component']);
     $valid_data = $this->widgetData($included[$valid->uuid()]['field_vactory_component']);
     $this->assertSame(static::$validWidget, $valid_data['template']);
     $this->assertSame('Widget Valid paragraph', $valid_data['components'][0]['group_banner_title']['custom_title']);
@@ -58,10 +58,26 @@ class MissingWidgetJsonApiTest extends ExistingSiteBase {
 
     $document = $this->getJsonApi('jsonapi.block_content--vactory_block_component.individual', $block_content->uuid());
 
-    $this->assertSame(
-      ['auto_populate' => FALSE, 'template' => static::$missingWidget],
-      $this->widgetData($document['data']['attributes']['field_dynamic_block_components'])
-    );
+    $this->assertSame(static::EMPTY_VALUE, $document['data']['attributes']['field_dynamic_block_components']);
+  }
+
+  /**
+   * A placed content block using a missing widget, in internal_blocks.
+   */
+  public function testInternalBlocks(): void {
+    $this->requireMissingWidgetModule();
+    $page = $this->createPageWithParagraphs([
+      $this->createComponentParagraph(static::$validWidget, 'Valid paragraph'),
+    ]);
+    $alias = '/df-missing-' . strtolower($this->randomMachineName(8));
+    $page->set('path', ['alias' => $alias, 'pathauto' => 0])->save();
+    $block_id = $this->placeBlock($this->createComponentBlock(static::$missingWidget, 'Missing block'), $alias);
+
+    $document = $this->getJsonApi('jsonapi.node--vactory_page.individual', $page->uuid());
+
+    $blocks = array_column($document['data']['attributes']['internal_blocks'] ?? [], NULL, 'id');
+    $this->assertArrayHasKey($block_id, $blocks);
+    $this->assertSame(static::EMPTY_VALUE, $blocks[$block_id]['content']);
   }
 
   /**

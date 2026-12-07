@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_dynamic_field\Traits;
 
+use Drupal\block\Entity\Block;
 use Drupal\block_content\Entity\BlockContent;
 use Drupal\paragraphs\Entity\Paragraph;
 
@@ -97,6 +98,45 @@ trait MissingWidgetFixtureTrait {
     $block_content->save();
     $this->markEntityForCleanup($block_content);
     return $block_content;
+  }
+
+  /**
+   * Places a content block in the content region of the default theme.
+   *
+   * @param \Drupal\block_content\Entity\BlockContent $block_content
+   *   The content block.
+   * @param string $pages
+   *   Paths the block is shown on, one per line; empty: every page.
+   *
+   * @return string
+   *   The id of the placed block.
+   */
+  protected function placeBlock(BlockContent $block_content, string $pages = ''): string {
+    $visibility = $pages === '' ? [] : [
+      'request_path' => [
+        'id' => 'request_path',
+        'negate' => FALSE,
+        'pages' => $pages,
+      ],
+    ];
+    $block = Block::create([
+      'id' => 'df_missing_' . strtolower($this->randomMachineName(10)),
+      'theme' => \Drupal::config('system.theme')->get('default'),
+      'region' => 'content',
+      'weight' => -100,
+      'plugin' => 'block_content:' . $block_content->uuid(),
+      'settings' => [
+        'id' => 'block_content:' . $block_content->uuid(),
+        'label' => $block_content->label(),
+        'label_display' => '0',
+        'provider' => 'block_content',
+        'view_mode' => 'full',
+      ],
+      'visibility' => $visibility,
+    ]);
+    $block->save();
+    $this->markEntityForCleanup($block);
+    return $block->id();
   }
 
 }

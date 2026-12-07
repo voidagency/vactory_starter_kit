@@ -2,7 +2,6 @@
 
 namespace Drupal\Tests\vactory_dynamic_field\ExistingSite;
 
-use Drupal\block\Entity\Block;
 use Drupal\Tests\vactory_dynamic_field\Traits\MissingWidgetFixtureTrait;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
@@ -40,11 +39,13 @@ class MissingWidgetRenderTest extends ExistingSiteBase {
 
     $this->drupalGet($page->toUrl());
 
+    // The markup is checked, not the page text: with BASE_FRONTEND_URL set,
+    // the theme of a project may wrap the page in a preview of the front.
     $this->assertSession()->statusCodeEquals(200);
-    $this->assertSession()->pageTextContains('Widget Valid paragraph ' . $suffix);
-    $this->assertSession()->pageTextContains('Widget Valid block ' . $suffix);
-    $this->assertSession()->pageTextNotContains('Widget Missing paragraph ' . $suffix);
-    $this->assertSession()->pageTextNotContains('Widget Missing block ' . $suffix);
+    $this->assertSession()->responseContains('Widget Valid paragraph ' . $suffix);
+    $this->assertSession()->responseContains('Widget Valid block ' . $suffix);
+    $this->assertSession()->responseNotContains('Widget Missing paragraph ' . $suffix);
+    $this->assertSession()->responseNotContains('Widget Missing block ' . $suffix);
     if (\Drupal::moduleHandler()->moduleExists('dblog')) {
       $logged = \Drupal::database()->select('watchdog', 'w')
         ->condition('wid', $last_log, '>')
@@ -53,29 +54,6 @@ class MissingWidgetRenderTest extends ExistingSiteBase {
         ->countQuery()->execute()->fetchField();
       $this->assertGreaterThan(0, (int) $logged, 'The missing widget is logged.');
     }
-  }
-
-  /**
-   * Places a content block in the content region of the default theme.
-   */
-  protected function placeBlock($block_content): void {
-    $block = Block::create([
-      'id' => 'df_missing_' . strtolower($this->randomMachineName(10)),
-      'theme' => \Drupal::config('system.theme')->get('default'),
-      'region' => 'content',
-      'weight' => -100,
-      'plugin' => 'block_content:' . $block_content->uuid(),
-      'settings' => [
-        'id' => 'block_content:' . $block_content->uuid(),
-        'label' => $block_content->label(),
-        'label_display' => '0',
-        'provider' => 'block_content',
-        'view_mode' => 'full',
-      ],
-      'visibility' => [],
-    ]);
-    $block->save();
-    $this->markEntityForCleanup($block);
   }
 
   /**
