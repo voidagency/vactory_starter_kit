@@ -6,7 +6,10 @@
  */
 
 use Drupal\Component\Utility\Crypt;
+use Drupal\Core\Config\ExtensionInstallStorage;
 use Drupal\Core\Config\FileStorage;
+use Drupal\Core\Config\InstallStorage;
+use Drupal\Core\Config\StorageInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 
 /**
@@ -84,12 +87,18 @@ function vactory_mailchimp_newsletter_install($is_syncing = FALSE) {
  * the same call, the install failed with PreExistingConfigException (Redmine
  * #72205). They are written as the config installer wrote them: same data,
  * same default config hash, an existing config entity updated (its uuid
- * kept), so a new site gets the same values as before.
+ * kept). A config already changed on the site (Mailchimp API key, webform
+ * edited) is kept, and the module logs it: the shipped file used to replace
+ * it.
  */
 function _vactory_mailchimp_newsletter_replace_config(): void {
   $storage = new FileStorage(__DIR__ . '/config/replace');
   $config_manager = \Drupal::service('config.manager');
   foreach ($storage->listAll() as $name) {
+    if (!_vactory_mailchimp_newsletter_config_is_default($name)) {
+      \Drupal::logger('vactory_mailchimp_newsletter')->notice('@name changed on this site: kept, not replaced by the values of the module.', ['@name' => $name]);
+      continue;
+    }
     $data = $storage->read($name);
     $data = ['_core' => ['default_config_hash' => Crypt::hashBase64(serialize($data))]] + $data;
     $entity_type_id = $config_manager->getEntityTypeIdByName($name);
@@ -104,4 +113,48 @@ function _vactory_mailchimp_newsletter_replace_config(): void {
     $entity = $entity ? $entity_storage->updateFromStorageRecord($entity, $data) : $entity_storage->createFromStorageRecord($data);
     $entity->trustData()->save();
   }
+}
+
+/**
+ * Tells whether a config is absent, or as its module installed it.
+ *
+ * The config must come from the file its module ships in config/install
+ * (same default config hash), with the values of that file unchanged.
+ */
+function _vactory_mailchimp_newsletter_config_is_default(string $name): bool {
+  $active = \Drupal::service('config.storage')->read($name);
+  if ($active === FALSE) {
+    return TRUE;
+  }
+  $install = new ExtensionInstallStorage(
+    \Drupal::service('config.storage'),
+    InstallStorage::CONFIG_INSTALL_DIRECTORY,
+    StorageInterface::DEFAULT_COLLECTION,
+    TRUE,
+    \Drupal::installProfile(),
+  );
+  $shipped = $install->read($name);
+  if ($shipped === FALSE || ($active['_core']['default_config_hash'] ?? NULL) !== Crypt::hashBase64(serialize($shipped))) {
+    return FALSE;
+  }
+  // Dependencies are calculated on save.
+  unset($shipped['_core'], $shipped['dependencies']);
+  return _vactory_mailchimp_newsletter_contains($active, $shipped);
+}
+
+/**
+ * Tells whether an array has the values of another, recursively.
+ *
+ * A key missing from the array is not compared: saving a config entity drops
+ * the keys its schema no longer has (webform 6.3 has categories, no category).
+ */
+function _vactory_mailchimp_newsletter_contains(array $data, array $values): bool {
+  foreach (array_intersect_key($values, $data) as $key => $value) {
+    $current = $data[$key];
+    $same = is_array($value) && is_array($current) ? _vactory_mailchimp_newsletter_contains($current, $value) : $current === $value;
+    if (!$same) {
+      return FALSE;
+    }
+  }
+  return TRUE;
 }
