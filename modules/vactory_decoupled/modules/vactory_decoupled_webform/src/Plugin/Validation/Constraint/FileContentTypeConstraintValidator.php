@@ -137,17 +137,19 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     if ($extension === '') {
       return FALSE;
     }
-    if (in_array($detected, static::EMPTY_TYPES, TRUE)) {
-      return TRUE;
-    }
     $expected = $this->expectedTypes($extension);
-    if ($expected === []) {
+    return in_array($detected, static::EMPTY_TYPES, TRUE)
       // No known type for this extension: nothing to compare with.
-      return TRUE;
-    }
-    if (in_array($detected, $expected, TRUE) || in_array($extension, MimeTypes::getDefault()->getExtensions($detected), TRUE)) {
-      return TRUE;
-    }
+      || $expected === []
+      || in_array($detected, $expected, TRUE)
+      || in_array($extension, MimeTypes::getDefault()->getExtensions($detected), TRUE)
+      || $this->isCarriedBy($detected, $expected);
+  }
+
+  /**
+   * Whether a generic container type carries one of the expected formats.
+   */
+  protected function isCarriedBy(string $detected, array $expected): bool {
     foreach (static::CONTAINER_TYPES[$detected] ?? [] as $prefix) {
       foreach ($expected as $type) {
         if (str_starts_with($type, $prefix)) {
