@@ -4,11 +4,12 @@ namespace Drupal\vactory_menu_breadcrumb\Form;
 
 use Drupal\Component\Utility\SortArray;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\system\Entity\Menu;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\vactory_menu_breadcrumb\VactoryBreadcrumbConstants;
 
 /**
@@ -16,37 +17,24 @@ use Drupal\vactory_menu_breadcrumb\VactoryBreadcrumbConstants;
  */
 class SettingsForm extends ConfigFormBase {
 
-  /**
-   * Services used by the form generator.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected $moduleHandler;
+  use AutowireTrait;
 
   /**
-   * SettingsForm constructor.
+   * Constructs the settings form.
    *
    * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   Used to obtain configuration information.
+   *   The factory for configuration objects.
+   * @param \Drupal\Core\Config\TypedConfigManagerInterface $typed_config_manager
+   *   The typed config manager.
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $moduleHandler
-   *   Used to determined whether the Menu UI module is installed.
+   *   Tells whether domain_access is installed.
    */
   public function __construct(
     ConfigFactoryInterface $config_factory,
-    ModuleHandlerInterface $moduleHandler
+    TypedConfigManagerInterface $typed_config_manager,
+    protected ModuleHandlerInterface $moduleHandler,
   ) {
-    parent::__construct($config_factory);
-    $this->moduleHandler = $moduleHandler;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('config.factory'),
-      $container->get('module_handler')
-    );
+    parent::__construct($config_factory, $typed_config_manager);
   }
 
   /**
@@ -137,7 +125,7 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('include_views_taxonomy_filter'),
     ];
 
-    if (\Drupal::moduleHandler()->moduleExists('domain_access')) {
+    if ($this->moduleHandler->moduleExists('domain_access')) {
       $form['include_domain'] = [
         '#type' => 'checkbox',
         '#title' => $this->t('Include Domain name (domain access entity label)'),
@@ -213,12 +201,12 @@ class SettingsForm extends ConfigFormBase {
       '#collapsed' => FALSE,
     ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::INCLUDE_INVALID_PATHS] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::INCLUDE_INVALID_PATHS] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Include invalid paths alias as plain-text segments'),
       '#description' => $this->t('Include the invalid paths alias as plain-text segments in the breadcrumb.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::INCLUDE_INVALID_PATHS),
-    );
+    ];
 
     // Formats the excluded paths array as line separated list of paths
     // before displaying them.
@@ -232,55 +220,55 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => $excluded_paths,
     ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::INCLUDE_HOME_SEGMENT] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::INCLUDE_HOME_SEGMENT] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Include the front page as a segment in the breadcrumb'),
       '#description' => $this->t('Include the front page as the first segment in the breacrumb.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::INCLUDE_HOME_SEGMENT),
-    );
+    ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::HOME_SEGMENT_TITLE] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::HOME_SEGMENT_TITLE] = [
       '#type' => 'textfield',
       '#title' => $this->t('Title for the front page segment in the breadcrumb'),
       '#description' => $this->t('Text to be displayed as the from page segment.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::HOME_SEGMENT_TITLE),
-    );
+    ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::TITLE_FROM_PAGE_WHEN_AVAILABLE] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::TITLE_FROM_PAGE_WHEN_AVAILABLE] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Use the real page title when available'),
       '#description' => $this->t('Use the real page title when it is available instead of always deducing it from the URL.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::TITLE_FROM_PAGE_WHEN_AVAILABLE),
-    );
+    ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::LANGUAGE_PATH_PREFIX_AS_SEGMENT] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::LANGUAGE_PATH_PREFIX_AS_SEGMENT] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Make the language path prefix a segment'),
       '#description' => $this->t('On multilingual sites where a path prefix ("/en") is used, add this in the breadcrumb.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::LANGUAGE_PATH_PREFIX_AS_SEGMENT),
-    );
+    ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::USE_MENU_TITLE_AS_FALLBACK] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::USE_MENU_TITLE_AS_FALLBACK] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Use menu title as fallback'),
       '#description' => $this->t('Use menu title as fallback instead of raw path component.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::USE_MENU_TITLE_AS_FALLBACK),
-    );
+    ];
 
-    $fieldset_general[VactoryBreadcrumbConstants::REMOVE_REPEATED_SEGMENTS] = array(
+    $fieldset_general[VactoryBreadcrumbConstants::REMOVE_REPEATED_SEGMENTS] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Remove repeated identical segments'),
       '#description' => $this->t('Remove segments of the breadcrumb that are identical.'),
       '#default_value' => $config->get(VactoryBreadcrumbConstants::REMOVE_REPEATED_SEGMENTS),
-    );
+    ];
 
     // Inserts the fieldset for grouping general settings fields.
     $form[VactoryBreadcrumbConstants::MODULE_NAME] = $fieldset_general;
 
     // Removed description of a "Default setting" selection which was never
     // implemeneted in the current D8 version of Menu Breadcrumb.
-    // TODO perhaps find out if this option would be worth preserving
-    // (applied to default tick boxes for new menus added in the future).
+    // That option could be worth preserving (applied to default tick boxes
+    // for new menus added in the future).
     return parent::buildForm($form, $form_state);
   }
 
@@ -329,13 +317,13 @@ class SettingsForm extends ConfigFormBase {
    */
   protected function getSortedMenus() {
     $menus = Menu::loadMultiple();
-    $menus = array_map(fn($menu) => $menu->label() , $menus);
+    $menus = array_map(fn($menu) => $menu->label(), $menus);
     $menu_breadcrumb_menus = $this->config('vactory_menu_breadcrumb.settings')->get('vactory_menu_breadcrumb_menus');
     foreach ($menus as $menu_name => &$menu) {
       if (!empty($menu_breadcrumb_menus[$menu_name])) {
         $menu = $menu_breadcrumb_menus[$menu_name] + ['label' => $menu];
         // Earlier versions of the module might not have these array keys set.
-        // TODO Maybe set these for existing menu definitions in upgrade script?
+        // An update hook could set them for existing menu definitions.
         if (!isset($menu['taxattach'])) {
           $menu['taxattach'] = 0;
         }

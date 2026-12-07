@@ -2,6 +2,8 @@
 
 namespace Drupal\vactory_dynamic_field\Form;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
@@ -32,9 +34,12 @@ class DynamicFieldScreenshot extends ConfigFormBase {
    * Constructs the form class.
    */
   public function __construct(
+    ConfigFactoryInterface $config_factory,
+    TypedConfigManagerInterface $typed_config_manager,
     WidgetsManagerInterface $widgets_manager,
     FileUrlGeneratorInterface $fileUrlGenerator,
   ) {
+    parent::__construct($config_factory, $typed_config_manager);
     $this->widgetsManager = $widgets_manager;
     $this->fileUrlGenerator = $fileUrlGenerator;
   }
@@ -44,6 +49,8 @@ class DynamicFieldScreenshot extends ConfigFormBase {
    */
   public static function create(ContainerInterface $container) {
     return new static(
+      $container->get('config.factory'),
+      $container->get('config.typed'),
       $container->get('vactory_dynamic_field.vactory_provider_manager'),
       $container->get('file_url_generator')
     );
