@@ -6,8 +6,10 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\ParagraphInterface;
+use Drupal\vactory_content_inline_edit\WidgetDataUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Drupal\Component\Serialization\Json;
 
 /**
@@ -130,22 +132,19 @@ class VactoryContentInlineEditController extends ControllerBase {
 
     $paragraph = $this->entityTypeManager()->getStorage('paragraph')->load($content['paragraphId']);
     $widget = $paragraph->get('field_vactory_component')->first()->getValue();
-    $widgetData = Json::decode($widget['widget_data'] ?? '') ?: [];
-    $updatedData = $content['updatedData'];
-
-    // Update extra fields.
-    if (is_array($updatedData['extra_fields'] ?? NULL)) {
-      $widgetData['extra_field'] = $this->mergeFields($widgetData['extra_field'] ?? [], $updatedData['extra_fields']);
+    $widgetData = Json::decode($widget['widget_data'] ?? '');
+    $settings = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($widget['widget_id']);
+    $updater = new WidgetDataUpdater($this->currentUser(), $this->entityTypeManager());
+    try {
+      $widgetData = $updater->update(is_array($widgetData) ? $widgetData : [], $content['updatedData'], is_array($settings) ? $settings : []);
+    }
+    catch (\InvalidArgumentException | AccessDeniedHttpException $e) {
+      return new JsonResponse([
+        'success' => FALSE,
+        'message' => $e->getMessage(),
+      ], $e instanceof AccessDeniedHttpException ? 403 : 400);
     }
 
-    // Update numbered components.
-    if (is_array($updatedData['components'] ?? NULL)) {
-      foreach ($updatedData['components'] as $componentIndex => $componentFields) {
-        if (is_array($componentFields)) {
-          $widgetData[$componentIndex] = $this->mergeFields($widgetData[$componentIndex] ?? [], $componentFields);
-        }
-      }
-    }
     $paragraph->get('field_vactory_component')->setValue([
       [
         'widget_id' => $widget['widget_id'],
@@ -211,27 +210,6 @@ class VactoryContentInlineEditController extends ControllerBase {
     }
     $ids = array_column($node->get('field_vactory_paragraphs')->getValue(), 'target_id');
     return in_array((string) $paragraph->id(), array_map('strval', $ids), TRUE);
-  }
-
-  /**
-   * Merges the submitted values of fields into the stored ones.
-   */
-  private function mergeFields(array $stored, array $submitted): array {
-    foreach ($submitted as $fieldName => $fieldValue) {
-      // Url extended.
-      if (isset($fieldValue['url']) && isset($fieldValue['title'])) {
-        $stored[$fieldName]['title'] = $fieldValue['title'];
-        $stored[$fieldName]['url'] = $fieldValue['url'];
-      }
-      // text_format.
-      elseif (isset($fieldValue['format'])) {
-        $stored[$fieldName]['value'] = $fieldValue['value'];
-      }
-      else {
-        $stored[$fieldName] = $fieldValue;
-      }
-    }
-    return $stored;
   }
 
   /**

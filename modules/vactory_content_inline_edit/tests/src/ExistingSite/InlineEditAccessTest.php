@@ -66,6 +66,16 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
   private const CHANGED = 'Inline edit changed text';
 
   /**
+   * Formatted text stored in the paragraph of the test page.
+   */
+  private const ORIGINAL_BODY = '<p>Inline edit original body</p>';
+
+  /**
+   * Formatted text sent by the save requests.
+   */
+  private const CHANGED_BODY = '<p>Inline edit changed body</p>';
+
+  /**
    * Widget of the test paragraphs.
    *
    * @var string
@@ -83,6 +93,7 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
       'enabled' => TRUE,
       'fields' => [
         'title' => ['type' => 'text', 'label' => 'Title'],
+        'body' => ['type' => 'text_format', 'label' => 'Body'],
       ],
     ], 'inline_edit_test');
   }
@@ -173,6 +184,7 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
       ...self::EDITOR,
       'edit any vactory_page content',
       'view any unpublished content',
+      'use text format full_html',
     ]));
 
     $this->drupalGet($this->baseUrl . self::ADMIN_PAGE, ['query' => ['node' => $node->id()]]);
@@ -186,6 +198,61 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
     $token = $this->drupalGet($this->baseUrl . '/session/token');
     $this->assertSame(200, $this->save($node, $paragraph, $token));
     $this->assertSame(self::CHANGED, $this->storedText($paragraph));
+
+    $this->assertSame(200, $this->save($node, $paragraph, $token, $this->bodyUpdate('full_html')));
+    $body = $this->storedComponent($paragraph)['body'];
+    $this->assertSame(['value' => self::CHANGED_BODY, 'format' => 'full_html'], $body);
+  }
+
+  /**
+   * A formatted text is saved only by a user allowed to use its format.
+   */
+  public function testSaveRefusedForTextFormatNotAllowed(): void {
+    [$node, $paragraph] = $this->createPage(TRUE);
+    $this->loginAs($this->createUser([
+      ...self::EDITOR,
+      'edit any vactory_page content',
+      'use text format basic_html',
+    ]));
+    $token = $this->drupalGet($this->baseUrl . '/session/token');
+    $before = $this->storedComponent($paragraph);
+
+    // The stored format is kept, whatever format the request names.
+    $this->assertSame(403, $this->save($node, $paragraph, $token, $this->bodyUpdate('full_html')));
+    $this->assertSame(403, $this->save($node, $paragraph, $token, $this->bodyUpdate('basic_html')));
+    $this->assertSame($before, $this->storedComponent($paragraph));
+  }
+
+  /**
+   * Only the fields of the component are saved.
+   */
+  public function testSaveRefusedForUnknownField(): void {
+    [$node, $paragraph] = $this->createPage(TRUE);
+    $this->loginAs($this->createUser([
+      ...self::EDITOR,
+      'edit any vactory_page content',
+    ]));
+    $token = $this->drupalGet($this->baseUrl . '/session/token');
+    $before = $this->storedComponent($paragraph);
+
+    $this->assertSame(400, $this->save($node, $paragraph, $token, [
+      'components' => [['title' => self::CHANGED, 'not_a_field' => 'x']],
+    ]));
+    $this->assertSame(400, $this->save($node, $paragraph, $token, [
+      'extra_fields' => ['not_a_field' => 'x'],
+    ]));
+    $this->assertSame($before, $this->storedComponent($paragraph));
+  }
+
+  /**
+   * Returns a save request body that changes the formatted text.
+   */
+  private function bodyUpdate(string $format): array {
+    return [
+      'components' => [
+        ['body' => ['value' => self::CHANGED_BODY, 'format' => $format]],
+      ],
+    ];
   }
 
   /**
@@ -199,7 +266,12 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
       'type' => 'vactory_component',
       'field_vactory_component' => [
         'widget_id' => $this->widgetId,
-        'widget_data' => Json::encode([['title' => self::ORIGINAL]]),
+        'widget_data' => Json::encode([
+          [
+            'title' => self::ORIGINAL,
+            'body' => ['value' => self::ORIGINAL_BODY, 'format' => 'full_html'],
+          ],
+        ]),
       ],
     ]);
     $node = $this->createNode([
@@ -233,7 +305,7 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
    * @return int
    *   The response status code.
    */
-  private function save(NodeInterface $node, ParagraphInterface $paragraph, ?string $token): int {
+  private function save(NodeInterface $node, ParagraphInterface $paragraph, ?string $token, ?array $updatedData = NULL): int {
     $server = ['CONTENT_TYPE' => 'application/json'];
     if ($token !== NULL) {
       $server['HTTP_X_CSRF_TOKEN'] = $token;
@@ -241,7 +313,7 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
     $body = Json::encode([
       'nodeId' => $node->id(),
       'paragraphId' => $paragraph->id(),
-      'updatedData' => ['components' => [['title' => self::CHANGED]]],
+      'updatedData' => $updatedData ?? ['components' => [['title' => self::CHANGED]]],
     ]);
     $this->getSession()->getDriver()->getClient()->request('POST', $this->baseUrl . self::SAVE, [], [], $server, $body);
     return (int) $this->getSession()->getStatusCode();
@@ -251,10 +323,17 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
    * Returns the text stored in the paragraph.
    */
   private function storedText(ParagraphInterface $paragraph): ?string {
+    return $this->storedComponent($paragraph)['title'] ?? NULL;
+  }
+
+  /**
+   * Returns the first component stored in the paragraph.
+   */
+  private function storedComponent(ParagraphInterface $paragraph): array {
     $storage = \Drupal::entityTypeManager()->getStorage('paragraph');
     $storage->resetCache([$paragraph->id()]);
     $widget = $storage->load($paragraph->id())->get('field_vactory_component')->first()->getValue();
-    return Json::decode($widget['widget_data'])[0]['title'] ?? NULL;
+    return Json::decode($widget['widget_data'])[0] ?? [];
   }
 
   /**
