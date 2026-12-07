@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e743f0506318650284fd4c698d45abc7",
+    "content-hash": "3b940aa28ef40733f48fbc004be1ef68",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -20624,29 +20624,29 @@
         },
         {
             "name": "voidagency/easy_install",
-            "version": "10.6.0",
+            "version": "10.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/easy_install.git",
-                "reference": "10dd930a1cfbea88357f7adab73246c2edb2a81a"
+                "reference": "fcdaf64549feb67fb08cb07026dd83d664a575cd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/easy_install/zipball/10dd930a1cfbea88357f7adab73246c2edb2a81a",
-                "reference": "10dd930a1cfbea88357f7adab73246c2edb2a81a",
+                "url": "https://api.github.com/repos/voidagency/easy_install/zipball/fcdaf64549feb67fb08cb07026dd83d664a575cd",
+                "reference": "fcdaf64549feb67fb08cb07026dd83d664a575cd",
                 "shasum": ""
             },
             "require": {
-                "drupal/core": "^9 || ^10"
+                "drupal/core": "^10.3 || ^11"
             },
             "type": "drupal-module",
             "notification-url": "https://packagist.org/downloads/",
             "description": "Provides UI to delete configuration while uninstalling or reinstalling the modules",
             "homepage": "https://www.drupal.org/project/easy_install",
             "support": {
-                "source": "https://github.com/voidagency/easy_install/tree/10.6.0"
+                "source": "https://github.com/voidagency/easy_install/tree/10.7.0"
             },
-            "time": "2024-01-15T08:41:44+00:00"
+            "time": "2026-12-04T23:05:25+00:00"
         },
         {
             "name": "voidagency/improved_multi_select",
@@ -20716,17 +20716,20 @@
         },
         {
             "name": "voidagency/mobile_native_share",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/mobile_native_share.git",
-                "reference": "d5ef132b7f2eca2a4ed1dd923e5217a65793d9c9"
+                "reference": "89f31db9b9eb0bd9fe9930237d32be76fe5a4f62"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/mobile_native_share/zipball/d5ef132b7f2eca2a4ed1dd923e5217a65793d9c9",
-                "reference": "d5ef132b7f2eca2a4ed1dd923e5217a65793d9c9",
+                "url": "https://api.github.com/repos/voidagency/mobile_native_share/zipball/89f31db9b9eb0bd9fe9930237d32be76fe5a4f62",
+                "reference": "89f31db9b9eb0bd9fe9930237d32be76fe5a4f62",
                 "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11"
             },
             "type": "drupal-module",
             "notification-url": "https://packagist.org/downloads/",
@@ -20736,7 +20739,7 @@
                 "issues": "https://www.drupal.org/project/issues/mobile_native_share",
                 "source": "https://cgit.drupalcode.org/mobile_native_share"
             },
-            "time": "2024-01-15T08:45:46+00:00"
+            "time": "2026-12-04T23:05:40+00:00"
         },
         {
             "name": "voidagency/onesignal",
@@ -20824,17 +20827,20 @@
         },
         {
             "name": "voidagency/shortcode",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/shortcode.git",
-                "reference": "2ac1a33c0c67bd27547a8e29bd0ccf9b9c941357"
+                "reference": "ebb84ccfdb2257fb4b75231b81988868eccb1b28"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/shortcode/zipball/2ac1a33c0c67bd27547a8e29bd0ccf9b9c941357",
-                "reference": "2ac1a33c0c67bd27547a8e29bd0ccf9b9c941357",
+                "url": "https://api.github.com/repos/voidagency/shortcode/zipball/ebb84ccfdb2257fb4b75231b81988868eccb1b28",
+                "reference": "ebb84ccfdb2257fb4b75231b81988868eccb1b28",
                 "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11"
             },
             "type": "drupal-module",
             "notification-url": "https://packagist.org/downloads/",
@@ -20844,21 +20850,24 @@
                 "issues": "https://www.drupal.org/project/issues/shortcode",
                 "source": "https://cgit.drupalcode.org/shortcode"
             },
-            "time": "2024-01-15T08:43:12+00:00"
+            "time": "2026-12-04T23:05:35+00:00"
         },
         {
             "name": "voidagency/yaml_editor",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/yaml_editor.git",
-                "reference": "28706c6114cb9b8c3ea1b41a4aa62360073aef36"
+                "reference": "11f836c89674610a0db16f6bf684c4c4602987ac"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/yaml_editor/zipball/28706c6114cb9b8c3ea1b41a4aa62360073aef36",
-                "reference": "28706c6114cb9b8c3ea1b41a4aa62360073aef36",
+                "url": "https://api.github.com/repos/voidagency/yaml_editor/zipball/11f836c89674610a0db16f6bf684c4c4602987ac",
+                "reference": "11f836c89674610a0db16f6bf684c4c4602987ac",
                 "shasum": ""
+            },
+            "require": {
+                "drupal/core": "^10.3 || ^11"
             },
             "type": "drupal-module",
             "notification-url": "https://packagist.org/downloads/",
@@ -20868,7 +20877,7 @@
                 "issues": "https://www.drupal.org/project/issues/yaml_editor",
                 "source": "https://cgit.drupalcode.org/yaml_editor"
             },
-            "time": "2024-01-15T08:44:25+00:00"
+            "time": "2026-12-04T23:05:45+00:00"
         },
         {
             "name": "webflo/drupal-finder",
