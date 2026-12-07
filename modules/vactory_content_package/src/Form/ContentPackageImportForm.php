@@ -33,8 +33,8 @@ class ContentPackageImportForm extends FormBase {
     $message = $this->t('If you\'re having trouble uploading the csv file. Add <strong><em>application/zip</em></strong> <a target="_blank" href=":settings_url"> to the allowed <em>MIME types</em></a>.', $t_args);
 
     $validators = [
-      'file_validate_extensions' => ['zip'],
-      'file_validate_size' => [Environment::getUploadMaxSize()],
+      'FileExtension' => ['extensions' => 'zip'],
+      'FileSizeLimit' => ['fileLimit' => Environment::getUploadMaxSize()],
     ];
 
     $form['upload'] = [
@@ -69,7 +69,7 @@ class ContentPackageImportForm extends FormBase {
   public function submitForm(array &$form, FormStateInterface $form_state) {
     $local_cache = NULL;
     if (!empty($_FILES['files']['name']['upload'])) {
-      $validators = ['file_validate_extensions' => ['zip']];
+      $validators = ['FileExtension' => ['extensions' => 'zip']];
       if (!($finfo = file_save_upload('upload', $validators, NULL, 0, FileSystemInterface::EXISTS_REPLACE))) {
         // Failed to upload the file. file_save_upload() calls
         // \Drupal\Core\Messenger\MessengerInterface::addError() on failure.

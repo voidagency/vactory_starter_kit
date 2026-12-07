@@ -37,9 +37,11 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => !empty($config->get('csv')) ? $config->get('csv') : '',
       '#upload_location'   => 'private://user-migrate',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
+        'FileExtension' => ['extensions' => 'csv'],
       ],
-      '#description' => t("Charger un fichier csv contenant la liste des utilisateur à importer via migrate plugin") . ' <a href="/profiles/contrib/vactory_starter_kit/modules/vactory_user/modules/vactory_user_migrate/artifacts/users.csv">' . t('Télécharger le modèle CSV') . '</a>.',
+      '#description' => $this->t('Charger un fichier csv contenant la liste des utilisateur à importer via migrate plugin <a href=":url">Télécharger le modèle CSV</a>.', [
+        ':url' => '/profiles/contrib/vactory_starter_kit/modules/vactory_user/modules/vactory_user_migrate/artifacts/users.csv',
+      ]),
     ];
     return parent::buildForm($form, $form_state);
   }

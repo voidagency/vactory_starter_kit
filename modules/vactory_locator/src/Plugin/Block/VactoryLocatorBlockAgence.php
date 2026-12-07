@@ -48,8 +48,8 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
       '#title' => t('Map marker'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
       '#default_value' => isset($config['locator_marker']) ? $config['locator_marker'] : '',
@@ -60,8 +60,8 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
       '#title' => t('Map marker cluster'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
       '#default_value' => isset($config['locator_cluster']) ? $config['locator_cluster'] : '',
@@ -153,7 +153,10 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
    * {@inheritDoc}
    */
   public function getCacheTags() {
-    return ['config:vactory_locator.settings', 'locator_entity_type_list:vactory_locator'];
+    return [
+      'config:vactory_locator.settings',
+      'locator_entity_type_list:vactory_locator',
+    ];
   }
 
 }

@@ -129,7 +129,7 @@ class DynamicImportExecute extends ConfirmFormBase {
         '#name'              => 'csv',
         '#upload_location'   => 'private://migrate-tmp',
         '#upload_validators' => [
-          'file_validate_extensions' => ['csv'],
+          'FileExtension' => ['extensions' => 'csv'],
         ],
         '#description'       => t("Load the csv file to import.<br>") . $message,
         '#required'          => TRUE,

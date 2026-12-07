@@ -20,6 +20,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 class ImportFile extends ConfigFormBase {
 
+  // Names already shipped are kept: $imported_ids and the batch callbacks.
+  // phpcs:disable Drupal.NamingConventions.ValidVariableName.LowerCamelName
+  // phpcs:disable Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
+
   /**
    * Purge mode: delete every imported SEO entity.
    */
@@ -37,7 +41,6 @@ class ImportFile extends ConfigFormBase {
    *
    * @var array
    */
-  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName
   public $imported_ids;
 
   /**
@@ -141,8 +144,8 @@ class ImportFile extends ConfigFormBase {
       '<a href="/admin/structure/file-types/manage/document/edit" target="_blank">' .
       $this->t("Check if csv extension is enabled") . '</a>',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
-        'file_validate_size' => [1 * 1024 * 1024],
+        'FileExtension' => ['extensions' => 'csv'],
+        'FileSizeLimit' => ['fileLimit' => 1 * 1024 * 1024],
       ],
       '#upload_location' => 'private://vactory_extended_seo/',
       '#default_value' => $this->config('vactory_extended_seo_import.settings')->get('file_data') ?: '',
@@ -196,11 +199,8 @@ class ImportFile extends ConfigFormBase {
    *   The row: node ID, URL, title and language.
    * @param array $header
    *   The header of the CSV file.
-   *
-   * @return void
-   *   Nothing.
    */
-  public function rowHandler($data, $header) {
+  public function rowHandler(array $data, array $header) {
     $node = $data[0];
     [$nid, $seo_entity] = $this->findSeoEntity($data);
     $alternates = $this->alternates($data, $header);
@@ -339,9 +339,6 @@ class ImportFile extends ConfigFormBase {
    *
    * @param int $mode
    *   self::DELETE_LAST or self::DELETE_ALL.
-   *
-   * @return void
-   *   Nothing.
    */
   public function purge(int $mode = self::DELETE_LAST) {
     try {
@@ -376,9 +373,6 @@ class ImportFile extends ConfigFormBase {
    *   The form.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
-   *
-   * @return void
-   *   Nothing.
    */
   public function purgeAction(array &$form, FormStateInterface $form_state) {
     $element = $form_state->getTriggeringElement();
@@ -407,12 +401,8 @@ class ImportFile extends ConfigFormBase {
    *   The form.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
-   *
-   * @return void
-   *   Nothing.
    */
-  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
-  public function batch_form_submit($form, FormStateInterface $form_state) {
+  public function batch_form_submit(array $form, FormStateInterface $form_state) {
     // Get the uploaded file ID.
     $fid = $form_state->getValue('file_data')[0];
     $file = File::load($fid);
@@ -463,12 +453,8 @@ class ImportFile extends ConfigFormBase {
    *   The rows, each with its data, header, file and file path.
    * @param array|\ArrayAccess $context
    *   The batch context.
-   *
-   * @return void
-   *   Nothing.
    */
-  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
-  public function batch_process_data($data, &$context) {
+  public function batch_process_data(array $data, &$context) {
     $file_path = '';
     $file = NULL;
     // Perform your processing on the $rows array.
@@ -503,12 +489,8 @@ class ImportFile extends ConfigFormBase {
    *   The batch results.
    * @param array $operations
    *   The remaining operations.
-   *
-   * @return void
-   *   Nothing.
    */
-  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
-  public function batch_finished($success, $results, $operations) {
+  public function batch_finished($success, array $results, array $operations) {
     if ($success) {
       $this->config('vactory_extended_seo_import.settings')
         ->set('file_data', $results['file_data'])

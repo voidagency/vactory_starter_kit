@@ -573,11 +573,7 @@ class Webform {
         $properties['default_value'] = $this->preparePreviewInfos($fid);
       }
 
-      // Webform >= 6.3 uses the "FileExtension" constraint, older versions
-      // the legacy "file_validate_extensions" callback.
-      $field_extensions = $element['#upload_validators']['FileExtension']['extensions']
-        ?? $element['#upload_validators']['file_validate_extensions'][0]
-        ?? NULL;
+      $field_extensions = $element['#upload_validators']['FileExtension']['extensions'] ?? NULL;
       if ($field_extensions) {
         $extensions = explode(" ", $field_extensions);
         $doted_extensions = [];

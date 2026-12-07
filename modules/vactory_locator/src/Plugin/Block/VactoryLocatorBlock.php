@@ -79,8 +79,8 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => t('picture overlay'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
       '#default_value' => isset($config['picture_overlay']) ? $config['picture_overlay'] : '',
@@ -91,8 +91,8 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => t('picture overlay mobile'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
       '#default_value' => isset($config['picture_overlay_mobile']) ? $config['picture_overlay_mobile'] : '',
@@ -116,8 +116,8 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => t('Map marker'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png svg'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png svg'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#upload_location' => $default_stream_wrapper . '://locator/marker',
       '#required' => FALSE,
@@ -147,8 +147,8 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => t('Map marker cluster'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png svg'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png svg'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#upload_location' => $default_stream_wrapper . '://locator/marker_cluster',
       '#required' => FALSE,

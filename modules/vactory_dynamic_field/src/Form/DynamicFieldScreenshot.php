@@ -138,7 +138,7 @@ class DynamicFieldScreenshot extends ConfigFormBase {
           '#name' => 'csv',
           '#upload_location' => 'public://df-screenshots',
           '#upload_validators' => [
-            'file_validate_extensions' => ['png jpg jpeg gif'],
+            'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
           ],
           '#description' => t("Upload new screenshot for this template"),
           '#default_value' => $screenshotConfig ? [$screenshotConfig] : [],

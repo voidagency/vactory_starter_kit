@@ -62,7 +62,7 @@ trait FormWidgetTrait {
         [
           '#upload_location'   => $default_stream_wrapper . '://widgets/images',
           '#upload_validators' => [
-            'file_validate_extensions' => ['jpg gif png jpeg svg'],
+            'FileExtension' => ['extensions' => 'jpg gif png jpeg svg'],
           ],
         ] + $default_options;
     }
@@ -72,7 +72,7 @@ trait FormWidgetTrait {
         '#upload_location'   => $default_stream_wrapper . '://widgets/videos',
         '#allowed_bundles' => ['video'],
         '#upload_validators' => [
-          'file_validate_extensions' => ['mp4', 'avi', 'flv', 'wmv', 'mov'],
+          'FileExtension' => ['extensions' => 'mp4 avi flv wmv mov'],
         ],
       ] + $default_options;
     }
@@ -83,7 +83,7 @@ trait FormWidgetTrait {
           '#allowed_bundles' => ['file'],
           '#upload_location'   => $default_stream_wrapper . '://widgets/files',
           '#upload_validators' => [
-            'file_validate_extensions' => ['pdf doc docx txt'],
+            'FileExtension' => ['extensions' => 'pdf doc docx txt'],
           ],
         ] + $default_options;
     }

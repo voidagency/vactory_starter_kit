@@ -38,7 +38,7 @@ class AddAnnouncementsForm extends FormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state) {
     // Get site default stream wrapper.
-    $default_stream_wrapper = $this->configFactory
+    $default_stream_wrapper = $this->configFactory()
       ->get('system.file')
       ->get('default_scheme');
     $current_user = \Drupal::currentUser();
@@ -145,8 +145,8 @@ class AddAnnouncementsForm extends FormBase {
       '#title' => t('Choisir mon fichier'),
       '#description' => t('Donnez plus de visibilité à votre annonce en ajoutant une image - 1Mo max'),
       '#upload_validators'   => [
-        'file_validate_extensions' => ['gif png jpg jpeg tiff'],
-        'file_validate_size' => [1 * 1024 * 1024],
+        'FileExtension' => ['extensions' => 'gif png jpg jpeg tiff'],
+        'FileSizeLimit' => ['fileLimit' => 1 * 1024 * 1024],
       ],
       '#theme'               => 'image_widget',
       '#upload_location'     => $default_stream_wrapper . '://announcement/',
