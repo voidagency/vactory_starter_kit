@@ -27,10 +27,31 @@ class SharedConfigGroupedInstallTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    *
-   * The shipped config of the modules installed here is checked against its
-   * schema by ShippedConfigSchemaTest; this test is about who installs it.
+   * Config installed with these modules whose keys have no schema. Only
+   * those: the config these modules share, the subject of this test, is
+   * checked, the files of config/replace included.
    */
-  protected $strictConfigSchema = FALSE;
+  protected static $configSchemaCheckerExclusions = [
+    // Listed in vactory_core/tests/fixtures/shipped-config-missing-schema.txt
+    // (Redmine #71770).
+    'core.entity_form_display.paragraph.vactory_component.default',
+    'core.entity_form_display.paragraph.vactory_paragraph_block.default',
+    'core.entity_form_display.paragraph.vactory_paragraph_multi_template.default',
+    'core.entity_form_display.paragraph.views_reference.default',
+    'field.field.block_content.vactory_block_component.field_dynamic_block_components',
+    'field.field.paragraph.vactory_component.field_vactory_component',
+    'field.field.paragraph.vactory_paragraph_tab.field_tab_templates',
+    'vactory_dynamic_field.settings',
+    // Open Graph tags: their schema comes with metatag_open_graph, not
+    // installed here.
+    'metatag.metatag_defaults.node',
+    // Optional modules, not checked by ShippedConfigSchemaTest on a new site
+    // (Redmine #72224).
+    'node.type.vactory_post',
+    'vactory_social_network.settings',
+    'views.view.newsletter',
+    'views.view.vactory_social_network',
+  ];
 
   /**
    * {@inheritdoc}
