@@ -4,17 +4,20 @@ namespace Drupal\vactory_help_center\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\path_alias\AliasManagerInterface;
 use Drupal\vactory_help_center\Services\HelpCenterHelper;
-use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Config form.
  */
 class HelpCenterConfigForm extends ConfigFormBase {
+
+  use AutowireTrait;
 
   /**
    * The language manager.
@@ -40,24 +43,11 @@ class HelpCenterConfigForm extends ConfigFormBase {
   /**
    * Constructs a new HelpCenterConfigForm object.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, LanguageManagerInterface $language_manager, AliasManagerInterface $alias_manager, HelpCenterHelper $helpCenterHelper) {
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, LanguageManagerInterface $language_manager, AliasManagerInterface $alias_manager, #[Autowire(service: 'vactory_help_center.helper')] HelpCenterHelper $helpCenterHelper) {
     parent::__construct($config_factory, $typed_config_manager);
     $this->languageManager = $language_manager;
     $this->aliasManager = $alias_manager;
     $this->helpCenterHelper = $helpCenterHelper;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('config.factory'),
-      $container->get('config.typed'),
-      $container->get('language_manager'),
-      $container->get('path_alias.manager'),
-      $container->get('vactory_help_center.helper')
-    );
   }
 
   /**

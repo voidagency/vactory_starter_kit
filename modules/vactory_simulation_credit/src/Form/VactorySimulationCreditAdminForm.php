@@ -4,18 +4,20 @@ namespace Drupal\vactory_simulation_credit\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * Class VactorySimulationCreditAdminForm.
+ * Settings form of the credit simulator (profiles and modes).
  *
  * @package Drupal\vactory_simulation_credit\Form
  */
 class VactorySimulationCreditAdminForm extends ConfigFormBase {
+
+  use AutowireTrait;
 
   /**
    * Property: Number of path items in form.
@@ -82,18 +84,6 @@ class VactorySimulationCreditAdminForm extends ConfigFormBase {
     $this->simulateurCfModeSimulateur = $this->config('vactory_simulation_credit.settings')->get('v_simulateur_cf_mode_simulateur');
     $this->entityTypeManager = $entityTypeManager;
     $this->request = $requestStack;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('config.factory'),
-      $container->get('config.typed'),
-      $container->get('entity_type.manager'),
-      $container->get('request_stack')
-    );
   }
 
   /**

@@ -2,52 +2,14 @@
 
 namespace Drupal\vactory_appbanners\Form;
 
-use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\file\Entity\File;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
 
 /**
  * {@inheritdoc}
  */
 class SettingsForm extends ConfigFormBase {
-
-  /**
-   * The module handler.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected $moduleHandler;
-
-  /**
-   * Constructs a SettingsForm object.
-   *
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The factory for configuration objects.
-   * @param \Drupal\Core\Config\TypedConfigManagerInterface $typed_config_manager
-   *   The typed config manager.
-   * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
-   *   The module handler instance to use.
-   */
-  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, ModuleHandlerInterface $module_handler) {
-    parent::__construct($config_factory, $typed_config_manager);
-
-    $this->moduleHandler = $module_handler;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('config.factory'),
-      $container->get('config.typed'),
-      $container->get('module_handler')
-    );
-  }
 
   /**
    * {@inheritdoc}
@@ -176,13 +138,14 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('in_google_play'),
     ];
 
+    $apple_link = [
+      ':apple' => 'https://developer.apple.com/library/content/documentation/AppleApplications/Reference/SafariWebContent/PromotingAppswithAppBanners/PromotingAppswithAppBanners.html',
+    ];
     $form['ios'] = [
       '#type'        => 'fieldset',
       '#title'       => $this->t('iOS'),
       '#description' => $this->t('The banner will only show for iOS version < 6 <br> <u><small>- Mozilla/5.0 (iPhone; U; CPU iPhone OS 4_3_5 like Mac OS X; en-us) AppleWebKit/533.17.9 (KHTML, like Gecko) Version/5.0.2 Mobile/8L1 Safari/6533.18.5
-</small></u><br> See the <a href=":apple">Safari Web Content Guide</a> for more information on App Banners in iOS', [
-        ':apple' => 'https://developer.apple.com/library/content/documentation/AppleApplications/Reference/SafariWebContent/PromotingAppswithAppBanners/PromotingAppswithAppBanners.html',
-      ]),
+</small></u><br> See the <a href=":apple">Safari Web Content Guide</a> for more information on App Banners in iOS', $apple_link),
     ];
 
     $form['ios']['ios_app_id'] = [
@@ -276,30 +239,11 @@ class SettingsForm extends ConfigFormBase {
   /**
    * {@inheritdoc}
    */
-  public function validateForm(array &$form, FormStateInterface $form_state) {
-    parent::validateForm($form, $form_state);
-
-    //    if ($this->moduleHandler->moduleExists('file')) {
-    //
-    //      // Check for a new uploaded logo.
-    //      if (isset($form['general']['logo_upload'])) {
-    //        $file = _file_save_upload_from_form($form['general']['logo_upload'], $form_state, 0);
-    //        if ($file) {
-    //          // Put the temporary file in form_values so we can save it on submit.
-    //          $form_state->setValue('logo_upload', $file);
-    //        }
-    //      }
-    //    }
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function submitForm(array &$form, FormStateInterface $form_state) {
     $values = $form_state->getValues();
 
-    // If the user uploaded a new logo or favicon, save it to a permanent location
-    // and use it in place of the default theme-provided file.
+    // If the user uploaded a new logo or favicon, save it to a permanent
+    // location and use it in place of the default theme-provided file.
     if (!empty($values['logo_upload'])) {
       $values['icon'] = (int) $values['logo_upload'][0];
 
