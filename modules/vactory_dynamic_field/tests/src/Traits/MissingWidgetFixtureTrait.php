@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_dynamic_field\Traits;
 
 use Drupal\block\Entity\Block;
 use Drupal\block_content\Entity\BlockContent;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\paragraphs\Entity\Paragraph;
 
 /**
@@ -36,6 +37,19 @@ trait MissingWidgetFixtureTrait {
     if (\Drupal::moduleHandler()->moduleExists('vactory_splashscreen')) {
       $this->markTestSkipped('vactory_splashscreen is enabled on this site.');
     }
+  }
+
+  /**
+   * Logs in over HTTP by a one-time link.
+   *
+   * With BASE_FRONTEND_URL set, vactory_decoupled sends the login and user
+   * pages to the front: the redirect of the link is not followed.
+   */
+  protected function logInByOneTimeLink(AccountInterface $account): void {
+    $client = $this->getSession()->getDriver()->getClient();
+    $client->followRedirects(FALSE);
+    $this->drupalGet(user_pass_reset_url($account) . '/login');
+    $client->followRedirects(TRUE);
   }
 
   /**

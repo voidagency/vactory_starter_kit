@@ -265,16 +265,7 @@ class GeneratePageForm extends FormBase {
     $vactoryProviderManager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
     if ($is_select_templates) {
       foreach ($widget_list as $widget_id) {
-        $widget = $vactoryProviderManager->loadSettings($widget_id);
-        $widget_data = GenerateDummyPageService::prepareContent($widget);
-        $paragraph = GenerateDummyPageService::createParagraph($widget_id, $widget_data);
-        $context['results']['node'] = $node;
-        $context['results']['field_vactory_paragraphs'][] = [
-          'target_id' => $paragraph->id(),
-          'target_revision_id' => \Drupal::entityTypeManager()
-            ->getStorage('paragraph')
-            ->getLatestRevisionId($paragraph->id()),
-        ];
+        static::addWidgetParagraph($widget_id, $vactoryProviderManager->loadSettings($widget_id), $node, $context);
       }
     }
     else {
@@ -282,19 +273,35 @@ class GeneratePageForm extends FormBase {
         foreach ($widgets as $widget_id => $widget) {
           $path = $vactoryProviderManager->getWidgetsPath($widget_id);
           if (str_starts_with($path ?? '', self::CUSTOM_MODULES_PATH)) {
-            $widget_data = GenerateDummyPageService::prepareContent($widget);
-            $paragraph = GenerateDummyPageService::createParagraph($widget_id, $widget_data);
-            $context['results']['node'] = $node;
-            $context['results']['field_vactory_paragraphs'][] = [
-              'target_id' => $paragraph->id(),
-              'target_revision_id' => \Drupal::entityTypeManager()
-                ->getStorage('paragraph')
-                ->getLatestRevisionId($paragraph->id()),
-            ];
+            static::addWidgetParagraph($widget_id, $widget, $node, $context);
           }
         }
       }
     }
+  }
+
+  /**
+   * Creates the paragraph of a widget filled with demo content.
+   *
+   * A widget not found (module not enabled, settings.yml removed) is skipped
+   * and logged: no paragraph is created for it.
+   */
+  protected static function addWidgetParagraph(string $widget_id, array $settings, $node, array &$context): void {
+    if (empty($settings)) {
+      \Drupal::logger('vactory_dynamic_field_dummy')
+        ->warning('Widget @widget not found: no paragraph generated for it.', ['@widget' => $widget_id]);
+      $context['results']['skipped']++;
+      return;
+    }
+    $widget_data = GenerateDummyPageService::prepareContent($settings);
+    $paragraph = GenerateDummyPageService::createParagraph($widget_id, $widget_data);
+    $context['results']['node'] = $node;
+    $context['results']['field_vactory_paragraphs'][] = [
+      'target_id' => $paragraph->id(),
+      'target_revision_id' => \Drupal::entityTypeManager()
+        ->getStorage('paragraph')
+        ->getLatestRevisionId($paragraph->id()),
+    ];
   }
 
   /**
@@ -303,10 +310,11 @@ class GeneratePageForm extends FormBase {
   public static function batchFinished(bool $success, array $results, array $operations, string $elapsed) {
     $messenger = \Drupal::messenger();
     if ($success) {
-      $node = $results['node'];
-      $paragraphs = $results['field_vactory_paragraphs'];
-      $node->set('field_vactory_paragraphs', $paragraphs);
-      $node->save();
+      // No paragraph when every widget was skipped (not found).
+      if (isset($results['node'])) {
+        $results['node']->set('field_vactory_paragraphs', $results['field_vactory_paragraphs']);
+        $results['node']->save();
+      }
       $messenger->addMessage(t('Creating pages with process was successful.'));
     }
     else {

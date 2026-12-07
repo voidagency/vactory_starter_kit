@@ -28,14 +28,7 @@ class MissingWidgetEditFormTest extends ExistingSiteBase {
   protected function setUp(): void {
     parent::setUp();
     $this->requireMissingWidgetModule();
-    $admin = $this->createUser([], NULL, TRUE);
-    // With BASE_FRONTEND_URL set, vactory_decoupled sends the login and user
-    // pages to the front: log in by a one-time link, without following the
-    // redirect.
-    $client = $this->getSession()->getDriver()->getClient();
-    $client->followRedirects(FALSE);
-    $this->drupalGet(user_pass_reset_url($admin) . '/login');
-    $client->followRedirects(TRUE);
+    $this->logInByOneTimeLink($this->createUser([], NULL, TRUE));
   }
 
   /**

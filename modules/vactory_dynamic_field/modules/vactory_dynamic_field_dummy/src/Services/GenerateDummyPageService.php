@@ -20,43 +20,53 @@ class GenerateDummyPageService {
   public static function prepareContent(array $settings): array {
     $multiple = $settings['multiple'] ?? FALSE;
     $limit = $multiple ? ($settings['limit'] ?? 3) : 1;
-    $fields = $settings['fields'] ?? [];
-    $extraFields = $settings['extra_fields'] ?? [];
     $examples = $settings['examples'] ?? [];
     $fieldsContent = [
-      'extra_field' => [],
+      'extra_field' => static::prepareExtraFields($settings['extra_fields'] ?? [], $examples['extra_fields'] ?? []),
       'pending_content' => [],
     ];
     // Prepare main content.
     for ($i = 0; $i < $limit; $i++) {
-      $item = [];
-      foreach ($fields as $key => $field) {
-        if (strpos($key, 'group_') === 0) {
-          unset($field['g_title']);
-          foreach ($field as $field_key => $value) {
-            $item[$key][$field_key] = static::prepareContentForField($value, $examples['fields'][$i][$key][$field_key]);
-          }
-        }
-        else {
-          $item[$key] = static::prepareContentForField($field, $examples['fields'][$i][$key]);
-        }
-      }
-      array_push($fieldsContent, $item);
+      array_push($fieldsContent, static::prepareItem($settings['fields'] ?? [], $examples['fields'][$i] ?? []));
     }
-    // Prepare extra fields.
-    foreach ($extraFields as $key => $extraField) {
+    return $fieldsContent;
+  }
+
+  /**
+   * Prepare one item of the main content; a field without example is random.
+   */
+  private static function prepareItem(array $fields, array $example): array {
+    $item = [];
+    foreach ($fields as $key => $field) {
       if (strpos($key, 'group_') === 0) {
         unset($field['g_title']);
-        foreach ($extraField as $field_key => $value) {
-          $fieldsContent['extra_field'][$key][$field_key] = static::prepareContentForField($value);
+        foreach ($field as $field_key => $value) {
+          $item[$key][$field_key] = static::prepareContentForField($value, $example[$key][$field_key] ?? NULL);
         }
       }
       else {
-        $fieldsContent['extra_field'][$key] = $examples['extra_fields'][$key] ?? static::prepareContentForField($extraField);
+        $item[$key] = static::prepareContentForField($field, $example[$key] ?? NULL);
       }
     }
+    return $item;
+  }
 
-    return $fieldsContent;
+  /**
+   * Prepare extra fields.
+   */
+  private static function prepareExtraFields(array $extraFields, array $examples): array {
+    $content = [];
+    foreach ($extraFields as $key => $extraField) {
+      if (strpos($key, 'group_') === 0) {
+        foreach ($extraField as $field_key => $value) {
+          $content[$key][$field_key] = static::prepareContentForField($value);
+        }
+      }
+      else {
+        $content[$key] = $examples[$key] ?? static::prepareContentForField($extraField);
+      }
+    }
+    return $content;
   }
 
   /**
@@ -179,7 +189,9 @@ class GenerateDummyPageService {
         'uid' => \Drupal::currentUser()->id(),
         'field_media_image' => [
           'target_id' => $image_file->id(),
+          // phpcs:ignore -- Back-office content, not a front string.
           'alt' => t('Generated Media for dummy content'),
+          // phpcs:ignore -- Back-office content, not a front string.
           'title' => t('Generated Media for dummy content'),
           'width' => $image_info[0] ?? 200,
           'height' => $image_info[1] ?? 200,

@@ -19,7 +19,7 @@ if (!function_exists('array_key_first')) {
 // phpcs:enable
 
 /**
- * StaticWidgetsListController class.
+ * Lists the Dynamic Field widgets and shows the demo page of one.
  */
 class StaticWidgetsListController extends ControllerBase {
 
@@ -88,6 +88,10 @@ class StaticWidgetsListController extends ControllerBase {
    */
   public function widgetView($wid = '') {
     $widget = $this->widgetsManager->loadWidgetById($wid);
+    if (empty($widget)) {
+      // Module of the widget not enabled, or settings.yml removed.
+      throw new NotFoundHttpException();
+    }
 
     return [
       '#theme'   => 'vactory_dynamic_demo_template_detail',

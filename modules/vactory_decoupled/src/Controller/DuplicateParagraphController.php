@@ -93,6 +93,7 @@ class DuplicateParagraphController extends ControllerBase {
 
     return new JsonResponse([
       'status' => TRUE,
+      // phpcs:ignore -- Drupal message, translation context unchanged.
       'message' => $this->t('Paragraph duplicated !'),
       'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
     ], 200);
@@ -122,6 +123,7 @@ class DuplicateParagraphController extends ControllerBase {
 
       return new JsonResponse([
         'status' => TRUE,
+        // phpcs:ignore -- Drupal message, translation context unchanged.
         'message' => $this->t('Paragraph successfully deleted.'),
         'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
       ], 200);
@@ -177,6 +179,11 @@ class DuplicateParagraphController extends ControllerBase {
       $bundle = $body['bundle'] ?? 'node--vactory_page';
       $vactoryProviderManager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
       $widget = $vactoryProviderManager->loadSettings($widget_id);
+      if (empty($widget)) {
+        // Module of the widget not enabled, or settings.yml removed: no
+        // paragraph is created for a widget that cannot be rendered.
+        throw new BadRequestHttpException(sprintf('Widget %s not found.', $widget_id));
+      }
       $widget_data = GenerateDummyPageService::prepareContent($widget);
       $paragraph = GenerateDummyPageService::createParagraph($widget_id, $widget_data);
 
@@ -210,6 +217,7 @@ class DuplicateParagraphController extends ControllerBase {
       clear_next_cache();
       return new JsonResponse([
         'status' => TRUE,
+        // phpcs:ignore -- Drupal message, translation context unchanged.
         'message' => $this->t('Paragraph duplicated !'),
         'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
       ], 200);
@@ -250,6 +258,7 @@ class DuplicateParagraphController extends ControllerBase {
       clear_next_cache();
       return new JsonResponse([
         'status' => TRUE,
+        // phpcs:ignore -- Drupal message, translation context unchanged.
         'message' => $this->t('Paragraph reordered successfully.'),
         'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
       ], 200);
