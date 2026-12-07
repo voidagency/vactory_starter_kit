@@ -39,9 +39,10 @@ class SettingsForm extends ConfigFormBase {
       '#title' => $this->t('Upload excel file'),
       '#default_value' => $this->config('vactory_seo_noindex.settings')->get('artifact'),
       '#upload_validators' => [
-        'file_validate_extensions' => ['xls'],
+        // Drupal 11 no longer knows the file_validate_* validators.
+        'FileExtension' => ['extensions' => 'xls'],
       ],
-      '#description' => "Charger un fichier excel (xls) contenant une liste des chemins des pages concernées, <strong><a href='". $modele_file_url ."' download>Télécharger le modèle excel</a></strong>"
+      '#description' => "Charger un fichier excel (xls) contenant une liste des chemins des pages concernées, <strong><a href='" . $modele_file_url . "' download>Télécharger le modèle excel</a></strong>",
     ];
     $form['artifact_json'] = [
       '#type' => 'textarea',
@@ -77,7 +78,10 @@ class SettingsForm extends ConfigFormBase {
     if (isset($file_id)) {
       $file = File::load($file_id);
       if (isset($file)) {
-        $excel_data = IOFactory::load($file->getFileUri());
+        // Real path: phpspreadsheet 3.10.10 and later refuse stream wrappers
+        // (public://, private://). A remote file has none: keep its URI.
+        $uri = $file->getFileUri();
+        $excel_data = IOFactory::load(\Drupal::service('file_system')->realpath($uri) ?: $uri);
         $paths = $excel_data->getActiveSheet()->toArray();
         unset($paths[0]);
         $paths = array_map(function ($path) use ($languages) {
