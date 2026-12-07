@@ -5,6 +5,7 @@ namespace Drupal\vactory_espace_prive\Services;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Password\PasswordGeneratorInterface;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\user\UserInterface;
 
@@ -35,6 +36,13 @@ class EspacePriveManager {
   protected $time;
 
   /**
+   * Password generator service.
+   *
+   * @var \Drupal\Core\Password\PasswordGeneratorInterface
+   */
+  protected $passwordGenerator;
+
+  /**
    * Constructs an EspacePriveManager object.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
@@ -43,15 +51,30 @@ class EspacePriveManager {
    *   The config factory.
    * @param \Drupal\Component\Datetime\TimeInterface $time
    *   The time service.
+   * @param \Drupal\Core\Password\PasswordGeneratorInterface|null $passwordGenerator
+   *   The password generator. Omitting it is deprecated in
+   *   vactory_starter_kit:3.4.0, and it is required from
+   *   vactory_starter_kit:3.5.0.
    */
   public function __construct(
     EntityTypeManagerInterface $entityTypeManager,
     ConfigFactoryInterface $configFactory,
     TimeInterface $time,
+    ?PasswordGeneratorInterface $passwordGenerator = NULL,
   ) {
     $this->entityTypeManager = $entityTypeManager;
     $this->configFactory = $configFactory;
     $this->time = $time;
+    if ($passwordGenerator === NULL) {
+      // A project that extends this class, or defines the service with the
+      // three arguments of before 3.4.0, keeps working until 3.5.0. The
+      // profile version scheme does not follow drupal.org's: the sniff on the
+      // message layout does not apply.
+      // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+      @trigger_error('Calling ' . __METHOD__ . '() without the $passwordGenerator argument is deprecated in vactory_starter_kit:3.4.0 and is removed from vactory_starter_kit:3.5.0. Pass the password_generator service. See https://github.com/voidagency/vactory_starter_kit/pull/1077', E_USER_DEPRECATED);
+      $passwordGenerator = \Drupal::service('password_generator');
+    }
+    $this->passwordGenerator = $passwordGenerator;
   }
 
   /**
@@ -76,7 +99,9 @@ class EspacePriveManager {
           }
           $diff_days = ($now - $lrp_timestamp) / (60 * 60 * 24);
           if ($diff_days >= (int) $password_lifetime) {
-            $user->setPassword('reSet' . $now);
+            // A random password, one per account: the webmaster sets a new
+            // one with the password reset form.
+            $user->setPassword($this->passwordGenerator->generate());
             $user->set('field_reset_password_date', $this->formatDatetimeStorageValue($now));
             $user->save();
           }

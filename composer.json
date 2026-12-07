@@ -16,7 +16,7 @@
     "voidagency/amp-library": "^2.2",
     "drupal/address": "^1.9 || ^2.0",
     "drupal/addtoany": "^2.0",
-    "voidagency/advagg": "^6.1.1",
+    "voidagency/advagg": "^6.1.2",
     "drupal/backup_migrate": "^5.1",
     "drupal/better_exposed_filters": "^6.0 || ^7.0",
     "drupal/block_class": "^3.0",
