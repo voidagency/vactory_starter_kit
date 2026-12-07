@@ -73,7 +73,6 @@ class AmpIntegrationTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
-    $purge = in_array('vactory_amp', $this->modulesToCleanup, TRUE);
     if ($this->prepared) {
       $display = EntityViewDisplay::load('node.vactory_page.amp');
       if ($this->displayStatus === NULL) {
@@ -91,10 +90,16 @@ class AmpIntegrationTest extends VactoryExistingSiteBase {
       }
     }
     parent::tearDown();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static function afterClassModulesUninstalled(array $modules): void {
     // Once vactory_amp is uninstalled, its base field waits for cron to be
     // purged; until then the module cannot be installed and uninstalled
     // again.
-    if ($purge) {
+    if (in_array('vactory_amp', $modules, TRUE)) {
       field_purge_batch(1000, 'node-exclude_from_amp');
     }
   }
