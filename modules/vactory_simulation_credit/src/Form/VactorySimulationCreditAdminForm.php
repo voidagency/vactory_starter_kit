@@ -495,7 +495,7 @@ class VactorySimulationCreditAdminForm extends ConfigFormBase {
   public function addItem(array &$form, FormStateInterface $form_state) {
     $entity_profiles = $this->entityTypeManager->getStorage('taxonomy_term')->loadByProperties(['vid' => 'simulation_credit_profiles']);
     if (!isset($entity_profiles) || empty($entity_profiles)) {
-      \Drupal::messenger()->addWarning($this->t('La liste des profiles est vide.'));
+      $this->messenger()->addWarning($this->t('La liste des profiles est vide.'));
     }
     else {
       $form_state->set('ajax_pressed', TRUE);

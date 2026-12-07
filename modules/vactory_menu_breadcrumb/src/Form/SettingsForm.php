@@ -3,6 +3,10 @@
 namespace Drupal\vactory_menu_breadcrumb\Form;
 
 use Drupal\Component\Utility\SortArray;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\DependencyInjection\AutowireTrait;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\system\Entity\Menu;
@@ -12,6 +16,26 @@ use Drupal\vactory_menu_breadcrumb\VactoryBreadcrumbConstants;
  * {@inheritdoc}
  */
 class SettingsForm extends ConfigFormBase {
+
+  use AutowireTrait;
+
+  /**
+   * Constructs the settings form.
+   *
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+   *   The factory for configuration objects.
+   * @param \Drupal\Core\Config\TypedConfigManagerInterface $typed_config_manager
+   *   The typed config manager.
+   * @param \Drupal\Core\Extension\ModuleHandlerInterface $moduleHandler
+   *   Tells whether domain_access is installed.
+   */
+  public function __construct(
+    ConfigFactoryInterface $config_factory,
+    TypedConfigManagerInterface $typed_config_manager,
+    protected ModuleHandlerInterface $moduleHandler,
+  ) {
+    parent::__construct($config_factory, $typed_config_manager);
+  }
 
   /**
    * {@inheritdoc}
@@ -101,7 +125,7 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('include_views_taxonomy_filter'),
     ];
 
-    if (\Drupal::moduleHandler()->moduleExists('domain_access')) {
+    if ($this->moduleHandler->moduleExists('domain_access')) {
       $form['include_domain'] = [
         '#type' => 'checkbox',
         '#title' => $this->t('Include Domain name (domain access entity label)'),

@@ -10,6 +10,7 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\file\Entity\File;
 use Drupal\path_alias\Entity\PathAlias;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -54,6 +55,13 @@ class ImportFile extends ConfigFormBase {
   protected mixed $manager;
 
   /**
+   * The current user.
+   *
+   * @var \Drupal\Core\Session\AccountProxyInterface
+   */
+  protected AccountProxyInterface $account;
+
+  /**
    * Gets the configuration names that will be editable.
    *
    * @return array
@@ -75,12 +83,15 @@ class ImportFile extends ConfigFormBase {
    *   The language manager.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
    *   The entity type manager.
+   * @param \Drupal\Core\Session\AccountProxyInterface $current_user
+   *   The current user, owner of the imported SEO entities.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, LanguageManagerInterface $language_manager, EntityTypeManagerInterface $entity_type_manager) {
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, LanguageManagerInterface $language_manager, EntityTypeManagerInterface $entity_type_manager, AccountProxyInterface $current_user) {
     parent::__construct($config_factory, $typed_config_manager);
     $this->imported_ids = [];
     $this->activeLanguages = $language_manager->getLanguages();
     $this->manager = $entity_type_manager;
+    $this->account = $current_user;
   }
 
   /**
@@ -92,6 +103,7 @@ class ImportFile extends ConfigFormBase {
       $container->get('config.typed'),
       $container->get('language_manager'),
       $container->get('entity_type.manager'),
+      $container->get('current_user'),
     );
   }
 
@@ -196,7 +208,7 @@ class ImportFile extends ConfigFormBase {
       $seo_entity = $this->manager->getStorage('vactory_extended_seo')->create([
         'name' => "node.$node",
         'node_id' => $nid,
-        'user_id' => \Drupal::currentUser()->id(),
+        'user_id' => $this->account->id(),
       ] + $alternates);
     }
     else {
@@ -311,14 +323,14 @@ class ImportFile extends ConfigFormBase {
           ->set('file_data', $form_state->getValue('file_data'))
           ->set('last_imported_ids', $this->imported_ids)
           ->save();
-        \Drupal::messenger()->addMessage($this->t('Fichier chargé avec succes'), MessengerInterface::TYPE_STATUS);
+        $this->messenger()->addMessage($this->t('Fichier chargé avec succes'), MessengerInterface::TYPE_STATUS);
       }
       else {
-        \Drupal::messenger()->addMessage($this->t('Impossible de lire le fichier'), MessengerInterface::TYPE_WARNING);
+        $this->messenger()->addMessage($this->t('Impossible de lire le fichier'), MessengerInterface::TYPE_WARNING);
       }
     }
     else {
-      \Drupal::messenger()->addMessage($this->t('Aucun fichier CSV trouvé'), MessengerInterface::TYPE_WARNING);
+      $this->messenger()->addMessage($this->t('Aucun fichier CSV trouvé'), MessengerInterface::TYPE_WARNING);
     }
   }
 
@@ -352,7 +364,7 @@ class ImportFile extends ConfigFormBase {
         ->save();
     }
     catch (\Exception $e) {
-      \Drupal::messenger()->addMessage($this->t('An error occurred plz check the logs'),
+      $this->messenger()->addMessage($this->t('An error occurred plz check the logs'),
         MessengerInterface::TYPE_ERROR);
     }
   }
@@ -373,13 +385,13 @@ class ImportFile extends ConfigFormBase {
     $element = $element['#id'];
     if (str_contains($element, 'last')) {
       $this->purge(self::DELETE_LAST);
-      \Drupal::messenger()->addMessage(
+      $this->messenger()->addMessage(
         $this->t('Data from the last imported file were deleted !'),
         MessengerInterface::TYPE_STATUS);
     }
     else {
       $this->purge(self::DELETE_ALL);
-      \Drupal::messenger()->addMessage(
+      $this->messenger()->addMessage(
         $this->t('All Extended SEO entities were deleted !'),
         MessengerInterface::TYPE_STATUS);
 
@@ -502,12 +514,12 @@ class ImportFile extends ConfigFormBase {
         ->set('file_data', $results['file_data'])
         ->set('last_imported_ids', $results['processed_ids'])
         ->save();
-      \Drupal::messenger()->addMessage(
+      $this->messenger()->addMessage(
         $this->t('Batch processing completed. Processed @count rows.', ['@count' => $results['processed_rows']]),
         MessengerInterface::TYPE_STATUS);
     }
     else {
-      \Drupal::messenger()->addMessage($this->t('Batch processing encountered an error.'),
+      $this->messenger()->addMessage($this->t('Batch processing encountered an error.'),
         MessengerInterface::TYPE_ERROR);
     }
   }

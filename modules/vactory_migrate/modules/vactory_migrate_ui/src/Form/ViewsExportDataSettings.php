@@ -377,7 +377,7 @@ class ViewsExportDataSettings extends ConfigFormBase {
    *   Container section of the form.
    */
   public function ajaxCallback(array $form, FormStateInterface $form_state) {
-    $languages = \Drupal::languageManager()->getLanguages();
+    $languages = $this->languageManager->getLanguages();
     $triggering_element = $form_state->getTriggeringElement();
     $parents = $triggering_element['#array_parents'];
     $index = $parents[1];
