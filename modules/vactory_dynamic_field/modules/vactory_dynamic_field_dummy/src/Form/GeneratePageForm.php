@@ -281,7 +281,7 @@ class GeneratePageForm extends FormBase {
       foreach ($widget_list as $widgets) {
         foreach ($widgets as $widget_id => $widget) {
           $path = $vactoryProviderManager->getWidgetsPath($widget_id);
-          if (str_starts_with($path, self::CUSTOM_MODULES_PATH)) {
+          if (str_starts_with($path ?? '', self::CUSTOM_MODULES_PATH)) {
             $widget_data = GenerateDummyPageService::prepareContent($widget);
             $paragraph = GenerateDummyPageService::createParagraph($widget_id, $widget_data);
             $context['results']['node'] = $node;

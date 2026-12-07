@@ -319,12 +319,9 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    * {@inheritdoc}
    */
   public function getWidgetsPath($uuid) {
-    [$plugin_id, $id] = explode(':', $uuid);
-    $plugin = $this->createInstance($plugin_id);
-
-    $widget_path = $plugin->getWidgetsPath();
-
-    return $widget_path;
+    [$plugin_id] = explode(':', $uuid);
+    // A widget of a disabled module has no platform plugin: no path.
+    return $this->hasDefinition($plugin_id) ? $this->createInstance($plugin_id)->getWidgetsPath() : NULL;
   }
 
   /**

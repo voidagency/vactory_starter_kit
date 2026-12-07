@@ -23,6 +23,17 @@ class MissingWidgetRenderTest extends ExistingSiteBase {
   use MissingWidgetFixtureTrait;
 
   /**
+   * The widgets path of a widget whose platform is missing is NULL.
+   *
+   * Drush commands, dummy content and the checklist call getWidgetsPath()
+   * directly, without loadSettings().
+   */
+  public function testWidgetsPathOfMissingPlatform(): void {
+    $manager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
+    $this->assertNull($manager->getWidgetsPath(static::$missingWidget));
+  }
+
+  /**
    * A page and a placed block using a missing widget answer 200.
    */
   public function testPageWithMissingWidget(): void {
