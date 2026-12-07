@@ -29,7 +29,7 @@ steps:
     # Drone pipeline of droneci): no Rosetta on the Apple Silicon CI machine,
     # about 25-35% faster, no git/JVM freezes (Redmine #71371). Pinned by
     # digest: see the top of this file.
-    image: vactory/vactory-ci:arm64-4b4aec51@sha256:0855c35ae8cd438d1d51f14c38519c6d41df80a68ad0af8a56ba48c3f2962ae3
+    image: vactory/vactory-ci:arm64-c8fc5bb6@sha256:cba6b6cb10bd863d6cad8c63aa4abc6c884a7b117d70419101416cd05668149b
     pull: if-not-exists
     # MySQL data directory in RAM: the throwaway database no longer writes
     # to the SSD of the CI machine (Redmine #71381).
@@ -141,7 +141,7 @@ steps:
   - name: checks
     # Only bash, git, curl and jq are needed; the image is already on the CI
     # machine. With "commands", Drone runs them instead of the image entrypoint.
-    image: vactory/vactory-ci:arm64-4b4aec51@sha256:0855c35ae8cd438d1d51f14c38519c6d41df80a68ad0af8a56ba48c3f2962ae3
+    image: vactory/vactory-ci:arm64-c8fc5bb6@sha256:cba6b6cb10bd863d6cad8c63aa4abc6c884a7b117d70419101416cd05668149b
     pull: if-not-exists
     environment:
       CHECKS_BLOCKING: "false"
