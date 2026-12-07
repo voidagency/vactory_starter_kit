@@ -21,9 +21,9 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
  * file extension. Some detected types are generic containers of several
  * formats (zip, OLE): they are accepted for the formats they carry. Any
  * text is accepted for a text format (txt, csv, json, xml, ics, vcf...),
- * UTF-16 text included. A bitmap image is accepted for any bitmap image extension, audio or
- * video for any audio or video extension. An extension with no known type is
- * not checked.
+ * UTF-16 text included. A bitmap image is accepted for any bitmap image
+ * extension, audio or video for any audio or video extension. An extension
+ * with no known type is not checked.
  */
 class FileContentTypeConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 
@@ -138,7 +138,7 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     $path = $this->fileSystem->realpath($value->getFileUri()) ?: $value->getFileUri();
     $detected = $this->detectType($path);
     if ($detected === 'application/octet-stream' && $this->isText($this->expectedTypes($extension))) {
-      // fileinfo does not recognize UTF-16 text without byte order mark.
+      // Fileinfo does not recognize UTF-16 text without byte order mark.
       $detected = $this->detectUtf16Text($path) ?? $detected;
     }
     if ($detected !== NULL && $this->matches($detected, $extension)) {
@@ -224,28 +224,29 @@ class FileContentTypeConstraintValidator extends ConstraintValidator implements 
     if ($extension === '') {
       return FALSE;
     }
-    if (in_array($detected, static::EMPTY_TYPES, TRUE)) {
-      return TRUE;
-    }
     $expected = $this->expectedTypes($extension);
-    if ($expected === []) {
+    return in_array($detected, static::EMPTY_TYPES, TRUE)
       // No known type for this extension: nothing to compare with.
-      return TRUE;
-    }
-    if (in_array($detected, $expected, TRUE) || in_array($extension, MimeTypes::getDefault()->getExtensions($detected), TRUE)) {
-      return TRUE;
-    }
-    // Source code, markup, data: any text is accepted for a text format,
-    // never for a binary one.
-    if (str_starts_with($detected, 'text/') && $this->isText($expected)) {
-      return TRUE;
-    }
+      || $expected === []
+      || in_array($detected, $expected, TRUE)
+      || in_array($extension, MimeTypes::getDefault()->getExtensions($detected), TRUE)
+      // Source code, markup, data: any text is accepted for a text format,
+      // never for a binary one.
+      || (str_starts_with($detected, 'text/') && $this->isText($expected))
+      || $this->isCarriedBy($detected, $expected)
+      || $this->sameMediaFamily($detected, $expected);
+  }
+
+  /**
+   * Whether a generic container type carries one of the expected formats.
+   */
+  protected function isCarriedBy(string $detected, array $expected): bool {
     foreach (static::CONTAINER_TYPES[$detected] ?? [] as $prefix) {
       if ($this->hasPrefix($expected, $prefix)) {
         return TRUE;
       }
     }
-    return $this->sameMediaFamily($detected, $expected);
+    return FALSE;
   }
 
   /**
