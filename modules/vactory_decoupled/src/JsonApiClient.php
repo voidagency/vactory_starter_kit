@@ -108,53 +108,13 @@ class JsonApiClient {
    * @throws \Exception
    */
   public function serialize($resource_name, array $query = []) {
-    // @todo how can we pass parameters from next to this.
-    // @todo clean json response, specialy "links" pay attention to pagination
     $resource_type = $this->resourceTypeRepository->getByTypeName($resource_name);
-    $route_type = 'collection';
-    $route_name = sprintf('jsonapi.%s.%s', $resource_type->getTypeName(), $route_type);
-
+    $route_name = sprintf('jsonapi.%s.collection', $resource_type->getTypeName());
     $jsonapi_url = Url::fromRoute($route_name)
       ->toString(TRUE)
       ->getGeneratedUrl();
 
-    // Get current page informations and pass them through the next request.
-    $params = $this->routeMatch->getParameters();
-    if ($params) {
-      $params_query = $this->currentRequest->query->all()["q"] ?? [];
-      if ($resource_type_param = $params->get('resource_type')) {
-        $params_query["entity_bundle"] = $resource_type_param instanceof ResourceType ? $resource_type_param->getBundle() : $resource_type_param;
-      }
-
-      if ($entity_param = $params->get('entity')) {
-        // Sending uuid query string be4419f2-c6f0-4bfa-a8a2-5b21081126d9
-        // breaks and violate the JSON:API spec.
-        // $params_query["entity_uuid"] = $entity_param->uuid();
-        $params_query["entity_id"] = $entity_param->id();
-      }
-
-      $query['q'] = $params_query;
-    }
-
-    $request = Request::create(
-      $jsonapi_url,
-      'GET',
-      $query,
-      $this->currentRequest->cookies->all(),
-      [],
-      $this->currentRequest->server->all()
-    );
-    if ($this->session) {
-      $request->setSession($this->session);
-    }
-
-    // This is used to retrieve Cacheability Metadata from JSON:API.
-    $request->headers->set("X-Internal-Cacheability-Debug", "true");
-    if (Settings::get('log_jsonapi_generator_requests', FALSE)) {
-      $this->logger->get('vactory_decoupled')->info('Request created: @url', ['@url' => urldecode($request->getUri())]);
-    }
-
-    $response = $this->handleSubRequest($request);
+    $response = $this->handleSubRequest($this->createSubRequest($jsonapi_url, $query));
 
     return [
       "data" => $response->getContent(),
@@ -168,8 +128,6 @@ class JsonApiClient {
   /**
    * Returns a JSON:API individual resource through a sub-request.
    *
-   * @todo Add a caller type: q[request_type]=json_api_collection|blocks.
-   *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The entity to serialize.
    * @param array $query
@@ -179,14 +137,34 @@ class JsonApiClient {
    *   The raw JSON string ("data") and its cache tags ("cache").
    */
   public function serializeIndividual(EntityInterface $entity, array $query = []) {
-    // @todo clean json response, specialy "links" pay attention to pagination
     $resource_type = $this->resourceTypeRepository->get($entity->getEntityTypeId(), $entity->bundle());
     $route_name = sprintf('jsonapi.%s.individual', $resource_type->getTypeName());
-    $route_options = [];
-    $jsonapi_url = Url::fromRoute($route_name, ['entity' => $entity->uuid()], $route_options)
+    $jsonapi_url = Url::fromRoute($route_name, ['entity' => $entity->uuid()])
       ->toString(TRUE)
       ->getGeneratedUrl();
 
+    $response = $this->handleSubRequest($this->createSubRequest($jsonapi_url, $query));
+
+    return [
+      "data" => $response->getContent(),
+      "cache" => [
+        "tags" => explode(" ", $response->headers->get('x-drupal-cache-tags')),
+      ],
+    ];
+  }
+
+  /**
+   * Creates a JSON:API sub-request carrying the current page informations.
+   *
+   * @param string $jsonapi_url
+   *   The JSON:API URL.
+   * @param array $query
+   *   The query parameters of the sub-request.
+   *
+   * @return \Symfony\Component\HttpFoundation\Request
+   *   The sub-request.
+   */
+  protected function createSubRequest(string $jsonapi_url, array $query): Request {
     // Get current page informations and pass them through the next request.
     $params = $this->routeMatch->getParameters();
     if ($params) {
@@ -196,9 +174,7 @@ class JsonApiClient {
       }
 
       if ($entity_param = $params->get('entity')) {
-        // Sending uuid query string be4419f2-c6f0-4bfa-a8a2-5b21081126d9
-        // breaks and violate the JSON:API spec.
-        // $params_query["entity_uuid"] = $entity_param->uuid();
+        // Sending the uuid breaks and violates the JSON:API spec: send the id.
         $params_query["entity_id"] = $entity_param->id();
       }
 
@@ -219,19 +195,11 @@ class JsonApiClient {
 
     // This is used to retrieve Cacheability Metadata from JSON:API.
     $request->headers->set("X-Internal-Cacheability-Debug", "true");
-
     if (Settings::get('log_jsonapi_generator_requests', FALSE)) {
       $this->logger->get('vactory_decoupled')->info('Request created: @url', ['@url' => urldecode($request->getUri())]);
     }
 
-    $response = $this->handleSubRequest($request);
-
-    return [
-      "data" => $response->getContent(),
-      "cache" => [
-        "tags" => explode(" ", $response->headers->get('x-drupal-cache-tags')),
-      ],
-    ];
+    return $request;
   }
 
   /**
