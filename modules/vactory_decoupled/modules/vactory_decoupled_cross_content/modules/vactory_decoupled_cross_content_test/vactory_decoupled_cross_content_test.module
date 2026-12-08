@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * Implements the cross content query hook for the tests.
+ */
+
+use Drupal\Core\Entity\Query\QueryInterface;
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_vactory_cross_content_query_alter().
+ *
+ * Excludes the nodes listed in the state for the bundle of the current node,
+ * and adds a cache tag to the collection. Does nothing without them.
+ */
+function vactory_decoupled_cross_content_test_vactory_cross_content_query_alter(QueryInterface &$query, $node, array $context = []) {
+  $excluded = \Drupal::state()->get('vactory_decoupled_cross_content_test.excluded', []);
+  if (!$node instanceof NodeInterface || empty($excluded[$node->bundle()])) {
+    return;
+  }
+  $query->condition('nid', $excluded[$node->bundle()], 'NOT IN');
+  $context['cacheability']->addCacheTags(['vactory_decoupled_cross_content_test']);
+}
