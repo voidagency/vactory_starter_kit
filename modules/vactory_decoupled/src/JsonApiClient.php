@@ -205,6 +205,8 @@ class JsonApiClient {
     $params = $this->routeMatch->getParameters();
     if ($params) {
       $params_query = $this->currentRequest->query->all()["q"] ?? [];
+      // Only an array "q" is passed on: a string (?q=abc) is dropped.
+      $params_query = is_array($params_query) ? $params_query : [];
       if ($resource_type_param = $params->get('resource_type')) {
         $params_query["entity_bundle"] = $resource_type_param instanceof ResourceType ? $resource_type_param->getBundle() : $resource_type_param;
       }

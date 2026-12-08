@@ -105,6 +105,48 @@ class JsonApiClientRequestStackTest extends KernelTestBase {
   }
 
   /**
+   * A "q" query parameter that is not an array does not break the client.
+   *
+   * The sub-request adds entity_id and entity_bundle to q: a string such as
+   * ?q=abc gave "Cannot access offset of type string on string", a 500 on
+   * every page with a block or a collection (Redmine #72274).
+   */
+  public function testStringQueryParameter(): void {
+    $request_stack = $this->container->get('request_stack');
+    $request_stack->push(Request::create('/jsonapi/user/user', 'GET', ['q' => 'abc']));
+    $kernel = new class() implements HttpKernelInterface {
+
+      /**
+       * The query of the last sub-request.
+       *
+       * @var array
+       */
+      public array $query = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = TRUE): Response {
+        $this->query = $request->query->all();
+        return new Response('{}');
+      }
+
+    };
+    $client = new JsonApiClient(
+      $kernel,
+      $this->container->get('jsonapi.resource_type.repository'),
+      $this->container->get('session'),
+      $request_stack,
+      $this->container->get('current_route_match'),
+      $this->container->get('logger.factory'),
+    );
+    $client->serializeIndividual($this->createUser());
+    $request_stack->pop();
+    $this->assertIsArray($kernel->query['q'] ?? []);
+    $this->assertNotContains('abc', (array) ($kernel->query['q'] ?? []));
+  }
+
+  /**
    * Missing cache headers on the response give empty lists, not a warning.
    */
   public function testResponseWithoutCacheHeaders(): void {
