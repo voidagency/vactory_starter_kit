@@ -7,7 +7,13 @@ use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
+use Drupal\media\OEmbed\ProviderRepositoryInterface;
+use Drupal\media\OEmbed\ResourceFetcherInterface;
+use Drupal\media\OEmbed\UrlResolver;
 use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureProviderRepository;
+use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureResourceFetcher;
+use Drupal\Tests\vactory_core\Functional\OEmbed\OEmbedNetworkGuard;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -100,6 +106,36 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   protected $cleanupMediaEntities = [];
 
   /**
+   * OEmbed services replaced by doubles in the test process.
+   */
+  private const OEMBED_SERVICES = [
+    'media.oembed.provider_repository',
+    'media.oembed.resource_fetcher',
+    'media.oembed.url_resolver',
+  ];
+
+  /**
+   * Container whose oEmbed services are replaced.
+   *
+   * @var object|null
+   */
+  private ?object $oembedContainer = NULL;
+
+  /**
+   * The site's oEmbed services, keyed by service ID.
+   *
+   * @var object[]
+   */
+  private array $oembedOriginals = [];
+
+  /**
+   * Provider repository and resource fetcher in use, empty before setUp().
+   *
+   * @var object[]
+   */
+  private array $oembedDoubles = [];
+
+  /**
    * {@inheritDoc}
    */
   protected function setUp(): void {
@@ -114,6 +150,98 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     $this->configFactory = $this->container->get('config.factory');
     $this->languageManager = $this->container->get('language_manager');
     $this->prepareRequiredModules();
+    // No oEmbed call to the network unless the test mocks it (#72336).
+    $guard = new OEmbedNetworkGuard();
+    $this->replaceOembedServices($guard, $guard);
+  }
+
+  /**
+   * Serves oEmbed from fixtures in the test process, without the network.
+   *
+   * Call it before creating a remote_video media: saving the media reads the
+   * provider list (oembed.com) and the resource (YouTube). Every YouTube URL
+   * gets the resource of tests/fixtures/oembed/youtube-video.json, without a
+   * thumbnail: the media gets the default oEmbed thumbnail. Requests to the
+   * site (drupalGet) are not covered: they run in the site process.
+   */
+  protected function mockOembed(): void {
+    $dir = dirname(__DIR__, 2) . '/fixtures/oembed';
+    $providers = new FixtureProviderRepository($dir . '/providers.json');
+    $fetcher = new FixtureResourceFetcher(
+      $providers,
+      $dir . '/youtube-video.json'
+    );
+    $this->replaceOembedServices($providers, $fetcher);
+  }
+
+  /**
+   * Replaces the oEmbed services of the test process until tearDown().
+   *
+   * The services of the site are kept and put back by
+   * restoreOembedServices(). Never set a service to NULL: the next container
+   * rebuild (a module install) fails on it, in this test or a later one.
+   *
+   * @param \Drupal\media\OEmbed\ProviderRepositoryInterface $providers
+   *   The provider repository.
+   * @param \Drupal\media\OEmbed\ResourceFetcherInterface $fetcher
+   *   The resource fetcher.
+   */
+  private function replaceOembedServices(
+    ProviderRepositoryInterface $providers,
+    ResourceFetcherInterface $fetcher,
+  ): void {
+    $this->oembedDoubles = [$providers, $fetcher];
+    // The container may have been rebuilt by a module install.
+    $container = \Drupal::getContainer();
+    if ($this->oembedContainer !== $container) {
+      $this->oembedContainer = $container;
+      $this->oembedOriginals = [];
+      foreach (self::OEMBED_SERVICES as $id) {
+        $this->oembedOriginals[$id] = $container->get($id);
+      }
+    }
+    $container->set('media.oembed.provider_repository', $providers);
+    $container->set('media.oembed.resource_fetcher', $fetcher);
+    $container->set('media.oembed.url_resolver', new UrlResolver(
+      $providers,
+      $fetcher,
+      $container->get('http_client'),
+      $container->get('module_handler'),
+      $container->get('cache.default')
+    ));
+    // The oEmbed source plugins, held by the media types, keep the services
+    // they were built with.
+    $container->get('entity_type.manager')->getStorage('media_type')
+      ->resetCache();
+  }
+
+  /**
+   * Puts the doubles back if a module install rebuilt the container.
+   */
+  private function ensureOembedServices(): void {
+    if ($this->oembedDoubles && $this->oembedContainer !== \Drupal::getContainer()) {
+      $this->replaceOembedServices(...$this->oembedDoubles);
+    }
+  }
+
+  /**
+   * Gives the site's oEmbed services back to the container.
+   *
+   * The container outlives the test: the next tests run in the same process.
+   */
+  private function restoreOembedServices(): void {
+    $container = \Drupal::getContainer();
+    // A rebuilt container never had the doubles.
+    if ($this->oembedContainer === $container) {
+      foreach ($this->oembedOriginals as $id => $service) {
+        $container->set($id, $service);
+      }
+      $container->get('entity_type.manager')->getStorage('media_type')
+        ->resetCache();
+    }
+    $this->oembedContainer = NULL;
+    $this->oembedOriginals = [];
+    $this->oembedDoubles = [];
   }
 
   /**
@@ -240,9 +368,11 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
       $config = $this->configFactory->getEditable($config_name);
       $storage_key = 'default';
     }
-    // Keep original value.
-    $original = $config->get($key);
-    $this->cleanUpConfigs[$storage_key][$config_name][$key] = $original;
+    // Keep the value from before the test: a second change of the same key
+    // must not replace it with the first change (Redmine #72187).
+    if (!array_key_exists($key, $this->cleanUpConfigs[$storage_key][$config_name] ?? [])) {
+      $this->cleanUpConfigs[$storage_key][$config_name][$key] = $config->get($key);
+    }
 
     // Set new value.
     $config->set($key, $value);
@@ -440,6 +570,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    *   The created media entity.
    */
   protected function createMedia(array $values) {
+    $this->ensureOembedServices();
     $media = Media::create($values);
     $media->save();
     $this->cleanupMediaEntities[] = $media;
@@ -453,6 +584,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    */
   protected function tearDown(): void {
     $this->restoreConfigs();
+    $this->restoreOembedServices();
     $this->cleanupDfFiles();
 
     $this->cleanupEntitiesByType($this->cleanupWebforms);
