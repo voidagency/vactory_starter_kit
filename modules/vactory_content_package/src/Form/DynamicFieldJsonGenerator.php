@@ -34,6 +34,12 @@ class DynamicFieldJsonGenerator extends ModalForm {
     ];
     $widget_data = [];
     $settings = $this->widgetsManager->loadSettings($widget_id);
+    if (empty($settings)) {
+      // loadSettings() has logged the widget not found.
+      return [
+        '#markup' => '<p>' . $this->t('The widget %widget is not found (module not enabled?): no JSON format to generate.', ['%widget' => $widget_id]) . '</p>',
+      ];
+    }
     $is_multiple = $settings['multiple'] ?? FALSE;
     if (isset($settings['extra_fields'])) {
       foreach ($settings['extra_fields'] as $field_name => $field) {
@@ -74,7 +80,7 @@ class DynamicFieldJsonGenerator extends ModalForm {
       }
     }
     else {
-      $data = $this->getDynamicFieldJsonFormatByType($field['type'], $field);
+      $data = $this->getDynamicFieldJsonFormatByType($field['type'] ?? NULL, $field);
     }
     return $data;
   }
