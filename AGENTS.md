@@ -34,7 +34,7 @@ Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas u
 
 ## Lancer les tests en local
 - Pile isolée par branche : [docs/dev-stack.md](docs/dev-stack.md) (`stack up`, `stack test <instance> <chemin>`, `stack phpcs`).
-- Style : coder (Drupal, DrupalPractice), vérifié par le hook `pre-commit` et en CI. Porte qualité Sonar : complexité cognitive d'une fonction ≤ 15.
+- Style : coder (Drupal, DrupalPractice), vérifié par le hook `pre-commit` et en CI, avec la même version de `drupal/coder` (celle du lock du profil, alignée sur la CI : Redmine #72269). Le standard Drupal de coder 8.3.31 inclut des règles Slevomat (`??` au lieu d'un ternaire `isset`…). Porte qualité Sonar : complexité cognitive d'une fonction ≤ 15.
 
 ## Avant de revenir sur un choix
 Lire l'ADR correspondant dans [docs/adr/](docs/adr/README.md). Une décision difficile à défaire, surprenante et issue d'un vrai arbitrage s'écrit en ADR dans la PR qui l'applique.
