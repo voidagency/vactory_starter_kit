@@ -5,8 +5,9 @@
  * This is the Banner module for adding banners.
  */
 
+use Drupal\Core\Config\ConfigNameException;
 use Drupal\Core\Entity\EntityInterface;
-use Drupal\vactory_banner\Exceptions\BlockCreationException;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Form\FormStateInterface;
@@ -40,7 +41,7 @@ function vactory_banner_preprocess_block(&$variables) {
     $current_route_name = \Drupal::routeMatch()->getRouteName();
 
     // Get current page title.
-    $variables['content']['page_title'] = ((isset($field_dynamic_title)) && $field_dynamic_title[0]['value'] == 1) ? Drupal::service('vactory')
+    $variables['content']['page_title'] = !empty($field_dynamic_title[0]['value']) ? \Drupal::service('vactory')
       ->getCurrentTitle() : '';
     // Get page title if current page not checked.
     $variables['content']['page_title'] = ((isset($dynamic_title[0]['value'])) && !empty($dynamic_title[0]['value'])) ? $dynamic_title[0]['value'] : $variables['content']['page_title'];
@@ -50,8 +51,8 @@ function vactory_banner_preprocess_block(&$variables) {
       $banner_image = $node->get('node_banner_image')->getValue();
       $banner_image_mobile = $node->get('node_banner_mobile_image')->getValue();
       $banner_title = $node->get('node_banner_title')->getValue();
-      $content_image = isset($variables['content']['field_vactory_media']) ? $variables['content']['field_vactory_media'] : NULL;
-      $content_image_mobile = isset($variables['content']['field_banner_image_mobile']) ? $variables['content']['field_banner_image_mobile'] : NULL;
+      $content_image = $variables['content']['field_vactory_media'] ?? NULL;
+      $content_image_mobile = $variables['content']['field_banner_image_mobile'] ?? NULL;
       $variables['content']['field_vactory_media'] = isset($banner_image[0]['target_id']) ? $banner_image : $content_image;
       $variables['content']['field_banner_image_mobile'] = isset($banner_image_mobile[0]['target_id']) ? $banner_image_mobile : $content_image_mobile;
       $field_dynamic_title = (isset($banner_title[0]['value']) && !empty($banner_title[0]['value'])) ? $banner_title[0]['value'] : $variables['content']['page_title'];
@@ -186,9 +187,9 @@ function vactory_banner_preprocess_node(&$variables) {
     $banner_title = $entity->get('node_banner_title')->getValue();
     $banner_image = $entity->get('node_banner_image')->getValue();
     $banner_image_mobile = $entity->get('node_banner_mobile_image')->getValue();
-    $variables['banner']['banner_title'] = isset($banner_title) ? $banner_title : '';
-    $variables['banner']['banner_image'] = isset($banner_image) ? $banner_image : '';
-    $variables['banner']['banner_image_mobile'] = isset($banner_image_mobile) ? $banner_image_mobile : '';
+    $variables['banner']['banner_title'] = $banner_title ?? '';
+    $variables['banner']['banner_image'] = $banner_image ?? '';
+    $variables['banner']['banner_image_mobile'] = $banner_image_mobile ?? '';
   }
 }
 
@@ -251,47 +252,45 @@ function vactory_banner_field_widget_single_element_form_alter(&$element, FormSt
 
 /**
  * Implements hook_entity_insert().
+ *
+ * Places a new banner in the "bridge" region of the default theme, under a
+ * block ID made from its machine name. A banner saved without machine name
+ * (saved by code: the form requires it), or whose machine name cannot be a
+ * block ID, is kept but not placed, and the reason is logged.
  */
 function vactory_banner_entity_insert(EntityInterface $block) {
-  if ($block->bundle() !== 'vactory_banner') {
+  if ($block->getEntityTypeId() !== 'block_content' || $block->bundle() !== 'vactory_banner') {
     return;
   }
 
-  // Block id.
-  $block_machine_name = $block->get('block_machine_name')
-    ->getValue()[0]['value'];
+  $block_machine_name = (string) $block->get('block_machine_name')->value;
+  if (trim($block_machine_name) === '') {
+    $context = ['@banner_label' => $block->label()];
+    \Drupal::logger('vactory_banner')->warning('The banner @banner_label was not placed in a region: it has no machine name.', $context);
+    \Drupal::messenger()->addWarning(t('The banner @banner_label was not placed in a region: it has no machine name.', $context));
+    return;
+  }
   $block_id = str_replace(' ', '_', $block_machine_name);
 
-  // Get default theme.
-  $config = \Drupal::config('system.theme');
-  $default_theme = $config->get('default');
-  /**
-   * @var Drupal\Core\Config\Entity\ConfigEntityStorage $blockEntityManager
-   */
-  $entity_manager = \Drupal::service('entity_type.manager')
-    ->getStorage('block');
-
-  /**
-   * @var \Drupal\block\BlockInterface $bannerBlock
-   */
-  $banner_block = $entity_manager->create(
-    [
-      'id' => $block_id,
-      'plugin' => 'block_content:' . $block->uuid(),
-      'theme' => $default_theme,
-    ]
-  );
-
+  $banner_block = \Drupal::entityTypeManager()->getStorage('block')->create([
+    'id' => $block_id,
+    'plugin' => 'block_content:' . $block->uuid(),
+    'theme' => \Drupal::config('system.theme')->get('default'),
+  ]);
   $banner_block->setRegion('bridge');
   try {
     $banner_block->save();
   }
-  catch (BlockCreationException $e) {
-    $message = t('Something went wrong while creating the banner @banner_name.', [
-      '@banner_name' => $block_machine_name,
+  catch (EntityStorageException | ConfigNameException $e) {
+    // Block ID already used by another block, or not a valid config name.
+    $context = [
+      '@banner_label' => $block->label(),
+      '@block_id' => $block_id,
+    ];
+    \Drupal::logger('vactory_banner')->error('The banner @banner_label was not placed in a region: block ID @block_id cannot be used (@error).', $context + [
+      '@error' => $e->getMessage(),
     ]);
-    \Drupal::logger('vactory_banner')->error($message);
-    \Drupal::service('messenger')->addError($message);
+    \Drupal::messenger()->addError(t('The banner @banner_label was saved but not placed in a region: the block ID @block_id is already used or is not valid. Place it from the block layout.', $context));
   }
 }
 
