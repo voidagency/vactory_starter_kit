@@ -97,16 +97,8 @@ abstract class CrossContentTestBase extends VactoryExistingSiteBase {
         ],
       ],
     ])->save();
-    // Created by the node type form when cross content is enabled. It needs
-    // the default displays of the type, which the node type form creates.
-    foreach (['entity_form_display', 'entity_view_display'] as $display) {
-      \Drupal::entityTypeManager()->getStorage($display)->create([
-        'targetEntityType' => 'node',
-        'bundle' => $this->bundle,
-        'mode' => 'default',
-        'status' => TRUE,
-      ])->save();
-    }
+    // Created by the node type form when cross content is enabled; it creates
+    // the default displays of the type when missing (Redmine #72174).
     \Drupal::service('vactory')->createVccField($this->bundle, 'field_contenu_lie');
     // Paragraphs of the page, where the front reads the widget.
     FieldConfig::create([
