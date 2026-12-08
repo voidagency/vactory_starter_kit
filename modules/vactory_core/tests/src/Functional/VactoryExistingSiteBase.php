@@ -368,9 +368,11 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
       $config = $this->configFactory->getEditable($config_name);
       $storage_key = 'default';
     }
-    // Keep original value.
-    $original = $config->get($key);
-    $this->cleanUpConfigs[$storage_key][$config_name][$key] = $original;
+    // Keep the value from before the test: a second change of the same key
+    // must not replace it with the first change (Redmine #72187).
+    if (!array_key_exists($key, $this->cleanUpConfigs[$storage_key][$config_name] ?? [])) {
+      $this->cleanUpConfigs[$storage_key][$config_name][$key] = $config->get($key);
+    }
 
     // Set new value.
     $config->set($key, $value);
