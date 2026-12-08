@@ -163,6 +163,7 @@
 - `vactory_core` : garde-fou `ConfigFormConstructionTest` (Unit) : chaque sous-classe de `ConfigFormBase` du profil, construite par son `create()`, reçoit `config.typed` (Redmine #72204).
 - `vactory_satisfaction` : l'écriture du fichier Excel des résultats est extraite dans `VactorySatisfactionResult::writeExcelFile()` pour être testée (le bouton d'export envoie le fichier et termine la requête) ; tests Kernel des usages de phpspreadsheet dans `vactory_page_import`, `vactory_satisfaction` et `vactory_seo_noindex` (Redmine #72243).
 - `vactory_core` : test `FileContentTypeJsonApiUploadTest` : l'upload de fichiers par JSON:API (route de téléversement d'un champ fichier, nouvelle ressource et ressource existante) passe par le contrôle du type réel du contenu ; un contenu qui ne correspond pas à l'extension est refusé (422), un fichier légitime est accepté (Redmine #72253).
+- `vactory_core` : garde-fou `TestFilesInCiSuitesTest` : tout fichier `*Test.php` du profil est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript` et `tests/Functional` d'un module ou d'un sous-module). Trois fichiers jamais lancés, listés avec leur ticket dans `tests/fixtures/test-files-outside-ci-suites.txt` : `PathTranslatorTest` de `vactory_decoupled_router` (`tests/src/Functional`), `ShippedEditorsTest` et `ModuleConfigureFormTest` (dossier `tests/` du profil) (Redmine #72278).
 
 ## [3.3.0] - 2026-12-02
 
