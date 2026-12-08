@@ -1,0 +1,4 @@
+# Packages that the profile requires on a development branch, each with its
+# ticket (ComposerDevConstraintsTest, Redmine #72346). Format: package | ticket.
+drupal/google_news_sitemap | #72283
+drupal/webform_import_tab | #72283
