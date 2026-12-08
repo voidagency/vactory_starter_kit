@@ -52,14 +52,15 @@
 
 *Mise en production*
 - [ ] Contributeurs et client prévenus : tout le monde est déconnecté une fois.
-- [ ] Même procédure qu'en recette, sauvegarde faite avant `drush updb`.
+- [ ] Même procédure qu'en recette : sauvegarde de la base, site en maintenance (`drush maint:set 1`), déploiement, `drush updb`, vérifications, fin de maintenance (`drush maint:set 0`).
 
 **Procédure, dans cet ordre**
 
 Testée sur six projets du parc en Drupal 11.4 (profils 3.1.7 à 3.3.0) ; la commande composer en deux temps, sur trois d'entre eux (Redmine #72180, #72245).
 
 ```
-# 0. Avant : sauvegarde de la base ; sur le code ACTUEL (Drupal 10) :
+# 0. Avant, sur le code ACTUEL (Drupal 10) : sauvegarde de la base
+drush sql:dump --gzip --result-file=../backup-avant-3.4.0.sql   # hors du dossier public ; garder aussi le code actuel (tag ou commit)
 drush pmu swiftmailer                       # si actif : APRÈS la reprise de sa config SMTP dans symfony_mailer, voir l'étape 0
 # 1. Code et composer (en local, puis commit)
 composer require --no-update drupal/jquery_ui drupal/jquery_ui_datepicker …   # chaque module jquery_ui* actif, voir 1.b
@@ -67,17 +68,19 @@ composer require --no-update drush/drush:^13.7 drupal/core:^11.4 drupal/core-ven
 export COMPOSER_EXIT_ON_PATCH_FAILURE=1
 composer update drush/drush drupal/core drupal/core-vendor-hardening voidagency/vactory_starter_kit drupal/jquery_ui… <paquets du projet de 1.a> $(composer show --locked | awk '$2 ~ /(^dev-|-dev$)/ {print $1}') -W   # nommer aussi les paquets verrouillés sur une branche, voir 1.a
 composer install
-# 2. Déployer (image PHP 8.3), site en maintenance, puis à la main :
+# 2. Site en maintenance, déployer (image PHP 8.3), puis à la main :
+drush maint:set 1                           # Drush 12+ ; sinon : drush state:set system.maintenance_mode 1 --input-format=integer
 drush updb -y
 # 3. Features à réimporter : aucune ; à RÉEXPORTER après updb : voir l'étape 3
 # 4. Back-office : clients OAuth, permissions, voir l'étape 4
-# 5. Caches
+# 5. Caches, puis fin de la maintenance après les vérifications de l'étape 6
 drush cr
+drush maint:set 0
 # 6. Vérifications : voir ci-dessous
 ```
 
 **0. Avant de commencer**
-- Sauvegarder la base, et faire la mise à jour d'abord sur une copie (préproduction ou local). Le retour arrière passe par la restauration de cette sauvegarde : le code Drupal 10 ne repart pas sur une base mise à jour par `drush updb`. Rejouer les parcours critiques du projet (`.vactory/critical-paths.yml`) avant, pour comparer après.
+- **Sauvegarder la base** (`drush sql:dump --gzip --result-file=<fichier hors du dossier public>`, ou la sauvegarde de l'hébergeur), et garder le code actuel (tag ou commit). Faire la mise à jour d'abord sur une copie (préproduction ou local). Le retour arrière passe par la restauration de cette sauvegarde : le code Drupal 10 ne repart pas sur une base mise à jour par `drush updb`. Rejouer les parcours critiques du projet (`.vactory/critical-paths.yml`) avant, pour comparer après.
 - **Si `swiftmailer` est actif : passer l'envoi des e-mails sur `drupal/symfony_mailer`** (module contrib exigé par le profil, déjà présent dans les profils précédents), **avec le code actuel**, avant la montée : swiftmailer n'existe pas en Drupal 11, et une fois le code monté il ne se désinstalle plus proprement. Dans cet ordre :
   1. relever la config d'envoi de swiftmailer : `drush cget swiftmailer.transport` (`transport`, `smtp_host`, `smtp_port`, `smtp_encryption`, identifiants dans `smtp_credentials` ou surchargés dans `settings.php`) ; ne pas recopier le mot de passe dans un ticket ;
   2. `drush en symfony_mailer`, puis créer dans `/admin/config/system/mailer/transport` un transport de même type (SMTP : même hôte, port et identifiants ; le chiffrement suit le port : 465 en TLS direct, sinon STARTTLS si le serveur le propose ; sendmail : transport sendmail, avec le `sendmail_path` relevé, à vérifier sur le serveur de production) et le définir par défaut. Un mot de passe se garde hors de la config exportée (surcharge dans `settings.php`) ;
@@ -170,7 +173,7 @@ Récapitulatif (détail dans les lignes qui suivent) :
 - `hook_simplify_menu_simplified_link_alter()` (simplify_menu) : de nouveau appelé par les menus du profil (Redmine #72192).
 - `$settings['vactory_core_file_content_check'] = FALSE;` : coupe, pour le site, le contrôle du type réel des fichiers, en dernier recours (Redmine #72250).
 
-**2. `drush updb -y`** (après le déploiement, site en maintenance)
+**2. `drush updb -y`** (site en maintenance **avant** le déploiement : `drush maint:set 1`, Drush 12+ ; le retirer avec `drush maint:set 0` après les vérifications de l'étape 6)
 - **Simple OAuth 6 (connexion des fronts découplés) :** `drush updb` lance les mises à jour de simple_oauth (types de grant et durées de vie des jetons passent sur chaque client, `/admin/config/services/consumer`) puis `vactory_decoupled_update_10202`, qui installe `simple_oauth_password_grant` (le grant « password » a quitté simple_oauth), et `vactory_decoupled_post_update_password_grant_on_clients`, qui le rend aux clients existants. Avant `simple_oauth_update_8605` (qui échoue seule depuis simple_oauth 5 : « Unknown column 'scopes_target_id' »), `vactory_starter_kit_update_10401` supprime les jetons et remplace leur champ scopes : **tous les utilisateurs connectés par jeton doivent se reconnecter** (8605 supprime aussi les jetons). Un site neuf : les clients créés à l'installation reçoivent tous les grants. Vérifier : la connexion du front (`POST /oauth/token`, `grant_type=password`) rend un jeton ; un appel avec ce jeton (`Authorization: Bearer`) est authentifié. Un client créé après la mise à jour doit avoir « password » (et « refresh_token ») dans ses types de grant. Le grant « password » applique aussi sa propre limite de tentatives (`user.flood`). Si un client a des rôles et que le front ou un outil compte sur eux : voir l'étape 4.
 - **Tous les sites : `drush updb` lance la post-update `allowed_formats_post_update_formats2core`** (drupal/allowed_formats 3.0.2) : les formats autorisés réglés par le module sur les champs texte passent dans le réglage du cœur (« Formats de texte autorisés », Drupal 10.1+). Vérifier : sur un champ texte qui limitait les formats, le formulaire d'édition ne propose que ces formats. **Si une feature du projet exporte un champ avec `third_party_settings.allowed_formats`** : la réexporter après `updb`, sinon `drush fr` remettrait l'ancien réglage (Redmine #72112).
 - **Tous les sites : `drush updb` lance `vactory_starter_kit` 10001 et 10002** : 10001 désinstalle Admin Toolbar Links Access Filter s'il est actif (sa fonction est dans le core depuis 10.3) ; 10002 installe la définition du champ « URL alias » des fichiers si file_entity et pathauto sont actifs. Vérifier : le rapport d'état (`/admin/reports/status`) n'affiche plus ces deux erreurs (#1027, Redmine #71707).
