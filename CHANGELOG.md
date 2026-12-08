@@ -43,6 +43,7 @@
   - rôles portés par les comptes du front et d'intégration, si le client portait des rôles ;
   - permission d'édition en ligne pour les éditeurs, si le module est actif ;
   - droit de créer ou modifier un quiz pour ceux qui ouvrent la fenêtre des réponses, si `vactory_quiz` est actif.
+- [ ] Champs lien sans schéma : `drush vactory:link-uri-fix --dry-run`, relecture, puis correction (étape 6).
 - [ ] Réglages : `vactory_core_public_user_fields` dans `settings.php` si le site affiche d'autres champs d'un compte (risques) ; mots de passe des webmasters de l'espace privé (étape 4).
 
 *Recette (étape 6)*
@@ -73,6 +74,7 @@ drush maint:set 1                           # Drush 12+ ; sinon : drush state:se
 drush updb -y
 # 3. Features à réimporter : aucune ; à RÉEXPORTER après updb : voir l'étape 3
 # 4. Back-office : clients OAuth, permissions, voir l'étape 4
+drush vactory:link-uri-fix --dry-run        # champs lien sans schéma : relire, puis sans --dry-run (étape 6)
 # 5. Caches, puis fin de la maintenance après les vérifications de l'étape 6
 drush cr
 drush maint:set 0
@@ -232,7 +234,7 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
   - la ressource d'un contenu et la traduction de chemin du routeur répondent 200 ;
   - les blocs internes et les listes du front s'affichent (Redmine #72241, #72275) ;
   - **l'index JSON:API (`/api`, préfixe du projet) répond 403 en anonyme** : le profil le réserve au rôle `administrator` par `vactory_jsonapi_extras`. S'il répond 200 sans ce module (site existant) : décision du projet, activer `vactory_jsonapi_extras` ou retirer l'accès anonyme à la route `jsonapi.resource_list` ; ne pas activer le module sans recetter les ressources JSON:API du front, car il apporte sa propre config ;
-  - champs lien : Drupal 11 ajoute `resolvable_uri` aux champs lien ; une valeur stockée sans schéma (`/fr/ma-page` au lieu de `internal:/fr/ma-page`) fait répondre **500** à la ressource qui la contient, et l'édition affiche « Undefined array key 1 ». Chercher ces valeurs (`SELECT … WHERE <champ>_uri NOT LIKE '%:%'` sur chaque table de champ lien) et les préfixer par `internal:` (update hook du projet) (Redmine #72245).
+  - **champs lien** : Drupal 11 ajoute `resolvable_uri` aux champs lien ; une valeur stockée sans schéma (`/fr/ma-page` au lieu de `internal:/fr/ma-page`) fait répondre **500** à la ressource qui la contient, et l'édition affiche « Undefined array key 1 ». Lancer `drush vactory:link-uri-fix --dry-run` : la commande liste ces valeurs dans tous les champs lien (données et révisions, liens de menu compris) et la correction de chacune (chemin du site → `internal:`, nom d'hôte → `https://`, autre cas → à corriger à la main, jamais modifié). Relire la liste, puis lancer `drush vactory:link-uri-fix` et `drush cr`. Vérifier : la ressource JSON:API d'un contenu corrigé répond 200, et un nouveau `--dry-run` ne liste plus que les cas à corriger à la main (Redmine #72349) ;
 - **Vote, quiz, forums, si actifs :**
   - un vote depuis le front aboutit (POST, Redmine #71161) ;
   - connecté, l'historique d'un quiz s'enregistre et se relit (Redmine #71390) ;
