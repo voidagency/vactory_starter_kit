@@ -45,7 +45,7 @@
 - [ ] Réglages : `vactory_core_public_user_fields` dans `settings.php` si le site affiche d'autres champs d'un compte (risques) ; mots de passe des webmasters de l'espace privé (étape 4).
 
 *Recette (étape 6)*
-- [ ] Chaque brique utilisée par le projet : authentification du front et connexions externes, back-office, webforms, téléversement, champ dynamique, bannières, contenus liés, menus, JSON:API (index en 403 en anonyme), vote, quiz, forums, sitemaps, cron, recherche, pages du thème.
+- [ ] Chaque brique utilisée par le projet : authentification du front et connexions externes, back-office, webforms, téléversement, champ dynamique, bannières, contenus liés, menus, JSON:API (index en 403 en anonyme), vote, quiz, forums, sitemaps, cron, recherche, listes et filtres des vues, AMP, champs couleur, listes à choix multiples, pages du thème.
 - [ ] Front : connexion, pages connectées par rôle, déconnexion, formulaires et listes. Le code des fronts Next.js suit sa propre mise à jour.
 - [ ] Rapport d'état et journal sans erreur nouvelle.
 
@@ -212,9 +212,13 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
   - si `vactory_image_sitemap` est actif : `/image-sitemap.xml` existe après le cron (Redmine #71532, #71780) ;
   - si la newsletter ou Cloudinary sont actifs : `drush list` montre `send_newsletters` et `move-to-cloudinary` (Redmine #71531).
 - **Recherche :** les pages de recherche et leurs facettes répondent (search_api, `jsonapi_search_api` 1.0).
+- **Listes et filtres des vues** (sites rendus par le thème Drupal : pages de listing, recherche, annuaires) : better_exposed_filters passe de 6 à 7. Sur chaque page de listing, les filtres exposés (listes, cases à cocher, calendrier, curseur), le tri, la pagination et l'envoi automatique marchent, et les résultats sont ceux de l'étape 0. Un filtre en curseur a besoin de noUiSlider (étape 1.b).
+- **AMP, si `amp` est actif** (`voidagency/amp` 3.10.2, `voidagency/amptheme`) : la version AMP d'une page et `/api/router` répondent 200, sans erreur au journal (Redmine #72242).
+- **Champs couleur** (colorapi 2.2.0 et son patch) : un paragraphe, une bannière et un widget de champ dynamique qui portent une couleur s'affichent avec elle, et se modifient et s'enregistrent en back-office (Redmine #72199).
+- **Listes à choix multiples du back-office, si `improved_multi_select` est actif** (`voidagency/improved_multi_select`) : les listes ciblées par ses réglages (`/admin/config/user-interface/ims`) s'affichent avec son interface, et le formulaire s'enregistre.
 - **Pages rendues par le thème Drupal :**
   - console du navigateur sans erreur jQuery (jQuery 4) ;
-  - avec l'agrégation CSS/JS active comme en production, les pages clés et les pages 403 et 404 répondent sans erreur 500 (advagg, Redmine #72228).
+  - avec l'agrégation CSS/JS active comme en production, les pages clés et les pages 403 et 404 répondent sans erreur 500 (advagg, Redmine #72228). Rien d'autre à faire pour advagg : `voidagency/advagg` 6.1.2 arrive avec le profil ; seul un patch du projet sur advagg change de clé (étape 1.d).
 - **Rapport d'état et journal** (`/admin/reports/dblog`) : pas d'erreur nouvelle par rapport à l'étape 0. Nouveautés attendues : module Ban déprécié (le désinstaller s'il ne sert pas), `enable_html5_validation` (Drupal 12).
 
 ### Sécurité
