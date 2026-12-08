@@ -7,6 +7,7 @@
 
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
@@ -52,7 +53,16 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
     $types = [$content_type => $content_type, ...$content_type_selected];
   }
 
-  $ignore_cross_bundles = _vactory_decoupled_cross_content_filter_nodes($value, $type, $node, $types, $language, $nbr);
+  // Context of hook_vactory_cross_content_query_alter().
+  $context = [
+    'node_type' => $type,
+    'bundles' => array_values((array) $types),
+    'langcode' => $language,
+    'limit' => (int) $nbr,
+    'completion' => FALSE,
+    'cacheability' => $cacheability,
+  ];
+  $ignore_cross_bundles = _vactory_decoupled_cross_content_filter_nodes($value, $node, $context);
 
   if (!empty($content_type_selected) && !$ignore_cross_bundles) {
     $value['resource'] = 'node';
@@ -156,13 +166,22 @@ function _vactory_decoupled_cross_content_load_node($nid): ?NodeInterface {
  * Adds the filter on the cross content nodes of a node.
  *
  * In order: the related contents chosen on the node, the nodes sharing its
- * terms, then the terms set on the content type.
+ * terms, then the terms set on the content type. The queries of the nodes
+ * by terms go through hook_vactory_cross_content_query_alter().
+ *
+ * @param array $value
+ *   The value of the field, its filters completed.
+ * @param \Drupal\node\NodeInterface $node
+ *   The node the cross content relates to.
+ * @param array $context
+ *   The context of hook_vactory_cross_content_query_alter().
  *
  * @return bool
  *   TRUE when the related contents of the node are used: the other bundles
  *   of the type settings are then ignored.
  */
-function _vactory_decoupled_cross_content_filter_nodes(array &$value, NodeTypeInterface $type, NodeInterface $node, $types, string $language, $nbr): bool {
+function _vactory_decoupled_cross_content_filter_nodes(array &$value, NodeInterface $node, array $context): bool {
+  $type = $context['node_type'];
   // A node type without the field has no chosen related contents.
   $related_content = $node->hasField('field_contenu_lie') ? $node->get('field_contenu_lie')->value : NULL;
   if (isset($related_content)) {
@@ -174,14 +193,14 @@ function _vactory_decoupled_cross_content_filter_nodes(array &$value, NodeTypeIn
   $taxonomy_field = $type->getThirdPartySetting('vactory_cross_content', 'taxonomy_field', '');
   if (!empty($taxonomy_field) && $taxonomy_field !== 'none') {
     if ($node->hasField($taxonomy_field)) {
-      _prepare_nodes_filter($value, _vactory_decoupled_cross_content_by_node_terms($node, $taxonomy_field, $types, $language, $nbr));
+      _prepare_nodes_filter($value, _vactory_decoupled_cross_content_by_node_terms($node, $taxonomy_field, $context));
     }
     return FALSE;
   }
 
   $term_ids = $type->getThirdPartySetting('vactory_cross_content', 'terms', '');
   if (!empty($term_ids)) {
-    _prepare_nodes_filter($value, _vactory_decoupled_cross_content_by_type_terms($type, $term_ids, $node->id(), $types, $language, $nbr));
+    _prepare_nodes_filter($value, _vactory_decoupled_cross_content_by_type_terms($node, $term_ids, $context));
   }
   return FALSE;
 }
@@ -189,23 +208,23 @@ function _vactory_decoupled_cross_content_filter_nodes(array &$value, NodeTypeIn
 /**
  * Nodes sharing the terms of the node, completed with other nodes.
  */
-function _vactory_decoupled_cross_content_by_node_terms(NodeInterface $node, string $taxonomy_field, $types, string $language, $nbr): array {
-  $node_id = $node->id();
+function _vactory_decoupled_cross_content_by_node_terms(NodeInterface $node, string $taxonomy_field, array $context): array {
   $node_term_ids = array_map(function ($item) {
     return $item['target_id'];
   }, $node->get($taxonomy_field)->getValue());
 
-  $query = _prepare_base_query($types, $node_id, $language, $nbr);
   $node_term_ids = !empty($node_term_ids) ? $node_term_ids : [-1];
+  $query = _vactory_decoupled_cross_content_query($node, $context);
   $query->condition($taxonomy_field, $node_term_ids, 'IN');
 
-  return _vactory_decoupled_cross_content_complete($query->execute(), $types, $node_id, $language, $nbr);
+  return _vactory_decoupled_cross_content_complete($query->execute(), $node, $context);
 }
 
 /**
  * Nodes with the terms set on the content type, completed with other nodes.
  */
-function _vactory_decoupled_cross_content_by_type_terms(NodeTypeInterface $type, $term_ids, $node_id, $types, string $language, $nbr): array {
+function _vactory_decoupled_cross_content_by_type_terms(NodeInterface $node, $term_ids, array $context): array {
+  $type = $context['node_type'];
   $filtring_terms = [];
   $terms_options = [];
   $taxonomies_list = \Drupal::service('vactory')->getTaxonomyList($type->get('type'));
@@ -218,44 +237,65 @@ function _vactory_decoupled_cross_content_by_type_terms(NodeTypeInterface $type,
     $filtring_terms[$taxonomy_field][] = $tid;
   }
 
-  $query = _prepare_base_query($types, $node_id, $language, $nbr);
-
+  $query = _vactory_decoupled_cross_content_query($node, $context);
   foreach ($filtring_terms as $key => $tids) {
     $query->condition($key, $tids, 'IN');
   }
 
-  return _vactory_decoupled_cross_content_complete($query->execute(), $types, $node_id, $language, $nbr);
+  return _vactory_decoupled_cross_content_complete($query->execute(), $node, $context);
 }
 
 /**
  * Completes the nodes found by terms with other nodes, up to the limit.
  *
  * The other nodes are those not found yet, with or without terms: a "NOT IN"
- * on the field of terms left out the nodes without any term.
+ * on the field of terms left out the nodes without any term. The completion
+ * query goes through hook_vactory_cross_content_query_alter() too, with
+ * "completion" set in the context.
  *
  * @param array $result
  *   The node ids found by terms.
- * @param string|array $types
- *   The content types of the nodes.
- * @param int|string $node_id
+ * @param \Drupal\node\NodeInterface $node
  *   The node the cross content relates to, never listed.
- * @param string $language
- *   The language of the nodes.
- * @param int|string $nbr
- *   The number of nodes wanted.
+ * @param array $context
+ *   The context of the hook; "limit" is the number of nodes wanted.
  *
  * @return array
  *   The node ids found by terms, then the other nodes.
  */
-function _vactory_decoupled_cross_content_complete(array $result, $types, $node_id, string $language, $nbr): array {
+function _vactory_decoupled_cross_content_complete(array $result, NodeInterface $node, array $context): array {
+  $nbr = $context['limit'];
   if (count($result) >= $nbr) {
     return $result;
   }
-  $query = _prepare_base_query($types, $node_id, $language, $nbr - count($result));
+  $query = _vactory_decoupled_cross_content_query($node, [
+    'limit' => $nbr - count($result),
+    'completion' => TRUE,
+  ] + $context);
   if ($result) {
     $query->condition('nid', array_values($result), 'NOT IN');
   }
   return [...$result, ...$query->execute()];
+}
+
+/**
+ * The query of the cross content nodes of a node, altered by the modules.
+ *
+ * Invokes hook_vactory_cross_content_query_alter() with the query, the node
+ * and the context, before the conditions on the terms are added.
+ *
+ * @param \Drupal\node\NodeInterface $node
+ *   The node the cross content relates to, never listed.
+ * @param array $context
+ *   The context of the hook: bundles, langcode and limit of the query.
+ *
+ * @return \Drupal\Core\Entity\Query\QueryInterface
+ *   The entity query of the nodes.
+ */
+function _vactory_decoupled_cross_content_query(NodeInterface $node, array $context): QueryInterface {
+  $query = _prepare_base_query($context['bundles'], $node->id(), $context['langcode'], $context['limit']);
+  \Drupal::moduleHandler()->alter('vactory_cross_content_query', $query, $node, $context);
+  return $query;
 }
 
 // Existing public names of the helpers below, kept.
