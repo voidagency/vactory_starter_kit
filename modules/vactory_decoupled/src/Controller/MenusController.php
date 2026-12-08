@@ -9,9 +9,12 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Menu\MenuLinkTreeInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Url;
 use Drupal\Core\Menu\MenuTreeParameters;
 use Drupal\Core\Menu\MenuLinkInterface;
+use Drupal\menu_link_content\MenuLinkContentInterface;
+use Drupal\menu_link_content\Plugin\Menu\MenuLinkContent;
 use Drupal\path_alias\AliasManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -95,7 +98,7 @@ class MenusController extends ControllerBase {
     EntityRepositoryInterface $entityRepository,
     EntityTypeManagerInterface $entityTypeManager,
     AliasManagerInterface $pathAlias,
-    LanguageManagerInterface $languageManager
+    LanguageManagerInterface $languageManager,
   ) {
     $this->configFactory = $config_factory;
     $this->menuLinkTree = $menuLinkTree;
@@ -202,21 +205,16 @@ class MenusController extends ControllerBase {
     $site_config = \Drupal::config('system.site');
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
     foreach ($tree as $item_value) {
-      $decoupled_link_url = '';
-      $menu_entity = $item_value['original_link'] ? $item_value['original_link']->getEntity() : NULL;
-      if ($menu_entity) {
-        $decoupled_link = $menu_entity->get('decoupled_link')->uri;
-        if ($decoupled_link) {
-          $decoupled_link_url = Url::fromUri($decoupled_link)->toString(TRUE)->getGeneratedUrl();
-        }
-
-        $hide_menu_item = $menu_entity->get('hide_menu_item')->value ?? FALSE;
-        if ($hide_menu_item) {
-          continue;
-        }
-      }
       /** @var \Drupal\Core\Menu\MenuLinkInterface $org_link*/
       $org_link = $item_value['original_link'];
+      // Only menu_link_content links have an entity. Static links (core
+      // user.logout, MenuLinkDefault from *.links.menu.yml) are sent as plain
+      // links (Redmine #72268).
+      $menu_entity = $org_link instanceof MenuLinkContent ? $org_link->getEntity() : NULL;
+      if ($menu_entity && ($menu_entity->get('hide_menu_item')->value ?? FALSE)) {
+        continue;
+      }
+      $decoupled_link_url = $this->getDecoupledLinkUrl($menu_entity);
 
       $newValue = $this->getElementValue($org_link);
 
@@ -226,15 +224,9 @@ class MenusController extends ControllerBase {
       }
 
       if (Settings::get('MENU_USE_HP_ALIAS', FALSE)) {
-        $params = isset($item_value['url']) && $item_value['url'] instanceof Url && $item_value['url']->isRouted() ? $item_value['url']->getRouteParameters() : [];
-        $nid = $params['node'] ?? NULL;
-        if ($nid) {
-          $hp_nid = $this->getHomepageNid($site_config);
-          if ($nid === $hp_nid) {
-            $alias = $this->pathAlias->getAliasByPath("/node/{$nid}", $langcode);
-            $url = $newValue['url'] ?? '';
-            $newValue['url'] = $url . $alias;
-          }
+        $alias = $this->getHomepageAlias($item_value, $site_config, $langcode);
+        if ($alias !== NULL) {
+          $newValue['url'] = ($newValue['url'] ?? '') . $alias;
         }
       }
 
@@ -245,6 +237,46 @@ class MenusController extends ControllerBase {
 
       $items[] = $newValue;
     }
+  }
+
+  /**
+   * Returns the alias of the homepage when the menu item links to it.
+   *
+   * @param array $item_value
+   *   The menu tree element.
+   * @param \Drupal\Core\Config\ImmutableConfig $site_config
+   *   The system.site config.
+   * @param string $langcode
+   *   The current language.
+   *
+   * @return string|null
+   *   The alias of the homepage node, NULL when the item links elsewhere.
+   */
+  protected function getHomepageAlias(array $item_value, ImmutableConfig $site_config, string $langcode): ?string {
+    $url = $item_value['url'] ?? NULL;
+    $params = $url instanceof Url && $url->isRouted() ? $url->getRouteParameters() : [];
+    $nid = $params['node'] ?? NULL;
+    if (!$nid || $nid !== $this->getHomepageNid($site_config)) {
+      return NULL;
+    }
+    return $this->pathAlias->getAliasByPath("/node/{$nid}", $langcode);
+  }
+
+  /**
+   * Returns the URL of the decoupled link of a menu_link_content entity.
+   *
+   * @param \Drupal\menu_link_content\MenuLinkContentInterface|null $menu_entity
+   *   The entity of the link, NULL for a static link.
+   *
+   * @return string
+   *   The URL, or an empty string when the link has no decoupled link.
+   */
+  protected function getDecoupledLinkUrl(?MenuLinkContentInterface $menu_entity): string {
+    $decoupled_link = $menu_entity?->get('decoupled_link')->uri;
+    if (empty($decoupled_link)) {
+      return '';
+    }
+    return Url::fromUri($decoupled_link)->toString(TRUE)->getGeneratedUrl();
   }
 
   /**
@@ -278,17 +310,12 @@ class MenusController extends ControllerBase {
    */
   protected function getElementValue(MenuLinkInterface $link) {
     $siteConfig = $this->configFactory->get('system.site');
-    $entityRepo = $this->entityRepository;
     $front_uri = $siteConfig->get('page.front');
     $returnArray = [];
 
-    // Load entity.
-    $uuid = $link->getDerivativeId();
-    if (empty($uuid)) {
-      $uuid = $link->getBaseId();
-    }
-    $entity = $entityRepo->loadEntityByUuid('menu_link_content', $uuid);
-    $entity = $entityRepo->getTranslationFromContext($entity);
+    // Uuid of a menu_link_content link, whole plugin id of a static link,
+    // derivative included (views_view:views.content.page_1).
+    $uuid = $link instanceof MenuLinkContent ? $link->getDerivativeId() : $link->getPluginId();
 
     // Id.
     $returnArray['id'] = $uuid;

@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
-use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Url;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
-use Drupal\node\NodeInterface;
 use Drupal\system\Entity\Menu;
+use Drupal\Tests\vactory_decoupled\Traits\MenusEndpointTrait;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -19,6 +19,8 @@ use weitzman\DrupalTestTraits\ExistingSiteBase;
  * @group vactory_decoupled
  */
 class MenusEndpointTest extends ExistingSiteBase {
+
+  use MenusEndpointTrait;
 
   /**
    * Machine name of the test menu.
@@ -57,45 +59,6 @@ class MenusEndpointTest extends ExistingSiteBase {
   }
 
   /**
-   * Creates a published or unpublished page.
-   */
-  protected function createPage(bool $published): NodeInterface {
-    $node = $this->createNode([
-      'type' => 'vactory_page',
-      'title' => ($published ? 'Published' : 'Unpublished') . ' page ' . $this->randomMachineName(8),
-      'status' => (int) $published,
-    ]);
-    // With content moderation the state decides, not "status".
-    if ($node->hasField('moderation_state')) {
-      $node->set('moderation_state', $published ? 'published' : 'draft');
-      $node->save();
-    }
-    $this->assertSame($published, $node->isPublished());
-    return $node;
-  }
-
-  /**
-   * Logs in with a one-time login link.
-   *
-   * The drupalLogin() method cannot be used here: on a decoupled site the
-   * user page it lands on may redirect to the front, which is not there
-   * during the tests.
-   *
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   Account created by createUser().
-   */
-  protected function loginAs(AccountInterface $account): void {
-    $this->drupalGet(user_pass_reset_url($account) . '/login', [
-      'query' => ['destination' => 'session/token'],
-    ]);
-    $cookie = \Drupal::service('session_configuration')->getOptions(\Drupal::request())['name'];
-    // @see \Drupal\Tests\UiHelperTrait::drupalUserIsLoggedIn()
-    $account->sessionId = $this->getSession()->getCookie($cookie);
-    $this->assertTrue($this->drupalUserIsLoggedIn($account));
-    $this->loggedInUser = $account;
-  }
-
-  /**
    * Requests the endpoint and returns the decoded answer.
    *
    * @param array $query
@@ -105,15 +68,7 @@ class MenusEndpointTest extends ExistingSiteBase {
    *   The decoded JSON answer.
    */
   protected function menuData(array $query = []): array {
-    $this->drupalGet('/_menus', [
-      'query' => ['menu_name' => $this->menuId] + $query,
-    ]);
-    $this->assertSession()->statusCodeEquals(200);
-    $data = json_decode($this->getSession()->getPage()->getContent(), TRUE);
-    $this->assertIsArray($data);
-    $this->assertSame(['items', 'json'], array_keys($data));
-    $this->assertSame($data['items'], json_decode($data['json'], TRUE));
-    return $data;
+    return $this->requestMenu($this->menuId, $query);
   }
 
   /**
@@ -315,6 +270,75 @@ class MenusEndpointTest extends ExistingSiteBase {
       'empty' => [''],
       'one' => ['1'],
     ];
+  }
+
+  /**
+   * Adds a menu_link_content link to the core "account" menu.
+   */
+  protected function addAccountLink(string $title, array $values = []): MenuLinkContent {
+    $page = $this->createPage(TRUE);
+    return $this->addLink($title, 'entity:node/' . $page->id(), $values + [
+      'menu_name' => 'account',
+      'weight' => 50,
+    ]);
+  }
+
+  /**
+   * Requests the "account" menu and returns its items, keyed by id.
+   */
+  protected function accountItems(): array {
+    $this->menuId = 'account';
+    return array_column($this->menuData()['items'], NULL, 'id');
+  }
+
+  /**
+   * Static links (not menu_link_content) are sent as plain links.
+   *
+   * The "account" menu holds the core user.logout link, a
+   * LoginLogoutMenuLink: the endpoint answered 500 on it (Redmine #72268).
+   * Its menu_link_content links keep the data of their entity.
+   */
+  public function testStaticLinksForAnonymous(): void {
+    $this->addAccountLink('Decoupled account link', [
+      'decoupled_link' => ['uri' => 'internal:/decoupled-target'],
+    ]);
+    $hidden = $this->addAccountLink('Hidden account link', [
+      'hide_menu_item' => 1,
+    ]);
+
+    $items = $this->accountItems();
+    $this->assertArrayHasKey('user.logout', $items);
+    $logout = $items['user.logout'];
+    $this->assertSame(['id', 'title', 'options', 'url'], array_keys($logout));
+    $this->assertSame('Log in', (string) $logout['title']);
+    $this->assertSame(Url::fromRoute('user.login')->toString(), $logout['url']);
+    $this->assertIsArray($logout['options']);
+
+    // A menu_link_content link of the same menu keeps its entity data.
+    $titles = array_column($items, 'url', 'title');
+    $this->assertSame(
+      Url::fromUri('internal:/decoupled-target')->toString(),
+      $titles['Decoupled account link']
+    );
+    $this->assertArrayNotHasKey($hidden->uuid(), $items);
+  }
+
+  /**
+   * A logged-in user gets the static links of the "account" menu.
+   */
+  public function testStaticLinksForUser(): void {
+    $this->loginAs($this->createUser(['access content']));
+
+    $items = $this->accountItems();
+    $this->assertSame('Log out', (string) $items['user.logout']['title']);
+    // The logout URL carries a CSRF token of the session: compare the path.
+    $this->assertSame(
+      parse_url(Url::fromRoute('user.logout')->toString(), PHP_URL_PATH),
+      parse_url($items['user.logout']['url'], PHP_URL_PATH)
+    );
+    $this->assertStringContainsString('token=', $items['user.logout']['url']);
+    $this->assertSame('My account', (string) $items['user.page']['title']);
+    $this->assertSame(Url::fromRoute('user.page')->toString(), $items['user.page']['url']);
   }
 
   /**
