@@ -90,7 +90,7 @@ class JsonApiCollectionElement extends FormElement {
       '#title'              => t('JSON:API Fields'),
       '#placeholder'        => 'fields[node--vactory_news]=drupal_internal__nid,title,field_vactory_news_theme,field_vactory_media' . "\n" . 'fields[taxonomy_term--vactory_news_theme]=tid,name' . "\n" . 'fields[media--image]=name,thumbnail' . "\n" . 'fields[file--image]=filename,uri' . "\n" . 'include=field_vactory_news_theme,field_vactory_media,field_vactory_media.thumbnail' . "\n" . 'filter[category][condition][path]=field_vactory_news_theme.drupal_internal__tid' . "\n" . 'filter[category][condition][operator]=%3D  <- encoded "=" symbol' . "\n" . 'filter[category][condition][value]=3',
       '#description'        => t('Used to filter, paginate, sort and select which fields to return from the results. Enter each value per line'),
-      '#default_value'      => is_array($element['#default_value']['filters']) ? implode("\n", $element['#default_value']['filters']) : $element['#default_value']['filters'],
+      '#default_value'      => self::lines($element['#default_value']['filters'] ?? ''),
       '#wrapper_attributes' => [
         'style' => $has_access ? NULL : 'display:none',
       ],
@@ -163,7 +163,7 @@ class JsonApiCollectionElement extends FormElement {
       '#title'              => t('Cache Tags'),
       '#placeholder'        => 'Cache tags',
       '#description'        => t('Related cache tags per line'),
-      '#default_value'      => is_array($element['#default_value']['cache_tags']) ? implode("\n", $element['#default_value']['cache_tags']) : $element['#default_value']['cache_tags'],
+      '#default_value'      => self::lines($element['#default_value']['cache_tags'] ?? ''),
       '#wrapper_attributes' => [
         'style' => $has_access ? NULL : 'display:none',
       ],
@@ -174,7 +174,7 @@ class JsonApiCollectionElement extends FormElement {
       '#title'              => t('Cache Contexts'),
       '#placeholder'        => 'Cache Contexts',
       '#description'        => t('Related cache contexts per line'),
-      '#default_value'      => is_array($element['#default_value']['cache_contexts']) ? implode("\n", $element['#default_value']['cache_contexts']) : $element['#default_value']['cache_contexts'],
+      '#default_value'      => self::lines($element['#default_value']['cache_contexts'] ?? ''),
       '#wrapper_attributes' => [
         'style' => $has_access ? NULL : 'display:none',
       ],
@@ -224,6 +224,19 @@ class JsonApiCollectionElement extends FormElement {
     }
 
     return $options;
+  }
+
+  /**
+   * A stored value as text, one item per line.
+   *
+   * @param array|string|null $value
+   *   The stored value: a list, a string, or nothing for a new widget.
+   *
+   * @return string
+   *   The items, one per line.
+   */
+  protected static function lines($value): string {
+    return is_array($value) ? implode("\n", $value) : (string) $value;
   }
 
   /**
