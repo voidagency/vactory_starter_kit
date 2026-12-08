@@ -21,6 +21,38 @@
 - **Si le front du projet téléverse des fichiers dans des webforms** (champs fichier ou image des webforms découplés) : le téléversement exige maintenant les droits du formulaire webform : formulaire ouvert, droit de créer une soumission (accès « Créer des soumissions » du webform), accès à l'élément et à ses conteneurs ; sinon 403, sans fichier. Le champ fichier du front par défaut téléverse sans le jeton de l'utilisateur connecté (Redmine #72195) : sur un webform réservé aux connectés, il reçoit 403 ; envoyer le jeton dans le front du projet, ou laisser ce webform ouvert aux anonymes, d'ici la correction du front. Une image sous la résolution minimale de l'élément est refusée (422) ; au-delà de la résolution maximale, elle est réduite. Vérifier : depuis le front, un fichier se téléverse dans un webform du projet et la soumission aboutit (#1066, Redmine #71158).
 - **Tous les sites : le type réel du contenu de chaque fichier téléversé est vérifié** (formulaires du back-office, webforms rendus par Drupal ou par le front, champs fichier et image, médias, ressource REST des webforms) : un fichier dont le contenu ne correspond pas à son extension est refusé, avec le message « The content of the file does not match its extension » ; chaque refus est journalisé (canal `vactory_core` : type détecté, extension, nom du fichier). Si un envoi légitime est refusé : lire le journal, et en dernier recours couper le contrôle pour le site par `$settings['vactory_core_file_content_check'] = FALSE;` dans `settings.php` (pas de config, donc rien à exporter dans une Feature). `drupal/file_mime_validator` ne fait plus rien en Drupal 11 (il repose sur `hook_file_validate`, retiré du cœur) et devient inutile : le désinstaller et le retirer de `composer.json`, ou le laisser. Un patch du projet sur `WebformFileUploadResource.php` qui contrôlait le type est à retirer (il ne s'applique plus depuis #1066). Vérifier : une image et un PDF s'envoient depuis le back-office (média, contenu) et depuis le front (webform) (Redmine #72246, #72250).
 
+**Check-list de l'équipe du projet** (le détail est dans l'étape citée)
+
+*Avant la montée*
+- [ ] Hébergement : PHP 8.3 avec `zlib`, MySQL 8.0 ou MariaDB 10.6, Drush 13, en recette et en production (risques).
+- [ ] Sauvegarde de la base ; état noté : rapport d'état, mises à jour en attente, parcours critiques (étape 0).
+- [ ] `swiftmailer` désinstallé avec le code actuel, si actif (étape 0).
+
+*Code (étape 1)*
+- [ ] Commande composer du guide, avec les paquets verrouillés sur une branche et les paquets du projet limités à Drupal 10 (1.a).
+- [ ] Modules jQuery UI actifs gardés dans le `composer.json` (1.b).
+- [ ] Code custom : surcharges OAuth, `login-with.html.twig`, `JsonApiClient`, `WidgetsManager`, `ConfigFormBase`, services de commandes dépréciés (1.c, 1.e).
+- [ ] Patches du projet relus un par un, ceux intégrés au profil retirés (1.d).
+- [ ] Modules et thèmes custom en `^10.3 || ^11`, copies de contrib supprimées, bibliothèques JS du thème compatibles jQuery 4 (1.e).
+
+*Après `drush updb` (étapes 2 à 4)*
+- [ ] Features à **réexporter** : rôles (`user.role.*`), champs avec `allowed_formats`, `block_list_override.settings`. Aucune à réimporter. Avant tout import de rôles, l'export contient ses permissions (étape 3).
+- [ ] Rôles et permissions en back-office (étape 4) :
+  - grants de chaque client OAuth (retirer les inutiles ; utilisateur par défaut si `client_credentials`) ;
+  - rôles portés par les comptes du front et d'intégration, si le client portait des rôles ;
+  - permission d'édition en ligne pour les éditeurs, si le module est actif ;
+  - droit de créer ou modifier un quiz pour ceux qui ouvrent la fenêtre des réponses, si `vactory_quiz` est actif.
+- [ ] Réglages : `vactory_core_public_user_fields` dans `settings.php` si le site affiche d'autres champs d'un compte (risques) ; mots de passe des webmasters de l'espace privé (étape 4).
+
+*Recette (étape 6)*
+- [ ] Chaque brique utilisée par le projet : authentification du front et connexions externes, back-office, webforms, téléversement, champ dynamique, bannières, contenus liés, menus, JSON:API (index en 403 en anonyme), vote, quiz, forums, sitemaps, cron, recherche, pages du thème.
+- [ ] Front : connexion, pages connectées par rôle, déconnexion, formulaires et listes. Le code des fronts Next.js suit sa propre mise à jour.
+- [ ] Rapport d'état et journal sans erreur nouvelle.
+
+*Mise en production*
+- [ ] Contributeurs et client prévenus : tout le monde est déconnecté une fois.
+- [ ] Même procédure qu'en recette, sauvegarde faite avant `drush updb`.
+
 **Procédure, dans cet ordre**
 
 Testée sur six projets du parc en Drupal 11.4 (profils 3.1.7 à 3.3.0), Redmine #72180.
