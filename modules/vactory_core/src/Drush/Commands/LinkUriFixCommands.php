@@ -129,8 +129,9 @@ final class LinkUriFixCommands extends DrushCommands {
   /**
    * Tells whether a value starts with a host name.
    *
-   * A host name: "www." first, a domain followed by a path, or a domain of
-   * three labels or more. "page.html" alone is not a host name.
+   * A host name: "www." first, or a domain followed by a path. A bare name
+   * such as "page.html", "rapport.final.pdf" or "sub.example.com" is not
+   * recognized: it is listed to be fixed by hand.
    *
    * @param string $value
    *   The stored value, without whitespace.
@@ -143,7 +144,6 @@ final class LinkUriFixCommands extends DrushCommands {
     $patterns = [
       '/^www\.' . $label . '(?:\.' . $label . ')*\.[a-z]{2,24}(?:[\/?#]|$)/i',
       '/^' . $label . '(?:\.' . $label . ')*\.[a-z]{2,24}[\/?#]/i',
-      '/^' . $label . '(?:\.' . $label . '){2,}\.[a-z]{2,24}$/i',
     ];
     foreach ($patterns as $pattern) {
       if (preg_match($pattern, $value)) {
@@ -256,8 +256,16 @@ final class LinkUriFixCommands extends DrushCommands {
       $query->addField('t', $column['revision'], 'revision');
     }
     $query->addField('t', $column['uri'], 'value');
-    $query->condition('t.' . $column['uri'], '%:%', 'NOT LIKE');
-    $query->condition('t.' . $column['uri'], '', '<>');
+    // No scheme: no ":" at all, or a path of the site or a "www." host name
+    // that contains one further on ("/fr/page?t=a:b").
+    $uri = 't.' . $column['uri'];
+    $query->condition($query->orConditionGroup()
+      ->condition($uri, '%:%', 'NOT LIKE')
+      ->condition($uri, '/%', 'LIKE')
+      ->condition($uri, '?%', 'LIKE')
+      ->condition($uri, '#%', 'LIKE')
+      ->condition($uri, 'www.%', 'LIKE'));
+    $query->condition($uri, '', '<>');
     $query->orderBy('t.' . $column['id']);
     return $query->execute()->fetchAll();
   }

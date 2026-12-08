@@ -49,7 +49,10 @@ class LinkUriFixCommandsTest extends KernelTestBase {
     '#ancre' => 'internal:#ancre',
     'www.example.com' => 'https://www.example.com',
     'example.com/page' => 'https://example.com/page',
-    'rdv.example.co.uk' => 'https://rdv.example.co.uk',
+    'rdv.example.co.uk' => 'rdv.example.co.uk',
+    'rapport.final.pdf' => 'rapport.final.pdf',
+    '/fr/page?t=a:b' => 'internal:/fr/page?t=a:b',
+    'www.example.com/x?t=a:b' => 'https://www.example.com/x?t=a:b',
     'page.html' => 'page.html',
     'fr/ma-page' => 'fr/ma-page',
     'internal:/deja-bon' => 'internal:/deja-bon',
@@ -141,13 +144,13 @@ class LinkUriFixCommandsTest extends KernelTestBase {
     foreach ($this->ids as $value) {
       $this->assertSame($value, $this->valueOf($value, 'entity_test_rev__field_cta'));
     }
-    // 8 values without a scheme, each in the data table and in two
-    // revisions of the revision table.
-    $this->assertCount(8 * 3, $rows);
+    // Every value without a scheme, in the data table and in two revisions
+    // of the revision table.
+    $this->assertCount((count(self::VALUES) - 2) * 3, $rows);
     $categories = array_count_values(array_column($rows, 'category'));
-    $this->assertSame(3 * 3, $categories[LinkUriFixCommands::INTERNAL]);
+    $this->assertSame(4 * 3, $categories[LinkUriFixCommands::INTERNAL]);
     $this->assertSame(3 * 3, $categories[LinkUriFixCommands::EXTERNAL]);
-    $this->assertSame(2 * 3, $categories[LinkUriFixCommands::MANUAL]);
+    $this->assertSame(4 * 3, $categories[LinkUriFixCommands::MANUAL]);
 
     $command->linkUriFix(['dry-run' => FALSE]);
     foreach (self::TABLES as $table) {
