@@ -117,7 +117,6 @@ drush cr
 **3. Features**
 - À réimporter : **aucune**.
 - **À réexporter après `drush updb`, si une feature du projet exporte les rôles (`user.role.*`) :** des mises à jour ajoutent des permissions, et l'import de la feature les retirerait : `rebuild node access permissions` (cœur 11.3, aux rôles qui ont `administer nodes`), `administer webform overview` (webform, aux rôles qui ont `administer webform`), `use vactory content inline edit` (#72260). Avant tout `drush fr` / `features:import` d'une feature de rôles, vérifier que l'export contient bien la clé `permissions` : un export sans elle **vide les permissions du rôle** à l'import (Redmine #72245).
-- **Avant tout import d'une feature de rôles, vérifier que chaque export `user.role.*` contient ses permissions** : un export sans permissions retire toutes les permissions du rôle à l'import.
 - Même règle pour une feature qui exporte un champ avec `third_party_settings.allowed_formats` ou `block_list_override.settings` (étape 2).
 
 **4. Back-office**
