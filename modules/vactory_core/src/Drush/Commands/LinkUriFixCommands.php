@@ -120,11 +120,25 @@ final class LinkUriFixCommands extends DrushCommands {
     if (preg_match('/^[\/?#]/', $value)) {
       return self::INTERNAL;
     }
-    if (preg_match('/\s/', $value)) {
-      return self::MANUAL;
+    if (!preg_match('/\s/', $value) && self::isHostName($value)) {
+      return self::EXTERNAL;
     }
-    // A host name: "www." first, a domain followed by a path, or a domain of
-    // three labels or more. "page.html" alone stays manual.
+    return self::MANUAL;
+  }
+
+  /**
+   * Tells whether a value starts with a host name.
+   *
+   * A host name: "www." first, a domain followed by a path, or a domain of
+   * three labels or more. "page.html" alone is not a host name.
+   *
+   * @param string $value
+   *   The stored value, without whitespace.
+   *
+   * @return bool
+   *   TRUE for a host name.
+   */
+  private static function isHostName(string $value): bool {
     $label = '[a-z0-9](?:[a-z0-9-]*[a-z0-9])?';
     $patterns = [
       '/^www\.' . $label . '(?:\.' . $label . ')*\.[a-z]{2,24}(?:[\/?#]|$)/i',
@@ -133,10 +147,10 @@ final class LinkUriFixCommands extends DrushCommands {
     ];
     foreach ($patterns as $pattern) {
       if (preg_match($pattern, $value)) {
-        return self::EXTERNAL;
+        return TRUE;
       }
     }
-    return self::MANUAL;
+    return FALSE;
   }
 
   /**
