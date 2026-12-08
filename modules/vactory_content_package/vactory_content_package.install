@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\vactory_starter_kit\DeletedFieldDataPurger;
 
 /**
  * Implements hook_install().
@@ -99,7 +100,8 @@ function vactory_content_package_update_form_display($entity_type, $field_name) 
  * Implements hook_uninstall().
  */
 function vactory_content_package_uninstall($is_syncing) {
-  field_cron();
+  // Purge the data of the deleted base fields.
+  DeletedFieldDataPurger::purgeBatch();
 }
 
 /**

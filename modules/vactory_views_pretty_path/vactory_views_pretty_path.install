@@ -5,6 +5,8 @@
  * Module install/uninstall hooks.
  */
 
+use Drupal\vactory_starter_kit\DeletedFieldDataPurger;
+
 /**
  * Implements hook_install().
  */
@@ -24,6 +26,6 @@ function vactory_views_pretty_path_install($is_syncing) {
  * Implements hook_uninstall().
  */
 function vactory_views_pretty_path_uninstall($is_syncing) {
-  // Invoke core field cron job to purge deleted Field API data.
-  field_cron();
+  // Purge deleted Field API data, like the cron of core.
+  DeletedFieldDataPurger::purgeBatch();
 }
