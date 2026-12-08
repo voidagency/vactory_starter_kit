@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Functional;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
@@ -22,11 +23,25 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   protected array $modulesToInstall = [];
 
   /**
-   * List of modules to be uninstalled after the test.
+   * Modules installed for the running test class.
+   *
+   * Installed once, by the first test of the class that needs them, and
+   * uninstalled by the first test of the next class: installing and
+   * uninstalling them around every test took about a minute per test
+   * (Redmine #72267). Not in tearDownAfterClass(): the request is gone by
+   * then and config event subscribers (jsonapi_extras) fail. The modules of
+   * the last class of a run stay installed.
    *
    * @var string[]
    */
-  protected array $modulesToCleanup = [];
+  private static array $classModules = [];
+
+  /**
+   * Test class that installed self::$classModules.
+   *
+   * @var string|null
+   */
+  private static ?string $classModulesOwner = NULL;
 
   /**
    * Config factory.
@@ -89,6 +104,13 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    // Uninstall the modules of the previous class before this class starts;
+    // the uninstall rebuilds the container.
+    if (self::$classModulesOwner !== static::class) {
+      self::uninstallClassModules($this->container->get('module_installer'));
+      self::$classModulesOwner = static::class;
+      $this->container = \Drupal::getContainer();
+    }
     $this->configFactory = $this->container->get('config.factory');
     $this->languageManager = $this->container->get('language_manager');
     $this->prepareRequiredModules();
@@ -249,7 +271,12 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    * Installs the given modules and tracks them for cleanup.
    */
   private function installModules(array $modules) {
-    $this->modulesToCleanup = [...$this->modulesToCleanup, ...$modules];
+    $moduleHandler = $this->container->get('module_handler');
+    $modules = array_values(array_filter($modules, fn($module) => !$moduleHandler->moduleExists($module)));
+    if (empty($modules)) {
+      return;
+    }
+    self::$classModules = [...self::$classModules, ...$modules];
     $moduleInstaller = $this->container->get('module_installer');
     $moduleInstaller->install($modules);
   }
@@ -426,7 +453,6 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    */
   protected function tearDown(): void {
     $this->restoreConfigs();
-    $this->uninstallCleanupModules();
     $this->cleanupDfFiles();
 
     $this->cleanupEntitiesByType($this->cleanupWebforms);
@@ -457,14 +483,30 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   }
 
   /**
-   * Uninstalls modules that were installed the test execution.
+   * Uninstalls the modules installed for the running test class.
+   *
+   * @param \Drupal\Core\Extension\ModuleInstallerInterface $moduleInstaller
+   *   The module installer.
    */
-  private function uninstallCleanupModules(): void {
-    if (!empty($this->modulesToCleanup)) {
-      $moduleInstaller = $this->container->get('module_installer');
-      $moduleInstaller->uninstall($this->modulesToCleanup);
+  private static function uninstallClassModules(ModuleInstallerInterface $moduleInstaller): void {
+    $modules = self::$classModules;
+    $owner = self::$classModulesOwner;
+    self::$classModules = [];
+    if (!empty($modules)) {
+      $moduleInstaller->uninstall($modules);
+      if ($owner !== NULL) {
+        $owner::afterClassModulesUninstalled($modules);
+      }
     }
-    $this->modulesToCleanup = [];
+  }
+
+  /**
+   * Runs after the modules of the class are uninstalled.
+   *
+   * @param string[] $modules
+   *   The uninstalled modules.
+   */
+  protected static function afterClassModulesUninstalled(array $modules): void {
   }
 
   /**
