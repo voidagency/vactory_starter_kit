@@ -127,13 +127,61 @@ drush cr
 
 **5. `drush cr`**
 
-**6. Vérifications**
-- Connexion du front (mot de passe, refresh), une page connectée et une page d'administration avec chaque rôle qui se connecte par le front (étape 4).
-- Rejouer les parcours critiques du projet et comparer avec l'étape 0. **Un parcours qui attend 400 pour un fichier refusé reçoit maintenant 422** (contrôle du type réel des fichiers) : mettre 422 dans `.vactory/critical-paths.yml`.
-- **JSON:API, champs lien :** Drupal 11 ajoute `resolvable_uri` aux champs lien ; une valeur stockée sans schéma (`/fr/ma-page` au lieu de `internal:/fr/ma-page`) fait répondre **500** à la ressource qui la contient, et l'édition affiche « Undefined array key 1 ». Chercher ces valeurs (`SELECT … WHERE <champ>_uri NOT LIKE '%:%'` sur chaque table de champ lien) et les préfixer par `internal:` (update hook du projet) (Redmine #72245).
-- Pages rendues par le thème Drupal : console du navigateur sans erreur jQuery (jQuery 4).
-- **Listes « contenus liés »** (widget cross content du front, bloc « Contenu similaire ») : elles peuvent contenir plus de nœuds qu'avant (les nœuds sans terme complètent la liste) ; vérifier sur les pages qui les affichent (Redmine #72277).
-- Rapport d'état et journal (`/admin/reports/dblog`) : pas d'erreur nouvelle par rapport à l'étape 0. Nouveautés attendues : module Ban déprécié (le désinstaller s'il ne sert pas), `enable_html5_validation` (Drupal 12).
+**6. Vérifications : recette par brique**
+
+Après la montée (Drupal 11 et profil), recetter chaque brique que le projet utilise : la 3.4.0 touche chacune d'elles. Comparer avec l'état noté à l'étape 0.
+- **Parcours critiques :** les rejouer (`.vactory/critical-paths.yml`) et comparer avec l'étape 0. **Un parcours qui attend 400 pour un fichier refusé reçoit maintenant 422** (contrôle du type réel des fichiers) : mettre 422 dans le fichier des parcours.
+- **Authentification du front (simple_oauth 6) :**
+  - connexion par mot de passe, puis refresh du jeton ;
+  - une page connectée et une page d'administration avec chaque rôle qui se connecte par le front (étape 4) ;
+  - déconnexion ;
+  - si un client utilise `client_credentials` : un jeton est rendu, et le client a un utilisateur par défaut (Redmine #72256) ;
+  - lien de connexion à usage unique, si le front s'en sert (`/oauth/one-time-token`, Redmine #72185).
+- **Connexions externes, si actives :**
+  - Keycloak : `/user/login/keycloak` mène à Keycloak et revient connecté ;
+  - Google, Facebook : les boutons s'affichent sur la page de connexion (social_auth 4, étape 1.c) ;
+  - jetons Bearer d'un fournisseur (`X-Auth-Provider`) ;
+  - connexion par téléphone (`vactory_phone_auth_decoupled`, Redmine #72184).
+- **Back-office :**
+  - nouvelle connexion (tous les comptes sont déconnectés une fois) ;
+  - chaque page de réglages du projet et du profil s'ouvre et s'enregistre (Redmine #72204) ;
+  - le menu d'administration d'un rôle éditeur est correct (Redmine #71707).
+- **Formulaires et webforms :**
+  - envoi d'un webform depuis Drupal et depuis le front, e-mail reçu ;
+  - téléversement d'un fichier dans un webform depuis le front (Redmine #71158, #72246) ;
+  - aperçu des fichiers d'un webform à plusieurs étapes (Redmine #72249) ;
+  - espace privé, si actif : `/espace-prive/profile` et `/espace-prive/edit-password` s'ouvrent pour un compte connecté (Redmine #72287), l'inscription suit le réglage « Qui peut créer un compte ? » (Redmine #71800).
+- **Téléversement de fichiers :**
+  - une image et un PDF s'envoient depuis le back-office (média, contenu) et depuis le front ;
+  - un fichier dont le contenu ne correspond pas à l'extension est refusé et journalisé (canal `vactory_core`, Redmine #72250) ;
+  - si le front téléverse par JSON:API : réponse 201 (patch du cœur de l'étape 1.d).
+- **Champ dynamique :**
+  - ouvrir la modale, choisir un modèle, le remplir et enregistrer ;
+  - une page qui contient un widget d'un module désactivé s'affiche, en Drupal et dans le front (Redmine #72244) ;
+  - si `vactory_content_inline_edit` est actif : un éditeur modifie et enregistre un composant en ligne (Redmine #72260).
+- **Bannières (`vactory_banner`) :** créer une bannière en back-office ; elle est placée dans sa région (Redmine #72202).
+- **Contenus liés (cross content) :** les listes du front et le bloc « Contenu similaire » sont remplis ; elles peuvent contenir plus de nœuds qu'avant (les nœuds sans terme complètent la liste) ; si le projet filtre la liste, son implémentation de `hook_vactory_cross_content_query_alter()` s'applique (Redmine #72271, #72277, #72289).
+- **Menus :** `/_menus` répond 200 pour chaque menu du front, dont `account` (Redmine #72268) ; les liens enrichis par le projet (`hook_vactory_menu_link_alter()`) gardent leurs valeurs (Redmine #72111).
+- **JSON:API et routeur :**
+  - la ressource d'un contenu et la traduction de chemin du routeur répondent 200 ;
+  - les blocs internes et les listes du front s'affichent (Redmine #72241, #72275) ;
+  - **l'index JSON:API (`/api`, préfixe du projet) répond 403 en anonyme** : le profil le réserve au rôle `administrator` par `vactory_jsonapi_extras`. S'il répond 200 : vérifier que ce module est actif ;
+  - champs lien : Drupal 11 ajoute `resolvable_uri` aux champs lien ; une valeur stockée sans schéma (`/fr/ma-page` au lieu de `internal:/fr/ma-page`) fait répondre **500** à la ressource qui la contient, et l'édition affiche « Undefined array key 1 ». Chercher ces valeurs (`SELECT … WHERE <champ>_uri NOT LIKE '%:%'` sur chaque table de champ lien) et les préfixer par `internal:` (update hook du projet) (Redmine #72245).
+- **Vote, quiz, forums, si actifs :**
+  - un vote depuis le front aboutit (POST, Redmine #71161) ;
+  - connecté, l'historique d'un quiz s'enregistre et se relit (Redmine #71390) ;
+  - le compteur de vues d'un sujet de forum avance (Redmine #72113).
+- **Sitemaps et tâches planifiées :**
+  - `drush cron` sans erreur, et le cron de production est bien planifié ;
+  - le sitemap XML se régénère (xmlsitemap 2) ;
+  - si `vactory_image_sitemap` est actif : `/image-sitemap.xml` existe après le cron (Redmine #71532, #71780) ;
+  - si la newsletter ou Cloudinary sont actifs : `drush list` montre `send_newsletters` et `move-to-cloudinary` (Redmine #71531).
+- **Recherche :** les pages de recherche et leurs facettes répondent (search_api, `jsonapi_search_api` 1.0).
+- **Pages rendues par le thème Drupal :**
+  - console du navigateur sans erreur jQuery (jQuery 4) ;
+  - avec l'agrégation CSS/JS active comme en production, les pages clés et les pages 403 et 404 répondent sans erreur 500 (advagg, Redmine #72228).
+- **Rapport d'état et journal** (`/admin/reports/dblog`) : pas d'erreur nouvelle par rapport à l'étape 0. Nouveautés attendues : module Ban déprécié (le désinstaller s'il ne sert pas), `enable_html5_validation` (Drupal 12).
+
 ### Sécurité
 - `vactory_decoupled_cross_content` : le widget « contenus liés » ne calcule plus sa liste à partir d'un nœud que l'utilisateur ne peut pas voir, désigné par la requête (`q[entity_id]`) ; le nœud de la page est utilisé à la place (#1096, Redmine #72271).
 - `drupal/allowed_formats` : `^2.0` → `^3.0.2`, correctif de l'avis SA-CONTRIB-2026-372 (la 2.x n'est plus corrigée). Config livrée des champs de `vactory_business` et `vactory_project_progress` convertie au réglage du cœur (Redmine #72112).
