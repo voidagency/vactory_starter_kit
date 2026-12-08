@@ -707,38 +707,64 @@ class Webform {
   private function getFormElementStates($item) {
     $states = [];
     foreach ($item['#states'] as $state => $conditions) {
-      $operator = 'and';
-      $conditions_to_append = [];
-      $operator_exists = FALSE;
-      foreach ($conditions as $key => $condition) {
-        $item = [];
-        if (in_array('or', $conditions) || in_array('xor', $conditions)) {
-          $operator_exists = TRUE;
-          if ($condition == 'or' || $condition == 'xor') {
-            $operator = $condition;
-            continue;
-          }
-          $selector = array_keys($condition)[0];
-        }
-        else {
-          $selector = $key;
-        }
-
-        $input_name = WebformSubmissionConditionsValidator::getSelectorInputName($selector);
-        if (!$input_name) {
-          continue;
-        }
-        $element_key = WebformSubmissionConditionsValidator::getInputNameAsArray($input_name, 0);
-        $value = WebformSubmissionConditionsValidator::getInputNameAsArray($input_name, 1) ?? NULL;
-        $item['element'] = $element_key;
-        $item['operator'] = $operator_exists ? array_keys($condition[$selector])[0] : array_keys($condition)[0];
-        $item['value'] = $value ?? ($operator_exists ? $condition[$selector][$item['operator']] : $condition[$item['operator']]);
-        array_push($conditions_to_append, $item);
-      }
-      $states[$state]['operator'] = $operator;
-      $states[$state]['checks'] = $conditions_to_append;
+      $states[$state] = $this->getStateChecks($conditions);
     }
     return $states;
+  }
+
+  /**
+   * Returns the operator and the checks of the conditions of a state.
+   *
+   * @param array $conditions
+   *   The conditions: by selector, or a list joined by "or" or "xor".
+   *
+   * @return array
+   *   The operator ("and", "or" or "xor") and the checks.
+   */
+  private function getStateChecks(array $conditions) {
+    $operator = 'and';
+    $checks = [];
+    $operator_exists = in_array('or', $conditions) || in_array('xor', $conditions);
+    foreach ($conditions as $key => $condition) {
+      if ($operator_exists && ($condition == 'or' || $condition == 'xor')) {
+        $operator = $condition;
+        continue;
+      }
+      $selector = $operator_exists ? array_keys($condition)[0] : $key;
+      $check = $this->getStateCheck($selector, $operator_exists ? $condition[$selector] : $condition);
+      if ($check !== NULL) {
+        $checks[] = $check;
+      }
+    }
+    return [
+      'operator' => $operator,
+      'checks' => $checks,
+    ];
+  }
+
+  /**
+   * Returns the check of a state condition on an element.
+   *
+   * @param string $selector
+   *   The selector of the element.
+   * @param array $trigger
+   *   The trigger, keyed by its operator.
+   *
+   * @return array|null
+   *   The element, the operator and the value; NULL for a selector that does
+   *   not target an input.
+   */
+  private function getStateCheck($selector, array $trigger) {
+    $input_name = WebformSubmissionConditionsValidator::getSelectorInputName($selector);
+    if (!$input_name) {
+      return NULL;
+    }
+    $operator = array_keys($trigger)[0];
+    return [
+      'element' => WebformSubmissionConditionsValidator::getInputNameAsArray($input_name, 0),
+      'operator' => $operator,
+      'value' => WebformSubmissionConditionsValidator::getInputNameAsArray($input_name, 1) ?? $trigger[$operator],
+    ];
   }
 
   /**
