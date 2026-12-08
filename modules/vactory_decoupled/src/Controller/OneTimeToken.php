@@ -136,16 +136,16 @@ class OneTimeToken extends ControllerBase {
    */
   public function token(ServerRequestInterface $request) {
     // Extract the grant type from the request body.
-    $body = $request->getParsedBody();
-    $client_id = $body['client_id'];
-    $client_secret = $body['client_secret'];
-    $uid = $body['uid'];
-    $timestamp = $body['timestamp'];
-    $hash = $body['hash'];
+    $body = (array) $request->getParsedBody();
+    $client_id = $body['client_id'] ?? NULL;
+    $client_secret = $body['client_secret'] ?? NULL;
+    $uid = $body['uid'] ?? NULL;
+    $timestamp = $body['timestamp'] ?? NULL;
+    $hash = $body['hash'] ?? NULL;
     $grant_type = 'implicit';
 
     // Check for client arguements.
-    if (empty($client_id) || empty($client_secret)) {
+    if (!is_string($client_id) || !is_string($client_secret) || $client_id === '' || $client_secret === '') {
       return OAuthServerException::invalidClient($request)
         ->generateHttpResponse(new Response());
     }
@@ -225,10 +225,12 @@ class OneTimeToken extends ControllerBase {
     return $this->fileSystem;
   }
 
+  // Route controller name kept: the routing of projects may reference it.
+  // phpcs:disable Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
+
   /**
    * Check one time login route.
    */
-  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
   public function CheckOneTimeLogin(Request $request) {
     $uid = $request->query->get('uid');
     $timestamp = $request->query->get('timestamp');
@@ -243,62 +245,71 @@ class OneTimeToken extends ControllerBase {
     return new JsonResponse($check, 200);
   }
 
+  // phpcs:enable
+
   /**
    * Check one time login query params.
    */
   protected function checkOneTimeLoginQueryParams($uid, $hash, $timestamp) {
-    // Check for user arguments.
-    if (empty($uid) || empty($timestamp) || empty($hash)) {
-      return new JsonResponse([
-        'error' => 'invalid_user',
-        'error_description' => 'User authentication failed',
-        'message' => 'User authentication failed',
-      ], 401);
+    $error = $this->oneTimeLoginError($uid, $hash, $timestamp);
+    if ($error === NULL) {
+      return ['status' => 200];
     }
+    $messages = [
+      'invalid_user' => 'User authentication failed',
+      'one_time_login_expired' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
+      'one_time_login_failed' => 'One-time-login user authentication failed',
+    ];
+    return [
+      'status' => 401,
+      'error' => $error,
+      'error_description' => $messages[$error],
+      'message' => $messages[$error],
+    ];
+  }
 
-    $current = \Drupal::time()->getRequestTime();
-    /** @var \Drupal\user\UserInterface $user */
-    $user = $this->userStorage->load($uid);
-
+  /**
+   * Returns the error code of a one-time login link, NULL when it is valid.
+   *
+   * @param mixed $uid
+   *   The user ID of the link.
+   * @param mixed $hash
+   *   The hash of the link.
+   * @param mixed $timestamp
+   *   The timestamp of the link.
+   *
+   * @return string|null
+   *   invalid_user, one_time_login_expired, one_time_login_failed, or NULL.
+   */
+  protected function oneTimeLoginError($uid, $hash, $timestamp): ?string {
+    // Numeric uid and timestamp, string hash.
+    $user = NULL;
+    if (self::isPositiveInteger($uid) && self::isPositiveInteger($timestamp) && is_string($hash) && $hash !== '') {
+      /** @var \Drupal\user\UserInterface|null $user */
+      $user = $this->userStorage->load($uid);
+    }
     if ($user === NULL || !$user->isActive()) {
-      return [
-        'status' => 401,
-        'error' => 'invalid_user',
-        'error_description' => 'User authentication failed',
-        'message' => 'User authentication failed',
-      ];
+      return 'invalid_user';
     }
-
+    $timestamp = (int) $timestamp;
+    $current = \Drupal::time()->getRequestTime();
     // Time out, in seconds, until login URL expires.
     $timeout = $this->config('user.settings')->get('password_reset_timeout');
     if ($user->getLastLoginTime() && $current - $timestamp > $timeout) {
-      return [
-        'status' => 401,
-        'error' => 'one_time_login_expired',
-        'error_description' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
-        'message' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
-      ];
+      return 'one_time_login_expired';
     }
+    $valid = $user->isAuthenticated()
+      && $timestamp >= $user->getLastLoginTime()
+      && $timestamp <= $current
+      && hash_equals($hash, user_pass_rehash($user, $timestamp));
+    return $valid ? NULL : 'one_time_login_failed';
+  }
 
-    if (
-      !($user->isAuthenticated() &&
-      ($timestamp >= $user->getLastLoginTime()) &&
-      ($timestamp <= $current) &&
-      hash_equals($hash, user_pass_rehash($user, $timestamp))
-      )
-      ) {
-      return [
-        'status' => 401,
-        'error' => 'one_time_login_failed',
-        'error_description' => 'One-time-login user authentication failed',
-        'message' => 'One-time-login user authentication failed',
-      ];
-    }
-
-    return [
-      'status' => 200,
-    ];
-
+  /**
+   * Whether a request value is a positive integer (int or digit string).
+   */
+  protected static function isPositiveInteger($value): bool {
+    return (is_int($value) && $value > 0) || (is_string($value) && ctype_digit($value) && (int) $value > 0);
   }
 
 }
