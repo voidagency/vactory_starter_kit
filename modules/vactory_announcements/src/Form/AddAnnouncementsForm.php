@@ -38,7 +38,7 @@ class AddAnnouncementsForm extends FormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state) {
     // Get site default stream wrapper.
-    $default_stream_wrapper = $this->configFactory
+    $default_stream_wrapper = $this->configFactory()
       ->get('system.file')
       ->get('default_scheme');
     $current_user = \Drupal::currentUser();
@@ -145,8 +145,8 @@ class AddAnnouncementsForm extends FormBase {
       '#title' => t('Choisir mon fichier'),
       '#description' => t('Donnez plus de visibilité à votre annonce en ajoutant une image - 1Mo max'),
       '#upload_validators'   => [
-        'file_validate_extensions' => ['gif png jpg jpeg tiff'],
-        'file_validate_size' => [1 * 1024 * 1024],
+        'FileExtension' => ['extensions' => 'gif png jpg jpeg tiff'],
+        'FileSizeLimit' => ['fileLimit' => 1 * 1024 * 1024],
       ],
       '#theme'               => 'image_widget',
       '#upload_location'     => $default_stream_wrapper . '://announcement/',
@@ -365,7 +365,7 @@ class AddAnnouncementsForm extends FormBase {
       $config = \Drupal::config('vactory_announcements.settings')->getRawData();
       $title = isset($config['notification_title']) && !empty($config['notification_title']) ? $config['notification_title'] : t('Une nouvelle annonce à approuver : %title', ['%title' => $title]);
       $message = isset($config['notification_message']) && !empty($config['notification_message']) ? $config['notification_message'] : '';
-      $receivers = isset($config['notification_mail_receiver']) ? $config['notification_mail_receiver'] : [];
+      $receivers = $config['notification_mail_receiver'] ?? [];
       $params = [
         '!link_annonce',
         '!link_moderate',

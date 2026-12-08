@@ -42,19 +42,19 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => $this->t('Item Category'),
       '#description' => $this->t('Choose item category if you want to display a specific category of items in map'),
       '#options' => $options,
-      '#default_value' => isset($config['locator_category']) ? $config['locator_category'] : '',
+      '#default_value' => $config['locator_category'] ?? '',
     ];
 
     $form['google_places'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Enable google places input search'),
-      '#default_value' => isset($config['google_places']) ? $config['google_places'] : 0,
+      '#default_value' => $config['google_places'] ?? 0,
     ];
 
     $form['google_places_mixte'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Use both google places search input and agencies search input'),
-      '#default_value' => isset($config['google_places_mixte']) ? $config['google_places_mixte'] : 0,
+      '#default_value' => $config['google_places_mixte'] ?? 0,
       '#states' => [
         'visible' => [
           'input[name="settings[google_places]"]' => ['checked' => TRUE],
@@ -65,7 +65,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
     $form['activate_overlay'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Activer overlay'),
-      '#default_value' => isset($config['activate_overlay']) ? $config['activate_overlay'] : 0,
+      '#default_value' => $config['activate_overlay'] ?? 0,
     ];
 
     $form['overlay'] = [
@@ -79,11 +79,11 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => t('picture overlay'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['picture_overlay']) ? $config['picture_overlay'] : '',
+      '#default_value' => $config['picture_overlay'] ?? '',
     ];
 
     $form['overlay']['picture_overlay_mobile'] = [
@@ -91,17 +91,17 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => t('picture overlay mobile'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['picture_overlay_mobile']) ? $config['picture_overlay_mobile'] : '',
+      '#default_value' => $config['picture_overlay_mobile'] ?? '',
     ];
 
     $form['overlay']['btn_overlay'] = [
       '#type' => 'textfield',
       '#title' => $this->t('button overlay titre'),
-      '#default_value' => isset($config['btn_overlay']) ? $config['btn_overlay'] : '',
+      '#default_value' => $config['btn_overlay'] ?? '',
       '#required' => FALSE,
     ];
 
@@ -111,69 +111,61 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#group' => 'tabs',
     ];
 
-    $form['map_markers']['locator_marker'] = [
-      '#type' => 'media_library',
-      '#title' => t('Map marker'),
-      '#allowed_bundles' => ['image'],
-      '#upload_validators' => [
-        'file_validate_extensions' => ['png svg'],
-        'file_validate_size' => [25600000],
-      ],
-      '#upload_location' => $default_stream_wrapper . '://locator/marker',
-      '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker']) ? $config['locator_marker'] : '',
-    ];
-
-    $form['map_markers']['locator_marker_height'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker height'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker_height']) ? $config['locator_marker_height'] : '',
-    ];
-
-    $form['map_markers']['locator_marker_width'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker width'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker_width']) ? $config['locator_marker_width'] : '',
-    ];
-
-    $form['map_markers']['locator_cluster'] = [
-      '#type' => 'media_library',
-      '#title' => t('Map marker cluster'),
-      '#allowed_bundles' => ['image'],
-      '#upload_validators' => [
-        'file_validate_extensions' => ['png svg'],
-        'file_validate_size' => [25600000],
-      ],
-      '#upload_location' => $default_stream_wrapper . '://locator/marker_cluster',
-      '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster']) ? $config['locator_cluster'] : '',
-    ];
-
-    $form['map_markers']['locator_cluster_height'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker cluster height'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster_height']) ? $config['locator_cluster_height'] : '',
-    ];
-
-    $form['map_markers']['locator_cluster_width'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker cluster width'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster_width']) ? $config['locator_cluster_width'] : '',
-    ];
+    $form['map_markers'] += $this->markerElements('locator_marker', 'marker', [
+      $this->t('Map marker'),
+      $this->t('Map marker height'),
+      $this->t('Map marker width'),
+    ], $config, $default_stream_wrapper);
+    $form['map_markers'] += $this->markerElements('locator_cluster', 'marker_cluster', [
+      $this->t('Map marker cluster'),
+      $this->t('Map marker cluster height'),
+      $this->t('Map marker cluster width'),
+    ], $config, $default_stream_wrapper);
 
     return $form;
+  }
+
+  /**
+   * Builds the image, height and width elements of a map marker.
+   *
+   * @param string $key
+   *   The key of the image element; the size elements add _height, _width.
+   * @param string $directory
+   *   The upload directory, under locator/.
+   * @param array $titles
+   *   The titles of the image, height and width elements.
+   * @param array $config
+   *   The block configuration.
+   * @param string $stream_wrapper
+   *   The default stream wrapper.
+   *
+   * @return array
+   *   The elements.
+   */
+  protected function markerElements($key, $directory, array $titles, array $config, $stream_wrapper) {
+    $elements[$key] = [
+      '#type' => 'media_library',
+      '#title' => $titles[0],
+      '#allowed_bundles' => ['image'],
+      '#upload_validators' => [
+        'FileExtension' => ['extensions' => 'png svg'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
+      ],
+      '#upload_location' => $stream_wrapper . '://locator/' . $directory,
+      '#required' => FALSE,
+      '#default_value' => $config[$key] ?? '',
+    ];
+    foreach (['height' => $titles[1], 'width' => $titles[2]] as $dimension => $title) {
+      $elements[$key . '_' . $dimension] = [
+        '#type' => 'number',
+        '#title' => $title,
+        '#description' => $this->t('Size should be written in px'),
+        '#min' => 0,
+        '#required' => FALSE,
+        '#default_value' => $config[$key . '_' . $dimension] ?? '',
+      ];
+    }
+    return $elements;
   }
 
   /**
@@ -344,7 +336,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
             'isGooglePlacesMixte' => $google_places_mixte,
           ],
           'google_places' => [
-            'enabled_countries' => isset($countries) ? $countries : [],
+            'enabled_countries' => $countries ?? [],
           ],
         ],
       ],

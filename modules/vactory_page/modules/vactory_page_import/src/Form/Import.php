@@ -63,7 +63,7 @@ class Import extends FormBase {
       '#name' => 'csv',
       '#upload_location' => 'private://page-import',
       '#upload_validators' => [
-        'file_validate_extensions' => ['xlsx'],
+        'FileExtension' => ['extensions' => 'xlsx'],
       ],
       '#description' => t("Load the Excel file to import.<br>"),
       '#required' => TRUE,

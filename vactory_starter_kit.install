@@ -239,6 +239,28 @@ function vactory_starter_kit_update_10402() {
 }
 
 /**
+ * Block_list_override: stops hiding the Syndicate block (node_syndicate_block).
+ *
+ * The profile listed node_syndicate_block in system_match before July 2023.
+ * In Drupal 11, core still marks the removed definition as hidden from the
+ * block UI: a definition without class is left, and each placed Syndicate
+ * block fails, block_post_update_set_menu_block_depth_to_null_if_zero
+ * included. As a hook_update_N, this runs before every post update. Only this
+ * line leaves the list; core hides the Syndicate block from the UI anyway.
+ */
+function vactory_starter_kit_update_10403() {
+  $config = \Drupal::configFactory()->getEditable('block_list_override.settings');
+  $lines = explode("\n", (string) $config->get('system_match'));
+  $kept = array_filter($lines, fn($line) => trim($line) !== 'node_syndicate_block');
+  if ($config->isNew() || $config->get('system_negate') || count($kept) === count($lines)) {
+    return t('Nothing to do.');
+  }
+  $config->set('system_match', rtrim(implode("\n", $kept)))->save();
+  \Drupal::service('plugin.manager.block')->clearCachedDefinitions();
+  return t('block_list_override: node_syndicate_block removed from the hidden system blocks.');
+}
+
+/**
  * Sets log_stdout's severity_level to 7 (debug) when absent, or always.
  *
  * Without the key (sites coming from log_stdout 1.x), log_stdout 3 compares

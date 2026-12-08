@@ -62,7 +62,7 @@ trait FormWidgetTrait {
         [
           '#upload_location'   => $default_stream_wrapper . '://widgets/images',
           '#upload_validators' => [
-            'file_validate_extensions' => ['jpg gif png jpeg svg'],
+            'FileExtension' => ['extensions' => 'jpg gif png jpeg svg'],
           ],
         ] + $default_options;
     }
@@ -72,7 +72,7 @@ trait FormWidgetTrait {
         '#upload_location'   => $default_stream_wrapper . '://widgets/videos',
         '#allowed_bundles' => ['video'],
         '#upload_validators' => [
-          'file_validate_extensions' => ['mp4', 'avi', 'flv', 'wmv', 'mov'],
+          'FileExtension' => ['extensions' => 'mp4 avi flv wmv mov'],
         ],
       ] + $default_options;
     }
@@ -83,7 +83,7 @@ trait FormWidgetTrait {
           '#allowed_bundles' => ['file'],
           '#upload_location'   => $default_stream_wrapper . '://widgets/files',
           '#upload_validators' => [
-            'file_validate_extensions' => ['pdf doc docx txt'],
+            'FileExtension' => ['extensions' => 'pdf doc docx txt'],
           ],
         ] + $default_options;
     }
@@ -115,6 +115,12 @@ trait FormWidgetTrait {
    *   Form array.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   Form state.
+   * @param string $field_name
+   *   The name of the field in the widget settings.
+   * @param string $field_id
+   *   The HTML id of the field, if any.
+   * @param string|int $index
+   *   The delta of the item, if any.
    *
    * @return array
    *   The Form API renderable array.
@@ -135,7 +141,7 @@ trait FormWidgetTrait {
     // Text format default value.
     if ($type === 'text_format') {
       $default_value_string = is_string($default_value) ? $default_value : '';
-      $element['#default_value'] = isset($default_value['value']) ? $default_value['value'] : $default_value_string;
+      $element['#default_value'] = $default_value['value'] ?? $default_value_string;
     }
 
     if ($type === 'datetime') {
