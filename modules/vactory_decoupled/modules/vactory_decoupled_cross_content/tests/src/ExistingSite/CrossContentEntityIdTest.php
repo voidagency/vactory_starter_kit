@@ -3,12 +3,8 @@
 namespace Drupal\Tests\vactory_decoupled_cross_content\ExistingSite;
 
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\field\Entity\FieldConfig;
-use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
-use Drupal\taxonomy\Entity\Vocabulary;
-use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -26,121 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group vactory_decoupled
  */
-class CrossContentEntityIdTest extends VactoryExistingSiteBase {
-
-  /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'vactory_cross_content',
-    'vactory_decoupled_cross_content',
-  ];
-
-  /**
-   * The content type under test.
-   *
-   * @var string
-   */
-  private string $bundle;
-
-  /**
-   * The node read from q[entity_id] in the valid case.
-   *
-   * @var int
-   */
-  private int $current;
-
-  /**
-   * The other nodes of the type.
-   *
-   * @var int[]
-   */
-  private array $others = [];
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function setUp(): void {
-    parent::setUp();
-    $suffix = strtolower($this->randomMachineName(6));
-    $this->bundle = 'vdcc_' . $suffix;
-
-    $vocabulary = Vocabulary::create([
-      'vid' => $this->bundle,
-      'name' => 'VDCC ' . $suffix,
-    ]);
-    $vocabulary->save();
-    $this->markEntityForCleanup($vocabulary);
-
-    $type = NodeType::create([
-      'type' => $this->bundle,
-      'name' => 'VDCC ' . $suffix,
-    ]);
-    $type->save();
-    $this->markEntityForCleanup($type);
-
-    $storage = FieldStorageConfig::create([
-      'field_name' => 'field_' . $this->bundle,
-      'entity_type' => 'node',
-      'type' => 'entity_reference',
-      'settings' => ['target_type' => 'taxonomy_term'],
-    ]);
-    // Deleting the node type deletes its fields, then this storage.
-    $storage->save();
-    FieldConfig::create([
-      'field_storage' => $storage,
-      'bundle' => $this->bundle,
-      'settings' => [
-        'handler_settings' => [
-          'target_bundles' => [$vocabulary->id() => $vocabulary->id()],
-        ],
-      ],
-    ])->save();
-    // Created by the node type form when cross content is enabled. It needs
-    // the default displays of the type, which the node type form creates.
-    foreach (['entity_form_display', 'entity_view_display'] as $display) {
-      \Drupal::entityTypeManager()->getStorage($display)->create([
-        'targetEntityType' => 'node',
-        'bundle' => $this->bundle,
-        'mode' => 'default',
-        'status' => TRUE,
-      ])->save();
-    }
-    \Drupal::service('vactory')->createVccField($this->bundle, 'field_contenu_lie');
-    // Paragraphs of the page, where the front reads the widget.
-    FieldConfig::create([
-      'field_storage' => FieldStorageConfig::loadByName('node', 'field_vactory_paragraphs'),
-      'bundle' => $this->bundle,
-      'settings' => [
-        'handler' => 'default:paragraph',
-        'handler_settings' => [
-          'target_bundles' => ['vactory_component' => 'vactory_component'],
-        ],
-      ],
-    ])->save();
-
-    $type->setThirdPartySetting('vactory_cross_content', 'enabling', 1);
-    $type->setThirdPartySetting('vactory_cross_content', 'taxonomy_field', 'field_' . $this->bundle);
-    $type->setThirdPartySetting('vactory_cross_content', 'nombre_elements', 3);
-    $type->save();
-    // JSON:API routes of the new type, read by the widget.
-    \Drupal::service('router.builder')->rebuild();
-
-    // Three nodes sharing a term, in the current language, as on a page.
-    $term = $this->createTerm($vocabulary);
-    $node = [
-      'type' => $this->bundle,
-      'status' => 1,
-      'langcode' => \Drupal::languageManager()->getCurrentLanguage()->getId(),
-      'field_' . $this->bundle => $term->id(),
-    ];
-    $this->current = (int) $this->createNode(['title' => 'VDCC current'] + $node)->id();
-    foreach (['VDCC other 1', 'VDCC other 2'] as $title) {
-      $this->others[] = (int) $this->createNode(['title' => $title] + $node)->id();
-    }
-    sort($this->others);
-  }
+class CrossContentEntityIdTest extends CrossContentTestBase {
 
   /**
    * Without a usable q[entity_id] nor a node, the widget is empty.
@@ -183,35 +65,14 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
    * q[entity_id] still takes precedence over the node of the route.
    */
   public function testNodeResourceListsRelatedContents(): void {
-    $widget = [
-      'name' => 'VDCC cross content',
-      'multiple' => FALSE,
-      'enabled' => TRUE,
-      'fields' => [
-        'collection' => [
-          'type' => 'json_api_cross_content',
-          'label' => 'JSON:API',
-          'options' => ['#default_value' => $this->defaultValue()],
-        ],
-      ],
-    ];
-    $paragraph = $this->createParagraph([
-      'type' => 'vactory_component',
-      'field_vactory_component' => [
-        'widget_id' => $this->createVolatileDf($widget, $this->bundle),
-        'widget_data' => json_encode([['collection' => $this->defaultValue()]]),
-      ],
-    ]);
     $current = Node::load($this->current);
-    $current->set('field_vactory_paragraphs', $paragraph)->save();
+    $this->addCrossContentParagraph($current);
     $langcode = $current->language()->getId();
 
-    $query = ['include' => 'field_vactory_paragraphs'];
-    $this->assertSame($this->others, $this->resourceNids($current, $langcode, $query));
+    $this->assertSame($this->others, $this->resourceNids($current, $langcode));
 
-    $query['q'] = ['entity_id' => (string) $this->others[0]];
-    $expected = [$this->current, $this->others[1]];
-    sort($expected);
+    $query = ['q' => ['entity_id' => (string) $this->others[0]]];
+    $expected = self::sorted($this->current, $this->others[1]);
     $this->assertSame($expected, $this->resourceNids($current, $langcode, $query));
   }
 
@@ -269,30 +130,6 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
     );
     sort($nids);
     return $nids;
-  }
-
-  /**
-   * The sorted node ids of the paragraph collection in a node resource.
-   */
-  private function resourceNids(Node $node, string $langcode, array $query): array {
-    $json = $this->fetchNodeJsonApi($node, $langcode, 200, $query);
-    $widget_data = json_decode($json['included'][0]['attributes']['field_vactory_component']['widget_data'] ?? '', TRUE);
-    $nids = array_map(
-      static fn($item) => (int) $item['attributes']['drupal_internal__nid'],
-      $widget_data['components'][0]['collection']['data']['data'] ?? []
-    );
-    sort($nids);
-    return $nids;
-  }
-
-  /**
-   * The default value of the cross content field.
-   */
-  private function defaultValue(): array {
-    return [
-      'resource' => 'node--' . $this->bundle,
-      'filters' => ['fields[node--' . $this->bundle . ']=drupal_internal__nid,title'],
-    ];
   }
 
   /**

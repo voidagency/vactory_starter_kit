@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
@@ -30,7 +31,7 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
   $isEnabled = $type instanceof NodeTypeInterface ? $type->getThirdPartySetting('vactory_cross_content', 'enabling', '') : '';
   // Without a node to relate to, there is no cross content to show, as for a
   // type without cross content.
-  $node = $isEnabled ? _vactory_decoupled_cross_content_current_node() : NULL;
+  $node = $isEnabled ? _vactory_decoupled_cross_content_current_node($cacheability) : NULL;
   if (!$node) {
     $value = [];
     return;
@@ -82,14 +83,26 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
  * The front never sends q[entity_id]: it reads the widget in the JSON:API
  * resource of the node, whose route holds the node.
  *
+ * A collection computed for the node of the route varies by route: the
+ * JSON:API normalization of a paragraph is cached for the paragraph, and the
+ * paragraph of a node can be included in the resource of another node.
+ *
+ * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cacheability
+ *   The cacheability of the formatted value, given the route context when
+ *   the node is the one of the route.
+ *
  * @return \Drupal\node\NodeInterface|null
  *   The node, or NULL without any usable node.
  */
-function _vactory_decoupled_cross_content_current_node(): ?NodeInterface {
+function _vactory_decoupled_cross_content_current_node(?RefinableCacheableDependencyInterface $cacheability = NULL): ?NodeInterface {
   $request_stack = \Drupal::requestStack();
   $current = $request_stack->getCurrentRequest();
   $q = $current ? $current->query->all()['q'] ?? NULL : NULL;
   $node = _vactory_decoupled_cross_content_load_node(is_array($q) ? $q['entity_id'] ?? NULL : NULL);
+  if ($node) {
+    return $node;
+  }
+  $cacheability?->addCacheContexts(['route']);
   foreach ([$current, $request_stack->getMainRequest()] as $request) {
     $node ??= _vactory_decoupled_cross_content_route_node($request);
   }
