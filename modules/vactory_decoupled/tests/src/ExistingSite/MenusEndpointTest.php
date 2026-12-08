@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Url;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\node\NodeInterface;
 use Drupal\system\Entity\Menu;
@@ -315,6 +316,75 @@ class MenusEndpointTest extends ExistingSiteBase {
       'empty' => [''],
       'one' => ['1'],
     ];
+  }
+
+  /**
+   * Adds a menu_link_content link to the core "account" menu.
+   */
+  protected function addAccountLink(string $title, array $values = []): MenuLinkContent {
+    $page = $this->createPage(TRUE);
+    return $this->addLink($title, 'entity:node/' . $page->id(), $values + [
+      'menu_name' => 'account',
+      'weight' => 50,
+    ]);
+  }
+
+  /**
+   * Requests the "account" menu and returns its items, keyed by id.
+   */
+  protected function accountItems(): array {
+    $this->menuId = 'account';
+    return array_column($this->menuData()['items'], NULL, 'id');
+  }
+
+  /**
+   * Static links (not menu_link_content) are sent as plain links.
+   *
+   * The "account" menu holds the core user.logout link, a
+   * LoginLogoutMenuLink: the endpoint answered 500 on it (Redmine #72268).
+   * Its menu_link_content links keep the data of their entity.
+   */
+  public function testStaticLinksForAnonymous(): void {
+    $this->addAccountLink('Decoupled account link', [
+      'decoupled_link' => ['uri' => 'internal:/decoupled-target'],
+    ]);
+    $hidden = $this->addAccountLink('Hidden account link', [
+      'hide_menu_item' => 1,
+    ]);
+
+    $items = $this->accountItems();
+    $this->assertArrayHasKey('user.logout', $items);
+    $logout = $items['user.logout'];
+    $this->assertSame(['id', 'title', 'options', 'url'], array_keys($logout));
+    $this->assertSame('Log in', (string) $logout['title']);
+    $this->assertSame(Url::fromRoute('user.login')->toString(), $logout['url']);
+    $this->assertIsArray($logout['options']);
+
+    // A menu_link_content link of the same menu keeps its entity data.
+    $titles = array_column($items, 'url', 'title');
+    $this->assertSame(
+      Url::fromUri('internal:/decoupled-target')->toString(),
+      $titles['Decoupled account link']
+    );
+    $this->assertArrayNotHasKey($hidden->uuid(), $items);
+  }
+
+  /**
+   * A logged-in user gets the static links of the "account" menu.
+   */
+  public function testStaticLinksForUser(): void {
+    $this->loginAs($this->createUser(['access content']));
+
+    $items = $this->accountItems();
+    $this->assertSame('Log out', (string) $items['user.logout']['title']);
+    // The logout URL carries a CSRF token of the session: compare the path.
+    $this->assertSame(
+      parse_url(Url::fromRoute('user.logout')->toString(), PHP_URL_PATH),
+      parse_url($items['user.logout']['url'], PHP_URL_PATH)
+    );
+    $this->assertStringContainsString('token=', $items['user.logout']['url']);
+    $this->assertSame('My account', (string) $items['user.page']['title']);
+    $this->assertSame(Url::fromRoute('user.page')->toString(), $items['user.page']['url']);
   }
 
   /**
