@@ -9,6 +9,7 @@ use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\media\OEmbed\ProviderRepositoryInterface;
 use Drupal\media\OEmbed\ResourceFetcherInterface;
+use Drupal\media\OEmbed\UrlResolver;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureProviderRepository;
 use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureResourceFetcher;
@@ -105,6 +106,36 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   protected $cleanupMediaEntities = [];
 
   /**
+   * OEmbed services replaced by doubles in the test process.
+   */
+  private const OEMBED_SERVICES = [
+    'media.oembed.provider_repository',
+    'media.oembed.resource_fetcher',
+    'media.oembed.url_resolver',
+  ];
+
+  /**
+   * Container whose oEmbed services are replaced.
+   *
+   * @var object|null
+   */
+  private ?object $oembedContainer = NULL;
+
+  /**
+   * The site's oEmbed services, keyed by service ID.
+   *
+   * @var object[]
+   */
+  private array $oembedOriginals = [];
+
+  /**
+   * Provider repository and resource fetcher in use, empty before setUp().
+   *
+   * @var object[]
+   */
+  private array $oembedDoubles = [];
+
+  /**
    * {@inheritDoc}
    */
   protected function setUp(): void {
@@ -144,26 +175,73 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   }
 
   /**
-   * Replaces the oEmbed services of the test process.
+   * Replaces the oEmbed services of the test process until tearDown().
    *
-   * @param \Drupal\media\OEmbed\ProviderRepositoryInterface|null $providers
-   *   The provider repository, or NULL to restore the site's one.
-   * @param \Drupal\media\OEmbed\ResourceFetcherInterface|null $fetcher
-   *   The resource fetcher, or NULL to restore the site's one.
+   * The services of the site are kept and put back by
+   * restoreOembedServices(). Never set a service to NULL: the next container
+   * rebuild (a module install) fails on it, in this test or a later one.
+   *
+   * @param \Drupal\media\OEmbed\ProviderRepositoryInterface $providers
+   *   The provider repository.
+   * @param \Drupal\media\OEmbed\ResourceFetcherInterface $fetcher
+   *   The resource fetcher.
    */
   private function replaceOembedServices(
-    ?ProviderRepositoryInterface $providers,
-    ?ResourceFetcherInterface $fetcher,
+    ProviderRepositoryInterface $providers,
+    ResourceFetcherInterface $fetcher,
   ): void {
+    $this->oembedDoubles = [$providers, $fetcher];
     // The container may have been rebuilt by a module install.
     $container = \Drupal::getContainer();
+    if ($this->oembedContainer !== $container) {
+      $this->oembedContainer = $container;
+      $this->oembedOriginals = [];
+      foreach (self::OEMBED_SERVICES as $id) {
+        $this->oembedOriginals[$id] = $container->get($id);
+      }
+    }
     $container->set('media.oembed.provider_repository', $providers);
     $container->set('media.oembed.resource_fetcher', $fetcher);
-    // Built again on next use, with the services above: the URL resolver and
-    // the oEmbed source plugins, held by the media types.
-    $container->set('media.oembed.url_resolver', NULL);
+    $container->set('media.oembed.url_resolver', new UrlResolver(
+      $providers,
+      $fetcher,
+      $container->get('http_client'),
+      $container->get('module_handler'),
+      $container->get('cache.default')
+    ));
+    // The oEmbed source plugins, held by the media types, keep the services
+    // they were built with.
     $container->get('entity_type.manager')->getStorage('media_type')
       ->resetCache();
+  }
+
+  /**
+   * Puts the doubles back if a module install rebuilt the container.
+   */
+  private function ensureOembedServices(): void {
+    if ($this->oembedDoubles && $this->oembedContainer !== \Drupal::getContainer()) {
+      $this->replaceOembedServices(...$this->oembedDoubles);
+    }
+  }
+
+  /**
+   * Gives the site's oEmbed services back to the container.
+   *
+   * The container outlives the test: the next tests run in the same process.
+   */
+  private function restoreOembedServices(): void {
+    $container = \Drupal::getContainer();
+    // A rebuilt container never had the doubles.
+    if ($this->oembedContainer === $container) {
+      foreach ($this->oembedOriginals as $id => $service) {
+        $container->set($id, $service);
+      }
+      $container->get('entity_type.manager')->getStorage('media_type')
+        ->resetCache();
+    }
+    $this->oembedContainer = NULL;
+    $this->oembedOriginals = [];
+    $this->oembedDoubles = [];
   }
 
   /**
@@ -490,6 +568,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    *   The created media entity.
    */
   protected function createMedia(array $values) {
+    $this->ensureOembedServices();
     $media = Media::create($values);
     $media->save();
     $this->cleanupMediaEntities[] = $media;
@@ -503,8 +582,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    */
   protected function tearDown(): void {
     $this->restoreConfigs();
-    // The container outlives the test: give the next tests the site's oEmbed.
-    $this->replaceOembedServices(NULL, NULL);
+    $this->restoreOembedServices();
     $this->cleanupDfFiles();
 
     $this->cleanupEntitiesByType($this->cleanupWebforms);
