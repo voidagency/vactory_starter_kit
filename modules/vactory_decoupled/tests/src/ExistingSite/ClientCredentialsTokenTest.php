@@ -36,9 +36,11 @@ class ClientCredentialsTokenTest extends VactoryExistingSiteBase {
   ];
 
   /**
-   * Password of the test account.
+   * Password of the test account, generated for each test.
+   *
+   * @var string
    */
-  private const PASSWORD = 'Test-Pass-72256!';
+  private string $password;
 
   /**
    * Default user of the client.
@@ -52,10 +54,11 @@ class ClientCredentialsTokenTest extends VactoryExistingSiteBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->password = $this->randomMachineName(24);
     $scope = $this->createClientCredentialsScope();
     $this->setUpOauth(['client_credentials', 'password', 'refresh_token'], [], [$scope]);
     $this->defaultUser = $this->createUser([], NULL, FALSE, [
-      'pass' => self::PASSWORD,
+      'pass' => $this->password,
       'field_video_ask' => '{"step":2}',
     ]);
     $consumers = \Drupal::entityTypeManager()->getStorage('consumer')
@@ -104,7 +107,7 @@ class ClientCredentialsTokenTest extends VactoryExistingSiteBase {
    * A token issued to a user keeps the profile claim of both hooks.
    */
   public function testUserTokenKeepsProfile(): void {
-    $token = $this->passwordToken($this->defaultUser->getAccountName(), self::PASSWORD);
+    $token = $this->passwordToken($this->defaultUser->getAccountName(), $this->password);
     $this->assertSame(200, $token['status'], substr($token['raw'], 0, 500));
 
     $claims = $this->jwtClaims($token['body']['access_token']);
