@@ -100,7 +100,14 @@ function _vactory_decoupled_cross_content_current_node(?RefinableCacheableDepend
   $q = $current ? $current->query->all()['q'] ?? NULL : NULL;
   $node = _vactory_decoupled_cross_content_load_node(is_array($q) ? $q['entity_id'] ?? NULL : NULL);
   if ($node) {
-    return $node;
+    // A node the user cannot see must not reveal its related contents: the
+    // node of the route is used instead.
+    $access = $node->access('view', NULL, TRUE);
+    $cacheability?->addCacheableDependency($access);
+    if ($access->isAllowed()) {
+      return $node;
+    }
+    $node = NULL;
   }
   $cacheability?->addCacheContexts(['route']);
   foreach ([$current, $request_stack->getMainRequest()] as $request) {

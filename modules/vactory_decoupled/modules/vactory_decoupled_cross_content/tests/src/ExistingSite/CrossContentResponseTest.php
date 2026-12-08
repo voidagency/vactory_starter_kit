@@ -148,7 +148,6 @@ class CrossContentResponseTest extends CrossContentTestBase {
    * user who cannot see the node: the node of the route is used instead.
    */
   public function testUnpublishedEntityIdNotUsed(): void {
-    $this->markTestSkipped('Redmine #72271, à trancher : q[entity_id] est chargé sans contrôle d\'accès, déjà sur 3.x.');
     $unpublished = $this->createRelatedNode('VDCC unpublished', ['status' => 0]);
     $unpublished->set('field_contenu_lie', (string) $this->others[1])->save();
     $current = self::node($this->current);
