@@ -20,6 +20,6 @@ interface VactoryPointsManagerInterface {
    * @param \Drupal\user\UserInterface|null $user
    *   Concerned user entity.
    */
-  public function triggerUserPointsUpdate(string $action, EntityInterface $entity = NULL, UserInterface $user = NULL);
+  public function triggerUserPointsUpdate(string $action, ?EntityInterface $entity = NULL, ?UserInterface $user = NULL);
 
 }

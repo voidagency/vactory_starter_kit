@@ -29,6 +29,7 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 - `ComposerPatchesTest` : les patches du profil s'appliquent ;
 - `ShippedConfigSchemaTest` (PR #1019) : la config livrée suit son schéma ; les clés sans schéma connues sont listées dans `modules/vactory_core/tests/fixtures/`, chacune avec son ticket ;
 - `DrushCommandDeclarationTest` (PR #1024) : commandes Drush déclarées dans `src/Drush/Commands`, pas par le tag `drush.command` d'un `*.services.yml`.
+- `RemovedCoreClassesTest` (Redmine #72350) : aucune classe retirée du cœur supporté (par exemple `ContainerAwareEventDispatcher`, retirée en 11.4) n'est citée dans le code du profil.
 - `TestFilesInCiSuitesTest` (Redmine #72278) : tout `*Test.php` est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript`, `tests/Functional` d'un module ou sous-module) ; les cas connus sont dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 
 Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas un cas) mérite son garde-fou ici.

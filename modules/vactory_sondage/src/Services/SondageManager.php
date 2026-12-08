@@ -3,13 +3,13 @@
 namespace Drupal\vactory_sondage\Services;
 
 use Drupal\block_content\Entity\BlockContent;
-use Drupal\Component\EventDispatcher\ContainerAwareEventDispatcher;
 use Drupal\Component\Serialization\Json;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\vactory_decoupled\MediaFilesManager;
 use Drupal\vactory_sondage\Event\VactorySondageVoteEvent;
 use Drupal\vactory_sondage\Services\Exceptions\InvalidArgumentException;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Sondage manager service class.
@@ -19,7 +19,7 @@ class SondageManager {
   /**
    * Event dispatcher service.
    *
-   * @var \Drupal\Component\EventDispatcher\ContainerAwareEventDispatcher
+   * @var \Symfony\Contracts\EventDispatcher\EventDispatcherInterface
    */
   protected $eventDispatcher;
 
@@ -33,7 +33,7 @@ class SondageManager {
   /**
    * {@inheritDoc}
    */
-  public function __construct(ContainerAwareEventDispatcher $eventDispatcher, MediaFilesManager $mediaFilesManager) {
+  public function __construct(EventDispatcherInterface $eventDispatcher, MediaFilesManager $mediaFilesManager) {
     $this->eventDispatcher = $eventDispatcher;
     $this->mediaFilesManager = $mediaFilesManager;
   }
