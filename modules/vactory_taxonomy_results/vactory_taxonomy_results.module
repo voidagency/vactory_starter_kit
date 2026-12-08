@@ -12,6 +12,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\vactory_starter_kit\DeletedFieldDataPurger;
 
 /**
  * Implements hook_entity_presave().
@@ -48,8 +49,22 @@ function vactory_taxonomy_results_entity_presave(EntityInterface $entity) {
   }
 }
 
-function vactory_taxonomy_results_count_batch($ids, $entity_type_id, $langcodes, &$contex) {
-  $contex['message'] = t("Calculate taxonomy term result count for {$entity_type_id} entity type");
+/**
+ * Batch operation: counts the term results of entities.
+ *
+ * @param array $ids
+ *   The entity IDs.
+ * @param string $entity_type_id
+ *   The entity type ID.
+ * @param array $langcodes
+ *   The language codes.
+ * @param array $contex
+ *   The batch context.
+ */
+function vactory_taxonomy_results_count_batch(array $ids, $entity_type_id, array $langcodes, array &$contex) {
+  $contex['message'] = t('Calculate taxonomy term result count for @entity_type_id entity type', [
+    '@entity_type_id' => $entity_type_id,
+  ]);
   $entities = Drupal::entityTypeManager()->getStorage($entity_type_id)
     ->loadMultiple($ids);
   /** @var \Drupal\vactory_taxonomy_results\Services\TermResultCounterHelper $taxonomy_result_helper */
@@ -132,6 +147,12 @@ function vactory_taxonomy_results_jsonapi_entity_filter_access(EntityTypeInterfa
   }
 }
 
+/**
+ * Lists the entity types whose term results are not counted.
+ *
+ * @return string[]
+ *   The entity type IDs.
+ */
 function vactory_taxonomy_results_excluded_entities() {
   return [
     'file',
@@ -160,7 +181,15 @@ function vactory_taxonomy_results_excluded_entities() {
   ];
 }
 
-function vactory_taxonomy_results_cleaner_batch($ids, &$context) {
+/**
+ * Batch operation: deletes term result count entities.
+ *
+ * @param array $ids
+ *   The term result count entity IDs.
+ * @param array $context
+ *   The batch context.
+ */
+function vactory_taxonomy_results_cleaner_batch(array $ids, array &$context) {
   $context['message'] = t('Cleaning existing term results count entities...');
   $term_result_storage = Drupal::entityTypeManager()->getStorage('term_result_count');
   $entities = $term_result_storage->loadMultiple($ids);
@@ -175,6 +204,6 @@ function vactory_taxonomy_results_cleaner_batch($ids, &$context) {
 function vactory_taxonomy_results_module_preuninstall($module) {
   if ($module === 'vactory_taxonomy_results') {
     // Purge deleted field data.
-    field_cron();
+    DeletedFieldDataPurger::purgeBatch();
   }
 }
