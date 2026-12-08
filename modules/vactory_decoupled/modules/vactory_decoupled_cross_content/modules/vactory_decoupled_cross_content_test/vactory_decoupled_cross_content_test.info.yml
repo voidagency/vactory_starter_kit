@@ -1,0 +1,8 @@
+name: 'Vactory Decoupled Cross Content query alter test'
+type: module
+description: 'Implements hook_vactory_cross_content_query_alter() for the tests of vactory_decoupled_cross_content.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_decoupled_cross_content
