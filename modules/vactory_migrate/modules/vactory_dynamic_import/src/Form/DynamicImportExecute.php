@@ -88,14 +88,17 @@ class DynamicImportExecute extends ConfirmFormBase {
   }
 
   /**
+   * Ajax callback.
+   */
+  public function promptCallback($form, FormStateInterface $form_state) {
+    return $form['container'];
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
-    if ($this->step === 2) {
-      return;
-    }
-    $triggeringElement = $form_state->getTriggeringElement();
-    if ($triggeringElement['#name'] == 'csv_remove_button') {
+    if ($this->skipsUploadValidation($form_state)) {
       return;
     }
 

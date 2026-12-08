@@ -76,14 +76,25 @@ class Import extends ConfirmFormBase {
   }
 
   /**
+   * Ajax callback: returns the CSV container.
+   *
+   * @param array $form
+   *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array
+   *   The container element.
+   */
+  public function promptCallback(array $form, FormStateInterface $form_state) {
+    return $form['container'];
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
-    if ($this->step === 2) {
-      return;
-    }
-    $triggeringElement = $form_state->getTriggeringElement();
-    if ($triggeringElement['#name'] == 'csv_remove_button') {
+    if ($this->skipsUploadValidation($form_state)) {
       return;
     }
     $delimiter = \Drupal::config('vactory_migrate.settings')->get('delimiter');

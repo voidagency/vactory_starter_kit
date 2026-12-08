@@ -9,7 +9,8 @@ use Drupal\file\Entity\File;
 /**
  * Shared steps and CSV checks of the forms that import a migration CSV file.
  *
- * Step 1 uploads the file, step 2 confirms the import.
+ * Step 1 uploads the file, step 2 confirms the import. The form defines
+ * promptCallback(), the #ajax callback of the migration select.
  */
 trait CsvImportFormTrait {
 
@@ -111,18 +112,18 @@ trait CsvImportFormTrait {
   }
 
   /**
-   * Ajax callback: returns the CSV container.
+   * Tells whether the CSV checks are skipped.
    *
-   * @param array $form
-   *   The form.
+   * They are, on the confirmation step and when the file is removed.
+   *
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
    *
-   * @return array
-   *   The container element.
+   * @return bool
+   *   TRUE to skip them.
    */
-  public function promptCallback(array $form, FormStateInterface $form_state) {
-    return $form['container'];
+  protected function skipsUploadValidation(FormStateInterface $form_state) {
+    return $this->step === 2 || $form_state->getTriggeringElement()['#name'] == 'csv_remove_button';
   }
 
   /**

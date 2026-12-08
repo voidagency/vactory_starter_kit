@@ -111,69 +111,61 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#group' => 'tabs',
     ];
 
-    $form['map_markers']['locator_marker'] = [
-      '#type' => 'media_library',
-      '#title' => t('Map marker'),
-      '#allowed_bundles' => ['image'],
-      '#upload_validators' => [
-        'FileExtension' => ['extensions' => 'png svg'],
-        'FileSizeLimit' => ['fileLimit' => 25600000],
-      ],
-      '#upload_location' => $default_stream_wrapper . '://locator/marker',
-      '#required' => FALSE,
-      '#default_value' => $config['locator_marker'] ?? '',
-    ];
-
-    $form['map_markers']['locator_marker_height'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker height'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => $config['locator_marker_height'] ?? '',
-    ];
-
-    $form['map_markers']['locator_marker_width'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker width'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => $config['locator_marker_width'] ?? '',
-    ];
-
-    $form['map_markers']['locator_cluster'] = [
-      '#type' => 'media_library',
-      '#title' => t('Map marker cluster'),
-      '#allowed_bundles' => ['image'],
-      '#upload_validators' => [
-        'FileExtension' => ['extensions' => 'png svg'],
-        'FileSizeLimit' => ['fileLimit' => 25600000],
-      ],
-      '#upload_location' => $default_stream_wrapper . '://locator/marker_cluster',
-      '#required' => FALSE,
-      '#default_value' => $config['locator_cluster'] ?? '',
-    ];
-
-    $form['map_markers']['locator_cluster_height'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker cluster height'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => $config['locator_cluster_height'] ?? '',
-    ];
-
-    $form['map_markers']['locator_cluster_width'] = [
-      '#type' => 'number',
-      '#title' => t('Map marker cluster width'),
-      '#description' => $this->t('Size should be written in px'),
-      '#min' => 0,
-      '#required' => FALSE,
-      '#default_value' => $config['locator_cluster_width'] ?? '',
-    ];
+    $form['map_markers'] += $this->markerElements('locator_marker', 'marker', [
+      $this->t('Map marker'),
+      $this->t('Map marker height'),
+      $this->t('Map marker width'),
+    ], $config, $default_stream_wrapper);
+    $form['map_markers'] += $this->markerElements('locator_cluster', 'marker_cluster', [
+      $this->t('Map marker cluster'),
+      $this->t('Map marker cluster height'),
+      $this->t('Map marker cluster width'),
+    ], $config, $default_stream_wrapper);
 
     return $form;
+  }
+
+  /**
+   * Builds the image, height and width elements of a map marker.
+   *
+   * @param string $key
+   *   The key of the image element; the size elements add _height, _width.
+   * @param string $directory
+   *   The upload directory, under locator/.
+   * @param array $titles
+   *   The titles of the image, height and width elements.
+   * @param array $config
+   *   The block configuration.
+   * @param string $stream_wrapper
+   *   The default stream wrapper.
+   *
+   * @return array
+   *   The elements.
+   */
+  protected function markerElements($key, $directory, array $titles, array $config, $stream_wrapper) {
+    $elements[$key] = [
+      '#type' => 'media_library',
+      '#title' => $titles[0],
+      '#allowed_bundles' => ['image'],
+      '#upload_validators' => [
+        'FileExtension' => ['extensions' => 'png svg'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
+      ],
+      '#upload_location' => $stream_wrapper . '://locator/' . $directory,
+      '#required' => FALSE,
+      '#default_value' => $config[$key] ?? '',
+    ];
+    foreach (['height' => $titles[1], 'width' => $titles[2]] as $dimension => $title) {
+      $elements[$key . '_' . $dimension] = [
+        '#type' => 'number',
+        '#title' => $title,
+        '#description' => $this->t('Size should be written in px'),
+        '#min' => 0,
+        '#required' => FALSE,
+        '#default_value' => $config[$key . '_' . $dimension] ?? '',
+      ];
+    }
+    return $elements;
   }
 
   /**
