@@ -196,6 +196,7 @@
 - `vactory_core` : garde-fou `TestFilesInCiSuitesTest` : tout fichier `*Test.php` du profil est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript` et `tests/Functional` d'un module ou d'un sous-module). Trois fichiers jamais lancés, listés avec leur ticket dans `tests/fixtures/test-files-outside-ci-suites.txt` : `PathTranslatorTest` de `vactory_decoupled_router` (`tests/src/Functional`), `ShippedEditorsTest` et `ModuleConfigureFormTest` (dossier `tests/` du profil) (Redmine #72278).
 - `vactory_decoupled` : test `JsonApiCollectionElementDefaultsTest` : l'élément se construit sans valeurs optionnelles, sans avertissement, et les valeurs enregistrées (liste ou texte) s'affichent une par ligne (Redmine #72285).
 - `vactory_help_center` : test `HelpCenterInstallTest` (ExistingSite) : le module s'installe sur un site du profil sans `vactory_node_view_count` (Redmine #72210).
+- Tests `VactoryExistingSiteBase` (`vactory_core`) : l'oEmbed ne passe plus par le réseau. `mockOembed()` sert la liste des fournisseurs et la ressource vidéo depuis `tests/fixtures/oembed/` dans le processus du test ; sans lui, un test qui crée un média `remote_video` (ou tout autre appel oEmbed) échoue avec un message qui le demande. `DynamicFieldMediaTest::testRemoteVideoFieldWidget` (`vactory_decoupled`) l'appelle : il échouait sur un runner sans accès à internet (`ProviderException` : oembed.com injoignable) (Redmine #72336).
 
 ## [3.3.0] - 2026-12-02
 
