@@ -1,6 +1,6 @@
 <?php
 
-namespace Drupal\Tests\vactory_starter_kit\Unit\Installer;
+namespace Drupal\Tests\vactory_core\Unit\Installer;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
@@ -17,7 +17,7 @@ use Drupal\vactory_starter_kit\OptionalModulesManager;
  * at this step (Redmine #72201).
  *
  * @coversDefaultClass \Drupal\vactory_starter_kit\Installer\Form\ModuleConfigureForm
- * @group vactory_starter_kit
+ * @group vactory_core
  */
 class ModuleConfigureFormTest extends UnitTestCase {
 
