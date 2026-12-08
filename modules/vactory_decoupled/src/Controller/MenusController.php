@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Menu\MenuLinkTreeInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Url;
 use Drupal\Core\Menu\MenuTreeParameters;
 use Drupal\Core\Menu\MenuLinkInterface;
@@ -223,15 +224,9 @@ class MenusController extends ControllerBase {
       }
 
       if (Settings::get('MENU_USE_HP_ALIAS', FALSE)) {
-        $params = isset($item_value['url']) && $item_value['url'] instanceof Url && $item_value['url']->isRouted() ? $item_value['url']->getRouteParameters() : [];
-        $nid = $params['node'] ?? NULL;
-        if ($nid) {
-          $hp_nid = $this->getHomepageNid($site_config);
-          if ($nid === $hp_nid) {
-            $alias = $this->pathAlias->getAliasByPath("/node/{$nid}", $langcode);
-            $url = $newValue['url'] ?? '';
-            $newValue['url'] = $url . $alias;
-          }
+        $alias = $this->getHomepageAlias($item_value, $site_config, $langcode);
+        if ($alias !== NULL) {
+          $newValue['url'] = ($newValue['url'] ?? '') . $alias;
         }
       }
 
@@ -242,6 +237,29 @@ class MenusController extends ControllerBase {
 
       $items[] = $newValue;
     }
+  }
+
+  /**
+   * Returns the alias of the homepage when the menu item links to it.
+   *
+   * @param array $item_value
+   *   The menu tree element.
+   * @param \Drupal\Core\Config\ImmutableConfig $site_config
+   *   The system.site config.
+   * @param string $langcode
+   *   The current language.
+   *
+   * @return string|null
+   *   The alias of the homepage node, NULL when the item links elsewhere.
+   */
+  protected function getHomepageAlias(array $item_value, ImmutableConfig $site_config, string $langcode): ?string {
+    $url = $item_value['url'] ?? NULL;
+    $params = $url instanceof Url && $url->isRouted() ? $url->getRouteParameters() : [];
+    $nid = $params['node'] ?? NULL;
+    if (!$nid || $nid !== $this->getHomepageNid($site_config)) {
+      return NULL;
+    }
+    return $this->pathAlias->getAliasByPath("/node/{$nid}", $langcode);
   }
 
   /**
