@@ -46,9 +46,8 @@ class UploadUrlsCsv extends ConfigFormBase {
       '#upload_validators' => [
         'FileExtension' => ['extensions' => 'csv'],
       ],
-      '#description' => $this->t('Charger un fichier csv contenant une liste des redirection 301 souhaitées <a href=":url">Télécharger le modèle CSV</a>.', [
-        ':url' => '/profiles/contrib/vactory_starter_kit/modules/vactory_redirect/examples/file.csv',
-      ]),
+      // phpcs:ignore Drupal.Semantics.FunctionT.ConcatString -- Original strings, kept for their existing translations.
+      '#description' => $this->t("Charger un fichier csv contenant une liste des redirection 301 souhaitées") . ' <a href="/profiles/contrib/vactory_starter_kit/modules/vactory_redirect/examples/file.csv">' . $this->t('Télécharger le modèle CSV') . '</a>.',
     ];
     return parent::buildForm($form, $form_state);
   }
