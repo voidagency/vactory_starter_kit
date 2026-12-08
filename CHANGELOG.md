@@ -31,7 +31,8 @@
 *Code (étape 1)*
 - [ ] Commande composer du guide, avec les paquets verrouillés sur une branche et les paquets du projet limités à Drupal 10 (1.a).
 - [ ] Modules jQuery UI actifs gardés dans le `composer.json` (1.b).
-- [ ] Code custom : surcharges OAuth, `login-with.html.twig`, `JsonApiClient`, `WidgetsManager`, `ConfigFormBase`, services de commandes dépréciés (1.c, 1.e).
+- [ ] Code custom : surcharges OAuth, `login-with.html.twig`, `JsonApiClient`, `WidgetsManager`, `ConfigFormBase`, services de commandes dépréciés, appels aux API des contrib montés de version majeure, commandes Drush custom (1.c, 1.e).
+- [ ] Thèmes custom : gabarits qui surchargent ceux des contrib montés de version majeure comparés aux nouvelles versions (1.e).
 - [ ] Patches du projet relus un par un, ceux intégrés au profil retirés (1.d).
 - [ ] Modules et thèmes custom en `^10.3 || ^11`, copies de contrib supprimées, bibliothèques JS du thème compatibles jQuery 4 (1.e).
 
@@ -45,7 +46,7 @@
 - [ ] Réglages : `vactory_core_public_user_fields` dans `settings.php` si le site affiche d'autres champs d'un compte (risques) ; mots de passe des webmasters de l'espace privé (étape 4).
 
 *Recette (étape 6)*
-- [ ] Chaque brique utilisée par le projet : authentification du front et connexions externes, back-office, webforms, téléversement, champ dynamique, bannières, contenus liés, menus, JSON:API (index en 403 en anonyme), vote, quiz, forums, sitemaps, cron, recherche, listes et filtres des vues, AMP, champs couleur, listes à choix multiples, pages du thème.
+- [ ] Chaque brique utilisée par le projet : authentification du front et connexions externes, back-office, webforms, téléversement, champ dynamique, bannières, contenus liés, menus, JSON:API (index en 403 en anonyme), vote, quiz, forums, sitemaps, cron, recherche, listes et filtres des vues, AMP, champs couleur, listes à choix multiples, modules contrib montés de version majeure, pages du thème.
 - [ ] Front : connexion, pages connectées par rôle, déconnexion, formulaires et listes. Le code des fronts Next.js suit sa propre mise à jour.
 - [ ] Rapport d'état et journal sans erreur nouvelle.
 
@@ -139,6 +140,9 @@ drush cr
 - `core_version_requirement: ^10.3 || ^11` dans le `.info.yml` de chaque module et thème custom ; corriger ce que `drupal/upgrade_status` signale (API retirées).
 - **Formulaires de réglages custom (`ConfigFormBase`) qui ont leur propre constructeur :** passer le service `config.typed` au constructeur parent (`parent::__construct($config_factory, $typed_config_manager)`) ; en Drupal 11 l'argument est obligatoire, et la page du formulaire répond 500 sans lui. Vérifier : chaque page de réglages du projet s'ouvre et s'enregistre (Redmine #72204).
 - **Supprimer les copies versionnées de thèmes ou modules contrib** (`themes/amptheme`, `themes/stable`, un module du profil recopié dans `modules/custom`) : elles masquent la version installée par composer ; sans `core_version_requirement`, Drupal 11 refuse de démarrer. Une copie de `vactory_content_inline_edit` garde l'ancien contrôle d'accès (voir « Si `vactory_content_inline_edit` est actif », étape 4) : la supprimer, puis redémarrer PHP-FPM (le chargeur de classes garde l'ancien chemin).
+- **Gabarits du thème qui surchargent ceux d'un contrib monté de version majeure** (liste en 1.a : better_exposed_filters 7, address 2, faqfield 8, video_embed_field 3, menu_item_extras 3, social_auth 4…) : comparer chaque surcharge (`templates/` du thème, `{% include %}` de gabarits contrib) avec le gabarit de la nouvelle version, et reporter les variables renommées ou retirées. Repérer les surcharges : `drush theme:dev on` (débogage Twig, en local), puis les commentaires `BEGIN OUTPUT from` du code HTML de la page ; `drush theme:dev off` ensuite.
+- **Code custom qui appelle l'API d'un contrib monté de version majeure** (services, classes, hooks d'address 2, inline_entity_form 3, mailchimp 3, xmlsitemap 2, views_bulk_edit 3…) : relire chaque appel contre la note de version du module ; `drush upgrade_status:analyze` ne signale que les API retirées du cœur.
+- **Commandes Drush des modules custom :** Drush 13 trouve les commandes d'une classe de `src/Drush/Commands` (avec `create()`), ou déclarées dans `drush.services.yml` ; une commande déclarée par le tag `drush.command` dans le `*.services.yml` du module n'est pas trouvée (« Command is not defined »), comme celles du profil avant #1024. Vérifier : `drush list` montre chaque commande custom, et les tâches planifiées qui les lancent marchent (Redmine #71531).
 - **Contrib sans version Drupal 11** (par exemple `drupal/filelog`, `drupal/twig_extender`) : la remplacer, la désinstaller, ou l'autoriser par `mglaman/composer-drupal-lenient` (signalée « incompatible » au rapport d'état).
 - **jQuery 4 :** mettre à jour les bibliothèques JS du thème du projet qui exigent jQuery 3 : Bootstrap 4 bundle, bootstrap-select, et surtout **la copie de jQuery UI du thème** (`libraries/jquery-ui`, souvent en 1.12.1, chargée par `vactory.libraries.yml`). Sous jQuery 4, elle lève `isArray is not a function` et casse aussi la barre d'outils du cœur sur les pages rendues par ce thème : la passer en 1.14, ou la retirer si le thème ne s'en sert pas. Sinon, charger jQuery Migrate le temps de les remplacer.
 
@@ -212,6 +216,24 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
   - si `vactory_image_sitemap` est actif : `/image-sitemap.xml` existe après le cron (Redmine #71532, #71780) ;
   - si la newsletter ou Cloudinary sont actifs : `drush list` montre `send_newsletters` et `move-to-cloudinary` (Redmine #71531).
 - **Recherche :** les pages de recherche et leurs facettes répondent (search_api, `jsonapi_search_api` 1.0).
+- **Modules contrib montés de version majeure, si actifs** (liste en 1.a) : une vérification chacun, en back-office et sur le site.
+  - address 2 : un formulaire d'adresse (choix du pays, champs) s'enregistre et l'adresse s'affiche ;
+  - inline_entity_form 3 : dans un formulaire de contenu, ajouter et modifier une entité imbriquée ;
+  - menu_item_extras 3 : modifier un lien de menu qui a des champs, et voir ces champs dans le rendu du menu ;
+  - views_bulk_edit 3 : une modification en masse depuis une liste d'administration ;
+  - views_autocomplete_filters 2 : un filtre texte de vue propose ses suggestions ;
+  - auto_entityqueue 3 : un contenu créé rejoint sa file (entityqueue) ;
+  - faqfield 8, time_range 9, video_embed_field 3 : un contenu qui porte ce champ se modifie, s'enregistre et s'affiche (vidéo lue, FAQ dépliée, plage horaire) ;
+  - media_responsive_thumbnail 2, image_effects 4, imagemagick 4 : les vignettes et styles d'image se régénèrent (supprimer un style généré, recharger la page) ;
+  - persistent_login 2 : « Se souvenir de moi » garde la session après fermeture du navigateur ;
+  - nocurrent_pass 2 : la modification du mot de passe suit le réglage du site ;
+  - email_registration 2 : connexion avec l'adresse e-mail ;
+  - mailchimp 3 : une inscription à la newsletter arrive dans la liste ;
+  - xmlsitemap 2 : le sitemap se régénère et liste les contenus ;
+  - security_review 3 : `/admin/reports/security-review` lance les contrôles ;
+  - migrate_file 3 : les imports du projet qui téléchargent des fichiers aboutissent ;
+  - coffee 2 : la recherche de l'administration (Alt+D) ouvre une page ;
+  - classy 2, seven, quickedit 2, rdf : le thème d'administration ou le thème de base s'affiche, l'édition rapide marche, le balisage RDF est présent.
 - **Listes et filtres des vues** (sites rendus par le thème Drupal : pages de listing, recherche, annuaires) : better_exposed_filters passe de 6 à 7. Sur chaque page de listing, les filtres exposés (listes, cases à cocher, calendrier, curseur), le tri, la pagination et l'envoi automatique marchent, et les résultats sont ceux de l'étape 0. Un filtre en curseur a besoin de noUiSlider (étape 1.b).
 - **AMP, si `amp` est actif** (`voidagency/amp` 3.10.2, `voidagency/amptheme`) : la version AMP d'une page et `/api/router` répondent 200, sans erreur au journal (Redmine #72242).
 - **Champs couleur** (colorapi 2.2.0 et son patch) : un paragraphe, une bannière et un widget de champ dynamique qui portent une couleur s'affichent avec elle, et se modifient et s'enregistrent en back-office (Redmine #72199).
