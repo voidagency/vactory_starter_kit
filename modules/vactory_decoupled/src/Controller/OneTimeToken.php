@@ -136,16 +136,16 @@ class OneTimeToken extends ControllerBase {
    */
   public function token(ServerRequestInterface $request) {
     // Extract the grant type from the request body.
-    $body = $request->getParsedBody();
-    $client_id = $body['client_id'];
-    $client_secret = $body['client_secret'];
-    $uid = $body['uid'];
-    $timestamp = $body['timestamp'];
-    $hash = $body['hash'];
+    $body = (array) $request->getParsedBody();
+    $client_id = $body['client_id'] ?? NULL;
+    $client_secret = $body['client_secret'] ?? NULL;
+    $uid = $body['uid'] ?? NULL;
+    $timestamp = $body['timestamp'] ?? NULL;
+    $hash = $body['hash'] ?? NULL;
     $grant_type = 'implicit';
 
     // Check for client arguements.
-    if (empty($client_id) || empty($client_secret)) {
+    if (!is_string($client_id) || !is_string($client_secret) || $client_id === '' || $client_secret === '') {
       return OAuthServerException::invalidClient($request)
         ->generateHttpResponse(new Response());
     }
@@ -225,10 +225,12 @@ class OneTimeToken extends ControllerBase {
     return $this->fileSystem;
   }
 
+  // Route controller name kept: the routing of projects may reference it.
+  // phpcs:disable Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
+
   /**
    * Check one time login route.
    */
-  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
   public function CheckOneTimeLogin(Request $request) {
     $uid = $request->query->get('uid');
     $timestamp = $request->query->get('timestamp');
@@ -243,18 +245,22 @@ class OneTimeToken extends ControllerBase {
     return new JsonResponse($check, 200);
   }
 
+  // phpcs:enable
+
   /**
    * Check one time login query params.
    */
   protected function checkOneTimeLoginQueryParams($uid, $hash, $timestamp) {
-    // Check for user arguments.
-    if (empty($uid) || empty($timestamp) || empty($hash)) {
-      return new JsonResponse([
+    // Check for user arguments: numeric uid and timestamp, string hash.
+    if (!self::isPositiveInteger($uid) || !self::isPositiveInteger($timestamp) || !is_string($hash) || $hash === '') {
+      return [
+        'status' => 401,
         'error' => 'invalid_user',
         'error_description' => 'User authentication failed',
         'message' => 'User authentication failed',
-      ], 401);
+      ];
     }
+    $timestamp = (int) $timestamp;
 
     $current = \Drupal::time()->getRequestTime();
     /** @var \Drupal\user\UserInterface $user */
@@ -299,6 +305,13 @@ class OneTimeToken extends ControllerBase {
       'status' => 200,
     ];
 
+  }
+
+  /**
+   * Whether a request value is a positive integer (int or digit string).
+   */
+  protected static function isPositiveInteger($value): bool {
+    return (is_int($value) && $value > 0) || (is_string($value) && ctype_digit($value) && (int) $value > 0);
   }
 
 }
