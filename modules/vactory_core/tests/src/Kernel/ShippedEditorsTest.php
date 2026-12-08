@@ -1,6 +1,6 @@
 <?php
 
-namespace Drupal\Tests\vactory_starter_kit\Kernel;
+namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\Component\Serialization\Yaml;
 use Drupal\editor\Entity\Editor;
@@ -13,7 +13,7 @@ use Drupal\KernelTests\KernelTestBase;
  * startIndex next to each other) on save: saving such an editor stopped the
  * installation with a TypeError (Redmine #72201).
  *
- * @group vactory_starter_kit
+ * @group vactory_core
  */
 class ShippedEditorsTest extends KernelTestBase {
 

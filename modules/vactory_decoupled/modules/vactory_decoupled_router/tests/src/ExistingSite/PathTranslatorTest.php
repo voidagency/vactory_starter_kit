@@ -501,6 +501,37 @@ class PathTranslatorTest extends ExistingSiteBase {
   }
 
   /**
+   * A system route whose alias starts with the alias of its own node.
+   *
+   * The node keeps answering at its alias; one more segment gives the system
+   * route, not a variant of the node alias.
+   *
+   * @covers ::translate
+   */
+  public function testSystemRouteUnderNodeAlias(): void {
+    $node = $this->createPage();
+    $alias = $node->get('path')->alias;
+    $path = '/node/' . $node->id();
+    $id = $this->createSystemRoute($path, $alias . '/{param1}')->id();
+
+    $data = $this->translate($alias . '/stuff');
+    $this->assertSame(['entity', 'jsonapi', 'status', 'system'], array_keys($data));
+    $this->assertNodeOutput($node, $data);
+    $this->assertSame(200, $data['status']);
+    $this->assertSame([
+      '_query' => ['param1' => 'stuff'],
+      '_route' => $id,
+      'path' => $path,
+      'alias' => $alias . '/{param1}',
+      'request_path' => $alias . '/stuff',
+    ], $data['system']);
+
+    $data = $this->translate($alias);
+    $this->assertSame(['entity', 'jsonapi', 'status'], array_keys($data));
+    $this->assertNodeOutput($node, $data);
+  }
+
+  /**
    * System routes: the stored path does not have to be a canonical address.
    *
    * The canonical rule is for the requested path. The path stored in a system
