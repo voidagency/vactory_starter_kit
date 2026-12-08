@@ -117,7 +117,7 @@ class Vactory {
     BlockManagerInterface $blockManager,
     EntityFieldManagerInterface $entityFieldManager,
     CurrentRouteMatch $currentRouteMatch,
-    TitleResolverInterface $titleResolver
+    TitleResolverInterface $titleResolver,
   ) {
     $this->twigExtension = $twigExtension;
     $this->entityTypeManager = $entityTypeManager;
@@ -198,7 +198,7 @@ class Vactory {
       $render = $this->entityTypeManager
         ->getViewBuilder('block_content')
         ->view($block);
-      return isset($render) ? $render : FALSE;
+      return $render ?? FALSE;
     }
     return FALSE;
   }
@@ -218,7 +218,8 @@ class Vactory {
     $image_uri = NULL;
     if ($entity->hasField($fieldName)) {
       try {
-        $field = $entity->{$fieldName}; //Try loading from field values first.
+        // Try loading from field values first.
+        $field = $entity->{$fieldName};
         if ($field && $field->target_id) {
           $file = File::load($field->target_id);
           if ($file) {
@@ -404,7 +405,7 @@ class Vactory {
           'mode' => 'default',
           'status' => TRUE,
         ];
-        $this->entityTypeManager->getStorage('entity_form_display')
+        $entity_form_display = $this->entityTypeManager->getStorage('entity_form_display')
           ->create($values);
       }
 
@@ -423,7 +424,7 @@ class Vactory {
           'mode' => 'default',
           'status' => TRUE,
         ];
-        $this->entityTypeManager->getStorage('entity_view_display')
+        $entity_view_display = $this->entityTypeManager->getStorage('entity_view_display')
           ->create($values);
       }
 
@@ -511,7 +512,7 @@ class Vactory {
       throw new \InvalidArgumentException(sprintf('For views you need to specify the view display (at 3 param)'));
     }
     $views_render = views_embed_view($display, $view);
-    return isset($views_render) ? $views_render : views_embed_view($view, $display);
+    return $views_render ?? views_embed_view($view, $display);
   }
 
   /**
