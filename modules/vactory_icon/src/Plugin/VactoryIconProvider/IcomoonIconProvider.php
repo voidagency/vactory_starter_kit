@@ -9,7 +9,6 @@ use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\file\Entity\File;
-use Drupal\vactory_icon\Annotation\VactoryIconProvider;
 use Drupal\vactory_icon\VactoryIconProviderBase;
 
 /**
@@ -34,7 +33,7 @@ class IcomoonIconProvider extends VactoryIconProviderBase {
       $fids[0] = $file->id();
     }
     $validators = [
-      'file_validate_extensions' => ['zip'],
+      'FileExtension' => ['extensions' => 'zip'],
     ];
     $form['selection'] = [
       '#type' => 'managed_file',

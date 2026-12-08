@@ -1,0 +1,10 @@
+vactory_core.global_config:
+  type: config_object
+  label: 'Vactory core settings'
+  mapping:
+    http_client_ssl_verification:
+      type: boolean
+      label: 'Verify SSL certificates of outgoing HTTP requests'
+    generate_pdf_thumbnail:
+      type: boolean
+      label: 'Generate thumbnails of PDF media'

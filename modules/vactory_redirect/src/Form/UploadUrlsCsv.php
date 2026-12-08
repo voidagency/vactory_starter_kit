@@ -44,9 +44,10 @@ class UploadUrlsCsv extends ConfigFormBase {
       '#default_value' => !empty($config->get('redirect_file')) ? $config->get('redirect_file') : '',
       '#upload_location'   => 'public://redirections',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
+        'FileExtension' => ['extensions' => 'csv'],
       ],
-      '#description' => t("Charger un fichier csv contenant une liste des redirection 301 souhaitées") . ' <a href="/profiles/contrib/vactory_starter_kit/modules/vactory_redirect/examples/file.csv">' . t('Télécharger le modèle CSV') . '</a>.',
+      // phpcs:ignore Drupal.Semantics.FunctionT.ConcatString -- Original strings, kept for their existing translations.
+      '#description' => $this->t("Charger un fichier csv contenant une liste des redirection 301 souhaitées") . ' <a href="/profiles/contrib/vactory_starter_kit/modules/vactory_redirect/examples/file.csv">' . $this->t('Télécharger le modèle CSV') . '</a>.',
     ];
     return parent::buildForm($form, $form_state);
   }
@@ -77,7 +78,6 @@ class UploadUrlsCsv extends ConfigFormBase {
     $new_filename_uri = "{$stream_wrapper}://{$new_filename}";
     $file = \Drupal::service('file.repository')->move($file, $new_filename_uri, FileSystemInterface::EXISTS_REPLACE);
     // Save configuration settings.
-
     $this->config('vactory_redirect.settings')
       ->set('redirect_file', [$file->id()])
       ->save();

@@ -41,7 +41,7 @@ class MigrationSettingsForm extends ConfigFormBase {
       '#title'             => $this->t('Upload CSV file contain locator items.'),
       '#upload_location'   => 'private://locator-migrate-files',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
+        'FileExtension' => ['extensions' => 'csv'],
       ],
     ];
     return parent::buildForm($form, $form_state);

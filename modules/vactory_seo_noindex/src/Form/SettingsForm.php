@@ -57,7 +57,7 @@ class SettingsForm extends ConfigFormBase {
       '#title' => $this->t('Upload excel file'),
       '#default_value' => $this->config('vactory_seo_noindex.settings')->get('artifact'),
       '#upload_validators' => [
-        // Drupal 11 no longer knows the file_validate_* validators.
+        // Drupal 11 no longer knows the legacy procedural file validators.
         'FileExtension' => ['extensions' => 'xls'],
       ],
       '#description' => "Charger un fichier excel (xls) contenant une liste des chemins des pages concernées, <strong><a href='" . $modele_file_url . "' download>Télécharger le modèle excel</a></strong>",

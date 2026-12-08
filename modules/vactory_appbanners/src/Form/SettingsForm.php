@@ -68,7 +68,7 @@ class SettingsForm extends ConfigFormBase {
       '#title'             => t('App Icon'),
       '#upload_location'   => $default_stream_wrapper . '://vactory_appbanners/',
       '#upload_validators' => [
-        'file_validate_is_image' => [],
+        'FileIsImage' => [],
       ],
       '#default_value'     => $config->get('icon') ? [$config->get('icon')] : [],
       '#description'       => $this->t('The URL of the icon (defaults to &lt;meta name=&quot;apple-touch-icon&quot;&gt;)'),
