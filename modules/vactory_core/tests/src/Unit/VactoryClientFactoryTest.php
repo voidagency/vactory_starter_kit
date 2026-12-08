@@ -3,10 +3,13 @@
 namespace Drupal\Tests\vactory_core\Unit;
 
 use Drupal\Core\Http\ClientFactory;
+use Drupal\Core\Site\Settings;
 use Drupal\Tests\UnitTestCase;
 use Drupal\vactory_core\VactoryClientFactory;
-use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Response;
 
 /**
  * Tests the http_client_factory decorator of vactory_core.
@@ -17,29 +20,37 @@ use GuzzleHttp\HandlerStack;
 class VactoryClientFactoryTest extends UnitTestCase {
 
   /**
-   * Builds the decorator and returns the options given to the inner factory.
+   * Requests seen by the handler.
+   *
+   * @var array
+   */
+  protected array $history = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    new Settings([]);
+  }
+
+  /**
+   * Builds the decorator around the core client factory.
    *
    * @param mixed $setting
    *   Value of vactory_core.global_config:http_client_ssl_verification.
-   * @param array $options
-   *   Options passed by the caller.
    *
-   * @return array
-   *   Options received by the decorated factory.
+   * @return \Drupal\vactory_core\VactoryClientFactory
+   *   The decorator, whose shared handler stack records the requests.
    */
-  protected function optionsReceived($setting, array $options): array {
-    $received = NULL;
-    $inner = $this->createMock(ClientFactory::class);
-    $inner->method('fromOptions')->willReturnCallback(function (array $config) use (&$received) {
-      $received = $config;
-      return new Client();
-    });
+  protected function factory($setting): VactoryClientFactory {
+    $this->history = [];
+    $stack = HandlerStack::create(new MockHandler(array_fill(0, 2, new Response(200))));
+    $stack->push(Middleware::history($this->history));
     $config_factory = $this->getConfigFactoryStub([
       'vactory_core.global_config' => ['http_client_ssl_verification' => $setting],
     ]);
-    $factory = new VactoryClientFactory($inner, HandlerStack::create(), $config_factory);
-    $factory->fromOptions($options);
-    return $received;
+    return new VactoryClientFactory(new ClientFactory($stack), $stack, $config_factory);
   }
 
   /**
@@ -48,8 +59,10 @@ class VactoryClientFactoryTest extends UnitTestCase {
    * @covers ::fromOptions
    * @dataProvider providerVerify
    */
-  public function testVerify($setting, array $options, array $expected): void {
-    $this->assertSame($expected, $this->optionsReceived($setting, $options));
+  public function testVerify($setting, array $client_options, array $request_options, $expected): void {
+    $client = $this->factory($setting)->fromOptions($client_options);
+    $client->request('GET', 'https://example.com', $request_options);
+    $this->assertSame($expected, $this->history[0]['options']['verify']);
   }
 
   /**
@@ -58,20 +71,53 @@ class VactoryClientFactoryTest extends UnitTestCase {
   public static function providerVerify(): array {
     $caller = ['timeout' => 5, 'headers' => ['Accept' => 'application/json']];
     return [
-      'setting missing: caller options kept, no verify override' => [
-        NULL,
-        $caller,
-        $caller,
-      ],
-      'setting enabled' => [TRUE, $caller, $caller],
-      'setting disabled' => [FALSE, $caller, $caller + ['verify' => FALSE]],
-      'setting disabled as 0' => [0, [], ['verify' => FALSE]],
-      'caller verify wins over disabled setting' => [
+      'setting missing: verified' => [NULL, $caller, [], TRUE],
+      'setting enabled' => [TRUE, $caller, [], TRUE],
+      'setting disabled' => [FALSE, $caller, [], FALSE],
+      'setting disabled as 0' => [0, [], [], FALSE],
+      'client verify wins over disabled setting' => [
         FALSE,
         ['verify' => '/etc/ca.pem'],
+        [],
+        '/etc/ca.pem',
+      ],
+      'request verify wins over disabled setting' => [
+        FALSE,
+        [],
         ['verify' => '/etc/ca.pem'],
+        '/etc/ca.pem',
       ],
     ];
+  }
+
+  /**
+   * Building a client does not read the configuration.
+   *
+   * A configuration override may need services that depend on http_client:
+   * reading overridden configuration while http_client is built is a circular
+   * reference (Redmine #72270).
+   *
+   * @covers ::fromOptions
+   */
+  public function testBuildingDoesNotReadConfig(): void {
+    $config_factory = $this->createMock('Drupal\Core\Config\ConfigFactoryInterface');
+    $config_factory->expects($this->never())->method('get');
+    $stack = HandlerStack::create(new MockHandler());
+    $factory = new VactoryClientFactory(new ClientFactory($stack), $stack, $config_factory);
+    $factory->fromOptions(['timeout' => 5]);
+  }
+
+  /**
+   * The shared handler stack is not changed by the clients built.
+   *
+   * @covers ::fromOptions
+   */
+  public function testSharedStackUnchanged(): void {
+    $stack = HandlerStack::create(new MockHandler([new Response(200)]));
+    $before = (string) $stack;
+    $client = $this->factory(FALSE)->fromOptions(['handler' => $stack]);
+    $this->assertSame($before, (string) $stack);
+    $this->assertInstanceOf(HandlerStack::class, $client->getConfig('handler'));
   }
 
 }

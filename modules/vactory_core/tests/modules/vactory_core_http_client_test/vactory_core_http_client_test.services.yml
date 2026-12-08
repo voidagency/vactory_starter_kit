@@ -1,0 +1,14 @@
+services:
+  vactory_core_http_client_test.http_consumer:
+    class: Drupal\vactory_core_http_client_test\HttpConsumer
+    arguments: ['@http_client']
+    public: true
+  vactory_core_http_client_test.config_override:
+    class: Drupal\vactory_core_http_client_test\EntityTypeConfigOverride
+    tags:
+      - { name: config.factory.override }
+  vactory_core_http_client_test.recorder:
+    class: Drupal\vactory_core_http_client_test\RecordingMiddleware
+    public: true
+    tags:
+      - { name: http_client_middleware }
