@@ -26,7 +26,7 @@
 *Avant la montée*
 - [ ] Hébergement : PHP 8.3 avec `zlib`, MySQL 8.0 ou MariaDB 10.6, Drush 13, en recette et en production (risques).
 - [ ] Sauvegarde de la base ; état noté : rapport d'état, mises à jour en attente, parcours critiques (étape 0).
-- [ ] `swiftmailer` désinstallé avec le code actuel, si actif (étape 0).
+- [ ] Si `swiftmailer` est actif : sa config SMTP reprise dans un transport `symfony_mailer`, e-mail de test reçu, puis swiftmailer désinstallé, avec le code actuel (étape 0).
 
 *Code (étape 1)*
 - [ ] Commande composer du guide, avec les paquets verrouillés sur une branche et les paquets du projet limités à Drupal 10 (1.a).
@@ -59,7 +59,7 @@ Testée sur six projets du parc en Drupal 11.4 (profils 3.1.7 à 3.3.0) ; la com
 
 ```
 # 0. Avant : sauvegarde de la base ; sur le code ACTUEL (Drupal 10) :
-drush pmu swiftmailer                       # si actif, voir l'étape 0
+drush pmu swiftmailer                       # si actif : APRÈS la reprise de sa config SMTP dans symfony_mailer, voir l'étape 0
 # 1. Code et composer (en local, puis commit)
 composer require --no-update drupal/jquery_ui drupal/jquery_ui_datepicker …   # chaque module jquery_ui* actif, voir 1.b
 composer require --no-update drush/drush:^13.7 drupal/core:^11.4 drupal/core-vendor-hardening:^11 voidagency/vactory_starter_kit:3.4.0   # + chaque paquet du projet limité à Drupal 10, voir 1.a
@@ -77,7 +77,12 @@ drush cr
 
 **0. Avant de commencer**
 - Sauvegarder la base, et faire la mise à jour d'abord sur une copie (préproduction ou local). Le retour arrière passe par la restauration de cette sauvegarde : le code Drupal 10 ne repart pas sur une base mise à jour par `drush updb`. Rejouer les parcours critiques du projet (`.vactory/critical-paths.yml`) avant, pour comparer après.
-- **Si `swiftmailer` est actif :** le désinstaller (`drush pmu swiftmailer`) **avec le code actuel**, avant la montée : le module n'existe pas en Drupal 11, et une fois le code monté il ne se désinstalle plus proprement. Vérifier que le site envoie ses e-mails par `symfony_mailer` (ou le mailer du cœur) avant.
+- **Si `swiftmailer` est actif : passer l'envoi des e-mails sur `drupal/symfony_mailer`** (module contrib exigé par le profil, déjà présent dans les profils précédents), **avec le code actuel**, avant la montée : swiftmailer n'existe pas en Drupal 11, et une fois le code monté il ne se désinstalle plus proprement. Dans cet ordre :
+  1. relever la config d'envoi de swiftmailer : `drush cget swiftmailer.transport` (`transport`, `smtp_host`, `smtp_port`, `smtp_encryption`, identifiants dans `smtp_credentials` ou surchargés dans `settings.php`) ; ne pas recopier le mot de passe dans un ticket ;
+  2. `drush en symfony_mailer`, puis créer dans `/admin/config/system/mailer/transport` un transport de même type (SMTP : même hôte, port et identifiants ; le chiffrement suit le port : 465 en TLS direct, sinon STARTTLS si le serveur le propose) et le définir par défaut. Un mot de passe se garde hors de la config exportée (surcharge dans `settings.php`) ;
+  3. envoyer un e-mail de test depuis le site (mot de passe oublié, ou un webform) et vérifier sa réception ;
+  4. `drush pmu swiftmailer`.
+  Une fois `symfony_mailer` actif, tous les envois passent par son transport par défaut, quel que soit le réglage de `mailsystem` (vérifié en Drupal 11.4). Le plugin `symfony_mailer` du cœur (expérimental) n'a pas d'écran de réglage : ne pas s'en servir à la place du module.
 - Noter les erreurs du rapport d'état (`/admin/reports/status`) et les mises à jour en attente (`drush updatedb-status`).
 
 **1. Code et composer**
@@ -164,7 +169,7 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
 - **Authentification du front (simple_oauth 6) :**
   - connexion par mot de passe, puis refresh du jeton ;
   - une page connectée et une page d'administration avec chaque rôle qui se connecte par le front (étape 4) ;
-  - déconnexion ;
+  - déconnexion ; si `simple_oauth_revoke` est actif (version 3 exigée par le profil) : `/oauth/revoke` répond 200 et le jeton révoqué est ensuite refusé ;
   - si un client utilise `client_credentials` : un jeton est rendu, et le client a un utilisateur par défaut (Redmine #72256) ;
   - lien de connexion à usage unique, si le front s'en sert (`/oauth/one-time-token`, Redmine #72185).
 - **Connexions externes, si actives :**
@@ -195,7 +200,7 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
 - **JSON:API et routeur :**
   - la ressource d'un contenu et la traduction de chemin du routeur répondent 200 ;
   - les blocs internes et les listes du front s'affichent (Redmine #72241, #72275) ;
-  - **l'index JSON:API (`/api`, préfixe du projet) répond 403 en anonyme** : le profil le réserve au rôle `administrator` par `vactory_jsonapi_extras`. S'il répond 200 : vérifier que ce module est actif ;
+  - **l'index JSON:API (`/api`, préfixe du projet) répond 403 en anonyme** : le profil le réserve au rôle `administrator` par `vactory_jsonapi_extras`. S'il répond 200 sans ce module (site existant) : décision du projet, activer `vactory_jsonapi_extras` ou retirer l'accès anonyme à la route `jsonapi.resource_list` ; ne pas activer le module sans recetter les ressources JSON:API du front, car il apporte sa propre config ;
   - champs lien : Drupal 11 ajoute `resolvable_uri` aux champs lien ; une valeur stockée sans schéma (`/fr/ma-page` au lieu de `internal:/fr/ma-page`) fait répondre **500** à la ressource qui la contient, et l'édition affiche « Undefined array key 1 ». Chercher ces valeurs (`SELECT … WHERE <champ>_uri NOT LIKE '%:%'` sur chaque table de champ lien) et les préfixer par `internal:` (update hook du projet) (Redmine #72245).
 - **Vote, quiz, forums, si actifs :**
   - un vote depuis le front aboutit (POST, Redmine #71161) ;
