@@ -474,11 +474,18 @@ function get_oauth_user_infos(UserInterface $user) {
 
 /**
  * Implements hook_simple_oauth_private_claims_alter().
+ *
+ * A token without user (client_credentials grant: simple_oauth leaves its
+ * user identifier empty and acts as the default user of the client only when
+ * the token is used) keeps its claims as they are: no profile.
  */
 function vactory_decoupled_simple_oauth_private_claims_alter(&$private_claims, AccessTokenEntity $access_token_entity) {
   $user_id = $access_token_entity->getUserIdentifier();
-  /** @var \Drupal\user\UserInterface $user */
-  $user = User::load($user_id);
+  /** @var \Drupal\user\UserInterface|null $user */
+  $user = $user_id ? User::load($user_id) : NULL;
+  if (!$user) {
+    return;
+  }
   $profile = [];
   try {
     $profile = get_oauth_user_infos($user);
