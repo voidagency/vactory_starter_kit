@@ -22,10 +22,7 @@ class NoLegacyFileValidatorTest extends UnitTestCase {
    *
    * @var string[]
    */
-  protected const KNOWN = [
-    // Redmine #72243, PR #1086.
-    'modules/vactory_seo_noindex/src/Form/SettingsForm.php',
-  ];
+  protected const KNOWN = [];
 
   /**
    * No PHP file of the profile, outside the tests, uses file_validate.
