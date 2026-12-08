@@ -209,7 +209,6 @@ function _vactory_decoupled_cross_content_filter_nodes(array &$value, NodeInterf
  * Nodes sharing the terms of the node, completed with other nodes.
  */
 function _vactory_decoupled_cross_content_by_node_terms(NodeInterface $node, string $taxonomy_field, array $context): array {
-  $nbr = $context['limit'];
   $node_term_ids = array_map(function ($item) {
     return $item['target_id'];
   }, $node->get($taxonomy_field)->getValue());
@@ -218,19 +217,7 @@ function _vactory_decoupled_cross_content_by_node_terms(NodeInterface $node, str
   $query = _vactory_decoupled_cross_content_query($node, $context);
   $query->condition($taxonomy_field, $node_term_ids, 'IN');
 
-  $result = $query->execute();
-
-  if (count($result) < $nbr) {
-    // Complete the block with random nodes.
-    $query = _vactory_decoupled_cross_content_query($node, [
-      'limit' => $nbr - count($result),
-      'completion' => TRUE,
-    ] + $context);
-    $query->condition($taxonomy_field, $node_term_ids, 'NOT IN');
-
-    $result = [...$result, ...$query->execute()];
-  }
-  return $result;
+  return _vactory_decoupled_cross_content_complete($query->execute(), $node, $context);
 }
 
 /**
@@ -238,7 +225,6 @@ function _vactory_decoupled_cross_content_by_node_terms(NodeInterface $node, str
  */
 function _vactory_decoupled_cross_content_by_type_terms(NodeInterface $node, $term_ids, array $context): array {
   $type = $context['node_type'];
-  $nbr = $context['limit'];
   $filtring_terms = [];
   $terms_options = [];
   $taxonomies_list = \Drupal::service('vactory')->getTaxonomyList($type->get('type'));
@@ -256,21 +242,40 @@ function _vactory_decoupled_cross_content_by_type_terms(NodeInterface $node, $te
     $query->condition($key, $tids, 'IN');
   }
 
-  $result = $query->execute();
+  return _vactory_decoupled_cross_content_complete($query->execute(), $node, $context);
+}
 
-  if (count($result) < $nbr) {
-    // Complete the block with random nodes.
-    $query = _vactory_decoupled_cross_content_query($node, [
-      'limit' => $nbr - count($result),
-      'completion' => TRUE,
-    ] + $context);
-    foreach ($filtring_terms as $key => $tids) {
-      $query->condition($key, $tids, 'NOT IN');
-    }
-
-    $result = [...$result, ...$query->execute()];
+/**
+ * Completes the nodes found by terms with other nodes, up to the limit.
+ *
+ * The other nodes are those not found yet, with or without terms: a "NOT IN"
+ * on the field of terms left out the nodes without any term. The completion
+ * query goes through hook_vactory_cross_content_query_alter() too, with
+ * "completion" set in the context.
+ *
+ * @param array $result
+ *   The node ids found by terms.
+ * @param \Drupal\node\NodeInterface $node
+ *   The node the cross content relates to, never listed.
+ * @param array $context
+ *   The context of the hook; "limit" is the number of nodes wanted.
+ *
+ * @return array
+ *   The node ids found by terms, then the other nodes.
+ */
+function _vactory_decoupled_cross_content_complete(array $result, NodeInterface $node, array $context): array {
+  $nbr = $context['limit'];
+  if (count($result) >= $nbr) {
+    return $result;
   }
-  return $result;
+  $query = _vactory_decoupled_cross_content_query($node, [
+    'limit' => $nbr - count($result),
+    'completion' => TRUE,
+  ] + $context);
+  if ($result) {
+    $query->condition('nid', array_values($result), 'NOT IN');
+  }
+  return [...$result, ...$query->execute()];
 }
 
 /**

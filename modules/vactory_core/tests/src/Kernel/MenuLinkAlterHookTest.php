@@ -126,9 +126,35 @@ class MenuLinkAlterHookTest extends KernelTestBase {
     ], $tree[1]['test_alter'] ?? NULL);
 
     // The keys built by MenuItems are still there.
-    foreach (['text', 'url', 'options', 'fields', 'active', 'active_trail', 'submenu'] as $key) {
+    $keys = [
+      'text',
+      'url',
+      'options',
+      'fields',
+      'active',
+      'active_trail',
+      'submenu',
+    ];
+    foreach ($keys as $key) {
       $this->assertArrayHasKey($key, $tree[0]);
     }
+  }
+
+  /**
+   * The hook of simplify_menu is called for each kept link, as upstream.
+   *
+   * MenuItems of the profile overrides simplifyLinks() of simplify_menu: the
+   * hook hook_simplify_menu_simplified_link_alter() was never called
+   * (Redmine #72192).
+   */
+  public function testSimplifyMenuHookCalled(): void {
+    $parent = $this->addLink('Parent', 'internal:/', ['weight' => 0]);
+    $child = $this->addLink('Child', 'internal:/', ['parent' => $parent->getPluginId()]);
+
+    $tree = $this->menuTree();
+    $this->assertSame($parent->getPluginId(), $tree[0]['test_upstream_alter'] ?? NULL);
+    $this->assertSame($child->getPluginId(), $tree[0]['submenu'][0]['test_upstream_alter'] ?? NULL);
+    $this->assertSame('vactory_core_menu_link_test.static', $tree[1]['test_upstream_alter'] ?? NULL);
   }
 
   /**
