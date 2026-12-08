@@ -238,6 +238,9 @@ function vactory_cross_content_views_post_execute(ViewExecutable $view) {
   }
 }
 
+// Existing public name of the helper below, kept.
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
+
 /**
  * Fetch additional items to add to the view results.
  *
@@ -246,9 +249,11 @@ function vactory_cross_content_views_post_execute(ViewExecutable $view) {
  * @param string $node_type
  *   The content type of the items.
  * @param array|null $term_ids
- *   Terms of the view filter: items with one of them are excluded.
+ *   Terms of the view filter. Not used: the items with one of them are
+ *   already in the view, excluded by $exclude_nids.
  * @param string $taxonomy_field
- *   The taxonomy field set for the cross content of the content type.
+ *   The taxonomy field set for the cross content of the content type. Not
+ *   used, as $term_ids.
  * @param array $exclude_nids
  *   Nodes never to add: the current node and the nodes already in the view.
  */
@@ -260,11 +265,10 @@ function _get_additional_items($count, $node_type, $term_ids, $taxonomy_field, a
     ->condition('langcode', $language)
     ->accessCheck(TRUE)
     ->range(0, $count);
-  // A view without terms (node without terms, no term filter) has an empty
-  // list: "NOT IN ()" is invalid SQL, and there is no term to exclude.
-  if (!empty($taxonomy_field) && $taxonomy_field !== 'none' && !empty($term_ids)) {
-    $query->condition($taxonomy_field, $term_ids, 'NOT IN');
-  }
+  // The nodes with the terms of the filter are already in the view, which
+  // has fewer results than wanted: excluding the nodes of the view is enough.
+  // A "NOT IN" on the field of terms also left out the nodes without any
+  // term (Redmine #72277).
   if (!empty($exclude_nids)) {
     $query->condition('nid', array_unique($exclude_nids), 'NOT IN');
   }
@@ -292,3 +296,5 @@ function _get_additional_items($count, $node_type, $term_ids, $taxonomy_field, a
 
   return $additional_items;
 }
+
+// phpcs:enable
