@@ -1,0 +1,8 @@
+# Test files of the profile outside the directories of the CI test suites.
+# Read by TestFilesInCiSuitesTest: a file listed here does not fail the test.
+# The CI never runs these files. Move the file to a directory of the suites
+# (see the test) and make it pass, or remove it if it duplicates another
+# test, then remove the line. Do not add a line without a ticket.
+modules/vactory_decoupled/modules/vactory_decoupled_router/tests/src/Functional/PathTranslatorTest.php | #72278 (Redmine)
+tests/src/Kernel/ShippedEditorsTest.php | #72278 (Redmine)
+tests/src/Unit/Installer/ModuleConfigureFormTest.php | #72278 (Redmine)
