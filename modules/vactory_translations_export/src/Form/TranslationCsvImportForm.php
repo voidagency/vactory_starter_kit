@@ -67,7 +67,7 @@ class TranslationCsvImportForm extends FormBase {
       '#name' => 'csv_file',
       '#upload_location' => 'private://vactory-translations-import-tmp',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
+        'FileExtension' => ['extensions' => 'csv'],
       ],
       '#description' => t("Load translations csv file."),
       '#required' => TRUE,

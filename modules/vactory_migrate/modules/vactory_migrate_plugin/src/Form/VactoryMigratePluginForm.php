@@ -52,6 +52,8 @@ class VactoryMigratePluginForm extends FormBase {
   protected $entityTypeBundleInfo;
 
   /**
+   * The file system service.
+   *
    * @var \Drupal\Core\File\FileSystem
    */
   protected $fileSystemService;
@@ -247,7 +249,7 @@ class VactoryMigratePluginForm extends FormBase {
     if (!empty($uri)) {
       $file = $this->entityTypeManager->getStorage('file')
         ->loadByProperties(['uri' => $uri]);
-      if (empty($file)){
+      if (empty($file)) {
         $file = $this->createFile($uri);
       }
       if (!empty($file)) {
@@ -284,7 +286,7 @@ class VactoryMigratePluginForm extends FormBase {
         continue;
       }
       $plugins = [];
-      if (!array_is_list($process_plugin)){
+      if (!array_is_list($process_plugin)) {
         $process_plugin = [$process_plugin];
       }
       foreach ($process_plugin as $plugin_config) {
@@ -377,7 +379,7 @@ class VactoryMigratePluginForm extends FormBase {
       '#title' => $this->t('CSV Model'),
       '#upload_location' => 'private://migrate-csv',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
+        'FileExtension' => ['extensions' => 'csv'],
       ],
       '#description' => $this->t('Please upload a clean CSV model to get header from (this should not necessary contains data to be imported only header is required)'),
     ];
@@ -876,8 +878,17 @@ class VactoryMigratePluginForm extends FormBase {
     ];
   }
 
-  private function createFile($path){
-    if (!file_exists($path)){
+  /**
+   * Copies a file to private://migration-edit and saves it as a file entity.
+   *
+   * @param string $path
+   *   The path of the file to copy.
+   *
+   * @return \Drupal\file\FileInterface[]|null
+   *   The saved file, NULL when the path does not exist.
+   */
+  private function createFile($path) {
+    if (!file_exists($path)) {
       return;
     }
     $destination = 'private://migration-edit';
@@ -887,7 +898,7 @@ class VactoryMigratePluginForm extends FormBase {
     }
 
     $copied_file = $this->fileSystemService->copy($path, $destination, FileSystem::EXISTS_RENAME);
-    $filename = explode('/',$path);
+    $filename = explode('/', $path);
     $file = File::create([
       'uid'      => 1,
       'filename' => end($filename),

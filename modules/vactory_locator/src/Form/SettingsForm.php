@@ -63,8 +63,8 @@ class SettingsForm extends ConfigFormBase {
       '#title' => t('Default Map marker'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png svg'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png svg'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#upload_location' => $default_stream_wrapper . '://locator/marker',
       '#required' => TRUE,
@@ -91,8 +91,8 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'managed_file',
       '#title' => t('Current position marker'),
       '#upload_validators' => [
-        'file_validate_extensions' => ['png svg'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png svg'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#theme' => 'image_widget',
       '#preview_image_style' => 'medium',
