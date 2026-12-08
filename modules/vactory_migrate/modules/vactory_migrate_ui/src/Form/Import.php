@@ -98,47 +98,49 @@ class Import extends ConfirmFormBase {
       return;
     }
     $delimiter = \Drupal::config('vactory_migrate.settings')->get('delimiter');
-    // Check if header is correct.
     $migration_id = $form_state->getValue('migration');
     $csv = $form_state->getValue('csv');
     $this->migrationId = $migration_id;
     $this->csv = $csv;
-    // Validation de header.
     if (isset($csv)) {
-      $source = $this->getMigrationSource($migration_id);
-      $original_path = $source['path'];
-      $header = $this->getCsvHeader($original_path, $delimiter);
-      $file = $this->loadUploadedFile();
-      $file_path = NULL;
-      if ($file) {
-        $file_path = \Drupal::service('file_system')
-          ->realpath($file->getFileUri());
-      }
-      if (!empty($header)) {
-        $new_header = $this->getCsvHeader($file_path, $delimiter);
-        $compare_headers = array_diff($header, $new_header);
-        if (!empty($compare_headers)) {
-          $form_state->setErrorByName('csv', $this->t('The CSV file has an incorrect header.'));
-        }
-      }
-
-      $check_content = $this->isValidCsvContent($file_path, $delimiter, count($header));
-      if (!$check_content['status']) {
-        $form_state->setErrorByName('csv', $this->t('Invalid CSV content format at line @line', ['@line' => $check_content['line']]));
-      }
-      $id = $this->getMigrationId($migration_id);
-      if (count($id) != 1) {
-        $form_state->setErrorByName('csv', $this->t('Migration should have only one id field'));
-      }
-      else {
-        $check_duplicated_id = $this->isColumnDuplicated($file_path, $delimiter, reset($id));
-        if (!$check_duplicated_id['status']) {
-          $form_state->setErrorByName('csv', $this->t('CSV contains duplicated ID : @value', ['@value' => $check_duplicated_id['value']]));
-        }
-      }
+      $this->validateCsv($form_state, $migration_id, $delimiter);
     }
 
     parent::validateForm($form, $form_state);
+  }
+
+  /**
+   * Checks the header, the rows and the IDs of the uploaded CSV file.
+   *
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   * @param string $migration_id
+   *   The name of the migration config.
+   * @param string $delimiter
+   *   The CSV delimiter.
+   */
+  private function validateCsv(FormStateInterface $form_state, $migration_id, $delimiter) {
+    $header = $this->getCsvHeader($this->getMigrationSource($migration_id)['path'], $delimiter);
+    $file = $this->loadUploadedFile();
+    $file_path = $file ? \Drupal::service('file_system')->realpath($file->getFileUri()) : NULL;
+    if (!empty($header) && !empty(array_diff($header, $this->getCsvHeader($file_path, $delimiter)))) {
+      $form_state->setErrorByName('csv', $this->t('The CSV file has an incorrect header.'));
+    }
+
+    $check_content = $this->isValidCsvContent($file_path, $delimiter, count($header));
+    if (!$check_content['status']) {
+      $form_state->setErrorByName('csv', $this->t('Invalid CSV content format at line @line', ['@line' => $check_content['line']]));
+    }
+
+    $id = $this->getMigrationId($migration_id);
+    if (count($id) != 1) {
+      $form_state->setErrorByName('csv', $this->t('Migration should have only one id field'));
+      return;
+    }
+    $check_duplicated_id = $this->isColumnDuplicated($file_path, $delimiter, reset($id));
+    if (!$check_duplicated_id['status']) {
+      $form_state->setErrorByName('csv', $this->t('CSV contains duplicated ID : @value', ['@value' => $check_duplicated_id['value']]));
+    }
   }
 
   /**
