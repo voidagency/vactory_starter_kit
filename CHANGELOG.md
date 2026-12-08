@@ -187,6 +187,7 @@
 - `vactory_decoupled` : test `OneTimeTokenTest` (HTTP) : lien valide → jeton ; paramètres du lien manquants ou invalides, client absent, inconnu ou mauvais secret → 401 ; route de vérification (Redmine #72185).
 - `vactory_cross_content` : test `CreateVccFieldTest` (type sans affichage par défaut, type avec affichages existants) ; `CrossContentTestBase` ne crée plus les affichages avant `createVccField()`. `vactory_core/src/Vactory.php` : 5 relevés phpcs corrigés (coder 8.3.31) (Redmine #72174).
 - `vactory_core` : garde-fou `CoreModuleFunctionCallTest` (Unit) : refuse, dans le code PHP du profil (tests compris), un appel à `<module du cœur>_cron()` (implémentation de hook, pas une API) et à toute fonction `<module du cœur>_*()` que le cœur installé ne définit plus. Test `UninstallFieldPurgeTest` (ExistingSite) : installe puis désinstalle chacun des quatre modules et vérifie que les données d'un champ supprimé sont purgées ; un module déjà installé sur le site n'est pas touché (Redmine #72284).
+- Tests `VactoryExistingSiteBase` (`vactory_core`) : l'oEmbed ne passe plus par le réseau. `mockOembed()` sert la liste des fournisseurs et la ressource vidéo depuis `tests/fixtures/oembed/` dans le processus du test ; sans lui, un test qui crée un média `remote_video` (ou tout autre appel oEmbed) échoue avec un message qui le demande. `DynamicFieldMediaTest::testRemoteVideoFieldWidget` (`vactory_decoupled`) l'appelle : il échouait sur un runner sans accès à internet (`ProviderException` : oembed.com injoignable) (Redmine #72336).
 
 ## [3.3.0] - 2026-12-02
 

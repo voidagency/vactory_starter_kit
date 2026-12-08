@@ -7,7 +7,12 @@ use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
+use Drupal\media\OEmbed\ProviderRepositoryInterface;
+use Drupal\media\OEmbed\ResourceFetcherInterface;
 use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureProviderRepository;
+use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureResourceFetcher;
+use Drupal\Tests\vactory_core\Functional\OEmbed\OEmbedNetworkGuard;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -114,6 +119,51 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     $this->configFactory = $this->container->get('config.factory');
     $this->languageManager = $this->container->get('language_manager');
     $this->prepareRequiredModules();
+    // No oEmbed call to the network unless the test mocks it (#72336).
+    $guard = new OEmbedNetworkGuard();
+    $this->replaceOembedServices($guard, $guard);
+  }
+
+  /**
+   * Serves oEmbed from fixtures in the test process, without the network.
+   *
+   * Call it before creating a remote_video media: saving the media reads the
+   * provider list (oembed.com) and the resource (YouTube). Every YouTube URL
+   * gets the resource of tests/fixtures/oembed/youtube-video.json, without a
+   * thumbnail: the media gets the default oEmbed thumbnail. Requests to the
+   * site (drupalGet) are not covered: they run in the site process.
+   */
+  protected function mockOembed(): void {
+    $dir = dirname(__DIR__, 2) . '/fixtures/oembed';
+    $providers = new FixtureProviderRepository($dir . '/providers.json');
+    $fetcher = new FixtureResourceFetcher(
+      $providers,
+      $dir . '/youtube-video.json'
+    );
+    $this->replaceOembedServices($providers, $fetcher);
+  }
+
+  /**
+   * Replaces the oEmbed services of the test process.
+   *
+   * @param \Drupal\media\OEmbed\ProviderRepositoryInterface|null $providers
+   *   The provider repository, or NULL to restore the site's one.
+   * @param \Drupal\media\OEmbed\ResourceFetcherInterface|null $fetcher
+   *   The resource fetcher, or NULL to restore the site's one.
+   */
+  private function replaceOembedServices(
+    ?ProviderRepositoryInterface $providers,
+    ?ResourceFetcherInterface $fetcher,
+  ): void {
+    // The container may have been rebuilt by a module install.
+    $container = \Drupal::getContainer();
+    $container->set('media.oembed.provider_repository', $providers);
+    $container->set('media.oembed.resource_fetcher', $fetcher);
+    // Built again on next use, with the services above: the URL resolver and
+    // the oEmbed source plugins, held by the media types.
+    $container->set('media.oembed.url_resolver', NULL);
+    $container->get('entity_type.manager')->getStorage('media_type')
+      ->resetCache();
   }
 
   /**
@@ -453,6 +503,8 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    */
   protected function tearDown(): void {
     $this->restoreConfigs();
+    // The container outlives the test: give the next tests the site's oEmbed.
+    $this->replaceOembedServices(NULL, NULL);
     $this->cleanupDfFiles();
 
     $this->cleanupEntitiesByType($this->cleanupWebforms);

@@ -262,6 +262,8 @@ class DynamicFieldMediaTest extends VactoryExistingSiteBase {
 
     $video_url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
+    // Saving the media calls oEmbed: served from fixtures, not the network.
+    $this->mockOembed();
     $remote_video_media = $this->createMedia([
       'name' => "Test Remote Video",
       'bundle' => 'remote_video',
