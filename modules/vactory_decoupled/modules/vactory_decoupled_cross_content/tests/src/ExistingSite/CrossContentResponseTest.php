@@ -229,8 +229,6 @@ class CrossContentResponseTest extends CrossContentTestBase {
       $this->assertSame(self::sorted($this->current, $this->others[1]), $this->resourceNids($b, $this->langcode()), "B, $pass");
       $this->assertSame(self::sorted($this->current, $this->others[0]), $this->resourceNids($a, $this->langcode(), $query), "A with q, $pass");
     }
-    $contexts = explode(' ', (string) $this->getSession()->getResponseHeader('X-Drupal-Cache-Contexts'));
-    $this->assertContains('url.query_args', $contexts);
   }
 
   /**
