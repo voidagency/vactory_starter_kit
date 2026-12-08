@@ -115,6 +115,23 @@ class CrossContentResponseTest extends CrossContentTestBase {
   }
 
   /**
+   * A list computed for q[entity_id] is not served to a request without it.
+   *
+   * The paragraph is read first with q[entity_id] of another visible node,
+   * then without q: the second response lists the nodes of the route.
+   */
+  public function testEntityIdListNotServedWithoutQuery(): void {
+    $current = self::node($this->current);
+    $this->addCrossContentParagraph($current);
+
+    $query = ['q' => ['entity_id' => (string) $this->others[0]]];
+    $with_query = $this->resourceNids($current, $this->langcode(), $query);
+    $this->assertNotContains($this->others[0], $with_query);
+    $this->assertContains($this->current, $with_query);
+    $this->assertSame($this->others, $this->resourceNids($current, $this->langcode()));
+  }
+
+  /**
    * A q[entity_id] of another type is the node the collection relates to.
    *
    * Current behavior: that node has no field of the cross content terms, so
