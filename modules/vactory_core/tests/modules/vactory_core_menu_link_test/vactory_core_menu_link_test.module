@@ -2,9 +2,10 @@
 
 /**
  * @file
- * Implements hook_vactory_menu_link_alter() for the tests of vactory_core.
+ * Implements menu link hooks for the tests of vactory_core.
  */
 
+use Drupal\Core\Menu\MenuLinkInterface;
 use Drupal\Core\Menu\MenuLinkTreeElement;
 use Drupal\menu_link_content\MenuLinkContentInterface;
 
@@ -23,4 +24,13 @@ function vactory_core_menu_link_test_vactory_menu_link_alter(array &$link, ?Menu
   $calls = $state->get('vactory_core_menu_link_test.calls', []);
   $calls[] = (string) $link['text'];
   $state->set('vactory_core_menu_link_test.calls', $calls);
+}
+
+/**
+ * Implements hook_simplify_menu_simplified_link_alter().
+ *
+ * The hook of simplify_menu: adds the plugin ID of the link.
+ */
+function vactory_core_menu_link_test_simplify_menu_simplified_link_alter(array &$simplified_link, MenuLinkInterface $link) {
+  $simplified_link['test_upstream_alter'] = $link->getPluginId();
 }
