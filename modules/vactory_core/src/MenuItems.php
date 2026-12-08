@@ -169,6 +169,10 @@ class MenuItems extends MenuItemsBase {
         $simplifiedLink['fields'] = $entity->getFields();
       }
 
+      // Like simplify_menu: lets modules add items to the link, at the same
+      // point of the build (Redmine #72192).
+      $this->moduleHandler?->alter('simplify_menu_simplified_link', $simplifiedLink, $item->link);
+
       $current_path = \Drupal::request()->getRequestUri();
       if ($current_path == $simplifiedLink['url']) {
         $simplifiedLink['active'] = TRUE;
