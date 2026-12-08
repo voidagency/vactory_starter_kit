@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
  * Simplifies the process of generating a JSON:API.
@@ -108,11 +109,18 @@ class JsonApiClient {
    * @throws \Exception
    */
   public function serialize($resource_name, array $query = []) {
-    $resource_type = $this->resourceTypeRepository->getByTypeName($resource_name);
-    $route_name = sprintf('jsonapi.%s.collection', $resource_type->getTypeName());
-    $jsonapi_url = Url::fromRoute($route_name)
-      ->toString(TRUE)
-      ->getGeneratedUrl();
+    $jsonapi_url = $this->collectionUrl((string) $resource_name);
+    if ($jsonapi_url === NULL) {
+      // A resource disabled (JSON:API Extras) or removed: an empty collection
+      // instead of an exception that breaks the whole page (Redmine #72275).
+      return [
+        'data' => Json::encode(['data' => []]),
+        'cache' => [
+          'tags' => ['jsonapi_resource_types'],
+          'contexts' => [],
+        ],
+      ];
+    }
 
     $response = $this->handleSubRequest($this->createSubRequest($jsonapi_url, $query));
 
@@ -123,6 +131,34 @@ class JsonApiClient {
         "contexts" => explode(" ", (string) $response->headers->get('x-drupal-cache-contexts')),
       ],
     ];
+  }
+
+  /**
+   * Returns the URL of a JSON:API collection, NULL when it has no route.
+   *
+   * @param string $resource_name
+   *   The JSON:API resource type name.
+   *
+   * @return string|null
+   *   The URL, or NULL (logged) for an unknown resource type or a resource
+   *   without route.
+   */
+  protected function collectionUrl(string $resource_name): ?string {
+    $resource_type = $this->resourceTypeRepository->getByTypeName($resource_name);
+    if ($resource_type) {
+      try {
+        return Url::fromRoute(sprintf('jsonapi.%s.collection', $resource_type->getTypeName()))
+          ->toString(TRUE)
+          ->getGeneratedUrl();
+      }
+      catch (RouteNotFoundException $e) {
+        // Logged below, as an unknown resource.
+      }
+    }
+    $this->logger->get('vactory_decoupled')->warning('JSON:API collection "@resource" has no route: rendered empty.', [
+      '@resource' => $resource_name,
+    ]);
+    return NULL;
   }
 
   /**
