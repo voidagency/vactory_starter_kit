@@ -130,7 +130,7 @@ class Webform {
     EntityTypeManagerInterface $entityTypeManager,
     ModuleHandlerInterface $moduleHandler,
     RendererInterface $renderer,
-    VactoryPrivateFilesServices $vactoryPrivateFilesService
+    VactoryPrivateFilesServices $vactoryPrivateFilesService,
   ) {
     $this->webformTokenManager = $webformTokenManager;
     $this->currentUser = $accountProxy->getAccount();
@@ -352,6 +352,7 @@ class Webform {
   public function resetButtonToUiSchema() {
     $properties = [];
     $properties['hidden'] = !$this->webform->getSetting('form_reset');
+    // phpcs:ignore -- translation context unchanged, existing translations kept.
     $properties['text'] = t('Reset');
     return $properties;
   }
@@ -367,7 +368,7 @@ class Webform {
    */
   public function submitbuttonsToUiSchema(array $item) {
     $properties = [];
-    $properties['text'] = isset($item['#submit__label']) ? $item['#submit__label'] : (isset($item['#title']) ? $item['#title'] : '');
+    $properties['text'] = $item['#submit__label'] ?? ($item['#title'] ?? '');
     $properties['type'] = $item['#type'];
     return $properties;
   }
@@ -500,6 +501,7 @@ class Webform {
     if ($type === 'email' || $type === 'webform_email_confirm') {
       if (!isset($properties['validation']['pattern'])) {
         $properties['validation']['pattern'] = "/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}$/i";
+        // phpcs:ignore -- translation context unchanged, existing translations kept.
         $properties['validation']['patternError'] = (string) t("Le champ @field n'est pas valide", [
           '@field' => $properties['label'],
         ]);
@@ -510,6 +512,7 @@ class Webform {
       foreach ($items as $key => $element) {
         if (isset($element['#type']) && $element['#type'] === 'email') {
           $properties['validation']['sameAs'] = $key;
+          // phpcs:ignore -- translation context unchanged, existing translations kept.
           $properties['validation']['sameAsError'] = (string) t("Le champ @field n'est pas valide", [
             '@field' => $properties['label'],
           ]);
@@ -729,7 +732,7 @@ class Webform {
         $value = WebformSubmissionConditionsValidator::getInputNameAsArray($input_name, 1) ?? NULL;
         $item['element'] = $element_key;
         $item['operator'] = $operator_exists ? array_keys($condition[$selector])[0] : array_keys($condition)[0];
-        $item['value'] = isset($value) ? $value : ($operator_exists ? $condition[$selector][$item['operator']] : $condition[$item['operator']]);
+        $item['value'] = $value ?? ($operator_exists ? $condition[$selector][$item['operator']] : $condition[$item['operator']]);
         array_push($conditions_to_append, $item);
       }
       $states[$state]['operator'] = $operator;

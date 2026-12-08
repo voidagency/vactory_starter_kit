@@ -40,7 +40,7 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
       '#title' => $this->t('Agences'),
       '#description' => $this->t('choisie agence'),
       '#options' => $options,
-      '#default_value' => isset($config['locator_agence']) ? $config['locator_agence'] : '',
+      '#default_value' => $config['locator_agence'] ?? '',
 
     ];
     $form['locator_marker'] = [
@@ -52,7 +52,7 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
         'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker']) ? $config['locator_marker'] : '',
+      '#default_value' => $config['locator_marker'] ?? '',
     ];
 
     $form['locator_cluster'] = [
@@ -64,7 +64,7 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
         'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster']) ? $config['locator_cluster'] : '',
+      '#default_value' => $config['locator_cluster'] ?? '',
     ];
 
     return $form;

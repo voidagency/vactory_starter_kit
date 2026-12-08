@@ -63,6 +63,9 @@ function vactory_logo_per_language_theme_settings_submit($form, FormStateInterfa
   }
 }
 
+// Kept under its historical name: vactory_core and project code call it.
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
+
 /**
  * Get logo per language.
  */
@@ -90,3 +93,5 @@ function _get_logo_per_language($theme_name) {
 
   return \Drupal::service('file_url_generator')->generateAbsoluteString($file->getFileUri());
 }
+
+// phpcs:enable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix

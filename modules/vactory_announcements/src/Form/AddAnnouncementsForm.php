@@ -365,7 +365,7 @@ class AddAnnouncementsForm extends FormBase {
       $config = \Drupal::config('vactory_announcements.settings')->getRawData();
       $title = isset($config['notification_title']) && !empty($config['notification_title']) ? $config['notification_title'] : t('Une nouvelle annonce à approuver : %title', ['%title' => $title]);
       $message = isset($config['notification_message']) && !empty($config['notification_message']) ? $config['notification_message'] : '';
-      $receivers = isset($config['notification_mail_receiver']) ? $config['notification_mail_receiver'] : [];
+      $receivers = $config['notification_mail_receiver'] ?? [];
       $params = [
         '!link_annonce',
         '!link_moderate',

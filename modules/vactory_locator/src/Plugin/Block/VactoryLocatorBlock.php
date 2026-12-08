@@ -42,19 +42,19 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#title' => $this->t('Item Category'),
       '#description' => $this->t('Choose item category if you want to display a specific category of items in map'),
       '#options' => $options,
-      '#default_value' => isset($config['locator_category']) ? $config['locator_category'] : '',
+      '#default_value' => $config['locator_category'] ?? '',
     ];
 
     $form['google_places'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Enable google places input search'),
-      '#default_value' => isset($config['google_places']) ? $config['google_places'] : 0,
+      '#default_value' => $config['google_places'] ?? 0,
     ];
 
     $form['google_places_mixte'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Use both google places search input and agencies search input'),
-      '#default_value' => isset($config['google_places_mixte']) ? $config['google_places_mixte'] : 0,
+      '#default_value' => $config['google_places_mixte'] ?? 0,
       '#states' => [
         'visible' => [
           'input[name="settings[google_places]"]' => ['checked' => TRUE],
@@ -65,7 +65,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
     $form['activate_overlay'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Activer overlay'),
-      '#default_value' => isset($config['activate_overlay']) ? $config['activate_overlay'] : 0,
+      '#default_value' => $config['activate_overlay'] ?? 0,
     ];
 
     $form['overlay'] = [
@@ -83,7 +83,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
         'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['picture_overlay']) ? $config['picture_overlay'] : '',
+      '#default_value' => $config['picture_overlay'] ?? '',
     ];
 
     $form['overlay']['picture_overlay_mobile'] = [
@@ -95,13 +95,13 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
         'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['picture_overlay_mobile']) ? $config['picture_overlay_mobile'] : '',
+      '#default_value' => $config['picture_overlay_mobile'] ?? '',
     ];
 
     $form['overlay']['btn_overlay'] = [
       '#type' => 'textfield',
       '#title' => $this->t('button overlay titre'),
-      '#default_value' => isset($config['btn_overlay']) ? $config['btn_overlay'] : '',
+      '#default_value' => $config['btn_overlay'] ?? '',
       '#required' => FALSE,
     ];
 
@@ -121,7 +121,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       ],
       '#upload_location' => $default_stream_wrapper . '://locator/marker',
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker']) ? $config['locator_marker'] : '',
+      '#default_value' => $config['locator_marker'] ?? '',
     ];
 
     $form['map_markers']['locator_marker_height'] = [
@@ -130,7 +130,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#description' => $this->t('Size should be written in px'),
       '#min' => 0,
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker_height']) ? $config['locator_marker_height'] : '',
+      '#default_value' => $config['locator_marker_height'] ?? '',
     ];
 
     $form['map_markers']['locator_marker_width'] = [
@@ -139,7 +139,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#description' => $this->t('Size should be written in px'),
       '#min' => 0,
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker_width']) ? $config['locator_marker_width'] : '',
+      '#default_value' => $config['locator_marker_width'] ?? '',
     ];
 
     $form['map_markers']['locator_cluster'] = [
@@ -152,7 +152,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       ],
       '#upload_location' => $default_stream_wrapper . '://locator/marker_cluster',
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster']) ? $config['locator_cluster'] : '',
+      '#default_value' => $config['locator_cluster'] ?? '',
     ];
 
     $form['map_markers']['locator_cluster_height'] = [
@@ -161,7 +161,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#description' => $this->t('Size should be written in px'),
       '#min' => 0,
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster_height']) ? $config['locator_cluster_height'] : '',
+      '#default_value' => $config['locator_cluster_height'] ?? '',
     ];
 
     $form['map_markers']['locator_cluster_width'] = [
@@ -170,7 +170,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
       '#description' => $this->t('Size should be written in px'),
       '#min' => 0,
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster_width']) ? $config['locator_cluster_width'] : '',
+      '#default_value' => $config['locator_cluster_width'] ?? '',
     ];
 
     return $form;
@@ -344,7 +344,7 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
             'isGooglePlacesMixte' => $google_places_mixte,
           ],
           'google_places' => [
-            'enabled_countries' => isset($countries) ? $countries : [],
+            'enabled_countries' => $countries ?? [],
           ],
         ],
       ],
