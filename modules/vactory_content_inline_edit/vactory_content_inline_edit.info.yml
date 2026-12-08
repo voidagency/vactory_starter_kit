@@ -3,3 +3,7 @@ type: module
 description: Provides page to inline edit pages content
 package: Vactory
 core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node
+  - paragraphs:paragraphs
+  - vactory_dynamic_field:vactory_dynamic_field

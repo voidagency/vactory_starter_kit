@@ -228,6 +228,9 @@
       "drupal/simple_oauth": {
         "Revoke tokens only on a sensitive account change (#2946882, simple_oauth 6.x)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/1dfa5d199facd6cd8c763f737c8cce53fcbdaae0/patches/contrib/simple_oauth-6-revoke-only-on-sensitive-user-change.patch"
       },
+      "drupal/social_auth": {
+        "Guard the {user} route parameter in _social_auth_can_grant_permission() (#3406889)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/7e6424a1cbf4991da6d2b26ca0adafb5eb64d449/patches/contrib/social_auth-3406889-route-user-parameter-guard.patch"
+      },
       "voidagency/cloudinary": {
         "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch"
       },

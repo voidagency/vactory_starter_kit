@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\vactory_starter_kit\DeletedFieldDataPurger;
 
 /**
  * Implements hook_install().
@@ -40,5 +41,6 @@ function vactory_revisions_install() {
  * Implements hook_uninstall().
  */
 function vactory_revisions_uninstall($is_syncing) {
-  field_cron();
+  // Purge the data of the deleted base fields.
+  DeletedFieldDataPurger::purgeBatch();
 }
