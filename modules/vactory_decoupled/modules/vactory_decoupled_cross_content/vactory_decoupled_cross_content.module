@@ -10,6 +10,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
 use Drupal\node\NodeTypeInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Implements hook_decoupled_df_format_alter().
@@ -20,7 +21,6 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
     return;
   }
   $value = array_merge($info['options']['#default_value'], $value);
-  $query = \Drupal::request()->query->all("q");
   $resource = $value['resource'];
   $split = explode('--', $resource);
   $content_type = end($split);
@@ -28,9 +28,9 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
 
   $type = NodeType::load($content_type);
   $isEnabled = $type instanceof NodeTypeInterface ? $type->getThirdPartySetting('vactory_cross_content', 'enabling', '') : '';
-  // Without a node to relate to (no usable q[entity_id]), there is no cross
-  // content to show, as for a type without cross content.
-  $node = $isEnabled ? _vactory_decoupled_cross_content_load_node($query['entity_id'] ?? NULL) : NULL;
+  // Without a node to relate to, there is no cross content to show, as for a
+  // type without cross content.
+  $node = $isEnabled ? _vactory_decoupled_cross_content_current_node() : NULL;
   if (!$node) {
     $value = [];
     return;
@@ -72,6 +72,47 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
   $cacheContexts = Cache::mergeContexts($cacheability->getCacheContexts(), $cache['contexts']);
   $cacheability->setCacheContexts($cacheContexts);
   $value = $response;
+}
+
+/**
+ * The node the cross content relates to, or NULL when there is none.
+ *
+ * In order: the node named by q[entity_id] of the current request, then the
+ * node of the route of the current request, then the one of the main request.
+ * The front never sends q[entity_id]: it reads the widget in the JSON:API
+ * resource of the node, whose route holds the node.
+ *
+ * @return \Drupal\node\NodeInterface|null
+ *   The node, or NULL without any usable node.
+ */
+function _vactory_decoupled_cross_content_current_node(): ?NodeInterface {
+  $request_stack = \Drupal::requestStack();
+  $current = $request_stack->getCurrentRequest();
+  $q = $current ? $current->query->all()['q'] ?? NULL : NULL;
+  $node = _vactory_decoupled_cross_content_load_node(is_array($q) ? $q['entity_id'] ?? NULL : NULL);
+  foreach ([$current, $request_stack->getMainRequest()] as $request) {
+    $node ??= _vactory_decoupled_cross_content_route_node($request);
+  }
+  return $node;
+}
+
+/**
+ * The node of the route of a request: JSON:API resource or canonical page.
+ *
+ * @param \Symfony\Component\HttpFoundation\Request|null $request
+ *   The request.
+ *
+ * @return \Drupal\node\NodeInterface|null
+ *   The node of the route parameter "entity" or "node", or NULL.
+ */
+function _vactory_decoupled_cross_content_route_node(?Request $request): ?NodeInterface {
+  foreach (['entity', 'node'] as $parameter) {
+    $node = $request ? $request->attributes->get($parameter) : NULL;
+    if ($node instanceof NodeInterface) {
+      return $node;
+    }
+  }
+  return NULL;
 }
 
 /**
@@ -190,10 +231,12 @@ function _vactory_decoupled_cross_content_by_type_terms(NodeTypeInterface $type,
   return $result;
 }
 
+// Existing public names of the helpers below, kept.
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
+
 /**
  * Find the parent key of a subarray containing a specific key.
  */
-// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _find_parent_key($mainArray, $keyToFind) {
   foreach ($mainArray as $parentKey => $subArray) {
     if (is_array($subArray) && array_key_exists($keyToFind, $subArray)) {
@@ -206,7 +249,6 @@ function _find_parent_key($mainArray, $keyToFind) {
 /**
  * Find the first element in an array that starts with a specified value.
  */
-// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _find_element_starting_with(array $array, string $startValue) {
   foreach ($array as $element) {
     if (str_starts_with($element, $startValue)) {
@@ -219,7 +261,6 @@ function _find_element_starting_with(array $array, string $startValue) {
 /**
  * Prepare a base entity query for nodes with specified conditions.
  */
-// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _prepare_base_query($types, $node_id, $language, $limit) {
   return \Drupal::entityQuery('node')
     ->condition('type', $types, 'IN')
@@ -233,7 +274,6 @@ function _prepare_base_query($types, $node_id, $language, $limit) {
 /**
  * Prepare filters for nodes based on a list of IDs.
  */
-// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _prepare_nodes_filter(array &$value, array $ids) {
   $value['filters'][] = "filter[cross-content-taxonomy][condition][path]=drupal_internal__nid";
   $value['filters'][] = "filter[cross-content-taxonomy][condition][operator]=IN";
@@ -241,3 +281,5 @@ function _prepare_nodes_filter(array &$value, array $ids) {
     $value['filters'][] = "filter[cross-content-taxonomy][condition][value][{$key}]={$id}";
   }
 }
+
+// phpcs:enable

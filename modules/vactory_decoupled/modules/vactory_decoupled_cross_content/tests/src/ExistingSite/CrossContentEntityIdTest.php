@@ -5,21 +5,24 @@ namespace Drupal\Tests\vactory_decoupled_cross_content\ExistingSite;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Cross content widget of a decoupled dynamic field and q[entity_id].
+ * Cross content widget of a decoupled dynamic field and its current node.
  *
  * The widget reads the current node from q[entity_id]. Without a usable
  * value (missing, not a number, unknown node) the formatter loaded a NULL
- * node and the response was a 500. It now renders an empty value, like a
- * content type without cross content. A valid value keeps the related
- * contents of the node.
+ * node and the response was a 500 (Redmine #72114).
  *
- * Redmine #72114.
+ * The front never sends q[entity_id]: it reads the collection computed in
+ * the JSON:API resource of the node. Without a usable q[entity_id], the node
+ * of the route (JSON:API resource, canonical page) is used, then the one of
+ * the main request (Redmine #72271). Without any node, the widget renders an
+ * empty value, like a content type without cross content.
  *
  * @group vactory_decoupled
  */
@@ -105,6 +108,17 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
       ])->save();
     }
     \Drupal::service('vactory')->createVccField($this->bundle, 'field_contenu_lie');
+    // Paragraphs of the page, where the front reads the widget.
+    FieldConfig::create([
+      'field_storage' => FieldStorageConfig::loadByName('node', 'field_vactory_paragraphs'),
+      'bundle' => $this->bundle,
+      'settings' => [
+        'handler' => 'default:paragraph',
+        'handler_settings' => [
+          'target_bundles' => ['vactory_component' => 'vactory_component'],
+        ],
+      ],
+    ])->save();
 
     $type->setThirdPartySetting('vactory_cross_content', 'enabling', 1);
     $type->setThirdPartySetting('vactory_cross_content', 'taxonomy_field', 'field_' . $this->bundle);
@@ -129,13 +143,76 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Without a usable q[entity_id], the widget is empty and nothing fails.
+   * Without a usable q[entity_id] nor a node, the widget is empty.
    *
    * @dataProvider unusableEntityIdProvider
    */
   public function testUnusableEntityIdRendersEmpty(?string $entity_id): void {
-    $query = $entity_id === NULL ? ['q' => ['other' => '1']] : ['q' => ['entity_id' => $entity_id]];
-    $this->assertSame([], $this->format($query));
+    $this->assertSame([], $this->format($this->request($entity_id)));
+  }
+
+  /**
+   * Without a usable q[entity_id], the node of the request is used.
+   *
+   * @dataProvider unusableEntityIdProvider
+   */
+  public function testRouteNodeWithoutEntityId(?string $entity_id): void {
+    $current = Node::load($this->current);
+    // JSON:API resource of the node, then canonical page of the node.
+    foreach (['entity', 'node'] as $parameter) {
+      $value = $this->format($this->request($entity_id, [$parameter => $current]));
+      $this->assertSame($this->others, $this->nids($value), $parameter);
+    }
+    // Sub-request without node: the node of the main request, the one of
+    // the test run.
+    $main = \Drupal::requestStack()->getMainRequest();
+    $main->attributes->set('entity', $current);
+    try {
+      $value = $this->format($this->request($entity_id));
+    }
+    finally {
+      $main->attributes->remove('entity');
+    }
+    $this->assertSame($this->others, $this->nids($value), 'main request');
+  }
+
+  /**
+   * The front path: the JSON:API resource of the node, without q[entity_id].
+   *
+   * The collection of the cross content paragraph lists the other nodes; a
+   * q[entity_id] still takes precedence over the node of the route.
+   */
+  public function testNodeResourceListsRelatedContents(): void {
+    $widget = [
+      'name' => 'VDCC cross content',
+      'multiple' => FALSE,
+      'enabled' => TRUE,
+      'fields' => [
+        'collection' => [
+          'type' => 'json_api_cross_content',
+          'label' => 'JSON:API',
+          'options' => ['#default_value' => $this->defaultValue()],
+        ],
+      ],
+    ];
+    $paragraph = $this->createParagraph([
+      'type' => 'vactory_component',
+      'field_vactory_component' => [
+        'widget_id' => $this->createVolatileDf($widget, $this->bundle),
+        'widget_data' => json_encode([['collection' => $this->defaultValue()]]),
+      ],
+    ]);
+    $current = Node::load($this->current);
+    $current->set('field_vactory_paragraphs', $paragraph)->save();
+    $langcode = $current->language()->getId();
+
+    $query = ['include' => 'field_vactory_paragraphs'];
+    $this->assertSame($this->others, $this->resourceNids($current, $langcode, $query));
+
+    $query['q'] = ['entity_id' => (string) $this->others[0]];
+    $expected = [$this->current, $this->others[1]];
+    sort($expected);
+    $this->assertSame($expected, $this->resourceNids($current, $langcode, $query));
   }
 
   /**
@@ -168,7 +245,7 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
       'status' => 1,
     ]);
 
-    $value = $this->format(['q' => ['entity_id' => (string) $page->id()]]);
+    $value = $this->format($this->request((string) $page->id()));
     $this->assertArrayHasKey('data', $value);
   }
 
@@ -176,31 +253,74 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
    * A valid q[entity_id] keeps the related contents, without the node itself.
    */
   public function testValidEntityIdListsOtherNodes(): void {
-    $value = $this->format(['q' => ['entity_id' => (string) $this->current]]);
+    $value = $this->format($this->request((string) $this->current));
 
     $this->assertArrayHasKey('data', $value);
+    $this->assertSame($this->others, $this->nids($value));
+  }
+
+  /**
+   * The sorted node ids of a formatted cross content collection.
+   */
+  private function nids(mixed $value): array {
     $nids = array_map(
       static fn($item) => (int) $item->attributes->drupal_internal__nid,
       $value['data']->data ?? []
     );
     sort($nids);
-    $this->assertSame($this->others, $nids);
+    return $nids;
+  }
+
+  /**
+   * The sorted node ids of the paragraph collection in a node resource.
+   */
+  private function resourceNids(Node $node, string $langcode, array $query): array {
+    $json = $this->fetchNodeJsonApi($node, $langcode, 200, $query);
+    $widget_data = json_decode($json['included'][0]['attributes']['field_vactory_component']['widget_data'] ?? '', TRUE);
+    $nids = array_map(
+      static fn($item) => (int) $item['attributes']['drupal_internal__nid'],
+      $widget_data['components'][0]['collection']['data']['data'] ?? []
+    );
+    sort($nids);
+    return $nids;
+  }
+
+  /**
+   * The default value of the cross content field.
+   */
+  private function defaultValue(): array {
+    return [
+      'resource' => 'node--' . $this->bundle,
+      'filters' => ['fields[node--' . $this->bundle . ']=drupal_internal__nid,title'],
+    ];
+  }
+
+  /**
+   * A decoupled request, with q[entity_id] and route parameters.
+   *
+   * @param string|null $entity_id
+   *   The q[entity_id] value, or NULL for none.
+   * @param array $attributes
+   *   The route parameters of the request.
+   */
+  private function request(?string $entity_id, array $attributes = []): Request {
+    $query = $entity_id === NULL ? ['q' => ['other' => '1']] : ['q' => ['entity_id' => $entity_id]];
+    $request = Request::create('/', 'GET', $query);
+    $request->attributes->add($attributes);
+    return $request;
   }
 
   /**
    * Formats a cross content component as DynamicFieldManager does.
    *
-   * @param array $query
-   *   The query string of the decoupled request.
+   * @param \Symfony\Component\HttpFoundation\Request ...$requests
+   *   The requests pushed on the stack, the last one is the current one.
    *
    * @return mixed
    *   The formatted value.
    */
-  private function format(array $query): mixed {
-    $default = [
-      'resource' => 'node--' . $this->bundle,
-      'filters' => ['fields[node--' . $this->bundle . ']=drupal_internal__nid,title'],
-    ];
+  private function format(Request ...$requests): mixed {
+    $default = $this->defaultValue();
     $value = $default;
     // DynamicFieldManager::applyFormatters() adds the widget uuid.
     $info = [
@@ -211,12 +331,16 @@ class CrossContentEntityIdTest extends VactoryExistingSiteBase {
     $cacheability = new CacheableMetadata();
 
     $request_stack = \Drupal::requestStack();
-    $request_stack->push(Request::create('/', 'GET', $query));
+    foreach ($requests as $request) {
+      $request_stack->push($request);
+    }
     try {
       \Drupal::moduleHandler()->alter('decoupled_df_format', $value, $info, $cacheability);
     }
     finally {
-      $request_stack->pop();
+      foreach ($requests as $request) {
+        $request_stack->pop();
+      }
     }
     return $value;
   }
