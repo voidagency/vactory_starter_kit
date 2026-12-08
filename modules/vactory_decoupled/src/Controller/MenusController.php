@@ -313,11 +313,9 @@ class MenusController extends ControllerBase {
     $front_uri = $siteConfig->get('page.front');
     $returnArray = [];
 
-    // Uuid of a menu_link_content link, plugin id of a static link.
-    $uuid = $link->getDerivativeId();
-    if (empty($uuid)) {
-      $uuid = $link->getBaseId();
-    }
+    // Uuid of a menu_link_content link, whole plugin id of a static link,
+    // derivative included (views_view:views.content.page_1).
+    $uuid = $link instanceof MenuLinkContent ? $link->getDerivativeId() : $link->getPluginId();
 
     // Id.
     $returnArray['id'] = $uuid;

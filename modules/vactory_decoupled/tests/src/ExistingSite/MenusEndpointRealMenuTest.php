@@ -242,6 +242,39 @@ class MenusEndpointRealMenuTest extends ExistingSiteBase {
   }
 
   /**
+   * Collects the ids of the items, children included.
+   */
+  protected function itemIds(array $items): array {
+    $ids = [];
+    foreach ($items as $item) {
+      $ids[] = $item['id'];
+      $ids = array_merge($ids, $this->itemIds($item['below'] ?? []));
+    }
+    return $ids;
+  }
+
+  /**
+   * A static link with a derivative is sent with its whole plugin id.
+   *
+   * The "admin" menu holds static links built by derivers (plugin id
+   * "base:derivative"). The id of an item is the uuid of a menu_link_content
+   * link, or the whole id of a static link: the derivative alone could be
+   * the same for two links of different bases.
+   */
+  public function testDerivedStaticLinkId(): void {
+    $this->loginAs($this->createUser([], NULL, TRUE));
+
+    $ids = $this->itemIds($this->requestMenu('admin')['items']);
+
+    $link_manager = \Drupal::service('plugin.manager.menu.link');
+    $derived = array_filter($ids, fn(string $id) => str_contains($id, ':'));
+    $this->assertNotEmpty($derived, 'The admin menu has static links with a derivative.');
+    foreach ($ids as $id) {
+      $this->assertTrue($link_manager->hasDefinition($id) || $link_manager->hasDefinition('menu_link_content:' . $id), "Unknown menu link id: $id");
+    }
+  }
+
+  /**
    * Calls the controller of /_menus in the test process.
    *
    * MENU_USE_HP_ALIAS is read from the settings of the process that answers:
