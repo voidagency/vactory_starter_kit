@@ -31,7 +31,7 @@
 *Code (étape 1)*
 - [ ] Commande composer du guide, avec les paquets verrouillés sur une branche et les paquets du projet limités à Drupal 10 (1.a).
 - [ ] Modules jQuery UI actifs gardés dans le `composer.json` (1.b).
-- [ ] Code custom : surcharges OAuth, `login-with.html.twig`, `JsonApiClient`, `WidgetsManager`, `ConfigFormBase`, services de commandes dépréciés, appels aux API des contrib montés de version majeure, commandes Drush custom (1.c, 1.e).
+- [ ] Code custom : surcharges OAuth, `login-with.html.twig`, `JsonApiClient`, `WidgetsManager`, `ConfigFormBase`, services de commandes dépréciés, appels aux API des contrib montés de version majeure, commandes Drush custom (1.c, 1.e) ; patches qui reproduisent un nouveau hook remplacés par ce hook (1.f).
 - [ ] Thèmes custom : gabarits qui surchargent ceux des contrib montés de version majeure comparés aux nouvelles versions (1.e).
 - [ ] Patches du projet relus un par un, ceux intégrés au profil retirés (1.d).
 - [ ] Modules et thèmes custom en `^10.3 || ^11`, copies de contrib supprimées, bibliothèques JS du thème compatibles jQuery 4 (1.e).
@@ -123,6 +123,23 @@ drush cr
 - **Si du code du projet crée des bannières `vactory_banner` sans nom machine (`block_machine_name`)** : la bannière est maintenant enregistrée sans être placée (avertissement au journal, canal `vactory_banner`) ; avant, l'enregistrement échouait. Donner un nom machine pour qu'elle soit placée (Redmine #72202).
 
 *1.d Patches du projet*
+
+Récapitulatif (détail dans les lignes qui suivent) :
+- **À retirer**, le profil ou l'amont font maintenant la même chose :
+  - cross content : nœud pris dans la route quand `q[entity_id]` manque (Redmine #72271) ; ajout de `hook_vactory_cross_content_query_alter()` (Redmine #72289) ;
+  - `vactory_core/src/MenuItems.php`, remplacé par `hook_vactory_menu_link_alter()` (Redmine #72111) ;
+  - `JsonApiClient::serialize()` qui attrape `RouteNotFoundException` (Redmine #72275) ;
+  - `WebformFileUploadResource.php` qui contrôle le type des fichiers (Redmine #72246) ;
+  - social_auth #3406889 (Redmine #72287) ; `CloudinaryStreamWrapper::getMimeType()` (Redmine #72252) ;
+  - inscription par webform de l'espace privé (#1041), signature des jetons Keycloak, « Fix Ckeditor5 stylesheet warning » de seven, cœur #3300404, claro #3312270.
+- **À refaire par l'équipe** sur le code 3.4.0 :
+  - chaque patch d'un contrib monté de version majeure (liste en 1.a) qui ne s'applique plus ;
+  - les autres patches de `vactory_decoupled_cross_content.module` (Redmine #72114) ;
+  - patch du cœur sur la réponse de l'upload JSON:API : reprendre la version de vactory8 ;
+  - un patch qui touche `_social_auth_can_grant_permission()` : le refaire par-dessus le patch du profil.
+- **À renommer** : la clé d'un patch sur advagg, amp, amptheme, onesignal, improved_multi_select ou search_api_ai devient `voidagency/<module>`.
+- **À relire**, même sans erreur de composer : tout patch appliqué avec décalage ou contexte approximatif (fuzz).
+
 - **Si `composer.patches.json` du projet patche un paquet monté de version majeure** (liste en 1.a) : vérifier que le patch s'applique sur la nouvelle version, sinon le refaire ou le retirer s'il est intégré (projets concernés : ticket Redmine #72180).
 - **Si le projet patche `vactory_decoupled_cross_content.module`** (`composer.patches.json`, clé `voidagency/vactory_starter_kit`) : le hook est réécrit (#1053), ces patches ne s'appliquent plus. Retirer ceux que le profil couvre maintenant (widget appelé sans `q[entity_id]` valide, nœud pris dans la route, nœud d'un type sans `field_contenu_lie`) ; le front n'a pas à envoyer `q[entity_id]` (Redmine #72271) ; refaire les autres sur le code 3.4.0. Vérifier : `composer install` sans « Could not apply patch », et une page avec le bloc « Contenu similaire » s'affiche (Redmine #72114).
 - **Si le projet ajoute `hook_vactory_cross_content_query_alter()` par un patch** de `vactory_decoupled_cross_content.module` (fonction `_prepare_cross_content_query()`) : retirer ce patch de `composer.patches.json` ; le profil invoque maintenant le hook au même point, avec les mêmes deux premiers arguments (`&$query`, `$node`). Les implémentations du projet restent telles quelles. Le nœud n'est jamais NULL : le hook n'est pas invoqué sans nœud. Vérifier : sur une page dont le bloc « contenus liés » est filtré par le projet, la liste suit toujours ce filtre. Si l'implémentation dépend d'autre chose que du nœud (route, terme, config), ajouter ses tags ou contextes de cache à `$context['cacheability']` (Redmine #72289).
@@ -140,11 +157,18 @@ drush cr
 - `core_version_requirement: ^10.3 || ^11` dans le `.info.yml` de chaque module et thème custom ; corriger ce que `drupal/upgrade_status` signale (API retirées).
 - **Formulaires de réglages custom (`ConfigFormBase`) qui ont leur propre constructeur :** passer le service `config.typed` au constructeur parent (`parent::__construct($config_factory, $typed_config_manager)`) ; en Drupal 11 l'argument est obligatoire, et la page du formulaire répond 500 sans lui. Vérifier : chaque page de réglages du projet s'ouvre et s'enregistre (Redmine #72204).
 - **Supprimer les copies versionnées de thèmes ou modules contrib** (`themes/amptheme`, `themes/stable`, un module du profil recopié dans `modules/custom`) : elles masquent la version installée par composer ; sans `core_version_requirement`, Drupal 11 refuse de démarrer. Une copie de `vactory_content_inline_edit` garde l'ancien contrôle d'accès (voir « Si `vactory_content_inline_edit` est actif », étape 4) : la supprimer, puis redémarrer PHP-FPM (le chargeur de classes garde l'ancien chemin).
-- **Gabarits du thème qui surchargent ceux d'un contrib monté de version majeure** (liste en 1.a : better_exposed_filters 7, address 2, faqfield 8, video_embed_field 3, menu_item_extras 3, social_auth 4…) : comparer chaque surcharge (`templates/` du thème, `{% include %}` de gabarits contrib) avec le gabarit de la nouvelle version, et reporter les variables renommées ou retirées. Repérer les surcharges : `drush theme:dev on` (débogage Twig, en local), puis les commentaires `BEGIN OUTPUT from` du code HTML de la page ; `drush theme:dev off` ensuite.
+- **Gabarits du thème qui surchargent ceux d'un contrib monté de version majeure** (liste en 1.a : better_exposed_filters 7, address 2, faqfield 8, video_embed_field 3, menu_item_extras 3, social_auth 4…) : comparer chaque surcharge (`templates/` du thème, `{% include %}` de gabarits contrib) avec le gabarit de la nouvelle version, et reporter les variables renommées ou retirées. Repérer les surcharges : `drush theme:dev on` (débogage Twig, en local), puis les commentaires `BEGIN CUSTOM TEMPLATE OUTPUT from` du code HTML de la page (gabarits du thème) ; `drush theme:dev off` ensuite.
 - **Code custom qui appelle l'API d'un contrib monté de version majeure** (services, classes, hooks d'address 2, inline_entity_form 3, mailchimp 3, xmlsitemap 2, views_bulk_edit 3…) : relire chaque appel contre la note de version du module ; `drush upgrade_status:analyze` ne signale que les API retirées du cœur.
 - **Commandes Drush des modules custom :** Drush 13 trouve les commandes d'une classe de `src/Drush/Commands` (avec `create()`), ou déclarées dans `drush.services.yml` ; une commande déclarée par le tag `drush.command` dans le `*.services.yml` du module n'est pas trouvée (« Command is not defined »), comme celles du profil avant #1024. Vérifier : `drush list` montre chaque commande custom, et les tâches planifiées qui les lancent marchent (Redmine #71531).
 - **Contrib sans version Drupal 11** (par exemple `drupal/filelog`, `drupal/twig_extender`) : la remplacer, la désinstaller, ou l'autoriser par `mglaman/composer-drupal-lenient` (signalée « incompatible » au rapport d'état).
 - **jQuery 4 :** mettre à jour les bibliothèques JS du thème du projet qui exigent jQuery 3 : Bootstrap 4 bundle, bootstrap-select, et surtout **la copie de jQuery UI du thème** (`libraries/jquery-ui`, souvent en 1.12.1, chargée par `vactory.libraries.yml`). Sous jQuery 4, elle lève `isArray is not a function` et casse aussi la barre d'outils du cœur sur les pages rendues par ce thème : la passer en 1.14, ou la retirer si le thème ne s'en sert pas. Sinon, charger jQuery Migrate le temps de les remplacer.
+
+*1.f Nouveaux hooks et réglages du profil* (à utiliser à la place d'un patch)
+- `hook_vactory_menu_link_alter()` : enrichir un lien des menus du profil ; il reçoit le lien simplifié, l'entité du lien et l'élément de l'arbre (#1065, Redmine #72111).
+- `hook_vactory_cross_content_query_alter()` : filtrer la requête des listes « contenus liés » ; il reçoit `&$query`, `$node` et `$context` (Redmine #72289).
+- `hook_vactory_core_public_user_fields_alter()` et `$settings['vactory_core_public_user_fields']` : champs d'un compte lisibles par les visiteurs (#1043, Redmine #71786).
+- `hook_simplify_menu_simplified_link_alter()` (simplify_menu) : de nouveau appelé par les menus du profil (Redmine #72192).
+- `$settings['vactory_core_file_content_check'] = FALSE;` : coupe, pour le site, le contrôle du type réel des fichiers, en dernier recours (Redmine #72250).
 
 **2. `drush updb -y`** (après le déploiement, site en maintenance)
 - **Simple OAuth 6 (connexion des fronts découplés) :** `drush updb` lance les mises à jour de simple_oauth (types de grant et durées de vie des jetons passent sur chaque client, `/admin/config/services/consumer`) puis `vactory_decoupled_update_10202`, qui installe `simple_oauth_password_grant` (le grant « password » a quitté simple_oauth), et `vactory_decoupled_post_update_password_grant_on_clients`, qui le rend aux clients existants. Avant `simple_oauth_update_8605` (qui échoue seule depuis simple_oauth 5 : « Unknown column 'scopes_target_id' »), `vactory_starter_kit_update_10401` supprime les jetons et remplace leur champ scopes : **tous les utilisateurs connectés par jeton doivent se reconnecter** (8605 supprime aussi les jetons). Un site neuf : les clients créés à l'installation reçoivent tous les grants. Vérifier : la connexion du front (`POST /oauth/token`, `grant_type=password`) rend un jeton ; un appel avec ce jeton (`Authorization: Bearer`) est authentifié. Un client créé après la mise à jour doit avoir « password » (et « refresh_token ») dans ses types de grant. Le grant « password » applique aussi sa propre limite de tentatives (`user.flood`). Si un client a des rôles et que le front ou un outil compte sur eux : voir l'étape 4.
