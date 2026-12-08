@@ -251,60 +251,58 @@ class OneTimeToken extends ControllerBase {
    * Check one time login query params.
    */
   protected function checkOneTimeLoginQueryParams($uid, $hash, $timestamp) {
-    // Check for user arguments: numeric uid and timestamp, string hash.
-    if (!self::isPositiveInteger($uid) || !self::isPositiveInteger($timestamp) || !is_string($hash) || $hash === '') {
-      return [
-        'status' => 401,
-        'error' => 'invalid_user',
-        'error_description' => 'User authentication failed',
-        'message' => 'User authentication failed',
-      ];
+    $error = $this->oneTimeLoginError($uid, $hash, $timestamp);
+    if ($error === NULL) {
+      return ['status' => 200];
+    }
+    $messages = [
+      'invalid_user' => 'User authentication failed',
+      'one_time_login_expired' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
+      'one_time_login_failed' => 'One-time-login user authentication failed',
+    ];
+    return [
+      'status' => 401,
+      'error' => $error,
+      'error_description' => $messages[$error],
+      'message' => $messages[$error],
+    ];
+  }
+
+  /**
+   * Returns the error code of a one-time login link, NULL when it is valid.
+   *
+   * @param mixed $uid
+   *   The user ID of the link.
+   * @param mixed $hash
+   *   The hash of the link.
+   * @param mixed $timestamp
+   *   The timestamp of the link.
+   *
+   * @return string|null
+   *   invalid_user, one_time_login_expired, one_time_login_failed, or NULL.
+   */
+  protected function oneTimeLoginError($uid, $hash, $timestamp): ?string {
+    // Numeric uid and timestamp, string hash.
+    $user = NULL;
+    if (self::isPositiveInteger($uid) && self::isPositiveInteger($timestamp) && is_string($hash) && $hash !== '') {
+      /** @var \Drupal\user\UserInterface|null $user */
+      $user = $this->userStorage->load($uid);
+    }
+    if ($user === NULL || !$user->isActive()) {
+      return 'invalid_user';
     }
     $timestamp = (int) $timestamp;
-
     $current = \Drupal::time()->getRequestTime();
-    /** @var \Drupal\user\UserInterface $user */
-    $user = $this->userStorage->load($uid);
-
-    if ($user === NULL || !$user->isActive()) {
-      return [
-        'status' => 401,
-        'error' => 'invalid_user',
-        'error_description' => 'User authentication failed',
-        'message' => 'User authentication failed',
-      ];
-    }
-
     // Time out, in seconds, until login URL expires.
     $timeout = $this->config('user.settings')->get('password_reset_timeout');
     if ($user->getLastLoginTime() && $current - $timestamp > $timeout) {
-      return [
-        'status' => 401,
-        'error' => 'one_time_login_expired',
-        'error_description' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
-        'message' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
-      ];
+      return 'one_time_login_expired';
     }
-
-    if (
-      !($user->isAuthenticated() &&
-      ($timestamp >= $user->getLastLoginTime()) &&
-      ($timestamp <= $current) &&
-      hash_equals($hash, user_pass_rehash($user, $timestamp))
-      )
-      ) {
-      return [
-        'status' => 401,
-        'error' => 'one_time_login_failed',
-        'error_description' => 'One-time-login user authentication failed',
-        'message' => 'One-time-login user authentication failed',
-      ];
-    }
-
-    return [
-      'status' => 200,
-    ];
-
+    $valid = $user->isAuthenticated()
+      && $timestamp >= $user->getLastLoginTime()
+      && $timestamp <= $current
+      && hash_equals($hash, user_pass_rehash($user, $timestamp));
+    return $valid ? NULL : 'one_time_login_failed';
   }
 
   /**
