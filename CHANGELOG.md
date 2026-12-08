@@ -192,6 +192,7 @@
 - `vactory_content_inline_edit` : test Kernel `InlineEditInstallTest` : installé avec ses seules dépendances déclarées, le module a node, paragraphs et vactory_dynamic_field, et son contrôleur se construit (Redmine #72262).
 - `vactory_decoupled` : `JsonApiClientRequestStackTest` (Kernel) : `?q=abc` ne passe pas à la sous-requête, et avec une entité sur la route la sous-requête reçoit `entity_id` et `entity_bundle` (Redmine #72274).
 - `vactory_core` : garde-fou `TestFilesInCiSuitesTest` : tout fichier `*Test.php` du profil est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript` et `tests/Functional` d'un module ou d'un sous-module). Trois fichiers jamais lancés, listés avec leur ticket dans `tests/fixtures/test-files-outside-ci-suites.txt` : `PathTranslatorTest` de `vactory_decoupled_router` (`tests/src/Functional`), `ShippedEditorsTest` et `ModuleConfigureFormTest` (dossier `tests/` du profil) (Redmine #72278).
+- Tests `VactoryExistingSiteBase::modifyConfigValue()` : une clé modifiée deux fois dans un test retrouve au tearDown sa valeur d'avant le test, et non celle de la première modification ; un test laissait ainsi des clés OAuth invalides sur le site de test. Test `ModifyConfigValueTest` (Redmine #72187).
 
 ## [3.3.0] - 2026-12-02
 
