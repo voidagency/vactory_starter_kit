@@ -199,18 +199,7 @@ function _vactory_decoupled_cross_content_by_node_terms(NodeInterface $node, str
   $node_term_ids = !empty($node_term_ids) ? $node_term_ids : [-1];
   $query->condition($taxonomy_field, $node_term_ids, 'IN');
 
-  $result = $query->execute();
-
-  if (count($result) < $nbr) {
-    // Complete the block with random nodes.
-    $items_to_add = $nbr - count($result);
-    $query = _prepare_base_query($types, $node_id, $language, $items_to_add);
-
-    $query->condition($taxonomy_field, $node_term_ids, 'NOT IN');
-
-    $result = [...$result, ...$query->execute()];
-  }
-  return $result;
+  return _vactory_decoupled_cross_content_complete($query->execute(), $types, $node_id, $language, $nbr);
 }
 
 /**
@@ -235,20 +224,38 @@ function _vactory_decoupled_cross_content_by_type_terms(NodeTypeInterface $type,
     $query->condition($key, $tids, 'IN');
   }
 
-  $result = $query->execute();
+  return _vactory_decoupled_cross_content_complete($query->execute(), $types, $node_id, $language, $nbr);
+}
 
-  if (count($result) < $nbr) {
-    // Complete the block with random nodes.
-    $items_to_add = $nbr - count($result);
-    $query = _prepare_base_query($types, $node_id, $language, $items_to_add);
-
-    foreach ($filtring_terms as $key => $tids) {
-      $query->condition($key, $tids, 'NOT IN');
-    }
-
-    $result = [...$result, ...$query->execute()];
+/**
+ * Completes the nodes found by terms with other nodes, up to the limit.
+ *
+ * The other nodes are those not found yet, with or without terms: a "NOT IN"
+ * on the field of terms left out the nodes without any term.
+ *
+ * @param array $result
+ *   The node ids found by terms.
+ * @param string|array $types
+ *   The content types of the nodes.
+ * @param int|string $node_id
+ *   The node the cross content relates to, never listed.
+ * @param string $language
+ *   The language of the nodes.
+ * @param int|string $nbr
+ *   The number of nodes wanted.
+ *
+ * @return array
+ *   The node ids found by terms, then the other nodes.
+ */
+function _vactory_decoupled_cross_content_complete(array $result, $types, $node_id, string $language, $nbr): array {
+  if (count($result) >= $nbr) {
+    return $result;
   }
-  return $result;
+  $query = _prepare_base_query($types, $node_id, $language, $nbr - count($result));
+  if ($result) {
+    $query->condition('nid', array_values($result), 'NOT IN');
+  }
+  return [...$result, ...$query->execute()];
 }
 
 // Existing public names of the helpers below, kept.

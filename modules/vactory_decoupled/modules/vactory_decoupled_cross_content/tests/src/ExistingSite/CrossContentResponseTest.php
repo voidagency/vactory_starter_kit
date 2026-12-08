@@ -42,6 +42,52 @@ class CrossContentResponseTest extends CrossContentTestBase {
   }
 
   /**
+   * The collection is completed with nodes of the type without any term.
+   *
+   * The nodes without terms were left out of the completion: a "NOT IN" on
+   * the field of terms excludes a node without any value (Redmine #72277).
+   */
+  public function testCompletedWithNodesWithoutTerms(): void {
+    $this->setTypeSetting('nombre_elements', 5);
+    $without_terms = (int) $this->createNodeWithoutTerms('VDCC without terms')->id();
+    $current = self::node($this->current);
+    $this->addCrossContentParagraph($current);
+
+    $expected = self::sorted($without_terms, ...$this->others);
+    $this->assertSame($expected, $this->resourceNids($current, $this->langcode()));
+  }
+
+  /**
+   * A node without terms lists the other nodes, with or without terms.
+   *
+   * No node shares its terms: the whole collection is the completion.
+   */
+  public function testNodeWithoutTermsListsAllOthers(): void {
+    $this->setTypeSetting('nombre_elements', 5);
+    $without_terms = (int) $this->createNodeWithoutTerms('VDCC without terms')->id();
+    $page = $this->createNodeWithoutTerms('VDCC page without terms');
+    $this->addCrossContentParagraph($page);
+
+    $expected = self::sorted($this->current, $without_terms, ...$this->others);
+    $this->assertSame($expected, $this->resourceNids($page, $this->langcode()));
+  }
+
+  /**
+   * With the terms set on the type, the completion has nodes without terms.
+   */
+  public function testTypeTermsCompletedWithNodesWithoutTerms(): void {
+    $this->setTypeSetting('taxonomy_field', 'none');
+    $this->setTypeSetting('terms', [$this->term->id()]);
+    $this->setTypeSetting('nombre_elements', 5);
+    $without_terms = (int) $this->createNodeWithoutTerms('VDCC without terms')->id();
+    $current = self::node($this->current);
+    $this->addCrossContentParagraph($current);
+
+    $expected = self::sorted($without_terms, ...$this->others);
+    $this->assertSame($expected, $this->resourceNids($current, $this->langcode()));
+  }
+
+  /**
    * An unpublished node sharing the terms is not listed to an anonymous user.
    */
   public function testUnpublishedSharingTermsNotListed(): void {
@@ -325,6 +371,13 @@ class CrossContentResponseTest extends CrossContentTestBase {
     $blocks = array_column($json['data']['attributes']['internal_blocks'] ?? [], NULL, 'id');
     $this->assertArrayHasKey($block_id, $blocks, 'Block in internal_blocks.');
     return $this->collectionNids($blocks[$block_id]['content']);
+  }
+
+  /**
+   * Creates a published node of the type without any term.
+   */
+  private function createNodeWithoutTerms(string $title): NodeInterface {
+    return $this->createRelatedNode($title, ['field_' . $this->bundle => []]);
   }
 
   /**
