@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_decoupled\Kernel;
 
+use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_decoupled\JsonApiClient;
@@ -9,6 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Route;
 
 /**
  * JSON:API sub-requests of JsonApiClient run with their own request current.
@@ -144,6 +146,57 @@ class JsonApiClientRequestStackTest extends KernelTestBase {
     $request_stack->pop();
     $this->assertIsArray($kernel->query['q'] ?? []);
     $this->assertNotContains('abc', (array) ($kernel->query['q'] ?? []));
+  }
+
+  /**
+   * With an entity on the route, ?q=abc gives the entity, not an error.
+   *
+   * The sub-request adds entity_id and entity_bundle to q: on a string, this
+   * raised "Cannot access offset of type string on string" (Redmine #72274).
+   */
+  public function testStringQueryParameterWithRouteEntity(): void {
+    $user = $this->createUser();
+    $request_stack = $this->container->get('request_stack');
+    $request_stack->push(Request::create('/jsonapi/user/user/' . $user->uuid(), 'GET', ['q' => 'abc']));
+    $kernel = new class() implements HttpKernelInterface {
+
+      /**
+       * The query of the last sub-request.
+       *
+       * @var array
+       */
+      public array $query = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = TRUE): Response {
+        $this->query = $request->query->all();
+        return new Response('{}');
+      }
+
+    };
+    // As on a JSON:API route: the entity in the path, the resource type in
+    // the route defaults.
+    $route = new Route('/jsonapi/user/user/{entity}', ['resource_type' => 'user']);
+    $route_match = new RouteMatch('jsonapi.user--user.individual', $route, [
+      'entity' => $user,
+      'resource_type' => 'user',
+    ]);
+    $client = new JsonApiClient(
+      $kernel,
+      $this->container->get('jsonapi.resource_type.repository'),
+      $this->container->get('session'),
+      $request_stack,
+      $route_match,
+      $this->container->get('logger.factory'),
+    );
+    $client->serializeIndividual($user);
+    $request_stack->pop();
+    $this->assertSame([
+      'entity_bundle' => 'user',
+      'entity_id' => $user->id(),
+    ], $kernel->query['q'] ?? NULL);
   }
 
   /**
