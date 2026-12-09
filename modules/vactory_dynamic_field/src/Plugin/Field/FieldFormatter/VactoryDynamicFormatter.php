@@ -177,8 +177,9 @@ class VactoryDynamicFormatter extends FormatterBase {
             $key = array_keys($value)[0] ?? '';
             if (isset($value[$key]['selection'])) {
               $file = reset($value[$key]['selection']);
-              $mid = $file['target_id'];
-              $media = Media::load($mid);
+              // An empty file field keeps a selection without media id.
+              $mid = $file['target_id'] ?? NULL;
+              $media = empty($mid) ? NULL : Media::load($mid);
               if (isset($media) && $media instanceof MediaInterface) {
                 $fid = (int) $media->get('field_media_file')->getString();
                 $file = File::load($fid);
