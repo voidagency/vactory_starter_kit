@@ -28,3 +28,32 @@ function vactory_decoupled_post_update_user_grant_scopes() {
   $updated = _vactory_decoupled_user_grant_scopes();
   return t('Role scopes opened to the user grants: @count.', ['@count' => $updated]);
 }
+
+/**
+ * Makes confidential the OAuth clients that have a secret (Redmine #72406).
+ *
+ * Simple_oauth 6 (league/oauth2-server 9) handles the secret of a client by
+ * its confidential flag. A client that has a secret is made confidential: its
+ * secret is checked, and client credentials are open to it, as with
+ * simple_oauth 5. A client without secret, or with an empty one, stays public.
+ */
+function vactory_decoupled_post_update_confidential_clients_with_secret() {
+  $password = \Drupal::service('password');
+  $labels = [];
+  foreach (\Drupal::entityTypeManager()->getStorage('consumer')->loadMultiple() as $consumer) {
+    if (!$consumer->hasField('confidential') || !$consumer->hasField('secret') || $consumer->get('confidential')->value) {
+      continue;
+    }
+    $secret = $consumer->get('secret');
+    if ($secret->isEmpty() || $password->check('', $secret->value)) {
+      continue;
+    }
+    $consumer->set('confidential', TRUE)->save();
+    $labels[] = $consumer->label();
+  }
+  if (!$labels) {
+    return t('No public OAuth client with a secret.');
+  }
+  \Drupal::logger('vactory_decoupled')->notice('OAuth clients made confidential, their secret is checked again: @labels.', ['@labels' => implode(', ', $labels)]);
+  return t('OAuth clients made confidential, their secret is checked again: @labels.', ['@labels' => implode(', ', $labels)]);
+}
