@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\node\Entity\Node;
@@ -33,7 +34,10 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
   // Without a node to relate to, there is no cross content to show, as for a
   // type without cross content.
   $node = $isEnabled ? _vactory_decoupled_cross_content_current_node($cacheability) : NULL;
-  if (!$node) {
+  // A widget inside a node of a collection being fetched (a block of
+  // internal_blocks, an included paragraph) is left empty: it would fetch the
+  // same collection again, endlessly (Redmine #72445).
+  if (!$node || _vactory_decoupled_cross_content_nested($cacheability)) {
     $value = [];
     return;
   }
@@ -73,8 +77,7 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
     }
   }
 
-  $json_api_generator_service = \Drupal::service('vactory_decoupled.jsonapi.generator');
-  $response = $json_api_generator_service->fetch($value);
+  $response = _vactory_decoupled_cross_content_fetch($value);
   $cache = $response['cache'];
   unset($response['cache']);
 
@@ -83,6 +86,80 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
   $cacheContexts = Cache::mergeContexts($cacheability->getCacheContexts(), $cache['contexts']);
   $cacheability->setCacheContexts($cacheContexts);
   $value = $response;
+}
+
+/**
+ * Fetches the collection of a cross content widget.
+ *
+ * While it is fetched, the widgets in its nodes are nested: see
+ * _vactory_decoupled_cross_content_nested().
+ *
+ * @param array $value
+ *   The value of the widget, its filters completed.
+ *
+ * @return array
+ *   The response of vactory_decoupled.jsonapi.generator.
+ */
+function _vactory_decoupled_cross_content_fetch(array $value): array {
+  _vactory_decoupled_cross_content_fetching(1);
+  try {
+    return \Drupal::service('vactory_decoupled.jsonapi.generator')->fetch($value);
+  }
+  finally {
+    _vactory_decoupled_cross_content_fetching(-1);
+  }
+}
+
+/**
+ * Whether a cross content widget is nested in a collection being fetched.
+ *
+ * Without q[entity_id], a widget takes the node of the route or of the main
+ * request: inside a node of a collection being fetched, it would fetch the
+ * same collection again, endlessly. Only the collection of the top level is
+ * read by the front. The nested one is not cached; it is cut once the node
+ * has been looked up, so that it carries the same cache contexts as a
+ * collection of the top level and both share the same cache redirects.
+ *
+ * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cacheability
+ *   The cacheability of the formatted value, made uncacheable when nested.
+ *
+ * @return bool
+ *   TRUE when a collection is being fetched.
+ */
+function _vactory_decoupled_cross_content_nested(?RefinableCacheableDependencyInterface $cacheability): bool {
+  if (_vactory_decoupled_cross_content_fetching() === 0) {
+    return FALSE;
+  }
+  $cacheability?->mergeCacheMaxAge(0);
+  return TRUE;
+}
+
+/**
+ * Implements hook_internal_blocks_cacheability_alter().
+ *
+ * The blocks of a node listed by a cross content collection hold the nested
+ * collections, left empty: they are not cached, or the page of that node
+ * would be served its blocks without their collections (Redmine #72445).
+ */
+function vactory_decoupled_cross_content_internal_blocks_cacheability_alter(CacheableMetadata $cacheability, $entity, $value) {
+  if (_vactory_decoupled_cross_content_fetching() > 0) {
+    $cacheability->mergeCacheMaxAge(0);
+  }
+}
+
+/**
+ * Number of cross content collections being fetched, nested.
+ *
+ * @param int $delta
+ *   One when a fetch starts, minus one when it ends, zero to read the number.
+ *
+ * @return int
+ *   The number after the change.
+ */
+function _vactory_decoupled_cross_content_fetching(int $delta = 0): int {
+  static $fetching = 0;
+  $fetching = max(0, $fetching + $delta);
+  return $fetching;
 }
 
 /**

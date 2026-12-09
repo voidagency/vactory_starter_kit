@@ -2,8 +2,6 @@
 
 namespace Drupal\Tests\vactory_decoupled_cross_content\ExistingSite;
 
-use Drupal\block\Entity\Block;
-use Drupal\block_content\Entity\BlockContent;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\node\Entity\NodeType;
@@ -323,57 +321,6 @@ class CrossContentResponseTest extends CrossContentTestBase {
   }
 
   /**
-   * Places a block with the cross content widget for the content type.
-   *
-   * @return string
-   *   The id of the block.
-   */
-  private function placeCrossContentBlock(): string {
-    $content = BlockContent::create([
-      'type' => 'vactory_block_component',
-      'info' => 'VDCC ' . $this->bundle,
-      'block_machine_name' => $this->bundle,
-      'field_dynamic_block_components' => $this->crossContentComponent(),
-    ]);
-    $content->save();
-    $this->markEntityForCleanup($content);
-    $plugin = 'block_content:' . $content->uuid();
-    $block = Block::create([
-      'id' => $this->bundle,
-      'theme' => \Drupal::config('system.theme')->get('default'),
-      'region' => 'content',
-      'plugin' => $plugin,
-      'settings' => [
-        'id' => $plugin,
-        'label' => 'VDCC',
-        'label_display' => FALSE,
-        'provider' => 'block_content',
-      ],
-      'visibility' => [
-        'entity_bundle:node' => [
-          'id' => 'entity_bundle:node',
-          'bundles' => [$this->bundle => $this->bundle],
-          'negate' => FALSE,
-          'context_mapping' => ['node' => '@node.node_route_context:node'],
-        ],
-      ],
-    ]);
-    $block->save();
-    $this->markEntityForCleanup($block);
-    return $block->id();
-  }
-
-  /**
-   * The sorted node ids of the cross content block in a node resource.
-   */
-  private function blockNids(NodeInterface $node, string $block_id, array $query = []): array {
-    $json = $this->fetchNodeJsonApi($node, $this->langcode(), 200, $query);
-    $blocks = array_column($json['data']['attributes']['internal_blocks'] ?? [], NULL, 'id');
-    $this->assertArrayHasKey($block_id, $blocks, 'Block in internal_blocks.');
-    return $this->collectionNids($blocks[$block_id]['content']);
-  }
-
-  /**
    * Creates a published node of the type without any term.
    */
   private function createNodeWithoutTerms(string $title): NodeInterface {
@@ -385,13 +332,6 @@ class CrossContentResponseTest extends CrossContentTestBase {
    */
   private function setTypeSetting(string $key, mixed $value): void {
     NodeType::load($this->bundle)->setThirdPartySetting('vactory_cross_content', $key, $value)->save();
-  }
-
-  /**
-   * The language of the nodes of the base class.
-   */
-  private function langcode(): string {
-    return self::node($this->current)->language()->getId();
   }
 
   /**
