@@ -231,6 +231,9 @@
       "drupal/social_auth": {
         "Guard the {user} route parameter in _social_auth_can_grant_permission() (#3406889)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/7e6424a1cbf4991da6d2b26ca0adafb5eb64d449/patches/contrib/social_auth-3406889-route-user-parameter-guard.patch"
       },
+      "drupal/menu_manipulator": {
+        "Pass the typed config manager to the settings form constructor (#3534366)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/76f505f09abbb5640b0cbd7164f0a4b92a59c0b4/patches/contrib/menu_manipulator-3534366-settings-form-typed-config.patch"
+      },
       "voidagency/cloudinary": {
         "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch"
       },
