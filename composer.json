@@ -55,7 +55,7 @@
     "drupal/twig_tweak": "^3.2",
     "drupal/ultimate_cron": "^2.0@alpha",
     "drupal/viewsreference": "^2.0@beta",
-    "drupal/webform": "^6.3",
+    "drupal/webform": "^6.3.2",
     "drupal/xmlsitemap": "^1.2 || ^2.0",
     "drupal/security_review": "^3.1",
     "drupal/mailsystem": "^4.3",

@@ -25,6 +25,7 @@
 **Check-list de l'équipe du projet** (le détail est dans l'étape citée)
 
 *Avant la montée*
+- [ ] `drupal/webform` 6.3.2 ou plus dans le lock du projet (6.2.13 sur la branche 6.2), sans attendre la montée : `composer update drupal/webform`, avis de sécurité du 09/12/2026 (Redmine #72463).
 - [ ] Hébergement : PHP 8.3 avec `zlib`, MySQL 8.0 ou MariaDB 10.6, Drush 13, en recette et en production (risques).
 - [ ] Sauvegarde de la base ; si elle est plus ancienne que le code, `drush updb` sur le code actuel ; état noté : rapport d'état, mises à jour en attente, parcours critiques (étape 0).
 - [ ] Si `swiftmailer` est actif : sa config SMTP reprise dans un transport `symfony_mailer`, e-mail de test reçu, puis swiftmailer désinstallé, avec le code actuel (étape 0).
@@ -307,6 +308,7 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
 ### Sécurité
 - `vactory_decoupled_cross_content` : le widget « contenus liés » ne calcule plus sa liste à partir d'un nœud que l'utilisateur ne peut pas voir, désigné par la requête (`q[entity_id]`) ; le nœud de la page est utilisé à la place (#1096, Redmine #72271).
 - `drupal/allowed_formats` : `^2.0` → `^3.0.2`, correctif de l'avis SA-CONTRIB-2026-372 (la 2.x n'est plus corrigée). Config livrée des champs de `vactory_business` et `vactory_project_progress` convertie au réglage du cœur (Redmine #72112).
+- `drupal/webform` : `^6.3` → `^6.3.2`, correctif des avis du 09/12/2026 (SA-CONTRIB-2026-0393 à 0415) ; lock du profil en 6.3.2 (Redmine #72463).
 - `composer.json` du profil : la vérification TLS des téléchargements de composer n'est plus désactivée (`disable-tls`, `secure-http` retirés). Concerne les installations où le profil est le projet racine (CI, développement) ; sans effet sur les projets, qui ont leur propre `config` (Redmine #72181).
 - `vactory_core` : les champs d'un compte ne sont plus lisibles par tous dès que le compte est visible ; seuls les champs publics le restent (#1043, Redmine #71786).
 - `vactory_rate` : contrôles renforcés sur le vote et son annulation (#952, Redmine #71161).
