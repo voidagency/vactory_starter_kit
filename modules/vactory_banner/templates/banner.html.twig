@@ -3,6 +3,10 @@
  * Available variables:
  * - content: global array where we find all the information.
  * - label: banner title.
+ * - page_title: title to show: the banner title, else the page title when
+ *   "Display page title" is checked; on a node page, its banner title first.
+ *   Also in content.page_title, as a render array (NULL without title).
+ * - video_id: always empty (content.video_id: NULL).
  * - content.node_title: current node title.
  * - content.blocks: array => all randred block assinied in this banner.
  * - content.image: all information about image banner.
@@ -84,8 +88,8 @@
 
       <div class="vf-banner__title">
         {{ title_prefix }}
-        {% if content.page_title|default %}
-          <h1>{{ content.page_title|raw }}</h1>
+        {% if page_title|default %}
+          <h1>{{ page_title|raw }}</h1>
         {% else %}
           <h1>{{ label|raw }}</h1>
         {% endif %}
