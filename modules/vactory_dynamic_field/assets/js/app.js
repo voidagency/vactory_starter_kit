@@ -36,15 +36,27 @@
     }
   }
 
-    Drupal.behaviors.allowChildDialogInteraction = {
+  // Lets the CKEditor dialogs opened from a jQuery UI dialog take the focus.
+  // jQuery UI Dialog is only on the pages that open a dialog
+  // (core/drupal.dialog, possibly loaded later by AJAX): wrap its
+  // _allowInteraction once it is there, and again only if it was replaced.
+  Drupal.behaviors.allowChildDialogInteraction = {
     attach: function attach() {
-      let orig_allowInteraction = $.ui.dialog.prototype._allowInteraction;
-      $.ui.dialog.prototype._allowInteraction = function(event) {
+      if (!$.ui || !$.ui.dialog) {
+        return;
+      }
+      let proto = $.ui.dialog.prototype;
+      let orig_allowInteraction = proto._allowInteraction;
+      if (orig_allowInteraction.vactoryAllowChildDialog) {
+        return;
+      }
+      proto._allowInteraction = function(event) {
         if ($(event.target).closest('.cke_dialog').length) {
           return true;
         }
         return orig_allowInteraction.apply(this, arguments);
       };
+      proto._allowInteraction.vactoryAllowChildDialog = true;
     }
   };
 })(jQuery, window, Drupal);
