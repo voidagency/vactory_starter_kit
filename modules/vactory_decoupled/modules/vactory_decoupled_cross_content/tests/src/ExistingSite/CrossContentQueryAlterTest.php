@@ -128,11 +128,4 @@ class CrossContentQueryAlterTest extends CrossContentTestBase {
     \Drupal::state()->set('vactory_decoupled_cross_content_test.excluded', [$this->bundle => $nids]);
   }
 
-  /**
-   * The language of the nodes of the base class.
-   */
-  private function langcode(): string {
-    return self::node($this->current)->language()->getId();
-  }
-
 }
