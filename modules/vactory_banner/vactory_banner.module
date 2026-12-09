@@ -5,6 +5,7 @@
  * This is the Banner module for adding banners.
  */
 
+use Drupal\block_content\BlockContentInterface;
 use Drupal\Core\Config\ConfigNameException;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageException;
@@ -26,41 +27,81 @@ function vactory_banner_theme($existing, $type, $theme, $path) {
 
 /**
  * Implements hook_preprocess_block().
+ *
+ * Variables of the banner template: page_title (the title to show) and
+ * video_id. Under content, the children of the render array of the block
+ * stay renderable: Drupal refuses a child that is not an array once content
+ * is rendered whole ("is an invalid render array key"), as block.html.twig
+ * does in a theme without the banner template (Redmine #72446).
+ * content.page_title is kept for the templates that read it: a render array
+ * that prints the same title, or NULL without title.
  */
 function vactory_banner_preprocess_block(&$variables) {
   if (
-    isset($variables['elements']['content']['#block_content']) &&
-    $variables['elements']['content']['#block_content']->bundle() == 'vactory_banner'
+    !isset($variables['elements']['content']['#block_content']) ||
+    $variables['elements']['content']['#block_content']->bundle() !== 'vactory_banner'
   ) {
-    // Master.
-    $block_content = $variables['elements']['content']['#block_content'];
-    // Get fields.
-    $field_dynamic_title = $block_content->get('field_vactory_flag')
-      ->getValue();
-    $dynamic_title = $block_content->get('field_vactory_title')->getValue();
-    $current_route_name = \Drupal::routeMatch()->getRouteName();
-
-    // Get current page title.
-    $variables['content']['page_title'] = !empty($field_dynamic_title[0]['value']) ? \Drupal::service('vactory')
-      ->getCurrentTitle() : '';
-    // Get page title if current page not checked.
-    $variables['content']['page_title'] = ((isset($dynamic_title[0]['value'])) && !empty($dynamic_title[0]['value'])) ? $dynamic_title[0]['value'] : $variables['content']['page_title'];
-
-    if ($current_route_name === 'entity.node.canonical') {
-      $node = \Drupal::routeMatch()->getParameter('node');
-      $banner_image = $node->get('node_banner_image')->getValue();
-      $banner_image_mobile = $node->get('node_banner_mobile_image')->getValue();
-      $banner_title = $node->get('node_banner_title')->getValue();
-      $content_image = $variables['content']['field_vactory_media'] ?? NULL;
-      $content_image_mobile = $variables['content']['field_banner_image_mobile'] ?? NULL;
-      $variables['content']['field_vactory_media'] = isset($banner_image[0]['target_id']) ? $banner_image : $content_image;
-      $variables['content']['field_banner_image_mobile'] = isset($banner_image_mobile[0]['target_id']) ? $banner_image_mobile : $content_image_mobile;
-      $field_dynamic_title = (isset($banner_title[0]['value']) && !empty($banner_title[0]['value'])) ? $banner_title[0]['value'] : $variables['content']['page_title'];
-      $variables['content']['page_title'] = $field_dynamic_title;
-    }
-
-    $variables['content']['video_id'] = '';
+    return;
   }
+  $block_content = $variables['elements']['content']['#block_content'];
+  $page_title = _vactory_banner_title($block_content);
+
+  if (\Drupal::routeMatch()->getRouteName() === 'entity.node.canonical') {
+    $node = \Drupal::routeMatch()->getParameter('node');
+    $banner_title = $node->get('node_banner_title')->value;
+    $page_title = !empty($banner_title) ? $banner_title : $page_title;
+    // The media of the node replace those of the banner, as raw field values
+    // read by the template (content.field_vactory_media.0.target_id): they
+    // are not printed when content is rendered whole.
+    $media_fields = [
+      'field_vactory_media' => 'node_banner_image',
+      'field_banner_image_mobile' => 'node_banner_mobile_image',
+    ];
+    foreach ($media_fields as $content_key => $node_field) {
+      $media = $node->get($node_field)->getValue();
+      if (isset($media[0]['target_id'])) {
+        $variables['content'][$content_key] = $media + ['#printed' => TRUE];
+      }
+    }
+  }
+
+  $variables['page_title'] = $page_title;
+  $variables['video_id'] = '';
+  $variables['content']['page_title'] = _vactory_banner_title_render_array($page_title);
+  $variables['content']['video_id'] = NULL;
+}
+
+/**
+ * The title of a banner: its own title, else the page title if asked.
+ *
+ * @param \Drupal\block_content\BlockContentInterface $block_content
+ *   The banner.
+ *
+ * @return mixed
+ *   The title: a string, markup, a render array, or '' without title.
+ */
+function _vactory_banner_title(BlockContentInterface $block_content): mixed {
+  $dynamic_title = $block_content->get('field_vactory_title')->value;
+  if (!empty($dynamic_title)) {
+    return $dynamic_title;
+  }
+  return !empty($block_content->get('field_vactory_flag')->value) ? \Drupal::service('vactory')->getCurrentTitle() : '';
+}
+
+/**
+ * The title of a banner as a child of the content render array.
+ *
+ * @param string|\Drupal\Component\Render\MarkupInterface|array|null $title
+ *   The title: a string, markup or a render array.
+ *
+ * @return array|null
+ *   A render array that prints the title, or NULL without title.
+ */
+function _vactory_banner_title_render_array($title): ?array {
+  if (is_array($title)) {
+    return $title;
+  }
+  return ($title === NULL || (string) $title === '') ? NULL : ['#markup' => $title];
 }
 
 /**
