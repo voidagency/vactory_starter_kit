@@ -1,0 +1,56 @@
+Pass the typed config manager to the ConfigFormBase constructor.
+
+Reduced from https://www.drupal.org/project/menu_manipulator/issues/3534366
+(RTBC, error-in-settings-form-3534366-16.patch, merge request !16): only the
+config.typed argument. The upstream patch also injects the block manager and
+checks it against CachedDiscoveryClearerInterface, which the block manager
+does not implement: the block definitions would no longer be cleared on save.
+Applies to menu_manipulator 3.0.6, 3.1.0 and 4.0.0.
+
+Drupal 11 requires the typed config manager in ConfigFormBase::__construct():
+/admin/config/user-interface/menu-manipulator answered 500
+(ArgumentCountError). Drupal 10.3+ accepts it. Redmine #72454.
+
+diff --git a/src/Form/MenuManipulatorSettingsForm.php b/src/Form/MenuManipulatorSettingsForm.php
+--- a/src/Form/MenuManipulatorSettingsForm.php
++++ b/src/Form/MenuManipulatorSettingsForm.php
+@@ -5,6 +5,7 @@
+ use Drupal\Core\Block\BlockManagerInterface;
+ use Drupal\Core\Cache\CacheBackendInterface;
+ use Drupal\Core\Config\ConfigFactoryInterface;
++use Drupal\Core\Config\TypedConfigManagerInterface;
+ use Drupal\Core\Entity\EntityStorageInterface;
+ use Drupal\Core\Extension\ModuleHandlerInterface;
+ use Drupal\Core\Form\ConfigFormBase;
+@@ -69,6 +70,8 @@
+    *
+    * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+    *   The factory for configuration objects.
++   * @param \Drupal\Core\Config\TypedConfigManagerInterface $typed_config
++   *   The typed configuration manager.
+    * @param \Drupal\Core\Entity\EntityStorageInterface $menu_storage
+    *   The menu storage service.
+    * @param \Drupal\language\ConfigurableLanguageManagerInterface $language_manager
+@@ -80,12 +83,13 @@
+    */
+   public function __construct(
+     ConfigFactoryInterface $config_factory,
++    TypedConfigManagerInterface $typed_config,
+     ConfigurableLanguageManagerInterface $language_manager,
+     CacheBackendInterface $cache_menu,
+     ModuleHandlerInterface $module_handler,
+     EntityStorageInterface $menu_storage
+   ) {
+-    parent::__construct($config_factory);
++    parent::__construct($config_factory, $typed_config);
+ 
+     $this->languageManager = $language_manager;
+     $this->menuCacheBackend = $cache_menu;
+@@ -102,6 +106,7 @@
+   public static function create(ContainerInterface $container) {
+     return new static(
+       $container->get('config.factory'),
++      $container->get('config.typed'),
+       $container->get('language_manager'),
+       $container->get('cache.menu'),
+       $container->get('module_handler'),
