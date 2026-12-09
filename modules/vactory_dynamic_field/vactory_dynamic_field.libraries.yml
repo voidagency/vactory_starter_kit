@@ -17,7 +17,7 @@ dynamic.modal:
   dependencies:
     - core/jquery
     - core/drupalSettings
-    - core/jquery.ui.accordion
+    - jquery_ui_accordion/accordion
 #    - simonwep.selection
 #
 #simonwep.selection:
@@ -69,7 +69,7 @@ drag_and_drop:
     ./assets/js/drag_and_drop.js: {}
   dependencies:
     - core/jquery
-    - core/drupalSettingss
+    - core/drupalSettings
 
 pending_content:
   css:
@@ -79,4 +79,4 @@ pending_content:
     ./assets/js/pending-content.js: {}
   dependencies:
     - core/jquery
-    - core/drupalSettingss
+    - core/drupalSettings
