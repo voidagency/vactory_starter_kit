@@ -6,6 +6,7 @@
  */
 
 use Drupal\block_content\BlockContentInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigNameException;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageException;
@@ -45,9 +46,15 @@ function vactory_banner_preprocess_block(&$variables) {
   }
   $block_content = $variables['elements']['content']['#block_content'];
   $page_title = _vactory_banner_title($block_content);
+  // The title and the media depend on the page: the rendered block varies
+  // by route, or the render cache serves the banner of the first page read
+  // to every page (Redmine #72446).
+  $cacheability = CacheableMetadata::createFromRenderArray($variables)
+    ->addCacheContexts(['route']);
 
   if (\Drupal::routeMatch()->getRouteName() === 'entity.node.canonical') {
     $node = \Drupal::routeMatch()->getParameter('node');
+    $cacheability->addCacheableDependency($node);
     $banner_title = $node->get('node_banner_title')->value;
     $page_title = !empty($banner_title) ? $banner_title : $page_title;
     // The media of the node replace those of the banner, as raw field values
@@ -65,6 +72,7 @@ function vactory_banner_preprocess_block(&$variables) {
     }
   }
 
+  $cacheability->applyTo($variables);
   $variables['page_title'] = $page_title;
   $variables['video_id'] = '';
   $variables['content']['page_title'] = _vactory_banner_title_render_array($page_title);

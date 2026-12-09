@@ -128,6 +128,37 @@ class BannerRenderTest extends ExistingSiteBase {
   }
 
   /**
+   * The rendered banner varies by route: its title and media follow the page.
+   *
+   * Without the route cache context, the render cache served the banner of
+   * the first page read to every page (title, then node banner title). The
+   * cacheability is read on the rendered block, whatever the cache backend
+   * of the site (the render cache is off on local stacks, on in CI).
+   */
+  public function testRenderedBannerVariesByRoute(): void {
+    $banner = $this->createBanner(['field_vactory_title' => 'Banner title']);
+    $block = Block::create([
+      'id' => 'banner_72446_' . strtolower($this->randomMachineName()),
+      'theme' => $this->defaultTheme,
+      'region' => 'content',
+      'plugin' => 'block_content:' . $banner->uuid(),
+      'settings' => [
+        'id' => 'block_content:' . $banner->uuid(),
+        'label' => $banner->label(),
+        'label_display' => FALSE,
+        'provider' => 'block_content',
+      ],
+    ]);
+    $block->save();
+    $this->blockIds[] = $block->id();
+
+    $build = \Drupal::entityTypeManager()->getViewBuilder('block')->view($block);
+    \Drupal::service('renderer')->renderInIsolation($build);
+
+    $this->assertContains('route', $build['#cache']['contexts']);
+  }
+
+  /**
    * The title is still printed by content.page_title (overridden templates).
    *
    * As {{ content.page_title }} and {{ content.page_title|raw }}; without
