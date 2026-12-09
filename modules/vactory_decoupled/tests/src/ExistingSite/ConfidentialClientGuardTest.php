@@ -84,6 +84,8 @@ class ConfidentialClientGuardTest extends VactoryExistingSiteBase {
       'grant_types[refresh_token]' => TRUE,
     ], 'Save');
     $this->markEntityForCleanup($this->loadConsumer($this->clientId));
+    // The administrator is told why the box is checked again.
+    $this->assertSession()->pageTextContains('it was saved as confidential');
 
     $this->assertSecretChecked();
   }

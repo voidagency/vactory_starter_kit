@@ -1068,6 +1068,30 @@ function vactory_decoupled_taxonomy_term_presave(EntityInterface $entity) {
 }
 
 /**
+ * Implements hook_ENTITY_TYPE_presave() for consumer.
+ *
+ * An OAuth client with a secret is saved confidential (Redmine #72407).
+ * Simple_oauth 6 checks the secret of a client only when it is confidential:
+ * a public client with a secret would accept any secret and be refused
+ * client_credentials. Same rule as the post update of Redmine #72406. The
+ * secret is already hashed here (field preSave runs before the hooks); a
+ * client without secret, or with an empty one, is left as it is.
+ */
+function vactory_decoupled_consumer_presave(EntityInterface $entity) {
+  if (!$entity->hasField('confidential') || !$entity->hasField('secret') || $entity->get('confidential')->value) {
+    return;
+  }
+  $secret = $entity->get('secret');
+  if ($secret->isEmpty() || \Drupal::service('password')->check('', (string) $secret->value)) {
+    return;
+  }
+  $entity->set('confidential', TRUE);
+  $args = ['%label' => $entity->label()];
+  \Drupal::logger('vactory_decoupled')->notice('OAuth client %label has a secret: saved as confidential, its secret is checked.', $args);
+  \Drupal::messenger()->addWarning(t('The OAuth client %label has a secret: it was saved as confidential, so its secret is checked. A public client must have no secret: create it without one.', $args));
+}
+
+/**
  * Delete selected translations of _FRONTEND context.
  */
 function vactory_decoupled_delete_translations(array $form, FormStateInterface $form_state) {

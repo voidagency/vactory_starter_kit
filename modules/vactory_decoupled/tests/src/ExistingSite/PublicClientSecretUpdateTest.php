@@ -63,12 +63,17 @@ class PublicClientSecretUpdateTest extends VactoryExistingSiteBase {
     $scope = $this->createClientCredentialsScope();
     $this->setUpOauth(['client_credentials', 'password', 'refresh_token'], [], [$scope]);
     $this->account = $this->createUser([], NULL, FALSE, ['pass' => $this->password]);
-    // A site updated from simple_oauth 5: the client has a secret and is
-    // not confidential.
     $this->loadConsumer($this->clientId)
       ->set('user_id', $this->account->id())
-      ->set('confidential', FALSE)
       ->save();
+    // A site updated from simple_oauth 5: the client has a secret and is
+    // not confidential. Written in the database, as saving the client would
+    // make it confidential again (Redmine #72407).
+    \Drupal::database()->update('consumer_field_data')
+      ->fields(['confidential' => 0])
+      ->condition('client_id', $this->clientId)
+      ->execute();
+    \Drupal::entityTypeManager()->getStorage('consumer')->resetCache();
   }
 
   /**
