@@ -1,0 +1,59 @@
+{#
+/**
+ * @file
+ * Fallback news card, for a theme without the "twigComponents" namespace.
+ *
+ * The news templates of this module embed the article components of the
+ * vactory theme (@twigComponents/article/…). A theme that does not declare
+ * that namespace (vactory_lite, stable…) gets this card instead of a server
+ * error. Same variables and blocks as the components of the vactory theme.
+ *
+ * Available variables:
+ * - classes: classes of the card.
+ * - title: the title.
+ * - url: link of the title and of the read more link, or null.
+ * - image: the image.
+ * - subtitle: the thematic.
+ * - date_string: the date, if any.
+ * - intro: the excerpt.
+ * - summary: shown when there is no excerpt.
+ * - read_more: label of the read more link.
+ */
+#}
+{% set classes = (classes is defined ? classes : [])|merge(['card']) %}
+<article{{ (attributes ?? create_attribute()).addClass(classes) }}>
+  <div class="card__image">
+    {{ image }}
+    {% block image_after %}{% endblock %}
+  </div>
+  <div class="card__body">
+    {% if subtitle or date_string %}
+      <div class="card__meta">
+        {% block date_string %}
+          {% if date_string %}
+            <span class="card__date">{{ date_string }}</span>
+          {% endif %}
+        {% endblock %}
+        {% block subtitle %}
+          {% if subtitle %}
+            <span class="card__tag">{{ subtitle }}</span>
+          {% endif %}
+        {% endblock %}
+      </div>
+    {% endif %}
+    <h3 class="card__title">
+      {% if url is null %}
+        <span>{{ title }}</span>
+      {% else %}
+        <a href="{{ url }}" rel="bookmark">{{ title }}</a>
+      {% endif %}
+    </h3>
+    <div class="card__description">{{ intro ?: summary }}</div>
+    {% block intro_after %}{% endblock %}
+    {% if url is not null and read_more %}
+      <div class="card__read-more">
+        <a href="{{ url }}">{{ read_more }}</a>
+      </div>
+    {% endif %}
+  </div>
+</article>
