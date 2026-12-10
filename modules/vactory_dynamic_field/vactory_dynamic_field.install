@@ -43,6 +43,19 @@ function vactory_dynamic_field_update_9501() {
 }
 
 /**
+ * Enable jquery_ui_accordion, now a declared dependency of the module.
+ *
+ * The widgets modal uses the jQuery UI accordion, removed from Drupal core:
+ * its library is provided by jquery_ui_accordion.
+ */
+function vactory_dynamic_field_update_9502() {
+  if (!\Drupal::moduleHandler()->moduleExists('jquery_ui_accordion')) {
+    \Drupal::service('module_installer')->install(['jquery_ui_accordion']);
+    return t('jquery_ui_accordion has been enabled.');
+  }
+}
+
+/**
  * Content progress custom table schema.
  */
 function vactory_df_get_table_schema() {
