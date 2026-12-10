@@ -1,0 +1,22 @@
+vactory_dynamic_field.settings:
+  type: config_object
+  label: 'Dynamic field settings'
+  mapping:
+    is_dropdown_select_templates:
+      type: boolean
+      label: 'Dropdown select templates mode'
+    pending_content:
+      type: boolean
+      label: 'Pending static content'
+    auto_populate:
+      type: boolean
+      label: 'Auto populate'
+    all_category:
+      type: boolean
+      label: '"All" category'
+    decoupled_edit_live_mode:
+      type: boolean
+      label: 'Decoupled edit live mode'
+    excluded_widgets:
+      type: string
+      label: 'Excluded widgets (YAML)'
