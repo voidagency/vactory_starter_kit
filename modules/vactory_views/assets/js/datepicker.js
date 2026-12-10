@@ -10,7 +10,7 @@
    */
   Drupal.behaviors.vactoryViewsDatePicker = {
     attach: function (context, settings) {
-      if (!$.fn.datepicker || !$.fn.datepicker.defaults || !settings.vactory_views) {
+      if (!$.fn.datepicker?.defaults || !settings.vactory_views) {
         return;
       }
       $.fn.datepicker.defaults.language = settings.vactory_views.langcode;
