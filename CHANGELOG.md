@@ -31,7 +31,7 @@
 - [ ] Si `swiftmailer` est actif : sa config SMTP reprise dans un transport `symfony_mailer`, e-mail de test reçu, puis swiftmailer désinstallé, avec le code actuel (étape 0).
 
 *Code (étape 1)*
-- [ ] Commande composer du guide, avec les paquets verrouillés sur une branche et les paquets du projet limités à Drupal 10 (1.a).
+- [ ] Commande composer du guide, avec les paquets verrouillés sur une branche et les paquets du projet limités à Drupal 10 (1.a) ; `composer show drupal/core` → 11.4.x (1.a).
 - [ ] Modules jQuery UI actifs gardés dans le `composer.json` (1.b).
 - [ ] Code custom : surcharges OAuth, `login-with.html.twig`, `JsonApiClient`, `WidgetsManager`, `ConfigFormBase`, services de commandes dépréciés, appels aux API des contrib montés de version majeure, commandes Drush custom, dont celles qui étendent `MigrateToolsCommands` (1.c, 1.e) ; patches qui reproduisent un nouveau hook remplacés par ce hook (1.f).
 - [ ] Thèmes custom : gabarits qui surchargent ceux des contrib montés de version majeure comparés aux nouvelles versions (1.e).
@@ -70,10 +70,11 @@ drush sql:dump --gzip --result-file=../backup-avant-3.4.0.sql   # hors du dossie
 drush pmu swiftmailer                       # si actif : APRÈS la reprise de sa config SMTP dans symfony_mailer, voir l'étape 0
 # 1. Code et composer (en local, puis commit)
 composer require --no-update drupal/jquery_ui drupal/jquery_ui_datepicker …   # chaque module jquery_ui* actif, voir 1.b
-composer require --no-update drush/drush:^13.7 drupal/core:^11.4 drupal/core-vendor-hardening:^11 voidagency/vactory_starter_kit:3.4.0   # + chaque paquet du projet limité à Drupal 10, voir 1.a ; projet déjà en Drupal 11.4 : ne pas toucher au cœur, voir 1.a
+composer require --no-update drush/drush:^13.7 drupal/core:~11.4.0 drupal/core-vendor-hardening:~11.4.0 voidagency/vactory_starter_kit:3.4.0   # + chaque paquet du projet limité à Drupal 10, voir 1.a ; projet déjà en Drupal 11.4 : ne pas toucher au cœur, voir 1.a
 export COMPOSER_EXIT_ON_PATCH_FAILURE=1
 composer update drush/drush drupal/core drupal/core-vendor-hardening voidagency/vactory_starter_kit drupal/jquery_ui… <paquets du projet de 1.a> $(composer show --locked | awk '$2 ~ /(^dev-|-dev$)/ {print $1}' | grep -v vactory_starter_kit) -W   # nommer aussi les paquets verrouillés sur une branche, voir 1.a
 # ddev : ddev composer update … $(ddev composer show --locked | awk … | grep -v vactory_starter_kit) -W   (sinon le $(…) lance le composer de l'hôte)
+composer show drupal/core | grep ^versions   # 11.4.x, jamais 11.5 : voir 1.a
 composer install                            # complet, aussi après tout composer reinstall ; vérifier PATCHES.txt de colorapi, voir 1.a
 # 2. Déploiement, dans cet ordre (étape 2) : sauvegarde de la base (étape 0), puis
 drush maint:set 1                           # sur l'ANCIEN code, AVANT de déployer (conteneur en place, release courante) ; Drush 12+ ; sinon : drush state:set system.maintenance_mode 1 --input-format=integer
@@ -103,7 +104,9 @@ drush maint:set 0
 
 *1.a Version du profil et contraintes*
 - **Tous les sites :** figer la version : `voidagency/vactory_starter_kit:3.4.0`, par les deux commandes du bloc en tête (une version candidate se teste avec `3.4.0-rc1`). Ne pas mettre en production une contrainte `3.x-dev` ni `3.x-dev#<commit>` : elle suit la branche et change à chaque `composer update`.
-- **Projet déjà en Drupal 11.4 :** ne monter que le profil et les paquets verrouillés sur une branche : dans le bloc en tête, garder `voidagency/vactory_starter_kit:3.4.0` (et les paquets de 1.b), sans toucher à la contrainte de `drupal/core` ni des paquets du cœur, qui peut être figée en version exacte (cas de vactory8). Vérifier : `git diff composer.json` ne change pas la contrainte du cœur.
+- **Tous les sites : cœur limité à Drupal 11.4** (`drupal/core:~11.4.0 drupal/core-vendor-hardening:~11.4.0` dans le bloc en tête). La 3.4.0 n'est testée qu'en 11.4, et le patch du cœur repris de vactory8 (réponse de l'upload JSON:API, 1.d) est écrit pour 11.4 : il ne s'applique pas sur 11.5.0, que `^11.4` installe depuis sa sortie. Le passage en 11.5 est suivi à part (patch du cœur à refaire pour 11.5, Redmine #72634). Vérifier : `composer show drupal/core` affiche `versions : * 11.4.x` (11.4.14 ou plus) (Redmine #72634).
+- **Si le projet a lancé la commande avec `drupal/core:^11.4`** (guide avant le 11/12/2026) : `composer show drupal/core` affiche 11.5.x, et `composer install` peut s'arrêter sur « Cannot apply patch » pour le patch du cœur. Relancer `composer require --no-update drupal/core:~11.4.0 drupal/core-vendor-hardening:~11.4.0`, puis `composer update 'drupal/core*' -W` (redescend aussi les dépendances du cœur, par exemple guzzle 8 → 7). Vérifier : `composer show drupal/core` affiche 11.4.x, et `core/PATCHES.txt` (dossier web du projet) liste les patches du cœur du projet (Redmine #72634).
+- **Projet déjà en Drupal 11.4 :** ne monter que le profil et les paquets verrouillés sur une branche : dans le bloc en tête, garder `voidagency/vactory_starter_kit:3.4.0` (et les paquets de 1.b), sans toucher à la contrainte de `drupal/core` ni des paquets du cœur, qui peut être figée en version exacte (cas de vactory8). Si cette contrainte admet 11.5 (`^11`, `^11.4`), la limiter à `~11.4.0` (ligne précédente). Vérifier : `git diff composer.json` ne change pas la contrainte du cœur.
 - **`-W` monte aussi des contrib en version mineure** (cas vu : admin_toolbar 3.7.0, avec 2 mises à jour à `drush updb`) : c'est attendu. Relire la liste des paquets montés dans la sortie de `composer update` et recetter ces modules (étape 6). Vérifier : `drush updb` liste leurs mises à jour et passe.
 - **`config.allow-plugins` du `composer.json` :** composer refuse de lancer un plugin non listé. Déclarer au moins `composer/installers`, `cweagans/composer-patches`, `drupal/core-vendor-hardening`, `symfony/runtime` (Drupal 11) et `drupal/core-composer-scaffold` (à `false` si le projet ne s'en sert pas, comme vactory8 ; composer 2.11 refuse sinon `composer install`, même sur le code actuel). Vérifier : `composer install` sans « … contains a Composer plugin which is blocked ».
 - **Scripts composer hérités du gabarit `drupal/drupal`** (`post-autoload-dump: Drupal\Core\Composer\Composer::ensureHtaccess`, `post-package-install` / `post-package-update: …::vendorTestCodeCleanup`) : les retirer, ces méthodes n'existent plus dans le cœur 11 ; sans ça `composer update` s'arrête à l'autoload. `preAutoloadDump` reste (déprécié, retiré en Drupal 12).
@@ -477,6 +480,7 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
 - `vactory_decoupled_cross_content` : test `CrossContentNestedTest` par la ressource JSON:API du nœud : bloc du type de contenu dans les nœuds listés (liste de chaque nœud, listes imbriquées vides, à froid puis à chaud, nœud listé lu après), paragraphe inclus par les filtres du widget ; `placeCrossContentBlock()`, `blockNids()` et `langcode()` passent dans `CrossContentTestBase` (Redmine #72445).
 - `vactory_banner` : test `BannerRenderTest` : bannière placée dans un thème qui rend `content` en entier (page de connexion, page de nœud avec image de bannière : 200), titre dans le `h1` du gabarit de la bannière (thème `vactory`, bannière puis titre de bannière du nœud), `content.page_title` affiché par `{{ }}`, `|raw` et `|default` (Redmine #72446).
 - `vactory_banner` : `BannerRenderTest` vérifie que le bloc bannière rendu varie par route, quel que soit le cache de rendu du site (coupé sur les piles locales, actif en CI, où le test du titre échouait) (Redmine #72446).
+- `CHANGELOG.md`, guide 3.4.0 : cœur limité à Drupal 11.4 dans la commande composer (`drupal/core:~11.4.0 drupal/core-vendor-hardening:~11.4.0`, au lieu de `^11.4` et `^11`, qui installent 11.5.0, où le patch du cœur repris de vactory8 ne s'applique plus), vérification `composer show drupal/core` → 11.4.x, et retour en 11.4 pour un projet déjà passé en 11.5 (Redmine #72634).
 
 ## [3.3.0] - 2026-12-02
 
