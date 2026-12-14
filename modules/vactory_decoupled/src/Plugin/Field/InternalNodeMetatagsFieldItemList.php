@@ -125,7 +125,8 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
     $tags = $this->metatagManager->generateRawElements($metatags, $entity);
     $normalized_tags = [];
     $host = $this->request->getSchemeAndHttpHost();
-    $query = $this->request->query->all("q");
+    $query = $this->request->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
     $frontend_url = Settings::get('BASE_FRONTEND_URL', 'frontend_url');
     $media_url = Settings::get('BASE_MEDIA_URL', 'media_url');
     $site_config = $this->configFactory->get('system.site');

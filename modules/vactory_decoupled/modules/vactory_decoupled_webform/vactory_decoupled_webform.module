@@ -89,7 +89,7 @@ function validate_captcha_math(&$form, FormStateInterface $form_state) {
  */
 function vactory_decoupled_webform_webform_access($webform, $operation, AccountInterface $account) {
   $route_name = \Drupal::routeMatch()->getRouteName();
-  if (strpos($route_name, 'jsonapi.') !== FALSE && $operation == 'test' && $account->isAuthenticated()) {
+  if (str_contains((string) $route_name, 'jsonapi.') && $operation == 'test' && $account->isAuthenticated()) {
     $user = User::load($account->id());
     if (in_array('administrator', $user->getRoles())) {
       return AccessResult::allowed();

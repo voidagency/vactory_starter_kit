@@ -228,7 +228,8 @@ class HelpCenterHelper {
     $node_label = $this->entityRepository->getTranslationFromContext($entity, $langcode)->label();
     $links[] = Link::fromTextAndUrl($node_label, Url::fromUserInput($node_alias));
 
-    $params = \Drupal::request()->query->all("q");
+    $params = \Drupal::request()->query->all()["q"] ?? [];
+    $params = is_array($params) ? $params : [];
 
     $current_path = '/' . $langcode . $node_alias;
     $current_term = 0;
@@ -260,7 +261,8 @@ class HelpCenterHelper {
    */
   public function getPageTitle($entity) {
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
-    $params = \Drupal::request()->query->all("q");
+    $params = \Drupal::request()->query->all()["q"] ?? [];
+    $params = is_array($params) ? $params : [];
     $storage = $this->entityTypeManager->getStorage('taxonomy_term');
     $current_term = 0;
     foreach ($params as $key => $item) {

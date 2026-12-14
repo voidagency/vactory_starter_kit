@@ -472,7 +472,8 @@ function vactory_locator_df_jsonapi_output_alter(&$content) {
 function vactory_locator_json_api_collection_alter(&$filters, &$context) {
 
   if ($context['id'] === 'vactory_locator_list') {
-    $query = \Drupal::request()->query->all("q");
+    $query = \Drupal::request()->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
     if (empty($query)) {
       return;
     }

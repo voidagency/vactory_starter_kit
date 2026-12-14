@@ -40,7 +40,8 @@ function _vactory_help_center_validate_section(&$form, FormStateInterface $form_
  */
 function vactory_help_center_decoupled_df_format_alter(&$value, &$info, &$cacheability) {
   if ($info['type'] === 'vactory_help_center') {
-    $params = \Drupal::request()->query->all("q");
+    $params = \Drupal::request()->query->all()["q"] ?? [];
+    $params = is_array($params) ? $params : [];
     $langcode = \Drupal::languageManager()->getCurrentLanguage()->getId();
     $current_term = 0;
     $storage = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
@@ -151,7 +152,8 @@ function vactory_help_center_decoupled_df_format_alter(&$value, &$info, &$cachea
     }
   }
   if ($info['type'] === 'vactory_help_center_search') {
-    $params = \Drupal::request()->query->all("q");
+    $params = \Drupal::request()->query->all()["q"] ?? [];
+    $params = is_array($params) ? $params : [];
     $value = [];
     if (array_key_exists('help-center-keyword', $params) && !empty($params['help-center-keyword'])) {
       $value = \Drupal::service('vactory_help_center.helper')->search($params['help-center-keyword']);
