@@ -72,6 +72,7 @@ drag_and_drop:
     ./assets/js/drag_and_drop.js: {}
   dependencies:
     - core/jquery
+    - core/once
     - core/drupalSettings
 
 pending_content:
