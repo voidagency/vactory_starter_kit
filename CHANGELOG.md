@@ -5,6 +5,8 @@
 
 ## [Non publié]
 
+## [3.4.0] - 2026-12-15
+
 ### Mise à jour des projets
 
 **Risques et points d'attention**
@@ -842,6 +844,7 @@ drush cr
 ## [3.2.3] - 2026-10-07
 Voir la [release 3.2.3](https://github.com/voidagency/vactory_starter_kit/releases/tag/3.2.3).
 
-[Non publié]: https://github.com/voidagency/vactory_starter_kit/compare/3.3.0...3.x
+[Non publié]: https://github.com/voidagency/vactory_starter_kit/compare/3.4.0...3.x
+[3.4.0]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.4.0
 [3.3.0]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.3.0
 [3.2.3]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.2.3
