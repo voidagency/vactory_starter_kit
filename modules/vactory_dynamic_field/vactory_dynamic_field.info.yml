@@ -14,3 +14,4 @@ dependencies:
   - yaml_editor
   - paragraphs_edit
   - linkit
+  - jquery_ui_accordion:jquery_ui_accordion
