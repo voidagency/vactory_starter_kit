@@ -38,7 +38,6 @@ modules/vactory_decoupled/modules/vactory_decoupled_espace_prive/config/install/
 modules/vactory_decoupled/modules/vactory_decoupled_espace_prive/config/install/webform.webform.vactory_espace_prive_register.yml | webform.webform.vactory_espace_prive_register:category
 modules/vactory_dynamic_field/config/install/field.field.block_content.vactory_block_component.field_dynamic_block_components.yml | field.field.block_content.vactory_block_component.field_dynamic_block_components:default_value.0.value
 modules/vactory_dynamic_field/config/install/field.field.block_content.vactory_block_component.field_dynamic_block_components.yml | field.field.block_content.vactory_block_component.field_dynamic_block_components:settings.allowed_providers
-modules/vactory_dynamic_field/config/install/vactory_dynamic_field.settings.yml | (no schema)
 modules/vactory_espace_prive/config/install/vactory_espace_prive.settings.yml | vactory_espace_prive.settings:dependencies
 modules/vactory_espace_prive/config/install/vactory_espace_prive.settings.yml | vactory_espace_prive.settings:password_lifetime
 modules/vactory_espace_prive/config/install/vactory_espace_prive.settings.yml | vactory_espace_prive.settings:path_login
