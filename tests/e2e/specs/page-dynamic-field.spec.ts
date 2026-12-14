@@ -21,21 +21,8 @@ import { test, expect, request, type Page, type Locator, type APIRequestContext 
 // muette : elle est inscrite dans les annotations du rapport et dans la sortie.
 // ---------------------------------------------------------------------------
 type KnownError = { id: string; why: string; message: RegExp; path: RegExp };
-const KNOWN_JS_ERRORS: KnownError[] = [
-  {
-    // Redmine #71569 : vactory_dynamic_field/assets/js/drag_and_drop.js fait
-    // new Sortable(#sortable-components) à chaque ajaxStop, même popin fermée
-    // (élément absent) : Sortable lève « Sortable: `el` must be an HTMLElement,
-    // not [object Null] » (chaîne levée : Playwright n'en garde que la fin).
-    // Vue sur le formulaire de nœud après la fermeture de la popin, sans effet
-    // sur le parcours (template, enregistrement et modification aboutissent).
-    // Tolérée seulement sur le formulaire de nœud.
-    id: '#71569',
-    why: 'drag_and_drop.js de vactory_dynamic_field : Sortable sur un élément absent',
-    message: /`el` must be an HTMLElement, not \[object Null\]$/,
-    path: /^\/(?:[a-z]{2}\/)?node\/(?:add\/[a-z_]+|\d+\/edit)$/,
-  },
-];
+// Liste vide : #71533 (app.js) et #71569 (drag_and_drop.js) sont corrigés en 3.4.0.
+const KNOWN_JS_ERRORS: KnownError[] = [];
 
 type JsError = { path: string; message: string; stack?: string };
 
