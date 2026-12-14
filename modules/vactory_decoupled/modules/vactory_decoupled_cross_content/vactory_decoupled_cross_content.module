@@ -31,6 +31,12 @@ function vactory_decoupled_cross_content_decoupled_df_format_alter(&$value, &$in
 
   $type = NodeType::load($content_type);
   $isEnabled = $type instanceof NodeTypeInterface ? $type->getThirdPartySetting('vactory_cross_content', 'enabling', '') : '';
+  // The node is the one of q[entity_id], else the one of the route: every
+  // path varies by both, the empty ones too. Otherwise an empty value (no
+  // node, nested, type without cross content) and a fetched one have no
+  // cache context in common, and VariationCache cannot store both under the
+  // same keys: "Trying to overwrite a cache redirect" (Redmine #72635).
+  $cacheability?->addCacheContexts(['route', 'url.query_args:q']);
   // Without a node to relate to, there is no cross content to show, as for a
   // type without cross content.
   $node = $isEnabled ? _vactory_decoupled_cross_content_current_node($cacheability) : NULL;
