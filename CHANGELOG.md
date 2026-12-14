@@ -5,6 +5,9 @@
 
 ## [Non publié]
 
+### Interne
+- Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
+
 ## [3.4.0] - 2026-12-15
 
 ### Mise à jour des projets

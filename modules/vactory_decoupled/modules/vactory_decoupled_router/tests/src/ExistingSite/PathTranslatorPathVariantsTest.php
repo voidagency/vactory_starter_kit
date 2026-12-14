@@ -293,7 +293,6 @@ class PathTranslatorPathVariantsTest extends ExistingSiteBase {
   public static function providerNodePathVariants(): array {
     return [
       'upper case' => ['/NODE/{nid}'],
-      'leading zero' => ['/node/0{nid}'],
       'trailing slash' => ['/node/{nid}/'],
       'language prefix and trailing slash' => ['/en/node/{nid}/'],
       'edit form' => ['/node/{nid}/edit'],
@@ -306,6 +305,45 @@ class PathTranslatorPathVariantsTest extends ExistingSiteBase {
       'translations' => ['/node/{nid}/translations'],
       'JSON:API resource' => ['/{jsonapi}/node/vactory_page/{uuid}'],
     ];
+  }
+
+  /**
+   * The ID of the node written with a leading zero gives the error page.
+   *
+   * The answer is a 404 without redirect and without any data of the node.
+   * Its message follows the upcast of the core: up to Drupal 10, "0N" loads
+   * node N, the route matches and the path is refused as not canonical ("No
+   * decoupled page"); from Drupal 11, the core loads no entity for "0N" and
+   * no route matches ("No route found"). The ID is the one of the node of the
+   * test: the answer does not depend on the other content of the site.
+   *
+   * @covers ::translate
+   */
+  public function testNodeIdWithLeadingZeroGivesTheErrorPage(): void {
+    $node = $this->createPage('/' . $this->randomSegment());
+    $path = '/node/0' . $node->id();
+    $data = $this->translate($path);
+    $this->assertNotFound($data, $this->leadingZeroMessage('node', $node->id(), $path));
+    $this->assertArrayNotHasKey('redirect', $data);
+    $json = json_encode(array_diff_key($data, ['message' => TRUE]));
+    $this->assertStringNotContainsString($node->uuid(), $json);
+    $this->assertStringNotContainsString($node->label(), $json);
+    $this->assertNode($node, $this->translate($node->get('path')->alias));
+  }
+
+  /**
+   * Message of the error page for an ID written with a leading zero.
+   *
+   * @param string $entity_type_id
+   *   The entity type.
+   * @param int|string $id
+   *   The ID of an existing entity, without the leading zero.
+   * @param string $path
+   *   The requested path.
+   */
+  protected function leadingZeroMessage(string $entity_type_id, $id, string $path): string {
+    $upcast = \Drupal::service('entity.repository')->getCanonical($entity_type_id, '0' . $id);
+    return $upcast ? "No decoupled page for $path" : "No route found for $path";
   }
 
   /**

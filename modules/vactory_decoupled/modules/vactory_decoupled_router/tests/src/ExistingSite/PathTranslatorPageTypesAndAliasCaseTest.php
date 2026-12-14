@@ -317,7 +317,7 @@ class PathTranslatorPageTypesAndAliasCaseTest extends ExistingSiteBase {
     ];
     foreach ($paths as $path) {
       $data = $this->translate($path);
-      $this->assertNoPage($data, $path);
+      $this->assertNoPage($data, $path, $this->refusalMessage($path, $term->id()));
       $this->assertArrayNotHasKey('redirect', $data, $path);
       $json = json_encode($data);
       $this->assertStringNotContainsString($term->uuid(), $json, $path);
@@ -328,6 +328,28 @@ class PathTranslatorPageTypesAndAliasCaseTest extends ExistingSiteBase {
     // the entity is inspected.
     $term->setUnpublished()->save();
     $this->assertNoPage($this->translate("$canonical/edit"), "$canonical/edit");
+  }
+
+  /**
+   * Message of the error page for a path of a term that is not canonical.
+   *
+   * The ID written with a leading zero follows the upcast of the core: up to
+   * Drupal 10, "0N" loads term N, the route matches and the path is refused
+   * ("No decoupled page"); from Drupal 11, the core loads no entity for "0N"
+   * and no route matches ("No route found"). The ID is the one of the term of
+   * the test: the answer does not depend on the other content of the site.
+   *
+   * @param string $path
+   *   The requested path.
+   * @param int|string $id
+   *   The ID of the term.
+   */
+  protected function refusalMessage(string $path, $id): string {
+    if ($path !== '/taxonomy/term/0' . $id) {
+      return "No decoupled page for $path";
+    }
+    $upcast = \Drupal::service('entity.repository')->getCanonical('taxonomy_term', '0' . $id);
+    return $upcast ? "No decoupled page for $path" : "No route found for $path";
   }
 
   /**
