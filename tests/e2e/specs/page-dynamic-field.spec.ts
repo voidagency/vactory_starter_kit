@@ -21,19 +21,8 @@ import { test, expect, request, type Page, type Locator, type APIRequestContext 
 // muette : elle est inscrite dans les annotations du rapport et dans la sortie.
 // ---------------------------------------------------------------------------
 type KnownError = { id: string; why: string; message: RegExp; path: RegExp };
-const KNOWN_JS_ERRORS: KnownError[] = [
-  {
-    // Redmine #71533 : vactory_dynamic_field/assets/js/app.js (behavior
-    // allowChildDialogInteraction) lit $.ui.dialog.prototype sur une page où
-    // jQuery UI Dialog n'est pas chargé. Vue sur la page d'atterrissage du lien
-    // de connexion (/espace-prive/profile/<uid>) ; le ticket la relève aussi sur
-    // des formulaires d'administration. Sans effet sur le parcours.
-    id: '#71533',
-    why: "app.js de vactory_dynamic_field : $.ui.dialog absent (lecture de 'prototype')",
-    message: /^Cannot read properties of undefined \(reading 'prototype'\)$/,
-    path: /./,
-  },
-];
+// Liste vide : #71533 (app.js) et #71569 (drag_and_drop.js) sont corrigés en 3.4.0.
+const KNOWN_JS_ERRORS: KnownError[] = [];
 
 type JsError = { path: string; message: string; stack?: string };
 
