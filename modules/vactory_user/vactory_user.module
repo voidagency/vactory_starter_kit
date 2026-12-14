@@ -119,7 +119,11 @@ function vactory_user_form_user_register_form_alter(&$form, FormStateInterface $
 /**
  * Form element validation handler for the user login form.
  *
- * Allows users to authenticate by username OR email.
+ * Allows users to authenticate by username OR email: an e-mail address is
+ * replaced by the username of its account. email_registration 1.x and core
+ * then find the account by username; email_registration 2.x finds it by
+ * username too because vactory_user turns "login_with_username" on (see
+ * _vactory_user_enable_login_with_username()).
  */
 function _vactory_user_login_validate($form, FormStateInterface $form_state) {
   $name_input = $form_state->getValue('name');
@@ -167,4 +171,44 @@ function _vactory_user_pass_validate($form, FormStateInterface $form_state) {
     $response = new RedirectResponse($url->toString());
     $response->send();
   }
+}
+
+/**
+ * Implements hook_modules_installed().
+ */
+function vactory_user_modules_installed($modules, $is_syncing) {
+  if (!$is_syncing && array_intersect(['email_registration', 'vactory_user'], $modules)) {
+    _vactory_user_enable_login_with_username();
+  }
+}
+
+/**
+ * Lets users log in with their e-mail address or their username.
+ *
+ * The login form of the profile asks for "your e-mail address or username",
+ * and both worked up to 3.3.0 (email_registration 1.x). email_registration
+ * 2.x (from 2.0.0-rc10) replaces the user.auth service and finds the account
+ * by e-mail address only while its "login_with_username" setting is off, its
+ * default: no password login worked, since _vactory_user_login_validate()
+ * passes the username on. The setting is turned on, whatever its value: the
+ * default value of email_registration cannot be told apart from a choice of
+ * the site. Not with email_registration_username, which turns the setting off
+ * on purpose (usernames are not shown to users). Redmine #72633.
+ *
+ * @return bool
+ *   TRUE if the setting was changed.
+ *
+ * @internal
+ */
+function _vactory_user_enable_login_with_username(): bool {
+  $module_handler = \Drupal::moduleHandler();
+  if (!$module_handler->moduleExists('email_registration') || $module_handler->moduleExists('email_registration_username')) {
+    return FALSE;
+  }
+  $config = \Drupal::configFactory()->getEditable('email_registration.settings');
+  if ($config->isNew() || $config->get('login_with_username')) {
+    return FALSE;
+  }
+  $config->set('login_with_username', TRUE)->save();
+  return TRUE;
 }

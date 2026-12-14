@@ -5,6 +5,9 @@ vactory_widgets:
       ./assets/css/app.css: {}
   js:
     ./assets/js/app.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
 
 dynamic.modal:
   version: 1.x
