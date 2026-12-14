@@ -175,7 +175,7 @@ function vactory_event_preprocess_views_view(&$variables) {
                 return $filter['plugin_id'] === 'taxonomy_index_tid_depth';
               });
               $filters_ids = array_map(function ($filter) {
-                return isset($filter['expose']['identifier']) ? $filter['expose']['identifier'] : $filter['id'];
+                return $filter['expose']['identifier'] ?? $filter['id'];
               }, $filters);
               if (!empty($meta_data['field_name'])) {
                 $arguments_infos = array_map(function ($arg_info) {

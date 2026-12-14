@@ -171,12 +171,16 @@ function vactory_help_center_taxonomy_term_presave($term) {
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Re-generates router.
  */
 function _help_center_generate_routes() {
   \Drupal::service('vactory_help_center.helper')->generateRouters();
 }
+
+// phpcs:enable
 
 /**
  * Implements hook_decoupled_breadcrumb_links_alter().
@@ -193,6 +197,8 @@ function vactory_help_center_decoupled_breadcrumb_links_alter(&$links, $entity) 
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Check if the entity is the HC page.
  */
@@ -206,6 +212,8 @@ function _is_help_center_page($entity) {
   $node_id = end($node_id);
   return $node_id == $entity->id();
 }
+
+// phpcs:enable
 
 /**
  * Implements hook_decoupled_extra_field_value_alter().

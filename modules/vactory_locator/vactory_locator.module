@@ -217,7 +217,7 @@ function vactory_locator_views_post_render(ViewExecutable $view, &$output, Cache
         }
 
         // Add Category Marker, rendered item.
-        $category_id = isset($decode_data[$key]['field_locator_category_1']) ? $decode_data[$key]['field_locator_category_1'] : NULL;
+        $category_id = $decode_data[$key]['field_locator_category_1'] ?? NULL;
         $decode_data[$key]['field_locator_category_infos']['id_category'] = $category_id;
         $decode_data[$key]['field_locator_category_infos']['label_category'] = $decode_data[$key]['field_locator_category'];
 
@@ -295,6 +295,8 @@ function vactory_locator_preprocess_map_block(&$variables) {
   $variables['content']['terms'] = $terms_info;
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Render Pin Data lat, lon, name, description.
  *
@@ -327,6 +329,8 @@ function _rendered_pin(array $data, $theme) {
   return $marker;
 }
 
+// phpcs:enable
+
 /**
  * Implements hook_form_alter().
  */
@@ -350,11 +354,13 @@ function vactory_locator_form_alter(&$form, FormStateInterface $form_state, $for
     // Set city and country of the agency in edit form.
     if ($form_id == 'locator_entity_vactory_locator_edit_form') {
       $country_id = !empty($form_state->getValue('field_locator_country')) ? $form_state->getValue('field_locator_country')[0]['target_id'] : NULL;
-      $form_country_id = isset($form['field_locator_country']['widget']['#default_value'][0]) ? $form['field_locator_country']['widget']['#default_value'][0] : NULL;
+      $form_country_id = $form['field_locator_country']['widget']['#default_value'][0] ?? NULL;
       $form['field_locator_city']['widget']['#options'] = !$country_id ? get_city_options($form_country_id) : get_city_options($country_id);
     }
   }
 }
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
 
 /**
  * Callback : Get all cities of selected country.
@@ -374,6 +380,10 @@ function get_cities($form, FormStateInterface $form_state) {
   return $form['field_locator_city'];
 }
 
+// phpcs:enable
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Get city options of the country.
  */
@@ -392,6 +402,8 @@ function get_city_options($country_id) {
   }
   return $city_options;
 }
+
+// phpcs:enable
 
 /**
  * Implements hook_preprocess_HOOK().
@@ -423,6 +435,8 @@ function vactory_locator_locator_entity_presave(EntityInterface $entity) {
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Generate recursively path alias from locator name.
  */
@@ -437,6 +451,8 @@ function generate_locator_path_alias($locator_storage, $locator_path_alias_orogi
 
   return generate_locator_path_alias($locator_storage, $locator_path_alias_oroginal, $locator_path_alias_oroginal . '-' . $index, $locator_entity, $index + 1);
 }
+
+// phpcs:enable
 
 /**
  * Implements hook_df_jsonapi_output_alter().

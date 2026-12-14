@@ -60,7 +60,7 @@ class HelpCenterHelper {
     AliasCleanerInterface $alias_cleaner,
     LanguageManagerInterface $language_manager,
     AliasManagerInterface $alias_manager,
-    EntityRepositoryInterface $entity_repository
+    EntityRepositoryInterface $entity_repository,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->aliasCleaner = $alias_cleaner;

@@ -76,7 +76,7 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
   /**
    * Create instance.
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $instance = parent::createInstance($definition, $name, $parent);
     $container = \Drupal::getContainer();
     $instance->entityRepository = $container->get('entity.repository');
@@ -165,7 +165,7 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
   /**
    * {@inheritdoc}
    */
-  public function access($operation = 'view', AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($operation = 'view', ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $access = parent::access($operation, $account, TRUE);
     if ($return_as_object) {
       $this->ensureComputedValue();

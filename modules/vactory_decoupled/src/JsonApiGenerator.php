@@ -83,7 +83,7 @@ class JsonApiGenerator {
     EntityRepositoryInterface $entityRepository,
     Token $token,
     ModuleHandlerInterface $moduleHandler,
-    RouteMatchInterface $routeMatch
+    RouteMatchInterface $routeMatch,
   ) {
     $this->client = $client;
     $this->entityTypeManager = $entityTypeManager;

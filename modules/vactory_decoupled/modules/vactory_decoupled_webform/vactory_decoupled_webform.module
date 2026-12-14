@@ -56,6 +56,8 @@ function vactory_decoupled_webform_form_alter(array &$form, FormStateInterface $
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * A custom validation for captcha math.
  */
@@ -83,6 +85,8 @@ function validate_captcha_math(&$form, FormStateInterface $form_state) {
     $form_state->setErrorByName('captcha_response', t("Le champs Captcha n'est pas valide."));
   }
 }
+
+// phpcs:enable
 
 /**
  * Implements hook_webform_access().
