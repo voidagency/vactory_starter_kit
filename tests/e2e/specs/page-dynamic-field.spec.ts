@@ -23,17 +23,6 @@ import { test, expect, request, type Page, type Locator, type APIRequestContext 
 type KnownError = { id: string; why: string; message: RegExp; path: RegExp };
 const KNOWN_JS_ERRORS: KnownError[] = [
   {
-    // Redmine #71533 : vactory_dynamic_field/assets/js/app.js (behavior
-    // allowChildDialogInteraction) lit $.ui.dialog.prototype sur une page où
-    // jQuery UI Dialog n'est pas chargé. Vue sur la page d'atterrissage du lien
-    // de connexion (/espace-prive/profile/<uid>) ; le ticket la relève aussi sur
-    // des formulaires d'administration. Sans effet sur le parcours.
-    id: '#71533',
-    why: "app.js de vactory_dynamic_field : $.ui.dialog absent (lecture de 'prototype')",
-    message: /^Cannot read properties of undefined \(reading 'prototype'\)$/,
-    path: /./,
-  },
-  {
     // Redmine #71569 : vactory_dynamic_field/assets/js/drag_and_drop.js fait
     // new Sortable(#sortable-components) à chaque ajaxStop, même popin fermée
     // (élément absent) : Sortable lève « Sortable: `el` must be an HTMLElement,
