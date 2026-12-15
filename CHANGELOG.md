@@ -180,6 +180,7 @@ Si le projet quitte une copie ancienne de `vactory_dynamic_field` et se sert de 
 - `CHANGELOG.md`, guide 3.4.1 : `composer/installers` en `^2.4` (mise à jour de sécurité, contrainte du projet) ; projet qui quitte une copie ancienne de `vactory_dynamic_field` / `vactory_locator` : documents à migrer en médias, réglage `auto_populate`, clés de la réponse REST du locator (Redmine #72707, #72465).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
 - Parcours e2e `tests/e2e/specs/dynamic-field-add-one-more.spec.ts` : dans la popin du champ dynamique, template multiple « Cards » avec l'image de la carte 1 vide, « Add one more » deux fois (3 composants, valeurs gardées, aucun message), « Save template » refusé avec les messages des champs requis dans la popin, « Remove » du composant 3 (Redmine #72708).
+- ADR 0001 (fichiers temporaires jamais nettoyés) : les images des Dynamic Fields n'ont plus besoin de `system.file:temporary_maximum_age: 0`, devenues permanentes avec un usage ; le réglage reste à 0 pour les autres fichiers temporaires sans usage (CKEditor des formulaires de config et des champs qui ne sont pas des champs texte du core, images sans `data-entity-uuid`, copies anciennes du module) (#955, Redmine #71224).
 
 ## [3.4.0] - 2026-12-15
 
