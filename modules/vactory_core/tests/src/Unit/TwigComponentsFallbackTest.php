@@ -11,8 +11,9 @@ use Drupal\Tests\UnitTestCase;
  * projects, not by the profile. A template of the profile that includes,
  * embeds or extends "@twigComponents/…" alone answers 500 under any other
  * theme (vactory_lite, stark, a theme of a project). It passes a list
- * instead, whose last template is shipped by the module: Twig takes the first
- * template it finds (Redmine #72456, #72462).
+ * instead, whose last template is shipped by the profile (the module itself,
+ * or the shared card of vactory_core): Twig takes the first template it finds
+ * (Redmine #72456, #72462).
  *
  * @group vactory_core
  */
@@ -31,11 +32,14 @@ class TwigComponentsFallbackTest extends UnitTestCase {
       }
     }
     sort($found);
-    $this->assertSame([], $found, 'Pass a list to Twig, ending with a template of the module: ["@twigComponents/…", "@my_module/components/….twig"].');
+    $this->assertSame([], $found, 'Pass a list to Twig, ending with a template of the profile: ["@twigComponents/…", "@vactory_core/components/article.twig"].');
   }
 
   /**
    * Every fallback named after a @twigComponents template exists.
+   *
+   * The fallback may belong to another module of the profile (the shared card
+   * of vactory_core): it is looked up in the templates folder of that module.
    */
   public function testFallbacksExist(): void {
     $profile = dirname(__DIR__, 5);

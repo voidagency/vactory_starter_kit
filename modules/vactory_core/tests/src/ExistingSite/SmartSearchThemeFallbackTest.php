@@ -12,7 +12,7 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
  * article-smart-search component of the vactory theme. Under a theme that
  * does not declare the "twigComponents" namespace (vactory_lite, stark), the
  * search page answered 500 as soon as it listed one of these contents. They
- * fall back on the card of their module (Redmine #72462).
+ * fall back on the shared card of vactory_core (Redmine #72462).
  *
  * @group vactory_core
  */
@@ -109,7 +109,7 @@ class SmartSearchThemeFallbackTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * The search page answers 200 and shows each content, with its module card.
+   * The search page answers 200 and shows each content, with the shared card.
    *
    * @dataProvider themesWithoutComponents
    */
