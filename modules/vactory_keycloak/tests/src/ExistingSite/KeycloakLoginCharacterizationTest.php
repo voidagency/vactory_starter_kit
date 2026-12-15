@@ -49,7 +49,7 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
     parent::setUp();
     $this->kc = $this->keycloakSettings();
     foreach ($this->kc['users'] as [$name]) {
-      if (user_load_by_name($name)) {
+      if (\Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['name' => $name])) {
         $this->markTestSkipped("An account named $name already exists on the site.");
       }
     }

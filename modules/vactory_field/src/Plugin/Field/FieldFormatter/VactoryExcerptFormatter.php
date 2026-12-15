@@ -5,6 +5,7 @@ namespace Drupal\vactory_field\Plugin\Field\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\text\Plugin\Field\FieldFormatter\TextTrimmedFormatter;
+use Drupal\vactory_core\CoreCompat;
 
 /**
  * Plugin implementation of the 'TextTrimmed' formatter.
@@ -23,13 +24,14 @@ use Drupal\text\Plugin\Field\FieldFormatter\TextTrimmedFormatter;
  * )
  */
 class VactoryExcerptFormatter extends TextTrimmedFormatter {
+
   /**
    * {@inheritdoc}
    */
   public static function defaultSettings() {
     return [
-        'trim_length' => '350',
-      ] + parent::defaultSettings();
+      'trim_length' => '350',
+    ] + parent::defaultSettings();
   }
 
   /**
@@ -70,7 +72,7 @@ class VactoryExcerptFormatter extends TextTrimmedFormatter {
       // Add the #pre_render callback that renders the text into a summary.
       $element['#pre_render'][] = [
         VactoryExcerptFormatter::class,
-        'preRenderSummary'
+        'preRenderSummary',
       ];
       // Pass on the trim length to the #pre_render callback via a property.
       $element['#text_summary_trim_length'] = $this->getSetting('trim_length');
@@ -99,27 +101,26 @@ class VactoryExcerptFormatter extends TextTrimmedFormatter {
   }
 
   /**
-   * Pre-render callback: Renders a processed text element's #markup as a summary.
+   * Pre-render callback: renders a processed text element's #markup trimmed.
    *
    * @param array $element
    *   A structured array with the following key-value pairs:
    *   - #markup: the filtered text (as filtered by filter_pre_render_text())
    *   - #format: containing the machine name of the filter format to be used to
-   *     filter the text. Defaults to the fallback format. See
-   *     filter_fallback_format().
+   *     filter the text. Defaults to the fallback format.
    *   - #text_summary_trim_length: the desired character length of the summary
-   *     (used by text_summary())
+   *     (used by CoreCompat::textSummary())
    *
    * @return array
    *   The passed-in element with the filtered text in '#markup' trimmed.
    *
    * @see filter_pre_render_text()
-   * @see text_summary()
+   * @see \Drupal\vactory_core\CoreCompat::textSummary()
    */
   public static function preRenderSummary(array $element) {
     $text = strip_tags($element['#markup']);
     $size = $element['#text_summary_trim_length'];
-    $value = text_summary($text, $element['#format'], $size);
+    $value = CoreCompat::textSummary($text, $element['#format'], $size);
 
     // Add ellipsis.
     if (!empty($value) && mb_strlen($text) > $size) {
@@ -129,4 +130,5 @@ class VactoryExcerptFormatter extends TextTrimmedFormatter {
     $element['#markup'] = $value;
     return $element;
   }
+
 }

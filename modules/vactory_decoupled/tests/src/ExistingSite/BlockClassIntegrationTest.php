@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
 use Drupal\block\Entity\Block;
 use Drupal\block_content\Entity\BlockContent;
+use Drupal\vactory_core\CoreCompat;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -39,7 +40,7 @@ class BlockClassIntegrationTest extends ExistingSiteBase {
    * Places a block with block_class classes in the first visible region.
    */
   protected function placeBlockWithClasses(string $plugin, string $classes): Block {
-    $regions = array_keys(system_region_list($this->theme, 'visible'));
+    $regions = array_keys(CoreCompat::visibleRegions($this->theme));
     $block = Block::create([
       'id' => 'vsk_block_class_' . strtolower($this->randomMachineName(8)),
       'theme' => $this->theme,
