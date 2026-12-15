@@ -18,20 +18,34 @@ function vactory_devtools_install() {
 
   // Processer for install: in [$module_name].info.yml file.
   // --------------------------------------------------------------------------.
+  // Only the modules present in the code base are installed: devel,
+  // twig_vardumper and styleguide are in the require-dev of the profile, which
+  // a project never installs, and other listed modules are not required by
+  // the profile at all (Redmine #72706).
   $module_info_file = $module_path . '/' . $module_name . '.info.yml';
+  $modules = [];
   if (file_exists($module_info_file)) {
     $module_info_data = (array) Yaml::parse(file_get_contents($module_info_file));
-    if (isset($module_info_data['install'])
-      && is_array($module_info_data['install'])) {
-      \Drupal::service('module_installer')
-        ->install($module_info_data['install'], TRUE);
-    }
+    $modules = is_array($module_info_data['install'] ?? NULL) ? $module_info_data['install'] : [];
+  }
+  $available = \Drupal::service('extension.list.module')->getList();
+  $present = array_values(array_filter($modules, static fn ($module) => isset($available[$module])));
+  $absent = array_values(array_diff($modules, $present));
+  if ($present) {
+    \Drupal::service('module_installer')->install($present, TRUE);
+  }
+  if ($absent) {
+    $args = ['@modules' => implode(', ', $absent)];
+    \Drupal::messenger()->addWarning(t('Vactory Dev Tools: modules absent from the code base, not installed: @modules. Add them to the require-dev of the project to use them.', $args));
+    \Drupal::logger('vactory_devtools')->warning('Modules absent from the code base, not installed: @modules.', $args);
   }
 
-  \Drupal::configFactory()
-    ->getEditable('devel.settings')
-    ->set('devel_dumper', 'var_dumper')
-    ->save();
+  if (\Drupal::moduleHandler()->moduleExists('devel')) {
+    \Drupal::configFactory()
+      ->getEditable('devel.settings')
+      ->set('devel_dumper', 'var_dumper')
+      ->save();
+  }
 }
 
 /**
