@@ -281,6 +281,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $video_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -316,6 +317,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $file_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -345,6 +347,7 @@ trait FormWidgetTrait {
       return $this->getRemoteVideoFieldForm($field_name, [
         'label' => $label,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'default_value' => $remote_video_default_value,
         'cardinality' => 1,
       ], $form, $form_state);
