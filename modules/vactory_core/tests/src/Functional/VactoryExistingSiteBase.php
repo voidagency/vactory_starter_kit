@@ -408,9 +408,26 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     if (empty($modules)) {
       return;
     }
+    $before = self::installedModules();
     self::$classModules = [...self::$classModules, ...$modules];
     $moduleInstaller = $this->container->get('module_installer');
     $moduleInstaller->install($modules);
+    // Track the dependencies installed with them too: left installed, they
+    // change the site for the next classes (rate, votingapi, flag…).
+    $added = array_diff(self::installedModules(), $before, $modules);
+    $previous = array_diff(self::$classModules, $modules);
+    // Dependencies before the requested modules: uninstalled after them.
+    self::$classModules = array_values(array_unique([...$previous, ...$added, ...$modules]));
+  }
+
+  /**
+   * Names of the installed modules.
+   *
+   * @return string[]
+   *   Module names.
+   */
+  private static function installedModules(): array {
+    return array_keys(\Drupal::config('core.extension')->get('module') ?? []);
   }
 
   /**
@@ -627,7 +644,15 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     $owner = self::$classModulesOwner;
     self::$classModules = [];
     if (!empty($modules)) {
-      $moduleInstaller->uninstall($modules);
+      // One module at a time, the last installed first: uninstalling
+      // vactory_publication with vactory_smart_search (or vactory_partner,
+      // vactory_tender…) in one call fails with a FieldException.
+      foreach (array_reverse($modules) as $module) {
+        if (in_array($module, self::installedModules(), TRUE)) {
+          $moduleInstaller->uninstall([$module]);
+          $moduleInstaller = \Drupal::service('module_installer');
+        }
+      }
       if ($owner !== NULL) {
         $owner::afterClassModulesUninstalled($modules);
       }
