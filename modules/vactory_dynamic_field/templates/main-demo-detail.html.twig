@@ -5,8 +5,6 @@
   {% if content.template.static_widget %}
     {% include content.template.static_widget with {'image_placeholder': image_placeholder} %}
   {% else %}
-    <div class="alert alert-warning" role="alert">
-      {{ 'Template non disponible' }}
-    </div>
+    {% include '@vactory_dynamic_field/default-preview.html.twig' with { 'name': content.template.name } only %}
   {% endif %}
 </div>
