@@ -117,7 +117,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
 ### Dépendances
-- `drupal/admin_toolbar` exigé en `^3.7` (au lieu de `^3.0`), 3.8.0 dans le `composer.lock` du profil : admin_toolbar 3.6 reconstruisait les liens de menu dès l'enregistrement d'une vue ou d'un rôle, avant la reconstruction des routes, d'où 12 avertissements « Undefined array key … ViewsLocalTask.php » à l'installation neuve en Drupal 11 ; 3.7.0 diffère cette reconstruction (Redmine #72207).
+- `drupal/admin_toolbar` exigé en `^3.7` (au lieu de `^3.0`), 3.8.0 dans le `composer.lock` du profil : admin_toolbar 3.6 reconstruisait les liens de menu dès l'enregistrement d'une vue ou d'un rôle, avant la reconstruction des routes, d'où 12 avertissements « Undefined array key … ViewsLocalTask.php » à l'installation neuve en Drupal 11 ; 3.7.0 diffère cette reconstruction (#1151, Redmine #72207).
 
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
