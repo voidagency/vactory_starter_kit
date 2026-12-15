@@ -32,6 +32,25 @@ $settings['file_private_path'] = 'sites/default/private';
 $config['locale.settings']['translation']['import_enabled'] = FALSE;
 $config['locale.settings']['translation']['use_source'] = 'local';
 
+// Caches comme en CI (Redmine #72453) : le settings.local.php copié du projet
+// source peut couper le cache de rendu (bin nul) et ajouter
+// development.services.yml (Twig debug) ; la CI n'en a pas. Les tests
+// ExistingSite voient alors les défauts de cache que la CI voit. Avec
+// « stack up <nom> --no-cache », services.stack.no-cache.yml est présent :
+// caches de rendu, de page et de page dynamique coupés, Twig debug.
+$settings['container_yamls'] = array_values(array_filter(
+  $settings['container_yamls'] ?? [],
+  static fn ($file) => basename($file) !== 'development.services.yml',
+));
+$stack_bins = ['render', 'page', 'dynamic_page_cache'];
+$settings['cache']['bins'] = array_diff_key($settings['cache']['bins'] ?? [], array_flip($stack_bins));
+$stack_no_cache = __DIR__ . '/services.stack.no-cache.yml';
+if (is_readable($stack_no_cache)) {
+  $settings['cache']['bins'] += array_fill_keys($stack_bins, 'cache.backend.null');
+  $settings['container_yamls'][] = $stack_no_cache;
+}
+unset($stack_no_cache, $stack_bins);
+
 // Front de l'instance (vide sans --front).
 $settings['BASE_FRONTEND_URL'] = getenv('BASE_FRONTEND_URL') ?: NULL;
 $settings['FRONTEND_CACHE_KEY'] = NULL;
