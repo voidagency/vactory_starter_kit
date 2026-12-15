@@ -697,6 +697,11 @@ class ModalForm extends FormBase {
           '#name'   => strtr(ModalEnum::FORM_WIDGET_AJAX_WRAPPER, '-', '_') . '_add_more',
           '#value'  => t('Add one more'),
           '#submit' => ['::addOne'],
+          // Adding a component needs no submitted value: an empty required
+          // field of another component must not block it. Entered values are
+          // kept, the rebuild reads them from the user input; "Save template"
+          // still validates the whole form.
+          '#limit_validation_errors' => [],
           '#ajax'   => [
             'callback' => [$this, 'updateFormCallback'],
             'wrapper'  => ModalEnum::FORM_WIDGET_AJAX_WRAPPER,
