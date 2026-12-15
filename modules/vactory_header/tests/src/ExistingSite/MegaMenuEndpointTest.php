@@ -160,12 +160,14 @@ class MegaMenuEndpointTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Without vactory_dynamic_field_default.
+   * Without vactory_dynamic_field_default: the same answer.
+   *
+   * Up to 3.4.0 the hook ran only with vactory_dynamic_field_default.
    */
   public function testWithoutDynamicFieldDefault(): void {
     $this->requireDynamicFieldDefault(FALSE);
     $links = $this->addContentLinks();
-    $content = $this->contentItemsWithoutTemplate($links);
+    $content = $this->contentItemsWithTemplate($links);
     $this->assertSame($content, $this->megaMenuItems());
 
     $this->addStaticLink();
@@ -273,19 +275,6 @@ class MegaMenuEndpointTest extends VactoryExistingSiteBase {
     return [
       $this->plainItem($links[0]->uuid(), 'With template') + ['injectedTemplate' => $template],
       $this->plainItem($links[1]->uuid(), 'Without template') + ['injectedTemplate' => FALSE],
-    ];
-  }
-
-  /**
-   * Expected items of the content links when the hook does not run.
-   *
-   * @param \Drupal\menu_link_content\Entity\MenuLinkContent[] $links
-   *   The link with a template and the link without.
-   */
-  protected function contentItemsWithoutTemplate(array $links): array {
-    return [
-      $this->plainItem($links[0]->uuid(), 'With template'),
-      $this->plainItem($links[1]->uuid(), 'Without template'),
     ];
   }
 
