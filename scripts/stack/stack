@@ -321,7 +321,6 @@ prepare_drupal() {
   chmod u+w "$dest/sites/default" "$dest/sites/default/settings.php"
   rm -rf "$dest/sites/default/files" "$dest/sites/default/private"
   mkdir -p "$dest/sites/default/files" "$dest/sites/default/private"
-  cp "$STACK_TPL/settings.stack.php" "$dest/sites/default/settings.stack.php"
   cp "$STACK_TPL/phpunit.stack.xml" "$dest/phpunit.stack.xml"
   cat >>"$dest/sites/default/settings.php" <<'PHP'
 
@@ -440,6 +439,7 @@ write_stack_json() {
   S_DRUPAL_HOST="$(drupal_host "$name")" S_FRONT_HOST="$(front_host "$name")" \
   S_FRONT="$(meta_get "$inst" FRONT)" S_PORT="$(meta_get "$inst" FRONT_PORT)" \
   S_PROJECT="$(project_of "$name")" S_OAUTH="$(meta_get "$inst" OAUTH)" S_BASELINE="$(meta_get "$inst" BASELINE)" \
+  S_NO_CACHE="$(meta_get "$inst" NO_CACHE)" \
   python3 - "$inst/stack.json" <<'PY'
 import json, os, sys
 e = os.environ
@@ -462,6 +462,7 @@ d = {
   "users": ["stack_user", "stack_editor"],
   "secrets": e["S_INST"] + "/secrets.env",
   "baseline": e["S_BASELINE"],
+  "cache": e["S_NO_CACHE"] != "1",
 }
 with open(sys.argv[1], "w") as f:
     json.dump(d, f, indent=2, ensure_ascii=False)
@@ -476,6 +477,7 @@ summary() {
   say "  Drupal  : $(json_field "$f" drupal.url)"
   [ "$(json_field "$f" front.enabled)" = "True" ] && say "  Front   : $(json_field "$f" front.url)"
   say "  Mailpit : $(json_field "$f" mailpit)"
+  say "  Caches  : $(cache_label "$name")"
   say "  Profil  : $(json_field "$f" profile.path) ($(json_field "$f" profile.branch) $(json_field "$f" profile.commit | cut -c1-8))"
   say "  Comptes : stack_user, stack_editor ; mots de passe$([ "$(json_field "$f" oauth)" = "True" ] && echo ' et clients OAuth') dans $(json_field "$f" secrets)"
   say "  Détail  : $f"
@@ -824,6 +826,30 @@ setup_steps() {
   if [ "$(meta_get "$1" OAUTH)" = 1 ]; then echo "mail accounts oauth"; else echo "mail accounts"; fi
 }
 
+# Réglages de cache de l'instance (Redmine #72453) : par défaut ceux de la CI
+# (caches de rendu, de page et de page dynamique actifs, sans Twig debug) ;
+# avec --no-cache, services.stack.no-cache.yml présent, que settings.stack.php
+# lit pour les couper. Refait à chaque « up » (instance existante comprise).
+write_drupal_settings() {
+  local inst; inst="$(inst_dir "$1")"
+  local sd="$inst/drupal/sites/default"
+  chmod u+w "$sd"
+  cp "$STACK_TPL/settings.stack.php" "$sd/settings.stack.php"
+  if [ "$(meta_get "$inst" NO_CACHE)" = 1 ]; then
+    cp "$STACK_TPL/services.stack.no-cache.yml" "$sd/services.stack.no-cache.yml"
+  else
+    rm -f "$sd/services.stack.no-cache.yml"
+  fi
+}
+
+cache_label() {
+  if [ "$(meta_get "$(inst_dir "$1")" NO_CACHE)" = 1 ]; then
+    printf 'coupés (--no-cache : rendu, page, page dynamique ; Twig debug)'
+  else
+    printf 'actifs, comme en CI (rendu, page, page dynamique)'
+  fi
+}
+
 drupal_setup() {
   # DB de référence, mises à jour, mail, comptes, OAuth. Journal : logs/up.log.
   local name="$1" inst log; inst="$(inst_dir "$1")"; log="$inst/logs/up.log"
@@ -870,7 +896,7 @@ check_same_code() {
 cmd_up() {
   local name="${1:-}"; [ -n "$name" ] || die "usage : stack up <nom> [options]"; shift
   valid_name "$name"
-  local branch="" ref="" ext="" front=0 oauth=1
+  local branch="" ref="" ext="" front=0 oauth=1 no_cache=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --branch) branch="${2:-}"; [ -n "$branch" ] || die "--branch <branche>"; shift 2 ;;
@@ -878,6 +904,7 @@ cmd_up() {
       --profile) ext="$(expand_home "${2:-}")"; [ -n "$ext" ] || die "--profile <chemin>"; shift 2 ;;
       --front) front=1; shift ;;
       --no-oauth) oauth=0; shift ;;
+      --no-cache) no_cache=1; shift ;;
       *) die "up : option inconnue $1" ;;
     esac
   done
@@ -907,8 +934,13 @@ cmd_up() {
     step "« $name » existe : démarrage et remise à niveau"
     mkdir -p "$inst/logs"
     write_ddev_config "$name"
+    meta_set "$inst" NO_CACHE "$no_cache"
+    write_drupal_settings "$name"
     [ "$(meta_get "$inst" FRONT)" = 1 ] && write_front_env "$name"
     run_logged "$inst/logs/up.log" ddev_start_locked in_drupal "$name"
+    # Conteneur de services et caches refaits : réglage de cache appliqué.
+    run_logged "$inst/logs/up.log" in_drupal "$name" ddev drush cr
+    ok "caches : $(cache_label "$name")"
     # shellcheck disable=SC2046
     run_logged "$inst/logs/up.log" in_drupal "$name" ddev drush php:script /var/www/stack/tool/setup.php -- $(setup_steps "$inst")
     write_stack_json "$name"
@@ -927,6 +959,7 @@ cmd_up() {
   meta_set "$inst" CREATED "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   meta_set "$inst" FRONT "$front"
   meta_set "$inst" OAUTH "$oauth"
+  meta_set "$inst" NO_CACHE "$no_cache"
   meta_set "$inst" BASELINE "$(json_field "$BASELINE_DIR/manifest.json" created)"
   local log="$inst/logs/up.log"
   say "Instance $name ; journal : $log"
@@ -970,6 +1003,7 @@ cmd_up() {
   [ "$front" = 1 ] && alloc_port "$inst" >/dev/null
   prepare_drupal "$name" "$project" "$inst/drupal" "$(meta_get "$inst" PROFILE_PATH)" "$inst" ""
   write_ddev_config "$name"
+  write_drupal_settings "$name"
   gen_secrets "$inst" "$name"
   ok "copie du site en $(since "$t")"
 
@@ -1502,7 +1536,7 @@ stack : pile locale complète et isolée par instance (docs/dev-stack.md).
   stack init                       configuration locale (emplacements des sources)
   stack doctor                     vérifie les prérequis
   stack baseline [--fresh | --from-dump <fichier>] [--no-front | --front-only]
-  stack up <nom> [--branch <b> | --ref <commit>] [--profile <chemin>] [--front] [--no-oauth]
+  stack up <nom> [--branch <b> | --ref <commit>] [--profile <chemin>] [--front] [--no-oauth] [--no-cache]
   stack ls | info <nom> [--json] | url <nom> [front|mail]
   stack drush <nom> <args>         stack exec <nom> <commande>
   stack uli <nom> [utilisateur]    stack test <nom> <chemin>... | --testsuite <suite>
