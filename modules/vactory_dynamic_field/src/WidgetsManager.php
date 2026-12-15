@@ -202,7 +202,8 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
       $data = Yaml::decode($contents) ?: [];
     }
     catch (InvalidDataTypeException $e) {
-      throw new \Exception("The $settings_file_path contains invalid YAML", 0, $e);
+      // A subclass of \Exception: callers that catch \Exception still do.
+      throw new \UnexpectedValueException("The $settings_file_path contains invalid YAML", 0, $e);
     }
 
     // Add widget id.

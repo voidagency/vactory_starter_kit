@@ -57,9 +57,11 @@ class DefaultPreviewTest extends KernelTestBase {
   // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
 
   /**
-   * Off: the config/install of the profile fails the schema.
+   * Off: the shipped config of vactory_dynamic_field fails the schema.
    *
-   * See DynamicFieldInstallTest.
+   * The field field_dynamic_block_components of vactory_block_component has
+   * keys without schema (default_value.0.value, allowed_providers), listed in
+   * shipped-config-missing-schema.txt of vactory_core (Redmine #71770).
    *
    * @var bool
    */
