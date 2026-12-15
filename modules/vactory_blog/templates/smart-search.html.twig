@@ -64,7 +64,7 @@
  */
 #}
 
-{% embed "@twigComponents/article/article-smart-search.twig" with {
+{% embed ["@twigComponents/article/article-smart-search.twig", "@vactory_blog/components/article.twig"] with {
   'classes': ['card--blog'],
   'title': label,
   'url': url,

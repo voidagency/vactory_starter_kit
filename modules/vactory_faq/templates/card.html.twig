@@ -63,7 +63,7 @@
  *   in different view modes.
  */
 #}
-{% include "@twigComponents/article/article.twig" with {
+{% include ["@twigComponents/article/article.twig", "@vactory_faq/components/article.twig"] with {
   'classes': ['card--faq'],
   'title': label,
   'url': url,

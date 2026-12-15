@@ -64,7 +64,7 @@
  */
 #}
 
-{% embed "@twigComponents/article/article-inline.twig" with {
+{% embed ["@twigComponents/article/article-inline.twig", "@vactory_publication_prive/components/article.twig"] with {
 'classes': ['vf-card--publication'],
 'title': label,
 'url': null,
