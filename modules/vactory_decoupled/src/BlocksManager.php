@@ -15,6 +15,7 @@ use Drupal\Core\Logger\LoggerChannelFactory;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\node\Entity\Node;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -69,7 +70,7 @@ class BlocksManager {
   protected $conditionPluginManager;
 
   /**
-   * The JSON:API version generator of an entity..
+   * The JSON:API version generator of an entity.
    *
    * @var \Drupal\vactory_decoupled\JsonApiClient
    */
@@ -122,7 +123,7 @@ class BlocksManager {
     ModuleHandlerInterface $moduleHandler,
     LoggerChannelFactory $logger,
     AccountProxyInterface $accountProxy,
-    ?RequestStack $requestStack = NULL
+    ?RequestStack $requestStack = NULL,
   ) {
     $this->pluginManagerBlock = $block_manager;
     $this->themeManager = $theme_manager;
@@ -295,6 +296,8 @@ class BlocksManager {
         'weight' => $block->getWeight(),
         'classification' => $classification,
         'content' => $block_content['block'] ?? '',
+        // Read by the internal_blocks field, then removed from the block.
+        'cacheability' => $this->contentCacheability($block_content['cache'] ?? []),
         'visibilityConditions' => $visibilityCollection,
         'classes' => $block->getThirdPartySetting('block_class', 'classes'),
         'body_classes' => $block->getThirdPartySetting('block_page_class', 'body_classes') ?? '',
@@ -312,6 +315,22 @@ class BlocksManager {
     }, $blocks_list);
 
     return $blocks;
+  }
+
+  /**
+   * Cacheability of the content of a block.
+   *
+   * @param array $cache
+   *   The "cache" of getContent(): cache-tags, contexts, max-age.
+   *
+   * @return \Drupal\Core\Cache\CacheableMetadata
+   *   The cacheability, empty for a block without content.
+   */
+  protected function contentCacheability(array $cache): CacheableMetadata {
+    return (new CacheableMetadata())
+      ->setCacheTags($cache['cache-tags'] ?? [])
+      ->setCacheContexts($cache['contexts'] ?? [])
+      ->setCacheMaxAge($cache['max-age'] ?? Cache::PERMANENT);
   }
 
   /**
@@ -354,6 +373,10 @@ class BlocksManager {
           $response = $this->jsonApiClient->serializeIndividual($contentBlock, $filters);
           $response_cache_tags = $response['cache']['tags'] ?? [];
           $blockCache['cache-tags'] = Cache::mergeTags($blockCache['cache-tags'], $response_cache_tags);
+          // The lists of the block are computed by the sub-request: its
+          // contexts and max-age apply as well (Redmine #72279).
+          $blockCache['contexts'] = Cache::mergeContexts($blockCache['contexts'], $response['cache']['contexts'] ?? []);
+          $blockCache['max-age'] = Cache::mergeMaxAges($blockCache['max-age'], $response['cache']['max-age'] ?? Cache::PERMANENT);
 
           $client_data = json_decode($response['data'], TRUE);
 

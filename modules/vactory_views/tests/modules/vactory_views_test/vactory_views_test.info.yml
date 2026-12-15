@@ -1,0 +1,8 @@
+name: 'Vactory Views test'
+type: module
+description: 'Gives a filter plugin to a field in views data, for the tests of vactory_views.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_views

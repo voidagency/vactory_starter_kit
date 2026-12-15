@@ -257,6 +257,29 @@ class CrossContentResponseTest extends CrossContentTestBase {
   }
 
   /**
+   * A collection in a block follows the nodes it lists, page cache on.
+   *
+   * The block is read in internal_blocks through a sub-request: the
+   * cacheability of its response must reach the resource of the node. A
+   * listed node unpublished, then a new one, are seen at once, without
+   * clearing the caches (Redmine #72279).
+   */
+  public function testBlockCollectionFollowsListedNodes(): void {
+    $block_id = $this->placeCrossContentBlock();
+    $a = self::node($this->current);
+
+    $this->assertSame($this->others, $this->blockNids($a, $block_id), 'Cold.');
+    $this->assertSame($this->others, $this->blockNids($a, $block_id), 'Warm.');
+    $this->assertSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'), 'Served by the page cache.');
+
+    self::node($this->others[0])->setUnpublished()->save();
+    $this->assertSame([$this->others[1]], $this->blockNids($a, $block_id), 'Unpublished node left out.');
+
+    $new = (int) $this->createRelatedNode('VDCC new')->id();
+    $this->assertSame(self::sorted($this->others[1], $new), $this->blockNids($a, $block_id), 'New node listed.');
+  }
+
+  /**
    * The node of the route takes precedence in a block over q[entity_id].
    *
    * Current behavior: JsonApiClient replaces q[entity_id] by the node of the
