@@ -11,8 +11,8 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
  * The card templates of the content modules embed the article components of
  * the vactory theme (@twigComponents/article/…). Under a theme that does not
  * declare that namespace (vactory_lite, stark), every listing answered 500.
- * They fall back on the card of their module (Redmine #72462, after #72456
- * for vactory_news).
+ * They fall back on the shared card of vactory_core, vactory_event on its own
+ * (Redmine #72462, after #72456 for vactory_news).
  *
  * @group vactory_core
  */

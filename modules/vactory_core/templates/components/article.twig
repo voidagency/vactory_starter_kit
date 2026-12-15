@@ -1,12 +1,13 @@
 {#
 /**
  * @file
- * Fallback card, for a theme without the "twigComponents" namespace.
+ * Shared fallback card, for a theme without the "twigComponents" namespace.
  *
- * The templates of this module embed the article components of the
- * vactory theme (@twigComponents/article/…). A theme that does not declare
- * that namespace (vactory_lite, stable…) gets this card instead of a server
- * error. Same variables and blocks as the components of the vactory theme.
+ * The card templates of the content modules of the profile embed the article
+ * components of the vactory theme (@twigComponents/article/…). A theme that
+ * does not declare that namespace (vactory_lite, stark…) gets this card
+ * instead of a server error. Same variables and blocks as the components of
+ * the vactory theme. vactory_event (dates) and vactory_news keep their own.
  *
  * Available variables:
  * - classes: classes of the card.
