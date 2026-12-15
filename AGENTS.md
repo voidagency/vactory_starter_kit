@@ -33,6 +33,7 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 - `RemovedCoreClassesTest` (Redmine #72350) : aucune classe retirée du cœur supporté (par exemple `ContainerAwareEventDispatcher`, retirée en 11.4) n'est citée dans le code du profil.
 - `TestFilesInCiSuitesTest` (Redmine #72278) : tout `*Test.php` est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript`, `tests/Functional` d'un module ou sous-module) ; les cas connus sont dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 - `InfoConfigureRouteTest` (PR #1152) : la clé `configure` de chaque `.info.yml` du profil vise une route déclarée (`*.routing.yml` du profil ou du cœur, route contrib listée dans le test, ou module à `route_callbacks`) ; sinon `drush en` échoue après l'installation. Cas connus dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
+- `CssRelativeUrlTest` (Redmine #72726) : chaque `url()` relatif d'une CSS du profil vise un fichier existant (sinon 404 sur chaque page qui charge la CSS), résolu depuis `profiles/contrib/vactory_starter_kit` dans le site, donc vers le cœur aussi ; chemins absolus (`/…`), `data:` et URL à schéma non vérifiés ; bibliothèques tierces copiées telles quelles exclues dans le test. Cas connus dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 
 Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas un cas) mérite son garde-fou ici.
 
