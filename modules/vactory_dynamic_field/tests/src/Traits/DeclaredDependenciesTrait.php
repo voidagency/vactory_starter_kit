@@ -39,6 +39,23 @@ trait DeclaredDependenciesTrait {
   }
 
   /**
+   * Enables a module with its declared dependencies only, without config.
+   *
+   * The container is rebuilt with exactly these modules, as after
+   * "drush en": a service that takes a service of an undeclared module stops
+   * the rebuild (ServiceNotFoundException). The config of the modules is not
+   * installed, so a defect in the config of a dependency does not hide it.
+   *
+   * @param string $module
+   *   The module.
+   */
+  protected function enableWithDeclaredDependencies(string $module): void {
+    $requires = $this->container->get('extension.list.module')
+      ->get($module)->requires;
+    $this->enableModules([...array_keys($requires), $module]);
+  }
+
+  /**
    * Returns the shipped config that needs a module the module does not need.
    *
    * A module is needed when the module is, or requires it in its info.yml,
