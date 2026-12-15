@@ -459,7 +459,7 @@ d = {
   "mailpit": "https://%s:8026" % e["S_DRUPAL_HOST"],
   "ddev_project": e["S_PROJECT"],
   "oauth": oauth,
-  "users": ["stack_user", "stack_editor"] if oauth else [],
+  "users": ["stack_user", "stack_editor"],
   "secrets": e["S_INST"] + "/secrets.env",
   "baseline": e["S_BASELINE"],
 }
@@ -477,7 +477,7 @@ summary() {
   [ "$(json_field "$f" front.enabled)" = "True" ] && say "  Front   : $(json_field "$f" front.url)"
   say "  Mailpit : $(json_field "$f" mailpit)"
   say "  Profil  : $(json_field "$f" profile.path) ($(json_field "$f" profile.branch) $(json_field "$f" profile.commit | cut -c1-8))"
-  [ "$(json_field "$f" oauth)" = "True" ] && say "  Comptes : stack_user, stack_editor ; mots de passe et clients OAuth dans $(json_field "$f" secrets)"
+  say "  Comptes : stack_user, stack_editor ; mots de passe$([ "$(json_field "$f" oauth)" = "True" ] && echo ' et clients OAuth') dans $(json_field "$f" secrets)"
   say "  Détail  : $f"
 }
 
@@ -819,18 +819,20 @@ wait_front() {
   warn "front sans réponse après 10 min (dernier code : ${code:-aucun}) : stack logs $name front"
 }
 
+setup_steps() {
+  # Étapes de setup.php : les comptes de test toujours, OAuth sauf --no-oauth.
+  if [ "$(meta_get "$1" OAUTH)" = 1 ]; then echo "mail accounts oauth"; else echo "mail accounts"; fi
+}
+
 drupal_setup() {
-  # DB de référence, mises à jour, mail, OAuth. Journal : logs/up.log.
+  # DB de référence, mises à jour, mail, comptes, OAuth. Journal : logs/up.log.
   local name="$1" inst log; inst="$(inst_dir "$1")"; log="$inst/logs/up.log"
   local t0; t0="$(now)"
   run_logged "$log" in_drupal "$name" ddev drush updb -y
   run_logged "$log" in_drupal "$name" ddev drush cr
-  if [ "$(meta_get "$inst" OAUTH)" = 1 ]; then
-    run_logged "$log" in_drupal "$name" ddev drush php:script /var/www/stack/tool/setup.php -- mail oauth
-  else
-    run_logged "$log" in_drupal "$name" ddev drush php:script /var/www/stack/tool/setup.php -- mail
-  fi
-  ok "updb, cr, mail$([ "$(meta_get "$inst" OAUTH)" = 1 ] && echo ', OAuth et comptes') en $(since "$t0")"
+  # shellcheck disable=SC2046
+  run_logged "$log" in_drupal "$name" ddev drush php:script /var/www/stack/tool/setup.php -- $(setup_steps "$inst")
+  ok "updb, cr, mail, comptes$([ "$(meta_get "$inst" OAUTH)" = 1 ] && echo ', OAuth') en $(since "$t0")"
 }
 
 # Instance existante : --ref et --profile doivent désigner le code avec
@@ -907,9 +909,8 @@ cmd_up() {
     write_ddev_config "$name"
     [ "$(meta_get "$inst" FRONT)" = 1 ] && write_front_env "$name"
     run_logged "$inst/logs/up.log" ddev_start_locked in_drupal "$name"
-    if [ "$(meta_get "$inst" OAUTH)" = 1 ]; then
-      run_logged "$inst/logs/up.log" in_drupal "$name" ddev drush php:script /var/www/stack/tool/setup.php -- mail oauth
-    fi
+    # shellcheck disable=SC2046
+    run_logged "$inst/logs/up.log" in_drupal "$name" ddev drush php:script /var/www/stack/tool/setup.php -- $(setup_steps "$inst")
     write_stack_json "$name"
     [ "$(meta_get "$inst" FRONT)" = 1 ] && wait_front "$name"
     summary "$name"; say "  Durée   : $(since "$t0")"
@@ -1066,15 +1067,8 @@ cmd_exec() {
 
 cmd_uli() {
   local name="${1:-}"; need_instance "$name"
-  local user="${2:-}"
-  if [ -z "$user" ]; then
-    [ "$(meta_get "$(inst_dir "$name")" OAUTH)" = 1 ] && user=stack_editor
-  fi
-  if [ -n "$user" ]; then
-    in_drupal "$name" ddev drush uli --name="$user" --uri="https://$(drupal_host "$name")"
-  else
-    in_drupal "$name" ddev drush uli --uri="https://$(drupal_host "$name")"
-  fi
+  local user="${2:-stack_editor}"
+  in_drupal "$name" ddev drush uli --name="$user" --uri="https://$(drupal_host "$name")"
 }
 
 PROFILE_IN_CONTAINER="profiles/contrib/vactory_starter_kit"

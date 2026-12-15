@@ -40,7 +40,7 @@ stack up b --branch feat/123-x     # branche existante (locale ou sur origin), s
 stack up c --ref 1a2b3c4           # commit précis, arbre détaché
 stack up d --profile ~/dev/mon-arbre   # arbre du profil existant (jamais supprimé par stack)
 stack up a --front                 # avec le front Next et Redis
-stack up a --no-oauth              # sans clés, clients OAuth ni comptes de test
+stack up a --no-oauth              # sans clés ni clients OAuth (comptes de test créés)
 
 stack ls                           # instances, état, branche, adresses
 stack info a [--json]              # détail ; --json : le contenu de stack.json
@@ -98,8 +98,8 @@ Limites : le code et les dépendances composer sont ceux de l'instance (pas de p
 3. Projet ddev `vsk-<nom>` (même PHP, base et serveur web que le projet source) : `https://vsk-<nom>.ddev.site`, sans port fixe sur la machine.
 4. Base : copie du volume de référence (2 à 3 s), puis `drush updb` et `drush cr`.
 5. Mails envoyés au Mailpit de l'instance (`https://vsk-<nom>.ddev.site:8026`) : transport SMTP `localhost:1025` dans symfony_mailer.
-6. Sauf `--no-oauth` : clés de signature OAuth propres à l'instance ; deux clients, celui du front **sans rôle** (avec simple_oauth, les rôles d'un client sont donnés à tous les jetons qu'il émet) et un client administrateur ; comptes `stack_user` (authentifié) et `stack_editor` (administrateur) ; la route de connexion retirée des routes protégées par captcha de l'instance, pour se connecter en local.
-7. Avec `--front` : le front Next dans un conteneur du projet (Node 22, `node_modules` Linux partagés en lecture seule), sur `http://front.vsk-<nom>.ddev.site:<port>` (port libre à partir de 4100), et un Redis à lui. Son `.env.local` reprend les clés du `.env` et du `.env.local` du front source et remplace celles de l'instance : adresses de Drupal et du front, Redis, préfixe Redis `vsk-<nom>:`, client OAuth sans rôle, secrets NextAuth et cache, `NODE_TLS_REJECT_UNAUTHORIZED=0`, Sentry vidé. Drupal appelle ce front quand son cache est vidé (`BASE_FRONTEND_URL`).
+6. Comptes `stack_user` (authentifié) et `stack_editor` (administrateur), aussi avec `--no-oauth` (`stack uli`, parcours e2e). Sauf `--no-oauth` : clés de signature OAuth propres à l'instance ; deux clients, celui du front **sans privilège** et un client administrateur ; la route de connexion retirée des routes protégées par captcha de l'instance, pour se connecter en local. Les privilèges d'un client sont donnés à tous les jetons qu'il émet : avec simple_oauth 5 (Drupal 10) ce sont ses rôles (aucun pour le front, `administrator` pour l'autre) ; avec simple_oauth 6 (Drupal 11) ses scopes par défaut (aucun pour le front ; pour l'autre, le scope `stack_administrator`, rôle `administrator`, créé par la pile), et chaque client accepte tous les grants du site, comme en simple_oauth 5. Le grant `client_credentials` agit en `stack_editor` sur le client administrateur (utilisateur par défaut du client) ; le client du front n'en a pas.
+7. Avec `--front` : le front Next dans un conteneur du projet (Node 22, `node_modules` Linux partagés en lecture seule), sur `http://front.vsk-<nom>.ddev.site:<port>` (port libre à partir de 4100), et un Redis à lui. Son `.env.local` reprend les clés du `.env` et du `.env.local` du front source et remplace celles de l'instance : adresses de Drupal et du front, Redis, préfixe Redis `vsk-<nom>:`, client OAuth sans privilège, secrets NextAuth et cache, `NODE_TLS_REJECT_UNAUTHORIZED=0`, Sentry vidé. Drupal appelle ce front quand son cache est vidé (`BASE_FRONTEND_URL`).
 8. `<instance>/stack.json` : nom, dates, branche et commit, chemins, adresses, port du front, Mailpit, projet ddev, chemin des secrets. Lisible par un outil.
 
 ## Fichiers
