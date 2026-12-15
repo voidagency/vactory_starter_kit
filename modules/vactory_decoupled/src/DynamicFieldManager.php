@@ -438,8 +438,8 @@ class DynamicFieldManager {
             $image_data = [];
             $file = NULL;
             if (isset($value[$key]['selection'])) {
-              foreach ($value[$key]['selection'] as $media) {
-                $file = $this->mediaStorage->load($media['target_id']);
+              foreach ($this->selectedMediaIds((array) $value[$key]['selection']) as $mid) {
+                $file = $this->mediaStorage->load($mid);
                 if ($file) {
                   // Add cache.
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $file->getCacheTags());
@@ -457,7 +457,7 @@ class DynamicFieldManager {
                   }
                 }
                 else {
-                  $image_item['_error'] = 'Media file ID: ' . $media['target_id'] . ' Not Found';
+                  $image_item['_error'] = 'Media file ID: ' . $mid . ' Not Found';
                 }
 
                 $image_data[] = $image_item;
@@ -496,8 +496,8 @@ class DynamicFieldManager {
             $key = array_keys($value)[0];
             $video_data = [];
             if (isset($value[$key]['selection'])) {
-              foreach ($value[$key]['selection'] as $media) {
-                $file = $this->mediaStorage->load($media['target_id']);
+              foreach ($this->selectedMediaIds((array) $value[$key]['selection']) as $mid) {
+                $file = $this->mediaStorage->load($mid);
                 if ($file) {
                   // Add cache.
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $file->getCacheTags());
@@ -515,7 +515,7 @@ class DynamicFieldManager {
                   }
                 }
                 else {
-                  $video_item['_error'] = 'Media file ID: ' . $media['target_id'] . ' Not Found';
+                  $video_item['_error'] = 'Media file ID: ' . $mid . ' Not Found';
                 }
 
                 $video_data[] = $video_item;
@@ -530,8 +530,8 @@ class DynamicFieldManager {
             $media_file = $value[$key]['media_google_sheet'] ?? NULL;
             $file_data = [];
             if (isset($value[$key]['selection'])) {
-              foreach ($value[$key]['selection'] as $media) {
-                $file = $this->mediaStorage->load($media['target_id']);
+              foreach ($this->selectedMediaIds((array) $value[$key]['selection']) as $mid) {
+                $file = $this->mediaStorage->load($mid);
                 if ($file) {
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $file->getCacheTags());
                   $this->cacheability->setCacheTags($cacheTags);
@@ -551,7 +551,7 @@ class DynamicFieldManager {
                   }
                 }
                 else {
-                  $file_data['_error'] = 'Media file ID: ' . $media['target_id'] . ' Not Found';
+                  $file_data['_error'] = 'Media file ID: ' . $mid . ' Not Found';
                 }
               }
             }
@@ -561,8 +561,7 @@ class DynamicFieldManager {
               $retrievedContent = $contentService->getContent($media_file);
               if (!empty($retrievedContent)) {
                 $file = $this->mediaStorage->load($retrievedContent);
-                $fid = (int) $file->get('field_media_file')->getString();
-                $document = File::load($fid);
+                $document = $file ? File::load((int) $file->get('field_media_file')->getString()) : NULL;
                 if ($document) {
                   // Add cache.
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $document->getCacheTags());
@@ -880,6 +879,16 @@ class DynamicFieldManager {
       return $slugManager->taxonomy2Slug($term);
     }, $value['attributes']['path_terms']);
     unset($value['attributes']['path_terms']);
+  }
+
+  /**
+   * Media ids of a media field selection, rows without id left out.
+   *
+   * An empty image, video or file field keeps a selection row without media
+   * id (Redmine #72702).
+   */
+  protected function selectedMediaIds(array $selection): array {
+    return array_values(array_filter(array_column($selection, 'target_id')));
   }
 
   /**
