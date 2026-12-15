@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\vactory_core\Functional;
 
+use Drupal\Core\Config\FileStorage;
+use Drupal\Core\Config\StorageInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Serialization\Yaml;
@@ -639,6 +641,50 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    *   The uninstalled modules.
    */
   protected static function afterClassModulesUninstalled(array $modules): void {
+  }
+
+  /**
+   * Deletes the config shipped by modules that their uninstall left behind.
+   *
+   * Some content modules keep config after their uninstall (a migration
+   * without dependency on the module, translations of config they do not
+   * ship), so installing them again fails with PreExistingConfigException.
+   * Call it from afterClassModulesUninstalled() when a later test class
+   * installs the same modules. Only config/install is read: it is what the
+   * install checks (config/optional is skipped when it exists).
+   *
+   * @param string[] $modules
+   *   The uninstalled modules.
+   */
+  protected static function deleteConfigLeftByUninstall(array $modules): void {
+    $active = \Drupal::service('config.storage');
+    $extensions = \Drupal::service('extension.list.module');
+    foreach ($modules as $module) {
+      $dir = $extensions->getPath($module) . '/config/install';
+      if (is_dir($dir)) {
+        self::deleteShippedConfig(new FileStorage($dir), $active);
+      }
+    }
+    \Drupal::configFactory()->reset();
+  }
+
+  /**
+   * Deletes from the active storage the config names of a shipped storage.
+   *
+   * Config that other config still depends on (a field storage shared with
+   * another module) is kept.
+   */
+  private static function deleteShippedConfig(StorageInterface $shipped, StorageInterface $active): void {
+    $config_manager = \Drupal::service('config.manager');
+    foreach (['', ...$shipped->getAllCollectionNames()] as $collection) {
+      $from = $shipped->createCollection($collection);
+      $to = $active->createCollection($collection);
+      $names = array_filter($from->listAll(), fn($name) => $to->exists($name));
+      if ($collection === '') {
+        $names = array_filter($names, fn($name) => !$config_manager->findConfigEntityDependencies('config', [$name]));
+      }
+      array_map([$to, 'delete'], $names);
+    }
   }
 
   /**

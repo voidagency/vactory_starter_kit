@@ -94,6 +94,15 @@ class ListingThemeFallbackTest extends VactoryExistingSiteBase {
   /**
    * {@inheritdoc}
    */
+  protected static function afterClassModulesUninstalled(array $modules): void {
+    // ListingThemeFallbackTest and SmartSearchThemeFallbackTest install the
+    // same content modules, which leave config behind at uninstall.
+    self::deleteConfigLeftByUninstall($modules);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   protected function setUp(): void {
     parent::setUp();
     $this->originalTheme = \Drupal::config('system.theme')->get('default');
