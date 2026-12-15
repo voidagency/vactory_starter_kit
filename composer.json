@@ -63,7 +63,7 @@
     "drupal/mailchimp": "^2.0 || ^3.0",
     "drupal/user_registrationpassword": "^2.0",
     "drupal/views_data_export": "^1.0.0",
-    "drupal/admin_toolbar": "^3.0",
+    "drupal/admin_toolbar": "^3.7",
     "drupal/redirect": "^1.6",
     "drupal/path_redirect_import": "^2.0",
     "drupal/migrate_plus": "^6.0",
