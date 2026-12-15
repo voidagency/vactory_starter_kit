@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "80d881beadf2437f73963f7af3621121",
+    "content-hash": "d44c540d5eb286697944dfd98ffa0681",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -20697,16 +20697,16 @@
         },
         {
             "name": "voidagency/jquery_colorpicker",
-            "version": "6.0.0",
+            "version": "6.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/jquery_colorpicker.git",
-                "reference": "c6b9fbc23928b9ffebfd083ac66d06cf7d30a4e4"
+                "reference": "19db7054d0cbebdb3646970468336a60e524afb3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/jquery_colorpicker/zipball/c6b9fbc23928b9ffebfd083ac66d06cf7d30a4e4",
-                "reference": "c6b9fbc23928b9ffebfd083ac66d06cf7d30a4e4",
+                "url": "https://api.github.com/repos/voidagency/jquery_colorpicker/zipball/19db7054d0cbebdb3646970468336a60e524afb3",
+                "reference": "19db7054d0cbebdb3646970468336a60e524afb3",
                 "shasum": ""
             },
             "require": {
@@ -20726,7 +20726,7 @@
                 "issues": "https://drupal.org/project/issues/jquery_colorpicker",
                 "source": "https://git.drupalcode.org/project/jquery_colorpicker"
             },
-            "time": "2026-10-28T15:03:35+00:00"
+            "time": "2026-12-15T11:15:02+00:00"
         },
         {
             "name": "voidagency/mobile_native_share",

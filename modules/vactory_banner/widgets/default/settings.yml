@@ -13,8 +13,8 @@ fields:
     image_mobile:
       type: image
       label: 'Image Mobile'
-    options:
-      '#description': 'Cette image sera utiliser dans la version mobile.'
+      options:
+        '#description': 'Cette image sera utiliser dans la version mobile.'
   group_banner_title:
     g_title: 'Title'
     custom_title:
