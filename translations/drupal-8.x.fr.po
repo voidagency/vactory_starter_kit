@@ -53203,3 +53203,6 @@ msgstr "Mises à jour en attente : @modules."
 
 msgid "View pending database updates"
 msgstr "Voir les mises à jour de base en attente"
+
+msgid "Static template to adapt"
+msgstr "Modèle statique à adapter"

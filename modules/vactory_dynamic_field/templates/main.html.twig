@@ -2,11 +2,7 @@
   {% if content.has_static_tpl %}
     {% include widgets_path ~ '/' ~ content.template ~ '/static.html.twig' %}
   {% else %}
-    <div class="container">
-      <div class="alert alert-danger text-align-center" role="alert">
-        {{ "Static template doesn't exist for the widget @platform:@wigdet !" | t({ '@platform': platform, '@wigdet': content.template }) }}
-      </div>
-    </div>
+    {% include '@vactory_dynamic_field/default-preview.html.twig' with { 'name': content.widget_name } only %}
   {% endif %}
 {% else %}
   {% if content.has_amp_tpl and content.is_amp_page %}

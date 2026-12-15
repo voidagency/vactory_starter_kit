@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * Default preview of a widget without static.html.twig (Redmine #72725).
+ *
+ * Shown with "Auto populate" and on the demo pages of the templates when the
+ * static.html.twig of the widget is missing, empty or blank. Bootstrap badge
+ * classes of version 4 (badge-secondary) and 5 (bg-secondary).
+ *
+ * Variables:
+ * - name: the name of the widget (name in its settings.yml).
+ */
+#}
+<div class="container df-default-preview">
+  <p class="df-default-preview__name">
+    <strong>{{ name }}</strong>
+    <span class="badge badge-secondary bg-secondary">{{ 'Static template to adapt'|t }}</span>
+  </p>
+</div>

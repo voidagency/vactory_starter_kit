@@ -81,6 +81,19 @@ de section commun), sans enregistrer la page (rien en base, rien à nettoyer)
    field is required. » dans la popin, valeurs gardées.
 4. « Remove » du composant 3 : 2 composants, valeurs gardées.
 
+`specs/dynamic-field-default-preview.spec.ts` : template sans `static.html.twig`
+posé avec « Auto populate », « DF: Temoignage rating » (`vactory_default:33`)
+(Redmine #72725). « Auto populate » est activé par drush (`E2E_DRUSH`) le temps
+du parcours, puis remis ; sans `E2E_DRUSH`, le parcours est sauté.
+
+1. Nouvelle page, paragraphe Template ; popin : « Auto populate » coché, onglet
+   « Testimonials », le template, Next : la popin se ferme, le champ est rempli.
+2. Page enregistrée publiée.
+3. Page rendue : aperçu par défaut, nom du template et badge « Static template
+   to adapt », sans l'alerte « Static template doesn't exist ».
+4. Page de démo du template (`/vactory/templates/view/vactory_default:33`) : même
+   aperçu, sans « Template non disponible ».
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API

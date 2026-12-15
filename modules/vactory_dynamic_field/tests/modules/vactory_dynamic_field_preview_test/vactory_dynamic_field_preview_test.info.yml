@@ -1,0 +1,8 @@
+name: 'Vactory Dynamic Field preview test'
+type: module
+description: 'Widgets without, with a blank and with a filled static.html.twig, for the tests of vactory_dynamic_field.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_dynamic_field

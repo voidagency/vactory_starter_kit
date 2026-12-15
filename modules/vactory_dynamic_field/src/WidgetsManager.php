@@ -114,7 +114,6 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
         $screenshot_path = $file->getPath() . '/screenshot.png';
         $screenshot_path_fallback = $file->getPath() . '/screenshoot.png';
         $screenshot_url_gif = $file->getPath() . '/screenshot.gif';
-        $static_widget_path = $file->getPath() . '/static.html.twig';
 
         // Decode YAML file.
         try {
@@ -145,10 +144,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
         }
 
         // Add static widget - demo content.
-        $data['static_widget'] = FALSE;
-        if (file_exists($static_widget_path)) {
-          $data['static_widget'] = $static_widget_path;
-        }
+        $data['static_widget'] = static::staticTemplatePath($file->getPath());
 
         // Keep only enabled widgets.
         if (isset($data['enabled']) && $data['enabled'] === TRUE) {
@@ -193,7 +189,6 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
         $screenshot_path = $file->getPath() . '/screenshot.png';
         $screenshot_path_fallback = $file->getPath() . '/screenshoot.png';
         $screenshot_url_gif = $file->getPath() . '/screenshot.gif';
-        $static_widget_path = $file->getPath() . '/static.html.twig';
 
         // Decode YAML file.
         try {
@@ -224,10 +219,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
         }
 
         // Add static widget - demo content.
-        $data['static_widget'] = FALSE;
-        if (file_exists($static_widget_path)) {
-          $data['static_widget'] = $static_widget_path;
-        }
+        $data['static_widget'] = static::staticTemplatePath($file->getPath());
 
         // Keep only enabled widgets.
         if (isset($data['enabled']) && $data['enabled'] === TRUE) {
@@ -262,6 +254,24 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
   }
 
   /**
+   * Returns the static.html.twig of a widget, if it has content.
+   *
+   * A missing, empty or blank static.html.twig gives FALSE: the widget then
+   * shows its default preview, its name and a "Static template to adapt"
+   * badge (Redmine #72725).
+   *
+   * @param string $widget_dir
+   *   The folder of the widget.
+   *
+   * @return string|false
+   *   The path of the static.html.twig, or FALSE.
+   */
+  public static function staticTemplatePath(string $widget_dir): string|false {
+    $path = $widget_dir . '/static.html.twig';
+    return is_file($path) && trim((string) file_get_contents($path)) !== '' ? $path : FALSE;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function loadSettings($uuid) {
@@ -279,7 +289,6 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     $screenshot_url = $widget_path . '/' . $id . '/screenshot.png';
     $screenshot_url_fallback = $widget_path . '/' . $id . '/screenshoot.png';
     $screenshot_url_gif = $widget_path . '/' . $id . '/screenshot.gif';
-    $static_widget_path = $widget_path . '/' . $id . '/static.html.twig';
 
     $file_url_generator = $this->fileUrlGenerator;
     try {
@@ -304,10 +313,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     }
 
     // Add static widget - demo content.
-    $data['static_widget'] = FALSE;
-    if (file_exists($static_widget_path)) {
-      $data['static_widget'] = $static_widget_path;
-    }
+    $data['static_widget'] = static::staticTemplatePath($widget_path . '/' . $id);
 
     // Add widget id.
     $data['uuid'] = $uuid;
