@@ -49,7 +49,7 @@
     "drupal/responsive_preview": "^2.1",
     "drupal/shield": "^1.2.0",
     "drupal/sitemap": "^2.0@beta",
-    "drupal/social_media_links": "^2.7.0",
+    "drupal/social_media_links": "^2.11",
     "drupal/taxonomy_import": "^2.0@alpha",
     "drupal/token": "^1.7",
     "drupal/twig_tweak": "^3.2",
