@@ -58,6 +58,7 @@ class GenerateDummyPageService {
     $content = [];
     foreach ($extraFields as $key => $extraField) {
       if (strpos($key, 'group_') === 0) {
+        unset($extraField['g_title']);
         foreach ($extraField as $field_key => $value) {
           $content[$key][$field_key] = static::prepareContentForField($value);
         }
