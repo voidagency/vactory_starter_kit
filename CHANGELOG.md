@@ -5,6 +5,11 @@
 
 ## [Non publié]
 
+### Interne
+- Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
+
+## [3.4.0] - 2026-12-15
+
 ### Mise à jour des projets
 
 **Risques et points d'attention**
@@ -435,6 +440,8 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
 - `vactory_decoupled_cross_content` : le widget « contenus liés » vide (bloc dans les nœuds d'une collection JSON:API, sans nœud ; liste imbriquée ; type sans contenus liés) ne variait pas par les mêmes contextes de cache que le widget rempli : la normalisation JSON:API d'un même bloc recevait des variations sans contexte commun, et les pages de nœud journalisaient « Trying to overwrite a cache redirect … with one that has nothing in common » (`VariationCache`, réponses en 200 inchangées). Tous les chemins varient maintenant par `route` et `url.query_args:q`. Régression de la 3.4.0-rc3 (Redmine #72445), corrigée sous Redmine #72635.
 - `vactory_academy`, `vactory_blog`, `vactory_decoupled`, `vactory_decoupled_webform`, `vactory_event`, `vactory_faq`, `vactory_forums`, `vactory_help_center`, `vactory_job_ads`, `vactory_locator`, `vactory_mediatheque`, `vactory_news`, `vactory_publication`, `vactory_testimonials` : le paramètre `q` de la requête est lu comme un tableau ou une chaîne. Avec la recherche du front (`?q=mot`), la ressource JSON:API d'un nœud répondait 400 (calcul des métatags), et les listes `json_api_collection` et le schéma du webform découplé levaient « Unexpected value for parameter "q" ». Une chaîne est ignorée comme un `q` absent ; un tableau (`?q[theme]=…`) filtre comme avant (#1141, Redmine #72709).
 ### Dépréciations
+- `vactory_reminder` : le retrait du service `vactory_reminder.commands` et de sa méthode `runReminderQueue()`, annoncé pour la 3.4.0, est **reporté à la 3.5.0** ; ils restent disponibles et signalent leur usage. Utiliser `run()` du service `vactory_reminder.queue_runner` (Redmine #71773, #72711).
+- `vactory_decoupled` : le retrait, dans l'API des menus, des attributs de lien sous leur ancien nom avec `_` (`wrapper_class`…), annoncé pour la 3.4.0, est **reporté à la 3.5.0** ; ils restent envoyés. Les fronts lisent le nom avec `-` (Redmine #71765, #72711).
 - `vactory_mailchimp_newsletter`, `vactory_cloudinary` : les services `newsletters_send.commands` et `vactory_cloudinary.commands`, et les classes `…\Commands\SendNewslettersCommands` et `…\Commands\VactoryCloudinaryMoveFiles`, dépréciés en 3.4.0, retirés en 3.5.0 : lancer `drush send_newsletters` ou `drush move-to-cloudinary`. L'ancienne classe `…\Commands\SendNewslettersCommands` se construit toujours sans argument, avec un avertissement de dépréciation (#1024, Redmine #71531).
 - Variable `social_networks` du gabarit `login_with` (reconstruite par `vactory_user` pour social_auth 4) : dépréciée en 3.4.0, retirée en 4.0.0 ; utiliser `networks` (Redmine #72180).
 - `vactory_espace_prive` : construire `EspacePriveManager` (service `vactory_espace_prive.manager`) sans le générateur de mots de passe en 4e argument, déprécié en 3.4.0, retiré en 3.5.0. Il prend alors le service `password_generator`, avec un avertissement de dépréciation (#1077, Redmine #69089).
@@ -846,6 +853,7 @@ drush cr
 ## [3.2.3] - 2026-10-07
 Voir la [release 3.2.3](https://github.com/voidagency/vactory_starter_kit/releases/tag/3.2.3).
 
-[Non publié]: https://github.com/voidagency/vactory_starter_kit/compare/3.3.0...3.x
+[Non publié]: https://github.com/voidagency/vactory_starter_kit/compare/3.4.0...3.x
+[3.4.0]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.4.0
 [3.3.0]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.3.0
 [3.2.3]: https://github.com/voidagency/vactory_starter_kit/releases/tag/3.2.3
