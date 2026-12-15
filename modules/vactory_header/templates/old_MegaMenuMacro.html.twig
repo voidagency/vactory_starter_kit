@@ -12,7 +12,7 @@
       {% set has_sub = ((menu_item.submenu) ? 'has-sub dropdown' : '') %}
 
       {# Check if the link item has injected block to hide their parent menu link. #}
-      {% set megaMenu = (menu_item.fields.field_injected_block|render|trim is not empty) ? "has-sub dropdown mega-dropdown" : "" %}
+      {% set megaMenu = (menu_item.fields.field_injected_block.plugin_id is not empty) ? "has-sub dropdown mega-dropdown" : "" %}
 
       {# Generate ID for dropdown menu item #}
       {% set drop_item_id = 'dropdown_' ~ loop.index ~ '_' ~ random(1, 20) %}
@@ -21,10 +21,10 @@
       <li class="nav-item menu__item--1 {{ has_sub }} {{megaMenu}} {{ menu_item.options.attributes.class }}">
 
         {# Call the block injected menu if exist. #}
-        {% if menu_item.fields.field_injected_block | render | trim is not empty %}
+        {% if menu_item.fields.field_injected_block.plugin_id is not empty %}
           <a href="{{ menu_item.url }}" class="nav-link dropdown-toggle menu__link{{ active }}" id="{{drop_item_id}}" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">{{ menu_item.text }}</a>
           <div class="dropdown-menu menu-wrapper b-none animated fadeInUp" aria-labelledby="{{drop_item_id}}">
-            {{ menu_item.fields.field_injected_block }}
+            {{ vactory_render('block', menu_item.fields.field_injected_block.plugin_id) }}
           </div>
         {# End Injected Block #}
 
