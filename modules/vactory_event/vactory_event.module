@@ -175,7 +175,7 @@ function vactory_event_preprocess_views_view(&$variables) {
                 return $filter['plugin_id'] === 'taxonomy_index_tid_depth';
               });
               $filters_ids = array_map(function ($filter) {
-                return isset($filter['expose']['identifier']) ? $filter['expose']['identifier'] : $filter['id'];
+                return $filter['expose']['identifier'] ?? $filter['id'];
               }, $filters);
               if (!empty($meta_data['field_name'])) {
                 $arguments_infos = array_map(function ($arg_info) {
@@ -221,7 +221,8 @@ function vactory_event_preprocess_views_view(&$variables) {
  */
 function vactory_event_json_api_collection_alter(&$filters, &$context) {
   if ($context['id'] === 'vactory_event_list') {
-    $query = \Drupal::request()->query->all("q");
+    $query = \Drupal::request()->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
 
     if (isset($query["page"])) {
       $filters["page[offset]"] = intval($query["page"]) > 0 ? (intval($query["page"]) - 1) * $filters["page[limit]"] : 0;

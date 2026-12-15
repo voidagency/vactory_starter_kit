@@ -76,7 +76,7 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
   /**
    * Create instance.
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $instance = parent::createInstance($definition, $name, $parent);
     $container = \Drupal::getContainer();
     $instance->entityRepository = $container->get('entity.repository');
@@ -125,7 +125,8 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
     $tags = $this->metatagManager->generateRawElements($metatags, $entity);
     $normalized_tags = [];
     $host = $this->request->getSchemeAndHttpHost();
-    $query = $this->request->query->all("q");
+    $query = $this->request->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
     $frontend_url = Settings::get('BASE_FRONTEND_URL', 'frontend_url');
     $media_url = Settings::get('BASE_MEDIA_URL', 'media_url');
     $site_config = $this->configFactory->get('system.site');
@@ -164,7 +165,7 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
   /**
    * {@inheritdoc}
    */
-  public function access($operation = 'view', AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($operation = 'view', ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $access = parent::access($operation, $account, TRUE);
     if ($return_as_object) {
       $this->ensureComputedValue();

@@ -83,7 +83,7 @@ class JsonApiGenerator {
     EntityRepositoryInterface $entityRepository,
     Token $token,
     ModuleHandlerInterface $moduleHandler,
-    RouteMatchInterface $routeMatch
+    RouteMatchInterface $routeMatch,
   ) {
     $this->client = $client;
     $this->entityTypeManager = $entityTypeManager;
@@ -181,7 +181,8 @@ class JsonApiGenerator {
      * @code
      * Implements hook_json_api_collection_alter().
      * function myModule_json_api_collection_alter(&$filters, &$context) {
-     *   $query = \Drupal::request()->query->all("q");
+     *   $query = \Drupal::request()->query->all()["q"] ?? [];
+     *   $query = is_array($query) ? $query : [];
      *   $id = $context['id'];
      *   ... do something, like altering the filters
      * }
