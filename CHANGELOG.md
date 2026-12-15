@@ -123,6 +123,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
+- Parcours e2e `tests/e2e/specs/dynamic-field-add-one-more.spec.ts` : dans la popin du champ dynamique, template multiple « Cards » avec l'image de la carte 1 vide, « Add one more » deux fois (3 composants, valeurs gardées, aucun message), « Save template » refusé avec les messages des champs requis dans la popin, « Remove » du composant 3 (Redmine #72708).
 
 ## [3.4.0] - 2026-12-15
 

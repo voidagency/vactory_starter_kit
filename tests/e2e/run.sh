@@ -29,7 +29,7 @@ base_url="$("$STACK" url "$inst" </dev/null)"
 [[ "$base_url" == https://* || "$base_url" == http://* ]] || { echo "stack url $inst : adresse introuvable" >&2; exit 1; }
 
 if [[ "${E2E_SKIP_PREPARE:-}" != 1 ]]; then
-  # Le parcours utilise le template « DWidget Links » de
+  # Les parcours utilisent les templates « DWidget Links » et « Cards » de
   # vactory_dynamic_field_default (module du profil, inactif dans une
   # installation neuve). Sans effet s'il est déjà actif.
   "$STACK" drush "$inst" pm:install vactory_dynamic_field_default -y </dev/null >/dev/null
