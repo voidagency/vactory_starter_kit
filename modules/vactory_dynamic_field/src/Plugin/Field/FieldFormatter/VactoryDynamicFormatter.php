@@ -313,7 +313,9 @@ class VactoryDynamicFormatter extends FormatterBase {
       // Add is dummy to check.
       if (isset($widget_data['auto-populate']) && $widget_data['auto-populate'] === TRUE) {
         $content['is_dummy'] = TRUE;
-        $content['has_static_tpl'] = file_exists($widgets_path . '/' . $content['template'] . '/static.html.twig');
+        // Missing, empty or blank static.html.twig: default preview (#72725).
+        $content['has_static_tpl'] = !empty($settings['static_widget']);
+        $content['widget_name'] = $settings['name'] ?? $widget_id;
       }
 
       if (!$content['is_dummy']) {
