@@ -96,6 +96,7 @@ drush cr
 
   Vérifier : voir l'étape 6.
 - **Tous les sites : `drupal/admin_toolbar` 3.7 ou plus.** Le profil l'exige en `^3.7` (au lieu de `^3.0`) : avec admin_toolbar 3.6, une installation neuve en Drupal 11 affiche 12 avertissements « Undefined array key … ViewsLocalTask.php » (Redmine #72207). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte (3.8.0 aujourd'hui) ; un projet déjà monté qui l'aurait gardé sous 3.7 : `composer update drupal/admin_toolbar`. Si le `composer.json` du projet fige admin_toolbar sous 3.7, passer sa contrainte en `^3.7`. Vérifier : `composer show drupal/admin_toolbar` affiche 3.7 ou plus.
+- **Tous les sites : `voidagency/jquery_colorpicker` 6.0.1 ou plus.** Le profil l'exige en `^6.0.1` (au lieu de `^5.0 || ^6.0`) : jusqu'à 6.0.0, le fond du sélecteur de couleur pointait vers `…/vactory_jquerycolorpicker_css_fix/images/colorpicker/select.png`, en 404 (l'image est sous `assets/images/`), et le fond `select2.png` était ignoré (Redmine #72457). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte ; un projet en 5.0.0 passe en 6 sans autre action (6.x exige `drupal/core ^10.3 || ^11`). Un projet qui exige encore `drupal/jquery_colorpicker` ou `voidagency/jquery_colorpicker` en 4.x dans son `composer.json` : remplacer par `voidagency/jquery_colorpicker:^6.0.1`. Vérifier : `composer show voidagency/jquery_colorpicker` affiche 6.0.1 ou plus.
 
 **2. `drush updb -y`**
 Aucune mise à jour propre à ces consignes.
@@ -112,6 +113,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - Scaffold : `/` en 200, `/update.php` en 403 en anonyme, `/robots.txt` en 200 avec les lignes du projet à la fin ; sur Apache, une URL http redirige en https et les règles du `.htaccess` du projet s'appliquent.
 - oauth2-google : connexion Google en recette, si le projet l'utilise.
 - admin_toolbar : `composer show drupal/admin_toolbar` affiche 3.7 ou plus ; le menu d'administration et les onglets de `/admin/content` s'affichent.
+- jquery_colorpicker : sur un formulaire avec un sélecteur de couleur (ex. `/block/add/vactory_banner`), l'onglet Réseau ne montre plus de 404 sur `select.png`.
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
@@ -127,6 +129,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 
 ### Dépendances
 - `drupal/admin_toolbar` exigé en `^3.7` (au lieu de `^3.0`), 3.8.0 dans le `composer.lock` du profil : admin_toolbar 3.6 reconstruisait les liens de menu dès l'enregistrement d'une vue ou d'un rôle, avant la reconstruction des routes, d'où 12 avertissements « Undefined array key … ViewsLocalTask.php » à l'installation neuve en Drupal 11 ; 3.7.0 diffère cette reconstruction (#1151, Redmine #72207).
+- `voidagency/jquery_colorpicker` exigé en `^6.0.1` (au lieu de `^5.0 || ^6.0`), 6.0.1 dans le `composer.lock` du profil : chemin du fond du sélecteur de couleur corrigé (`assets/images/colorpicker/`) et fond choisi respecté, dans le module (Redmine #72457).
 
 ### Interne
 - `composer.json` : `dealerdirect/phpcodesniffer-composer-installer` autorisé dans `config.allow-plugins`. Depuis l'alignement de `drupal/coder` sur 8.3.31 (Redmine #72269), ce plugin est dans le `composer.lock` mais n'était pas autorisé : `composer install` s'arrêtait sur un poste de développement, et le hook pre-commit gardait une ancienne version de coder, d'où des résultats phpcs différents de la CI (Redmine #72714).
