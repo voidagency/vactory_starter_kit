@@ -4,7 +4,6 @@ namespace Drupal\vactory_core\Update;
 
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Config\StorageInterface;
 use Drupal\language\ConfigurableLanguageManagerInterface;
 use Drupal\locale\LocaleConfigManager;
 
@@ -29,7 +28,6 @@ final class ViewTranslationSourceFixer {
 
   public function __construct(
     private readonly ConfigFactoryInterface $configFactory,
-    private readonly StorageInterface $configStorage,
     private readonly LocaleConfigManager $localeConfigManager,
     private readonly ConfigurableLanguageManagerInterface $languageManager,
   ) {}
@@ -40,7 +38,6 @@ final class ViewTranslationSourceFixer {
   public static function create(): self {
     return new self(
       \Drupal::configFactory(),
-      \Drupal::service('config.storage'),
       \Drupal::service('locale.config_manager'),
       \Drupal::languageManager(),
     );
