@@ -29,14 +29,17 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 - `ComposerPatchesTest` : les patches du profil s'appliquent ;
 - `ShippedConfigSchemaTest` (PR #1019) : la config livrée suit son schéma ; les clés sans schéma connues sont listées dans `modules/vactory_core/tests/fixtures/`, chacune avec son ticket ;
 - `DrushCommandDeclarationTest` (PR #1024) : commandes Drush déclarées dans `src/Drush/Commands`, pas par le tag `drush.command` d'un `*.services.yml`.
+- `TwigComponentsFallbackTest` (Redmine #72462) : un gabarit du profil n'intègre pas `@twigComponents/…` (composants du seul thème `vactory`) sans repli livré par le profil, qui doit exister : `["@twigComponents/…", "@vactory_core/components/article.twig"]` (carte commune) ou un gabarit du module.
 - `RemovedCoreClassesTest` (Redmine #72350) : aucune classe retirée du cœur supporté (par exemple `ContainerAwareEventDispatcher`, retirée en 11.4) n'est citée dans le code du profil.
 - `TestFilesInCiSuitesTest` (Redmine #72278) : tout `*Test.php` est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript`, `tests/Functional` d'un module ou sous-module) ; les cas connus sont dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
+- `InfoConfigureRouteTest` (PR #1152) : la clé `configure` de chaque `.info.yml` du profil vise une route déclarée (`*.routing.yml` du profil ou du cœur, route contrib listée dans le test, ou module à `route_callbacks`) ; sinon `drush en` échoue après l'installation. Cas connus dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 
 Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas un cas) mérite son garde-fou ici.
 
 ## Lancer les tests en local
 - Pile isolée par branche : [docs/dev-stack.md](docs/dev-stack.md) (`stack up`, `stack test <instance> <chemin>`, `stack phpcs`).
 - Style : coder (Drupal, DrupalPractice), vérifié par le hook `pre-commit` et en CI, avec la même version de `drupal/coder` (celle du lock du profil, alignée sur la CI : Redmine #72269). Le standard Drupal de coder 8.3.31 inclut des règles Slevomat (`??` au lieu d'un ternaire `isset`…). Porte qualité Sonar : complexité cognitive d'une fonction ≤ 15.
+- Merger dans un worktree : le hook `post-merge` ne lance `composer install` que dans le dépôt principal, avec un `vendor/` réel, et seulement si `composer.lock` a changé (Redmine #72700). Un worktree dont `vendor/` est un lien vers celui du dépôt principal peut donc merger sans risque.
 
 ## Avant de revenir sur un choix
 Lire l'ADR correspondant dans [docs/adr/](docs/adr/README.md). Une décision difficile à défaire, surprenante et issue d'un vrai arbitrage s'écrit en ADR dans la PR qui l'applique.

@@ -1,0 +1,14 @@
+# Généré par scripts/stack (vactory_starter_kit) : instance lancée avec
+# « stack up <nom> --no-cache » (débogage), absent sinon. Ne pas modifier.
+# Lu par settings.stack.php : caches de rendu, de page et de page dynamique
+# coupés, Twig en mode debug. Par défaut, les instances ont les réglages de
+# la CI (Redmine #72453).
+parameters:
+  http.response.debug_cacheability_headers: true
+  twig.config:
+    debug: true
+    auto_reload: true
+    cache: false
+services:
+  cache.backend.null:
+    class: Drupal\Core\Cache\NullBackendFactory

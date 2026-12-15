@@ -8,5 +8,3 @@ core_version_requirement: ^10.3 || ^11
 dependencies:
   - single_content_sync
   - vactory_jsonapi_cross_bundles
-
-configure: vactory_diff.admin_settings

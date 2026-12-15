@@ -64,7 +64,7 @@
  */
 #}
 
-{% embed "@twigComponents/article/article-smart-search.twig" with {
+{% embed ["@twigComponents/article/article-smart-search.twig", "@vactory_core/components/article.twig"] with {
   'classes': ['card--forums'],
   'title': label,
   'url': url,

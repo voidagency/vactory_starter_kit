@@ -21,8 +21,8 @@ tests/e2e/run.sh e2e --headed         # options passées à « playwright test �
 `run.sh` :
 
 1. lit l'adresse du site (`stack url`) ;
-2. prépare le site : active `vactory_dynamic_field_default` (le template utilisé
-   par le parcours), `E2E_SKIP_PREPARE=1` pour ne pas le faire ;
+2. prépare le site : active `vactory_dynamic_field_default` (les templates
+   utilisés par les parcours), `E2E_SKIP_PREPARE=1` pour ne pas le faire ;
 3. installe les dépendances (`npm ci`) et Chromium si besoin ;
 4. demande un lien de connexion à usage unique (`stack uli`, compte
    `stack_editor`) et le passe à Playwright par variable d'environnement : il
@@ -76,12 +76,26 @@ retire l'image (nouvelle révision) : l'usage de la révision précédente reste
 suppression de cette révision (Révisions > Supprimer) : usage retiré. Demande
 `E2E_DRUSH` (run.sh).
 
+`specs/dynamic-field-add-one-more.spec.ts` : popin Dynamic Field d'un template
+multiple, « Cards » (`vactory_default:61` : image et titre de carte requis, titre
+de section commun), sans enregistrer la page (rien en base, rien à nettoyer)
+(Redmine #72708).
+
+1. Nouvelle page (`/node/add/vactory_page`), paragraphe Template ; popin :
+   onglet « Animated DFs », « Cards », Next ; titre de section et titre de la
+   carte 1, image vide.
+2. « Add one more » deux fois : 3 composants, valeurs saisies gardées, aucun
+   message d'erreur.
+3. « Save template » : refusé, « Card image field is required. » et « Card title
+   field is required. » dans la popin, valeurs gardées.
+4. « Remove » du composant 3 : 2 composants, valeurs gardées.
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
   que le front lit, pas la page du front.
 - Les autres langues (fr, ar), la traduction, les autres templates et types de
   champs du Dynamic Field (vidéo, fichier, vues, champs multiples à plusieurs
-  éléments), le glisser-déposer des éléments.
+  éléments enregistrés), le glisser-déposer des éléments.
 - Les autres thèmes d'administration que celui de l'instance (gin ou claro), et
   les autres navigateurs que Chromium.

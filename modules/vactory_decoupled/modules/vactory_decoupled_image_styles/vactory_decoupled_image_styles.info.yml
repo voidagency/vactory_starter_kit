@@ -6,3 +6,4 @@ package: Vactory
 dependencies:
   - image_effects
   - imagemagick
+  - vactory_decoupled:vactory_decoupled

@@ -40,7 +40,8 @@ stack up b --branch feat/123-x     # branche existante (locale ou sur origin), s
 stack up c --ref 1a2b3c4           # commit précis, arbre détaché
 stack up d --profile ~/dev/mon-arbre   # arbre du profil existant (jamais supprimé par stack)
 stack up a --front                 # avec le front Next et Redis
-stack up a --no-oauth              # sans clés, clients OAuth ni comptes de test
+stack up a --no-oauth              # sans clés ni clients OAuth (comptes de test créés)
+stack up a --no-cache              # caches de rendu, de page et de page dynamique coupés, Twig debug (débogage)
 
 stack ls                           # instances, état, branche, adresses
 stack info a [--json]              # détail ; --json : le contenu de stack.json
@@ -61,13 +62,19 @@ stack rm a [--keep-branch] [--force] [--yes]
 stack rm --all --yes               # toutes les instances (dossiers internes _baseline, _build ignorés) ; une instance en échec n'arrête pas les autres, bilan et code de sortie non nul à la fin
 ```
 
-Un nom fait de 1 à 20 caractères parmi `a-z`, `0-9` et `-`, sans `-` au début ni à la fin. Noms réservés aux ressources partagées, refusés : `baseline`, `front`, `yarn-cache`, `base`, `build`, `locks`. `stack up` sur une instance existante la redémarre et remet à niveau sa config (idempotent) ; il ne change pas son code : `--branch`, `--ref` ou `--profile` différents de ceux de la création sont refusés (recréer l'instance), les mêmes sont acceptés.
+Un nom fait de 1 à 20 caractères parmi `a-z`, `0-9` et `-`, sans `-` au début ni à la fin. Noms réservés aux ressources partagées, refusés : `baseline`, `front`, `yarn-cache`, `base`, `build`, `locks`. `stack up` sur une instance existante la redémarre et remet à niveau sa config (idempotent), réglage des caches compris (voir « Caches ») ; il ne change pas son code : `--branch`, `--ref` ou `--profile` différents de ceux de la création sont refusés (recréer l'instance), les mêmes sont acceptés.
 
 Le code du profil est celui de l'arbre `<instance>/profile`, monté dans le site : une modification y est visible tout de suite (`stack drush a cr` si besoin). On y commit et on y pousse comme dans tout arbre git. Le hook `pre-commit` du dépôt cherche le `vendor/` du profil, absent d'un arbre d'instance : y committer avec `--no-verify` et vérifier le style par `stack phpcs`.
 
 `stack test` lance PHPUnit dans l'instance. Un chemin est relatif au profil (ou absolu dans l'arbre du profil, ou en `profiles/contrib/vactory_starter_kit/…`) ; `stack test` et `stack phpcs` le normalisent (`.`, `..`, `//`) et refusent tout chemin qui sort du profil, lien symbolique compris. Les tests Functional (`tests/Functional` et `tests/src/Functional`, les deux dispositions existent dans le profil) et la suite `existing-site-functional` sont refusés : ils installent et désinstallent des modules sur le site et y laissent du contenu. La vérification se fait sur le chemin normalisé, sans tenir compte de la casse. Un dossier qui en contient est refusé aussi : viser `tests/src/Unit`, `Kernel` ou `ExistingSite`. Les options de PHPUnit passent telles quelles (`--filter`, `--log-junit <fichier>`…) ; un rapport écrit sous `/var/www/html/` se retrouve dans `<instance>/drupal/`.
 
 `stack rm` supprime le projet ddev (conteneurs, base), le front, l'arbre du profil et le dossier de l'instance. La branche créée par `stack up` est supprimée si elle n'a pas de nouveau commit ; sinon elle est gardée et la commande le dit. `rm` refuse un arbre avec des modifications non commitées (`--force` pour les perdre). Il ne touche jamais un chemin donné par `--profile`.
+
+## Caches : comme en CI par défaut
+
+Une instance a les réglages de cache de la CI (Redmine #72453) : caches de rendu, de page et de page dynamique actifs, Twig sans debug, sans `development.services.yml`. Le `settings.local.php` du projet source, copié avec le site, coupe souvent le cache de rendu et active Twig debug ; `settings.stack.php` l'emporte. Un test ExistingSite qui dépend du cache se comporte donc comme en CI : un défaut de cacheabilité (contexte ou tag manquant) le fait échouer en local aussi. Exemple : `BannerRenderTest::testBannerTemplatePrintsTitle` avant le correctif de #72446, vert sur une pile au cache coupé, rouge en CI et sur une pile par défaut.
+
+Pour déboguer un gabarit ou isoler un défaut de cache : `stack up <nom> --no-cache` (relancé sur une instance existante, il suffit). Les trois caches passent sur `cache.backend.null`, Twig en debug (`sites/default/services.stack.no-cache.yml` de l'instance). `stack up <nom>` sans l'option remet les réglages de la CI. Chaque `up` vide les caches (`drush cr`). L'état est dans `stack.json` (`"cache": true` ou `false`) et dans le résumé de `up`.
 
 ## Smoke : chaque point d'entrée du profil lancé une fois
 
@@ -94,12 +101,12 @@ Limites : le code et les dépendances composer sont ceux de l'instance (pas de p
 ## Ce que monte `stack up`
 
 1. Arbre de travail du profil : `<instance>/profile`.
-2. Copie du projet Drupal : `<instance>/drupal`, en clones APFS (copie à l'écriture : quasi pas de place disque) ; `rsync` ailleurs. Sans `.git`, sans `.ddev`, sans fichiers ni fichiers privés. Un `settings.stack.php` ajouté en fin de `settings.php` règle la base, les hôtes et le front de l'instance.
+2. Copie du projet Drupal : `<instance>/drupal`, en clones APFS (copie à l'écriture : quasi pas de place disque) ; `rsync` ailleurs. Sans `.git`, sans `.ddev`, sans fichiers ni fichiers privés. Un `settings.stack.php` ajouté en fin de `settings.php` règle la base, les hôtes, le front et les caches de l'instance (refait à chaque `up`).
 3. Projet ddev `vsk-<nom>` (même PHP, base et serveur web que le projet source) : `https://vsk-<nom>.ddev.site`, sans port fixe sur la machine.
 4. Base : copie du volume de référence (2 à 3 s), puis `drush updb` et `drush cr`.
 5. Mails envoyés au Mailpit de l'instance (`https://vsk-<nom>.ddev.site:8026`) : transport SMTP `localhost:1025` dans symfony_mailer.
-6. Sauf `--no-oauth` : clés de signature OAuth propres à l'instance ; deux clients, celui du front **sans rôle** (avec simple_oauth, les rôles d'un client sont donnés à tous les jetons qu'il émet) et un client administrateur ; comptes `stack_user` (authentifié) et `stack_editor` (administrateur) ; la route de connexion retirée des routes protégées par captcha de l'instance, pour se connecter en local.
-7. Avec `--front` : le front Next dans un conteneur du projet (Node 22, `node_modules` Linux partagés en lecture seule), sur `http://front.vsk-<nom>.ddev.site:<port>` (port libre à partir de 4100), et un Redis à lui. Son `.env.local` reprend les clés du `.env` et du `.env.local` du front source et remplace celles de l'instance : adresses de Drupal et du front, Redis, préfixe Redis `vsk-<nom>:`, client OAuth sans rôle, secrets NextAuth et cache, `NODE_TLS_REJECT_UNAUTHORIZED=0`, Sentry vidé. Drupal appelle ce front quand son cache est vidé (`BASE_FRONTEND_URL`).
+6. Comptes `stack_user` (authentifié) et `stack_editor` (administrateur), aussi avec `--no-oauth` (`stack uli`, parcours e2e). Sauf `--no-oauth` : clés de signature OAuth propres à l'instance ; deux clients, celui du front **sans privilège** et un client administrateur ; la route de connexion retirée des routes protégées par captcha de l'instance, pour se connecter en local. Les privilèges d'un client sont donnés à tous les jetons qu'il émet : avec simple_oauth 5 (Drupal 10) ce sont ses rôles (aucun pour le front, `administrator` pour l'autre) ; avec simple_oauth 6 (Drupal 11) ses scopes par défaut (aucun pour le front ; pour l'autre, le scope `stack_administrator`, rôle `administrator`, créé par la pile), et chaque client accepte tous les grants du site, comme en simple_oauth 5. Le grant `client_credentials` agit en `stack_editor` sur le client administrateur (utilisateur par défaut du client) ; le client du front n'en a pas.
+7. Avec `--front` : le front Next dans un conteneur du projet (Node 22, `node_modules` Linux partagés en lecture seule), sur `http://front.vsk-<nom>.ddev.site:<port>` (port libre à partir de 4100), et un Redis à lui. Son `.env.local` reprend les clés du `.env` et du `.env.local` du front source et remplace celles de l'instance : adresses de Drupal et du front, Redis, préfixe Redis `vsk-<nom>:`, client OAuth sans privilège, secrets NextAuth et cache, `NODE_TLS_REJECT_UNAUTHORIZED=0`, Sentry vidé. Drupal appelle ce front quand son cache est vidé (`BASE_FRONTEND_URL`).
 8. `<instance>/stack.json` : nom, dates, branche et commit, chemins, adresses, port du front, Mailpit, projet ddev, chemin des secrets. Lisible par un outil.
 
 ## Fichiers
