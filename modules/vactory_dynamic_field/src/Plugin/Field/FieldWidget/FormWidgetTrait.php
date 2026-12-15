@@ -257,6 +257,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $image_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -280,6 +281,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $video_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -315,6 +317,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $file_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -344,6 +347,7 @@ trait FormWidgetTrait {
       return $this->getRemoteVideoFieldForm($field_name, [
         'label' => $label,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'default_value' => $remote_video_default_value,
         'cardinality' => 1,
       ], $form, $form_state);
@@ -576,6 +580,7 @@ trait FormWidgetTrait {
     $field = FieldConfig::loadByName('vactory_dynamic_field', 'vactory_dynamic_field', $field_name);
     $field->setLabel($configuration['label']);
     $field->setRequired($configuration['required']);
+    $field->setDescription((string) ($configuration['description'] ?? ''));
     $field->setSetting('handler_settings', ['target_bundles' => [$media_type => $media_type]]);
     $field->save();
 
