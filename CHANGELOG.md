@@ -96,6 +96,13 @@ drush cr
 
   Vérifier : voir l'étape 6.
 - **Tous les sites : `drupal/admin_toolbar` 3.7 ou plus.** Le profil l'exige en `^3.7` (au lieu de `^3.0`) : avec admin_toolbar 3.6, une installation neuve en Drupal 11 affiche 12 avertissements « Undefined array key … ViewsLocalTask.php » (Redmine #72207). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte (3.8.0 aujourd'hui) ; un projet déjà monté qui l'aurait gardé sous 3.7 : `composer update drupal/admin_toolbar`. Si le `composer.json` du projet fige admin_toolbar sous 3.7, passer sa contrainte en `^3.7`. Vérifier : `composer show drupal/admin_toolbar` affiche 3.7 ou plus.
+- **Si `composer.patches.json` (ou `extra.patches`) du projet déclare le patch du cœur « JSONAPI include revisions » (drupal.org #3088239), quelle que soit sa version :** le remplacer par la version de référence de vactory8, à la prochaine montée du projet. Les copies réécrites par les projets pour Drupal 11.4 (portages du commentaire 50) chargent la révision référencée seulement pour un champ qui a `target_revision_id` (paragraphes) ; celle de vactory8 (merge request 15450, ouverte sur drupal.org, dans aucune version du cœur) passe par `referencedEntities()` et fait la même chose, plus les champs dont la liste rend une autre révision ; l'ancien fichier `3088239-50.patch` de drupal.org ne s'applique pas sur 11.4. Dans l'ordre :
+  1. copier `modules/patches/core-3088239-jsonapi-include-revisions-mr15450.patch` de vactory8 (branche `develop`, ajouté par le commit `e6e36a767`, SHA-256 `7643f34e18b81570b6e27ee348ef3023c925452136d6d2739b3633856dab53cd`) au même chemin dans le projet ;
+  2. déclarer sous `drupal/core`, à la place de l'ancienne ligne : `"JSONAPI include revisions (issue 3088239, MR 15450 du 20/11/2026, copie figée)": "modules/patches/core-3088239-jsonapi-include-revisions-mr15450.patch"` ;
+  3. supprimer le fichier de la version maison et toute autre déclaration de 3088239 (URL drupal.org comprise) ;
+  4. `composer reinstall drupal/core` (composer ne réapplique pas les patches d'un paquet dont la version ne change pas), puis `composer install`.
+
+  Vérifier : `composer install` sans « Could not apply patch » ; `core/PATCHES.txt` (dossier web du projet) liste « JSONAPI include revisions (issue 3088239, MR 15450 … » une seule fois ; puis, avec un compte qui voit les révisions, sur un contenu à paragraphes modifié après une révision antérieure : `GET /api/node/<type>/<uuid>?resourceVersion=id:<vid antérieur>&include=<champ de paragraphes>` rend dans `included` les paragraphes de cette révision (`drupal_internal__revision_id` = `target_revision_id` du champ dans cette révision, texte d'alors), et non ceux de la révision courante. Drupal 11.5 : la version de vactory8 s'applique telle quelle sur 11.5.0 (`git apply --check`) ; c'est le patch de la réponse de l'upload qui bloque la 11.5 (Redmine #72634). Tant que la merge request n'est pas dans le cœur, revérifier ce patch à chaque montée mineure, et une nouvelle version, s'il en faut une, passera par vactory8 (Redmine #72704).
 
 **2. `drush updb -y`**
 Aucune mise à jour propre à ces consignes.
@@ -112,6 +119,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - Scaffold : `/` en 200, `/update.php` en 403 en anonyme, `/robots.txt` en 200 avec les lignes du projet à la fin ; sur Apache, une URL http redirige en https et les règles du `.htaccess` du projet s'appliquent.
 - oauth2-google : connexion Google en recette, si le projet l'utilise.
 - admin_toolbar : `composer show drupal/admin_toolbar` affiche 3.7 ou plus ; le menu d'administration et les onglets de `/admin/content` s'affichent.
+- Patch du cœur 3088239 (si le projet le déclare) : `core/PATCHES.txt` cite la version de vactory8, et l'include des paragraphes d'une révision antérieure rend leurs révisions d'alors (étape 1).
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
@@ -130,6 +138,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
+- `CHANGELOG.md`, guide 3.4.1 : patch du cœur 3088239 (JSON:API include revisions) ramené à une seule version, celle de vactory8 (MR 15450), à la place des copies réécrites par les projets ; vérification par `resourceVersion` et `include` ; état pour Drupal 11.5 (Redmine #72704).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
 - Parcours e2e `tests/e2e/specs/dynamic-field-add-one-more.spec.ts` : dans la popin du champ dynamique, template multiple « Cards » avec l'image de la carte 1 vide, « Add one more » deux fois (3 composants, valeurs gardées, aucun message), « Save template » refusé avec les messages des champs requis dans la popin, « Remove » du composant 3 (Redmine #72708).
 
