@@ -1,0 +1,6 @@
+# Relative url() of the CSS files of the profile that name a missing file:
+# "<CSS file> | <url> | <ticket>".
+# Read by CssRelativeUrlTest: a line listed here does not fail the test.
+# The browser gets a 404 for such a url() on every page that loads the CSS.
+# Fix the path, remove the rule or add the file, then remove the line. Do not
+# add a line without a ticket.

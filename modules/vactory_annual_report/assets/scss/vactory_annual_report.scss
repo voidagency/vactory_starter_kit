@@ -57,7 +57,6 @@ $color-tag-active          : $primary;
         position: absolute;
         right: -22px; bottom: -14px;
         background-color: transparent;
-        background-image: url(../../../../themes/starter1/assets/images/corner-right.png);
         background-repeat: no-repeat;
         background-position: center;
         background-size: cover;
@@ -67,7 +66,6 @@ $color-tag-active          : $primary;
     @include rtl() {
       &.awb-corner:before {
         right: auto; left: -23px;
-        background-image: url(../../../../themes/starter1/assets/images/corner-left.png);
       }
     }
   }
