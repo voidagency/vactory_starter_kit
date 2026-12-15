@@ -64,7 +64,7 @@
  */
 #}
 
-{% embed "@twigComponents/article/article-inline.twig" with {
+{% embed ["@twigComponents/article/article-inline.twig", "@vactory_core/components/article.twig"] with {
 'classes': ['card--press_kit'],
 'title': label,
 'url': null,

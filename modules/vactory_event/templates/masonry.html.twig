@@ -64,7 +64,7 @@
  */
 #}
 
-{% embed "@twigComponents/article/article-event.twig" with {
+{% embed ["@twigComponents/article/article-event.twig", "@vactory_event/components/article.twig"] with {
   'classes': ['vf-card--event'],
   'title': label,
   'url': url,
