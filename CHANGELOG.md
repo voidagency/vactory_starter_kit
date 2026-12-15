@@ -5,6 +5,8 @@
 
 ## [Non publié]
 
+> **Version corrective 3.4.1, par exception aux règles de numérotation de RELEASING.md** (décision du 16/12/2026, Redmine #72712) : elle contient des update hooks, des contraintes composer relevées, des changements de comportement et des actions sur les projets, que RELEASING.md réserve à une version mineure. Elle reste une 3.4.1 parce qu'elle termine la standardisation et la correction du socle commencées avec la 3.4.0, sans nouvelle fonctionnalité. Lire « Mise à jour des projets » avant de mettre à jour.
+
 ### Mise à jour des projets
 Ces consignes complètent le guide 3.4.0 (Redmine #72705, #72551). Un projet encore en 3.3 ou avant suit le guide 3.4.0, avec celles-ci à la place des puces du scaffold (étape 1.a, `allow-plugins` et fichiers du scaffold) et de swiftmailer (étape 0) ; un projet déjà en 3.4.0 les applique à la montée en 3.4.1.
 
