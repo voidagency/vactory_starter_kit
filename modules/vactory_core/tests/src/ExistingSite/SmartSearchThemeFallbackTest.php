@@ -42,21 +42,22 @@ class SmartSearchThemeFallbackTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    *
    * The modules of the content types above, except vactory_blog,
-   * vactory_event, vactory_faq and vactory_publication: their types are
-   * checked only when already enabled. ListingThemeFallbackTest installs
-   * them before this class, and their uninstall leaves config behind
-   * (installing them again fails with PreExistingConfigException);
-   * vactory_publication uninstalled with vactory_smart_search fails too.
-   * votingapi and rate (dependencies of vactory_academy) are listed to be
-   * uninstalled after the class, as in RateRouteAccessTest: left installed,
-   * they break the deletion of entity subqueues and the container of the
-   * next classes.
+   * vactory_event, vactory_faq, vactory_publication and vactory_academy:
+   * their types are checked only when already enabled.
+   * - ListingThemeFallbackTest installs the first four before this class, and
+   *   their uninstall leaves config behind (installing them again fails with
+   *   PreExistingConfigException); vactory_publication uninstalled with
+   *   vactory_smart_search fails too (FieldException).
+   * - vactory_academy needs rate and votingapi: with votingapi installed,
+   *   deleting an entity subqueue (uninstall of vactory_testimonials, tests
+   *   of the next classes) fails on MySQL, its ID being a string.
+   * The dependencies of vactory_smart_search are listed to be uninstalled
+   * after the class with it.
    */
   protected array $modulesToInstall = [
-    'votingapi',
-    'rate',
+    'views_autocomplete_filters',
+    'vactory_frequent_searches',
     'vactory_smart_search',
-    'vactory_academy',
     'vactory_annual_report',
     'vactory_forums',
     'vactory_glossary',
