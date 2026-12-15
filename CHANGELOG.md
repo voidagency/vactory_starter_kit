@@ -114,6 +114,9 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
+### Correctifs
+- `vactory_decoupled` : une liste calculée dans un bloc interne (`internal_blocks` de la ressource JSON:API d'un nœud, par exemple des contenus liés) suit les contenus qu'elle liste. La cacheabilité (tags, contextes, max-age) de la sous-requête du bloc remonte dans la réponse du nœud : un contenu listé dépublié, modifié ou ajouté n'est plus servi depuis le cache jusqu'à un vidage. `JsonApiClient::serializeIndividual()` rend aussi les contextes et le max-age de la sous-requête (Redmine #72279).
+
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
