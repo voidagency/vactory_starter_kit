@@ -3,10 +3,6 @@
 # "<file> | (no schema)": the config name of the file has no schema at all.
 # Fix the schema (or the config) and remove the line. Do not add a line
 # without a ticket. Ticket: #71770 (Redmine).
-config/install/block.block.socialmedialinks.yml | block.block.socialmedialinks:settings.appearance
-config/install/block.block.socialmedialinks.yml | block.block.socialmedialinks:settings.iconset
-config/install/block.block.socialmedialinks.yml | block.block.socialmedialinks:settings.link_attributes
-config/install/block.block.socialmedialinks.yml | block.block.socialmedialinks:settings.platforms
 config/install/eu_cookie_compliance.settings.yml | eu_cookie_compliance.settings:export
 config/install/taxonomy.vocabulary.tags.yml | taxonomy.vocabulary.tags:hierarchy
 config/install/vactory_core.opengraph_default_image.settings.yml | (no schema)
@@ -23,7 +19,6 @@ config/optional/core.entity_view_display.media.audio.default.yml | core.entity_v
 config/optional/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type
 modules/vactory_banner/config/optional/core.entity_form_display.block_content.vactory_banner.default.yml | core.entity_form_display.block_content.vactory_banner.default:content.field_background_color.settings.color
 modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:core
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.arguments.type.default_argument_skip_url
 modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.cssEase
 modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.dots
 modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.infinite
