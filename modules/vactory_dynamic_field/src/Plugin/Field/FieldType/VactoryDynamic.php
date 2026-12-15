@@ -34,7 +34,7 @@ class VactoryDynamic extends FieldItemBase {
   /**
    * {@inheritdoc}
    */
-  public function __construct($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL, WidgetsManagerInterface $provider_manager = NULL) {
+  public function __construct($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL, ?WidgetsManagerInterface $provider_manager = NULL) {
     parent::__construct($definition, $name, $parent);
     $this->providerManager = $provider_manager;
   }
@@ -42,7 +42,7 @@ class VactoryDynamic extends FieldItemBase {
   /**
    * {@inheritdoc}
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $provider_manager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
     return new static($definition, $name, $parent, $provider_manager);
   }
@@ -118,6 +118,22 @@ class VactoryDynamic extends FieldItemBase {
     return [
       'allowed_providers' => [],
     ];
+  }
+
+  /**
+   * Returns the providers checked in the "allowed_providers" setting.
+   *
+   * An unchecked provider is stored as 0, or as "0" once the setting has been
+   * saved with its config schema (string values).
+   *
+   * @param array $allowed_providers
+   *   The "allowed_providers" setting of a Dynamic Field.
+   *
+   * @return array
+   *   The checked providers, keyed by provider ID.
+   */
+  public static function selectedProviders(array $allowed_providers): array {
+    return array_filter($allowed_providers);
   }
 
 }

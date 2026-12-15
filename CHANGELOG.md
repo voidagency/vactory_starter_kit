@@ -26,7 +26,7 @@ composer remove --no-update league/oauth2-google              # ou : composer re
 #    thème en Bootstrap 4 : libraries-override de core/jquery vers jQuery 3.7.1, voir l'étape 1
 composer require voidagency/vactory_starter_kit:3.4.1 -W
 composer install                            # « Skip … : disabled », « Append to [web-root]/robots.txt », puis git status
-# 2. Aucune mise à jour de base propre à cette version
+# 2. Mise à jour de base : vactory_dynamic_field 9503, si le module est actif (voir l'étape 2)
 drush updb -y
 # 3. Features : aucune
 # 4. Back-office : aucun
@@ -97,7 +97,7 @@ drush cr
   Vérifier : voir l'étape 6.
 
 **2. `drush updb -y`**
-Aucune mise à jour propre à ces consignes.
+- **Si `vactory_dynamic_field` est actif : `drush updb` lance `vactory_dynamic_field_update_9503`**, qui rend permanents les fichiers insérés dans les éditeurs CKEditor des Dynamic Fields (images envoyées depuis l'éditeur) et enregistre leur usage, pour le contenu existant : un usage par révision qui référence le fichier, toutes langues confondues, comme le fait le cœur pour les champs texte formaté. Elle lit les tables de révisions des champs Dynamic Field sans charger les entités, par lots de 50 entités ; sa durée dépend du nombre de révisions (mesure locale : 200 entités × 3 révisions en 0,5 s). Aucun fichier n'est supprimé. Vérifier : dans `/admin/content/files`, une image envoyée depuis un éditeur CKEditor d'un Dynamic Field est « Permanent » et compte un usage par révision du contenu qui la contient (#955, Redmine #71224).
 
 **3. `drush fr -y <module>`**
 Aucune.
@@ -113,9 +113,13 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
+### Changements de comportement
+- `vactory_dynamic_field` : un fichier inséré dans un éditeur CKEditor d'un Dynamic Field (champ simple, groupe, élément multiple, extra field) devient permanent et son usage est enregistré (module `editor`) à l'enregistrement de l'entité, puis libéré à la suppression de la révision ou de l'entité. Il restait temporaire, sans usage, donc supprimable par le cron sur un site où `temporary_maximum_age` n'est pas 0 (#955, Redmine #71224).
+
 ### Correctifs
 - `vactory_dynamic_field` : dans la popin du champ dynamique, « Add one more » ajoute de nouveau un composant quand un champ requis d'un composant existant est vide (une image pas encore choisie, par exemple). Le bouton validait tout le formulaire, et l'erreur allait dans un conteneur absent de la popin : rien ne se passait, sans message. Il ne valide plus rien (`#limit_validation_errors` vide), les valeurs saisies sont gardées, et « Save template » valide toujours tous les champs requis (Redmine #72708).
 - `vactory_views` : les filtres de vues `date_vactory` et `datetime_vactory` ont leur schéma de config (celui du filtre date du cœur). Enregistrer une vue qui en utilise un échouait (« …value.min doesn't exist »), en Drupal 10.6 comme en 11.4 (Redmine #72550).
+- `vactory_dynamic_field` : schéma de config du réglage `allowed_providers` des champs Dynamic Field ; l'enregistrement d'un tel champ n'échoue plus quand le schéma est vérifié strictement (tests). Un fournisseur décoché, enregistré désormais en `"0"`, reste ignoré par la fenêtre de choix des templates. Les clés `settings.allowed_providers` sont retirées de la liste des clés sans schéma de `ShippedConfigSchemaTest` (#955, Redmine #71224, #71770).
 - `vactory_job_ads` : `drush en vactory_job_ads` échouait après l'installation (« Route "vactory_job_ads.admin_settings" does not exist ») : la route `configure` du module n'existait pas. Elle est déclarée (`/admin/config/system/vactory-job-ads`, permission « administer site configuration ») et sert le formulaire de réglages du mode de candidature, jusque-là inaccessible (Redmine #72211).
 - `vactory_header` : les en-têtes 2, 3, 6, 7 et 8 levaient « Object of type Drupal\Core\Field\FieldItemList cannot be printed » (page en erreur 500) dès que le menu `main` avait le champ `field_injected_block`, que le lien ait un bloc ou non. Leurs gabarits (`MegaMenuMacro`, `MobileMenuMacro`, `old_MegaMenuMacro`, `block--vactory-header3`) lisent maintenant `field_injected_block.plugin_id` et rendent le bloc par `vactory_render('block', …)`, comme l'en-tête 1. La clé `fields` du lien, lue par les gabarits des projets, ne change pas (Redmine #72191).
 - `vactory_decoupled` : une liste calculée dans un bloc interne (`internal_blocks` de la ressource JSON:API d'un nœud, par exemple des contenus liés) suit les contenus qu'elle liste. La cacheabilité (tags, contextes, max-age) de la sous-requête du bloc remonte dans la réponse du nœud : un contenu listé dépublié, modifié ou ajouté n'est plus servi depuis le cache jusqu'à un vidage. `JsonApiClient::serializeIndividual()` rend aussi les contextes et le max-age de la sous-requête (Redmine #72279).
