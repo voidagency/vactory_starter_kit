@@ -108,6 +108,19 @@ remplacées en Drupal 11.4 (Redmine #72292). Contenu créé puis supprimé par
    refusé avec un hachage modifié. Le lien et le secret du client restent en
    mémoire.
 
+`specs/social-media-links-block.spec.ts` : bloc « Social Media Links » livré par
+le profil (`block.block.socialmedialinks`, module `social_media_links`, Redmine
+#72409). Bloc activé par `fixtures/social-media-links-setup.php`, remis comme
+avant par `-cleanup.php` (`drush php:script`).
+
+1. Visiteur : bloc rendu dans le thème par défaut, liens des plateformes
+   remplies dans l'ordre des poids, préfixe d'URL de la plateforme.
+2. Front : `/api/available-social-media` (`vactory_decoupled`) liste les
+   plateformes du module.
+3. Administrateur : formulaire du bloc enregistré (valeur d'une plateforme,
+   « Show name ») ; config stockée conforme au schéma du module (poids
+   entiers, `show_name` booléen), page rendue avec la nouvelle valeur.
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
