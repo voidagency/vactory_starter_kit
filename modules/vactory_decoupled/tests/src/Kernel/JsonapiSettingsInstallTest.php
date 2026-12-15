@@ -93,7 +93,8 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
       'simple_oauth_password_grant',
       'vactory_api_key_auth',
       'media',
-      // Needed by the config of vactory_paragraphs, not declared there.
+      // Declared by vactory_paragraphs (Redmine #72292), listed before it as
+      // a site install does.
       'viewsreference',
       'vactory_paragraphs',
       'social_auth',
