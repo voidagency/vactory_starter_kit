@@ -5,7 +5,117 @@
 
 ## [Non publié]
 
+### Mise à jour des projets
+
+Ces consignes complètent le guide 3.4.0 (Redmine #72705, #72551). Un projet encore en 3.3 ou avant suit le guide 3.4.0, avec celles-ci à la place des puces du scaffold (étape 1.a, `allow-plugins` et fichiers du scaffold) et de swiftmailer (étape 0) ; un projet déjà en 3.4.0 les applique à la montée en 3.4.1.
+
+**Risques et points d'attention**
+- **⚠️ Risque principal, fichiers du cœur personnalisés réécrits sans erreur :** avec le scaffold du cœur actif, `composer install` réécrit `.htaccess`, `index.php`, `robots.txt`… à chaque fois. Sans le `file-mapping` de l'étape 1, les règles du projet disparaissent (redirection HTTPS, blocage de fichiers exposés, en-têtes de sécurité, redirections de `index.php`). Poser le `file-mapping` **avant** le premier `composer install` avec le scaffold actif, puis relire `git status` (étape 1).
+- **Thèmes du projet en Bootstrap 4 sous Drupal 11 (jQuery 4) :** Bootstrap 4, bootstrap-select et les vieilles copies de jQuery UI lèvent des exceptions au chargement (carrousels, menus, AJAX, datepicker cassés). Servir jQuery 3.7.1 aux seules pages du thème (étape 1).
+- **Si `drupal/swiftmailer` est encore exigé :** sa dernière version (2.4.0) exige Drupal 10 et composer refuse Drupal 11 ; le module se désinstalle **avant** la montée, sur le code actuel, en recette puis en production (étape 0).
+- **Si le projet exige `league/oauth2-google ^3` :** composer refuse `drupal/social_auth_google` 4, exigé par le profil (étape 1).
+
+**Procédure**
+```
+# 0. Avant, sur le code ACTUEL, si swiftmailer est actif (recette puis production) : voir l'étape 0
+drush en symfony_mailer                     # transport équivalent, par défaut, e-mail de test reçu, puis :
+drush pmu swiftmailer
+# 1. Code et composer (en local, puis commit)
+composer remove --no-update drupal/swiftmailer                 # si le projet l'exige encore
+composer remove --no-update league/oauth2-google              # ou : composer require --no-update league/oauth2-google:^4.0, voir l'étape 1
+#    composer.json : drupal/core-composer-scaffold actif + extra.drupal-scaffold.file-mapping, voir l'étape 1
+#    thème en Bootstrap 4 : libraries-override de core/jquery vers jQuery 3.7.1, voir l'étape 1
+composer require voidagency/vactory_starter_kit:3.4.1 -W
+composer install                            # « Skip … : disabled », « Append to [web-root]/robots.txt », puis git status
+# 2. Aucune mise à jour de base propre à cette version
+drush updb -y
+# 3. Features : aucune
+# 4. Back-office : aucun
+# 5. Caches
+drush cr
+# 6. Vérifications : voir ci-dessous
+```
+
+**0. Avant de commencer**
+- **Si `swiftmailer` est actif** (`drush pm:list --status=enabled --filter=swiftmailer`) **: passer l'envoi des e-mails sur `drupal/symfony_mailer`, avec le code actuel, avant la montée.** swiftmailer n'existe pas en Drupal 11, et une fois le code monté il ne se désinstalle plus proprement. Dans cet ordre :
+  1. relever la config d'envoi : `drush cget swiftmailer.transport` (`transport`, `smtp_host`, `smtp_port`, `smtp_encryption`, identifiants dans `smtp_credentials` ou surchargés dans `settings.php`) ; ne pas recopier le mot de passe dans un ticket ;
+  2. `drush en symfony_mailer`, puis créer dans `/admin/config/system/mailer/transport` un transport équivalent (SMTP : même hôte, port et identifiants, chiffrement selon le port ; sendmail : même `sendmail_path`) et le définir **par défaut** ; un mot de passe reste hors de la config exportée (surcharge dans `settings.php`) ;
+  3. envoyer un e-mail de test (mot de passe oublié, ou un webform) et vérifier sa réception ;
+  4. `drush pmu swiftmailer`, puis un nouvel e-mail de test reçu ;
+  5. même chose **en production**, sur le code actuel, avant de déployer la montée.
+
+  Vérifier : `drush pm:list --status=enabled --filter=swiftmailer` ne liste rien, et un e-mail du site arrive, en recette et en production.
+
+**1. Code et composer**
+- **Tous les sites : scaffold du cœur actif, fichiers du projet protégés par `file-mapping`.** Plus de désactivation globale du scaffold : `drupal/core-composer-scaffold` exigé avec la même contrainte que le cœur (`~11.4.0`, ou la version exacte du cœur si le projet la fige), et `"drupal/core-composer-scaffold": true` dans `config.allow-plugins` (un projet qui l'avait à `false`, comme l'ancien gabarit vactory8, le passe à `true`). Bloc du `composer.json`, validé sur vactory8, à fusionner avec les clés `extra` existantes :
+  ```json
+  "extra": {
+    "drupal-scaffold": {
+      "locations": {
+        "web-root": "./"
+      },
+      "gitignore": false,
+      "file-mapping": {
+        "[web-root]/robots.txt": {
+          "append": "assets/robots-additions.txt"
+        },
+        "[web-root]/.htaccess": false,
+        "[project-root]/.gitattributes": false,
+        "[web-root]/index.php": false,
+        "[web-root]/sites/example.settings.local.php": false,
+        "[web-root]/sites/development.services.yml": false,
+        "[web-root]/README.md": false,
+        "[web-root]/INSTALL.txt": false
+      }
+    }
+  }
+  ```
+  - `"web-root": "./"` : racine web à la racine du dépôt ; un projet dont la racine web est `web/` écrit `"web-root": "web/"`.
+  - `"gitignore": false` : les projets versionnent les fichiers du cœur ; sans cette clé, le plugin ajoute à `.gitignore` les fichiers qu'il crée (`update.php`, `autoload.php`…) quand `vendor` est ignoré.
+  - `.htaccess` à `false` : il porte les règles VOID (passage par `robots.php`, fichiers `.txt` en 404, en-têtes de sécurité), que le fichier du cœur écraserait. À chaque montée mineure du cœur, le comparer avec `core/assets/scaffold/files/htaccess` et y reporter les changements de sécurité ; ne concerne que les sites servis par Apache (cPanel), nginx ne lit pas `.htaccess`.
+  - `.gitattributes` à `false` : celui du projet est gardé tel quel.
+  - `index.php` à `false` : il porte les redirections du projet et la sonde Blackfire.
+  - `sites/example.settings.local.php` et `sites/development.services.yml` à `false` : gabarits de développement personnalisés par le projet.
+  - `README.md` et `INSTALL.txt` à `false` : ils seraient publics à la racine web.
+  - `robots.txt` en `append` : mettre dans `assets/robots-additions.txt` (depuis la racine du projet) les seules lignes propres au projet, celles que montre `diff core/assets/scaffold/files/robots.txt robots.txt` (chemins depuis la racine web) ; le scaffold les ajoute à la fin du fichier du cœur.
+  - Tout autre fichier du cœur que le projet personnalise : `false` aussi, avec la raison dans la PR du projet, et un report à la main comme pour `.htaccess`.
+  - Projets analysés par Sonar : exclure les fichiers générés par le scaffold (`autoload.php`, `autoload_runtime.php`, `update.php`) dans `sonar.exclusions`, comme vactory8.
+
+  Vérifier, sur une copie de travail propre : `composer install` affiche « Skip [web-root]/… : disabled » pour chaque fichier à `false` et « Append to [web-root]/robots.txt from assets/robots-additions.txt » ; `git status` ne change que des fichiers du cœur attendus (`update.php`, `sites/default/default.settings.php`, les `README.txt` de `sites/`, `modules/`, `themes/`…, `robots.txt` = fichier du cœur + lignes du projet), jamais un fichier à `false`.
+- **Si `composer.json` du projet exige `league/oauth2-google`** (souvent `^3`, ajouté avec social_auth_google 3) : `drupal/social_auth_google` 4, exigé par le profil, exige `^4.0`. Retirer la ligne (social_auth_google l'apporte), ou la passer en `^4.0` si du code du projet utilise directement `League\OAuth2\Client\Provider\Google`. Diagnostic : `composer why-not drupal/social_auth_google 4.0.3 --locked` affiche « … requires league/oauth2-google (^3.0) » (code de retour 1 quand il trouve un blocage). Vérifier : la même commande ne cite plus `league/oauth2-google`, et `composer show league/oauth2-google` affiche 4.x.
+- **Si le projet exige encore `drupal/swiftmailer`** (désinstallé à l'étape 0) : `composer remove --no-update drupal/swiftmailer`, avant la commande composer de la montée : sa 2.4.0 exige `drupal/core ^8.9.11 || ^9.0.10 || ^10` et bloque Drupal 11. Vérifier : `composer show drupal/swiftmailer` ne trouve plus le paquet.
+- **Si un thème du projet est en Bootstrap 4** (Bootstrap 4 bundle, bootstrap-select, copie de jQuery UI dans `libraries/`) : lui servir **jQuery 3.7.1** au lieu du jQuery 4 du cœur, sur ses seules pages ; l'administration garde jQuery 4. Même chose que le thème `vactory` de vactory8 (Redmine #72551).
+  - Dans le `.info.yml` du thème :
+    ```yaml
+    libraries-override:
+      core/jquery:
+        js:
+          assets/vendor/jquery/jquery.min.js: /libraries/jquery/jquery-3.7.1.min.js
+    ```
+    Le chemin part de la racine du site (dossier `libraries/` de la racine web).
+  - Dans `libraries/jquery/` : `jquery-3.7.1.min.js`, fichier officiel non modifié (https://code.jquery.com/jquery-3.7.1.min.js), un `README.md` (raison, source, empreinte, retrait quand le thème n'exige plus jQuery < 4) et la licence MIT (`LICENSE.txt`). Contrôler l'empreinte SRI publiée par code.jquery.com : `openssl dgst -sha256 -binary libraries/jquery/jquery-3.7.1.min.js | openssl base64 -A` → `/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=`.
+
+  Vérifier : voir l'étape 6.
+
+**2. `drush updb -y`**
+Aucune mise à jour propre à ces consignes.
+
+**3. `drush fr -y <module>`**
+Aucune.
+
+**4. Back-office**
+Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par défaut est celui relevé à l'étape 0 (`/admin/config/system/mailer/transport`).
+
+**5. `drush cr`**
+
+**6. Vérifications**
+- Scaffold : `/` en 200, `/update.php` en 403 en anonyme, `/robots.txt` en 200 avec les lignes du projet à la fin ; sur Apache, une URL http redirige en https et les règles du `.htaccess` du projet s'appliquent.
+- oauth2-google : connexion Google en recette, si le projet l'utilise.
+- swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
+- Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
+
 ### Interne
+- `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
 
 ## [3.4.0] - 2026-12-15
@@ -329,6 +439,9 @@ Après la montée (Drupal 11 et profil), recetter chaque brique que le projet ut
   - console du navigateur sans erreur jQuery (jQuery 4) ;
   - avec l'agrégation CSS/JS active comme en production, les pages clés et les pages 403 et 404 répondent sans erreur 500 (advagg, Redmine #72228). Rien d'autre à faire pour advagg : `voidagency/advagg` 6.1.2 arrive avec le profil ; seul un patch du projet sur advagg change de clé (étape 1.d).
 - **Rapport d'état et journal** (`/admin/reports/dblog`) : pas d'erreur nouvelle par rapport à l'étape 0, ni « Trying to overwrite a cache redirect » (contenus liés, Redmine #72635). Nouveautés attendues : module Ban déprécié (le désinstaller s'il ne sert pas), `enable_html5_validation` (Drupal 12).
+
+### Problèmes connus
+- Scaffold du cœur, `league/oauth2-google`, swiftmailer et thèmes en Bootstrap 4 sous jQuery 4 : suivre les consignes de « Mise à jour des projets » de la 3.4.1 (Redmine #72705, #72551).
 
 ### Sécurité
 - `vactory_decoupled_cross_content` : le widget « contenus liés » ne calcule plus sa liste à partir d'un nœud que l'utilisateur ne peut pas voir, désigné par la requête (`q[entity_id]`) ; le nœud de la page est utilisé à la place (#1096, Redmine #72271).
