@@ -4,4 +4,3 @@
 # "drush en" fails after the install of such a module (Route ... does not
 # exist). Declare the route or remove the key, then remove the line. Do not
 # add a line without a ticket.
-modules/vactory_job_ads/vactory_job_ads.info.yml | vactory_job_ads.admin_settings | #72211 (PR #1147)
