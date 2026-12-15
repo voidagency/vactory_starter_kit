@@ -95,6 +95,7 @@ drush cr
   - Dans `libraries/jquery/` : `jquery-3.7.1.min.js`, fichier officiel non modifié (https://code.jquery.com/jquery-3.7.1.min.js), un `README.md` (raison, source, empreinte, retrait quand le thème n'exige plus jQuery < 4) et la licence MIT (`LICENSE.txt`). Contrôler l'empreinte SRI publiée par code.jquery.com : `openssl dgst -sha256 -binary libraries/jquery/jquery-3.7.1.min.js | openssl base64 -A` → `/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=`.
 
   Vérifier : voir l'étape 6.
+- **Tous les sites : `drupal/admin_toolbar` 3.7 ou plus.** Le profil l'exige en `^3.7` (au lieu de `^3.0`) : avec admin_toolbar 3.6, une installation neuve en Drupal 11 affiche 12 avertissements « Undefined array key … ViewsLocalTask.php » (Redmine #72207). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte (3.8.0 aujourd'hui) ; un projet déjà monté qui l'aurait gardé sous 3.7 : `composer update drupal/admin_toolbar`. Si le `composer.json` du projet fige admin_toolbar sous 3.7, passer sa contrainte en `^3.7`. Vérifier : `composer show drupal/admin_toolbar` affiche 3.7 ou plus.
 
 **2. `drush updb -y`**
 Aucune mise à jour propre à ces consignes.
@@ -110,6 +111,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 **6. Vérifications**
 - Scaffold : `/` en 200, `/update.php` en 403 en anonyme, `/robots.txt` en 200 avec les lignes du projet à la fin ; sur Apache, une URL http redirige en https et les règles du `.htaccess` du projet s'appliquent.
 - oauth2-google : connexion Google en recette, si le projet l'utilise.
+- admin_toolbar : `composer show drupal/admin_toolbar` affiche 3.7 ou plus ; le menu d'administration et les onglets de `/admin/content` s'affichent.
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
@@ -120,6 +122,9 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - `vactory_job_ads` : `drush en vactory_job_ads` échouait après l'installation (« Route "vactory_job_ads.admin_settings" does not exist ») : la route `configure` du module n'existait pas. Elle est déclarée (`/admin/config/system/vactory-job-ads`, permission « administer site configuration ») et sert le formulaire de réglages du mode de candidature, jusque-là inaccessible (Redmine #72211).
 - `vactory_header` : les en-têtes 2, 3, 6, 7 et 8 levaient « Object of type Drupal\Core\Field\FieldItemList cannot be printed » (page en erreur 500) dès que le menu `main` avait le champ `field_injected_block`, que le lien ait un bloc ou non. Leurs gabarits (`MegaMenuMacro`, `MobileMenuMacro`, `old_MegaMenuMacro`, `block--vactory-header3`) lisent maintenant `field_injected_block.plugin_id` et rendent le bloc par `vactory_render('block', …)`, comme l'en-tête 1. La clé `fields` du lien, lue par les gabarits des projets, ne change pas (Redmine #72191).
 - `vactory_decoupled` : une liste calculée dans un bloc interne (`internal_blocks` de la ressource JSON:API d'un nœud, par exemple des contenus liés) suit les contenus qu'elle liste. La cacheabilité (tags, contextes, max-age) de la sous-requête du bloc remonte dans la réponse du nœud : un contenu listé dépublié, modifié ou ajouté n'est plus servi depuis le cache jusqu'à un vidage. `JsonApiClient::serializeIndividual()` rend aussi les contextes et le max-age de la sous-requête (Redmine #72279).
+
+### Dépendances
+- `drupal/admin_toolbar` exigé en `^3.7` (au lieu de `^3.0`), 3.8.0 dans le `composer.lock` du profil : admin_toolbar 3.6 reconstruisait les liens de menu dès l'enregistrement d'une vue ou d'un rôle, avant la reconstruction des routes, d'où 12 avertissements « Undefined array key … ViewsLocalTask.php » à l'installation neuve en Drupal 11 ; 3.7.0 diffère cette reconstruction (#1151, Redmine #72207).
 
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
