@@ -112,7 +112,7 @@ class MenusEndpointTest extends ExistingSiteBase {
    * Renamed link attributes are also sent under their former name.
    *
    * Menu_link_attributes 1.10 renames wrapper_class to wrapper-class on every
-   * link; fronts that read the former name keep working until 3.4.
+   * link; fronts that read the former name keep working until 3.5.0.
    */
   public function testRenamedAttributesKeepTheirFormerName(): void {
     $page = $this->createPage(TRUE);

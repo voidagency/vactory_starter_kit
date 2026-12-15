@@ -156,8 +156,9 @@ class ReminderQueueRunner {
   /**
    * Runs the queue, for code written for the former Drush service.
    *
-   * Kept until 3.4 for code that calls the deprecated
-   * vactory_reminder.commands service; new code calls run().
+   * Kept until 3.5.0 for code that calls the deprecated
+   * vactory_reminder.commands service; new code calls run(). Deprecated in
+   * vactory_starter_kit 3.3.0, removed in 3.5.0.
    *
    * @param array $options
    *   Options of the former Drush command: time-limit, lease-time.
