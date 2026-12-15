@@ -6,7 +6,6 @@
 ## [Non publié]
 
 ### Mise à jour des projets
-
 Ces consignes complètent le guide 3.4.0 (Redmine #72705, #72551). Un projet encore en 3.3 ou avant suit le guide 3.4.0, avec celles-ci à la place des puces du scaffold (étape 1.a, `allow-plugins` et fichiers du scaffold) et de swiftmailer (étape 0) ; un projet déjà en 3.4.0 les applique à la montée en 3.4.1.
 
 **Risques et points d'attention**
@@ -116,6 +115,8 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 
 ### Correctifs
 - `vactory_job_ads` : `drush en vactory_job_ads` échouait après l'installation (« Route "vactory_job_ads.admin_settings" does not exist ») : la route `configure` du module n'existait pas. Elle est déclarée (`/admin/config/system/vactory-job-ads`, permission « administer site configuration ») et sert le formulaire de réglages du mode de candidature, jusque-là inaccessible (Redmine #72211).
+- `vactory_header` : les en-têtes 2, 3, 6, 7 et 8 levaient « Object of type Drupal\Core\Field\FieldItemList cannot be printed » (page en erreur 500) dès que le menu `main` avait le champ `field_injected_block`, que le lien ait un bloc ou non. Leurs gabarits (`MegaMenuMacro`, `MobileMenuMacro`, `old_MegaMenuMacro`, `block--vactory-header3`) lisent maintenant `field_injected_block.plugin_id` et rendent le bloc par `vactory_render('block', …)`, comme l'en-tête 1. La clé `fields` du lien, lue par les gabarits des projets, ne change pas (Redmine #72191).
+- `vactory_decoupled` : une liste calculée dans un bloc interne (`internal_blocks` de la ressource JSON:API d'un nœud, par exemple des contenus liés) suit les contenus qu'elle liste. La cacheabilité (tags, contextes, max-age) de la sous-requête du bloc remonte dans la réponse du nœud : un contenu listé dépublié, modifié ou ajouté n'est plus servi depuis le cache jusqu'à un vidage. `JsonApiClient::serializeIndividual()` rend aussi les contextes et le max-age de la sous-requête (Redmine #72279).
 
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
