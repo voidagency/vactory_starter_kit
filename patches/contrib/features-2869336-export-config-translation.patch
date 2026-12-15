@@ -1,0 +1,53 @@
+Export the translations of a config with the feature (language.* only).
+
+Based on https://www.drupal.org/project/features/issues/2869336
+(features_export-config-translation-2869336-2.patch, 2017; the issue is
+closed as a duplicate of #2795473, postponed, never committed). Rebuilt on
+features 8.x-3.17: only the language collections (language.LANGCODE) are
+exported, in config/install/language/LANGCODE/NAME.yml, as a config export
+does; the original patch kept every collection whose name contains
+"language" and applied with fuzz 2 on 3.14 and 3.17. Redmine #72703.
+
+diff --git a/src/FeaturesManager.php b/src/FeaturesManager.php
+index 975f7f2..ff28c4a 100644
+--- a/src/FeaturesManager.php
++++ b/src/FeaturesManager.php
+@@ -1050,7 +1050,38 @@ class FeaturesManager implements FeaturesManagerInterface {
+           'subdirectory' => $config->getSubdirectory(),
+           'string' => Yaml::encode($config->getData()),
+         ], $name);
++
++        // Add the translations of the configuration.
++        $this->addTranslationConfigFiles($package, $config);
++      }
++    }
++  }
++
++  /**
++   * Adds the translations of a configuration object to a package.
++   *
++   * Only the language collections (language.LANGCODE) are exported, in the
++   * same layout as a configuration export: config/install/language/fr/....
++   *
++   * @param \Drupal\features\Package $package
++   *   The package.
++   * @param \Drupal\features\ConfigurationItem $config
++   *   The configuration item.
++   */
++  protected function addTranslationConfigFiles(Package $package, ConfigurationItem $config) {
++    foreach ($this->configStorage->getAllCollectionNames() as $collection) {
++      if (!str_starts_with($collection, 'language.')) {
++        continue;
++      }
++      $translation = $this->configStorage->createCollection($collection)->read($config->getName());
++      if ($translation === FALSE) {
++        continue;
+       }
++      $package->appendFile([
++        'filename' => $config->getName() . '.yml',
++        'subdirectory' => $config->getSubdirectory() . '/' . str_replace('.', '/', $collection),
++        'string' => Yaml::encode($translation),
++      ]);
+     }
+   }
+ 
