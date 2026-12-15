@@ -114,6 +114,9 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
+### Correctifs
+- `vactory_views` : les filtres de vues `date_vactory` et `datetime_vactory` ont leur schéma de config (celui du filtre date du cœur). Enregistrer une vue qui en utilise un échouait (« …value.min doesn't exist »), en Drupal 10.6 comme en 11.4 (Redmine #72550).
+
 ### Interne
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
