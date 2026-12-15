@@ -3,6 +3,7 @@
 namespace Drupal\vactory_decoupled;
 
 use Drupal\Component\Serialization\Json;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Logger\LoggerChannelFactory;
 use Drupal\Core\Routing\RouteMatchInterface;
@@ -170,7 +171,8 @@ class JsonApiClient {
    *   The query parameters of the sub-request.
    *
    * @return array
-   *   The raw JSON string ("data") and its cache tags ("cache").
+   *   The raw JSON string ("data") and its cacheability ("cache": tags,
+   *   contexts, max-age).
    */
   public function serializeIndividual(EntityInterface $entity, array $query = []) {
     $resource_type = $this->resourceTypeRepository->get($entity->getEntityTypeId(), $entity->bundle());
@@ -180,11 +182,16 @@ class JsonApiClient {
       ->getGeneratedUrl();
 
     $response = $this->handleSubRequest($this->createSubRequest($jsonapi_url, $query));
+    $headers = $response->headers;
 
     return [
       "data" => $response->getContent(),
       "cache" => [
-        "tags" => explode(" ", (string) $response->headers->get('x-drupal-cache-tags')),
+        "tags" => explode(" ", (string) $headers->get('x-drupal-cache-tags')),
+        // An absent header gives no context, not an empty one.
+        "contexts" => array_values(array_filter(explode(" ", (string) $headers->get('x-drupal-cache-contexts')))),
+        // "0 (Uncacheable)", "-1 (Permanent)" or seconds.
+        "max-age" => $headers->has('x-drupal-cache-max-age') ? (int) $headers->get('x-drupal-cache-max-age') : Cache::PERMANENT,
       ],
     ];
   }
