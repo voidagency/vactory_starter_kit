@@ -67,6 +67,15 @@ sauf celles de `KNOWN_JS_ERRORS` (spec), chacune liée à son ticket Redmine,
 limitée aux pages où elle est connue et signalée dans la sortie et les
 annotations du rapport. Les erreurs de console sont jointes au rapport.
 
+`specs/df-inline-image-file-usage.spec.ts` (Redmine #71224) : page avec un
+paragraphe « Template », template « D17 - Contenu libre » (`vactory_default:17`,
+un CKEditor en `full_html`). Image envoyée par le bouton d'envoi d'image de
+CKEditor dans la popin : fichier temporaire avant l'enregistrement de la page,
+puis permanent avec un usage `editor` pour le paragraphe ; modification qui
+retire l'image (nouvelle révision) : l'usage de la révision précédente reste ;
+suppression de cette révision (Révisions > Supprimer) : usage retiré. Demande
+`E2E_DRUSH` (run.sh).
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
