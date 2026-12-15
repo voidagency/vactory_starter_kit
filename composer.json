@@ -214,7 +214,7 @@
         "Add callable : filterLanguage": "https://gist.githubusercontent.com/ismail-void/73d5a8497bc09443ae5a6e7467609dd3/raw/adb696894af3b6fcbf5adab7c199432e839f8403/add-filterLanguage-callable.patch"
       },
       "drupal/features": {
-        "Export config translation": "https://www.drupal.org/files/issues/features_export-config-translation-2869336-2.patch"
+        "Export config translation, language collections only (#2869336)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/8cc4aa581164d4fdc833a3957a242cdbec6acb7d/patches/contrib/features-2869336-export-config-translation.patch"
       },
       "voidagency/advagg": {
         "Remove version comments from minified files.": "https://gist.githubusercontent.com/voidagency/136f41faf39bcff92e334f364a173afb/raw/421944a391d8ed071ec648cf3ca8311f912372fe/advagg-remove-version-comment-from-minified-js.patch"
