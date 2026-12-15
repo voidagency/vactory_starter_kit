@@ -94,6 +94,20 @@ du parcours, puis remis ; sans `E2E_DRUSH`, le parcours est sauté.
 4. Page de démo du template (`/vactory/templates/view/vactory_default:33`) : même
    aperçu, sans « Template non disponible ».
 
+`specs/core-replacements.spec.ts` : pages qui passent par les fonctions du cœur
+remplacées en Drupal 11.4 (Redmine #72292). Contenu créé puis supprimé par
+`fixtures/core-replacements-setup.php` et `-cleanup.php` (`drush php:script`).
+
+1. Visiteur : page dont le template Dynamic Field intègre deux vues par
+   `vactory_render('views', ...)` : « Recent content » affichée, « Content »
+   refusée ; extrait (formateur « Excerpt ») coupé à la phrase ; bloc placé lu
+   dans `internal_blocks` de JSON:API.
+2. Administrateur : la vue « Content » intégrée est affichée.
+3. Lien à usage unique du mail de réinitialisation (rappel de jetons de
+   `vactory_decoupled`) échangé contre un jeton (`/oauth/one-time-token`),
+   refusé avec un hachage modifié. Le lien et le secret du client restent en
+   mémoire.
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API

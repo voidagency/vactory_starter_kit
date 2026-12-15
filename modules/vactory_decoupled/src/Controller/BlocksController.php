@@ -2,14 +2,17 @@
 
 namespace Drupal\vactory_decoupled\Controller;
 
-use Drupal\block\BlockRepositoryInterface;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Url;
+use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
+/**
+ * Lists the blocks of the active theme for the decoupled front.
+ */
 class BlocksController extends ControllerBase {
 
   /**
@@ -106,9 +109,13 @@ class BlocksController extends ControllerBase {
   }
 
   /**
+   * Content of a block plugin.
+   *
    * @param string $plugin
+   *   The block plugin id.
    *
    * @return array
+   *   The block content.
    *
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
@@ -117,7 +124,7 @@ class BlocksController extends ControllerBase {
     $data = [];
 
     if (strpos($plugin, ':') !== FALSE) {
-      list($plugin_type, $plugin_uuid) = explode(':', $plugin);
+      [$plugin_type, $plugin_uuid] = explode(':', $plugin);
       if ($plugin_type === 'block_content') {
         $data = $this->getContentBlock($plugin_uuid);
       }
@@ -165,7 +172,7 @@ class BlocksController extends ControllerBase {
     $blocksManager = $this->entityTypeManager()->getStorage('block');
     $theme = $this->themeManager->getActiveTheme()->getName();
 
-    $regions = system_region_list($theme, BlockRepositoryInterface::REGIONS_VISIBLE);
+    $regions = CoreCompat::visibleRegions($theme);
 
     $blocks = [];
     foreach ($regions as $key => $region) {

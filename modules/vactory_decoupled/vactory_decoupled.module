@@ -22,6 +22,7 @@ use Drupal\node\Entity\Node;
 use Drupal\symfony_mailer\EmailInterface;
 use Drupal\system\Entity\Menu;
 use Drupal\user\UserInterface;
+use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Drupal\simple_oauth\Entities\AccessTokenEntity;
 use Drupal\user\Entity\User;
@@ -664,7 +665,7 @@ function _vactory_decoupled_user_mail_tokens(&$replacements, $data, $options) {
     $language = \Drupal::languageManager()->getCurrentLanguage()->getId();
     $langcode = $language ?? $data['user']->getPreferredLangcode();
     $replacements['[user:one-time-login-url]'] = _vactory_decoupled_user_pass_reset_url($data['user'], $options);
-    $replacements['[user:cancel-url]'] = user_cancel_url($data['user'], $options);
+    $replacements['[user:cancel-url]'] = CoreCompat::userCancelUrl($data['user'], $options);
     $replacements['[site:login-url]'] = $frontend_url . "/$langcode/$nextjs_user_pages_path_prefix";
     $replacements['[user:registrationpassword-url]'] = _vactory_decoupled_user_verify_url($data['user']);
   }
@@ -681,7 +682,7 @@ function _vactory_decoupled_user_verify_url(UserInterface $account) {
   $data = [
     'uid' => $account->id(),
     'timestamp' => $timestamp,
-    'hash' => user_pass_rehash($account, $timestamp),
+    'hash' => CoreCompat::userPassRehash($account, $timestamp),
   ];
   $query_string = http_build_query($data, "", "&", PHP_QUERY_RFC3986);
   return $frontend_url . "/$langcode/account/verify?" . $query_string;
@@ -701,7 +702,7 @@ function _vactory_decoupled_user_pass_reset_url($account, $options = []) {
     'uid' => $account->id(),
     'timestamp' => $timestamp,
     'hash_expire' => $timestamp + \Drupal::config('user.settings')->get('password_reset_timeout'),
-    'hash' => user_pass_rehash($account, $timestamp),
+    'hash' => CoreCompat::userPassRehash($account, $timestamp),
   ];
 
   $query_string = http_build_query($data, "", "&", PHP_QUERY_RFC3986);
