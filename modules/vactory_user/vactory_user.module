@@ -128,13 +128,15 @@ function vactory_user_form_user_register_form_alter(&$form, FormStateInterface $
 function _vactory_user_login_validate($form, FormStateInterface $form_state) {
   $name_input = $form_state->getValue('name');
 
+  $user_storage = \Drupal::entityTypeManager()->getStorage('user');
   // Try loading by username.
-  if ($user = user_load_by_name($name_input)) {
+  if ($user_storage->loadByProperties(['name' => $name_input])) {
     return TRUE;
   }
 
   // Try loading by email.
-  if ($user = user_load_by_mail($name_input)) {
+  $users = $user_storage->loadByProperties(['mail' => $name_input]);
+  if ($user = reset($users)) {
     // Set the username for further validation.
     $form_state->setValue('name', $user->getAccountName());
     return TRUE;

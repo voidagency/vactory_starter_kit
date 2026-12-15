@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use Drupal\Tests\vactory_decoupled\Traits\OauthHttpTrait;
 use Drupal\user\UserInterface;
+use Drupal\vactory_core\CoreCompat;
 
 /**
  * POST /oauth/one-time-token and GET /oauth/one-time-token-check.
@@ -62,7 +63,7 @@ class OneTimeTokenTest extends VactoryExistingSiteBase {
     return [
       'uid' => (string) $this->account->id(),
       'timestamp' => (string) $timestamp,
-      'hash' => user_pass_rehash($this->account, $timestamp),
+      'hash' => CoreCompat::userPassRehash($this->account, $timestamp),
     ];
   }
 

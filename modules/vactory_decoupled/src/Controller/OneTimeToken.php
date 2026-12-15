@@ -22,6 +22,7 @@ use Drupal\simple_oauth\Entities\ClientEntity;
 use League\OAuth2\Server\Repositories\ScopeRepositoryInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Drupal\user\UserStorageInterface;
+use Drupal\vactory_core\CoreCompat;
 use Defuse\Crypto\Core;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -301,7 +302,7 @@ class OneTimeToken extends ControllerBase {
     $valid = $user->isAuthenticated()
       && $timestamp >= $user->getLastLoginTime()
       && $timestamp <= $current
-      && hash_equals($hash, user_pass_rehash($user, $timestamp));
+      && hash_equals($hash, CoreCompat::userPassRehash($user, $timestamp));
     return $valid ? NULL : 'one_time_login_failed';
   }
 

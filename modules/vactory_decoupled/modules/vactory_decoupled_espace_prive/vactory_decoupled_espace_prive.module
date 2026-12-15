@@ -86,7 +86,9 @@ function vactory_decoupled_espace_prive_decoupled_webform_data_presubmit_alter(a
       return;
     }
 
-    $existing_user = user_load_by_mail($webform_data['mail']);
+    $existing_users = \Drupal::entityTypeManager()->getStorage('user')
+      ->loadByProperties(['mail' => $webform_data['mail']]);
+    $existing_user = reset($existing_users);
 
     if ($existing_user instanceof UserInterface) {
       $error_message = [

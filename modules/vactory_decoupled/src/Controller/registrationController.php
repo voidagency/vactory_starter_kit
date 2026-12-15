@@ -5,6 +5,7 @@ namespace Drupal\vactory_decoupled\Controller;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\user\UserStorageInterface;
+use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,6 +14,7 @@ use Drupal\Component\Datetime\TimeInterface;
 /**
  * User registration password controller class.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidClassName.StartWithCapital -- Class name used by routing.
 class registrationController extends ControllerBase {
 
   /**
@@ -63,7 +65,9 @@ class registrationController extends ControllerBase {
     );
   }
 
-
+  /**
+   * Confirms an account from its registration link.
+   */
   public function confirmAccount($uid, $timestamp, $hash) {
     $current_user = $this->currentUser();
 
@@ -97,12 +101,12 @@ class registrationController extends ControllerBase {
     if ($timestamp_created <= $current && !empty($users) && $account = $this->userStorage->load(reset($users))) {
       // Check if we have to enforce expiration for activation links.
       if ($this->config('user_registrationpassword.settings')
-          ->get('registration_ftll_expire') && !$account->getLastLoginTime() && $current - $timestamp > $timeout) {
-        // no longer valid.
+        ->get('registration_ftll_expire') && !$account->getLastLoginTime() && $current - $timestamp > $timeout) {
+        // No longer valid.
         $valid = FALSE;
       }
 
-      if ($valid && $account->id() && $timestamp >= $account->getCreatedTime() && !$account->getLastLoginTime() && $hash == user_pass_rehash($account, $timestamp)) {
+      if ($valid && $account->id() && $timestamp >= $account->getCreatedTime() && !$account->getLastLoginTime() && $hash == CoreCompat::userPassRehash($account, $timestamp)) {
         // Activate the user and update the access and login time to $current.
         $account
           ->activate()
@@ -111,7 +115,6 @@ class registrationController extends ControllerBase {
         return new JsonResponse(['message' => $this->t('You have just used your account verification link. Your account is now active')], 200);
       }
     }
-
 
     return new JsonResponse([
       'message' => $this->t('You have tried to use a account verification link that has either been used or is no longer valid.'),

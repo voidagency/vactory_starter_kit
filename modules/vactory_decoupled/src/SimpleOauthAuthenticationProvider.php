@@ -211,7 +211,7 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     }
     $identity = $provider . ':' . $id;
     $own_name = $id . '@' . $provider . '.com';
-    $user = $email !== '' ? user_load_by_mail($email) : NULL;
+    $user = $email !== '' ? $this->loadUserBy('mail', $email) : NULL;
     if (!$user) {
       $user = $this->socialIdentityUser($identity, $own_name);
     }
@@ -246,8 +246,8 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     $identity = $provider . ':' . $id;
     $own_name = $id . '@' . $provider . '.com';
     $name = $email;
-    if ($name === '' || user_load_by_name($name)) {
-      $name = user_load_by_name($own_name) ? $provider . '-' . hash('crc32b', $identity . microtime()) . '-' . $id : $own_name;
+    if ($name === '' || $this->loadUserBy('name', $name)) {
+      $name = $this->loadUserBy('name', $own_name) ? $provider . '-' . hash('crc32b', $identity . microtime()) . '-' . $id : $own_name;
     }
     $values = [
       'status' => 1,
@@ -303,7 +303,7 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
       return $user;
     }
     $user_data = \Drupal::service('user.data');
-    $user = user_load_by_name($own_name);
+    $user = $this->loadUserBy('name', $own_name);
     if ($user && $user->getEmail() === $own_name && empty($user->getPassword())) {
       $user_data->set('vactory_decoupled', $user->id(), 'social_identity', $identity);
       return $user;
@@ -407,10 +407,10 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     $email_verified = !empty($claims['email_verified']);
     $mail = !empty($claims['email']) ? $claims['email'] : $username . "@keycloak.com";
 
-    $user = user_load_by_name($username);
+    $user = $this->loadUserBy('name', $username);
     if (empty($user) && $email_verified && !empty($claims['email'])) {
       // Only trust the email for account linking when Keycloak verified it.
-      $user = user_load_by_mail($mail);
+      $user = $this->loadUserBy('mail', $mail);
     }
     if (!$user) {
       $user = User::create([
@@ -469,6 +469,25 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    */
   protected function getRequestTime() {
     return \Drupal::time()->getRequestTime();
+  }
+
+  /**
+   * Loads the account whose name or mail is a value.
+   *
+   * Replaces user_load_by_name() and user_load_by_mail(), deprecated in
+   * Drupal 11.4 (Redmine #72292).
+   *
+   * @param string $field
+   *   The field: 'name' or 'mail'.
+   * @param mixed $value
+   *   The value.
+   *
+   * @return \Drupal\user\UserInterface|false
+   *   The account, FALSE if none.
+   */
+  private function loadUserBy(string $field, $value) {
+    $users = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties([$field => $value]);
+    return reset($users);
   }
 
 }

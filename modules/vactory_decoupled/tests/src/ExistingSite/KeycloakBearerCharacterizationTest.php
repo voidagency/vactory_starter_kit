@@ -49,7 +49,7 @@ class KeycloakBearerCharacterizationTest extends VactoryExistingSiteBase {
       $this->markTestSkipped('No test Keycloak (settings vactory_test_keycloak and KEYCLOAK_ISSUER).');
     }
     foreach ($this->keycloak['users'] as [$name]) {
-      if (user_load_by_name($name)) {
+      if (\Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['name' => $name])) {
         $this->markTestSkipped("An account named $name already exists on the site.");
       }
     }
@@ -154,7 +154,7 @@ class KeycloakBearerCharacterizationTest extends VactoryExistingSiteBase {
       'http_errors' => FALSE,
     ]);
     $this->assertSame(401, $plain->getStatusCode());
-    $this->assertFalse(user_load_by_name($this->keycloak['users']['verified'][0]));
+    $this->assertSame([], \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['name' => $this->keycloak['users']['verified'][0]]));
   }
 
   /**

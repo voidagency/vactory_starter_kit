@@ -20,6 +20,7 @@ use Drupal\file\Entity\File;
 use Drupal\node\NodeInterface;
 use Drupal\path_alias\AliasManagerInterface;
 use Drupal\twig_tweak\TwigTweakExtension;
+use Drupal\views\Views;
 
 /**
  * Defines a route controller for BlockManager.
@@ -504,15 +505,41 @@ class Vactory {
    * @param string $display
    *   Views display id.
    *
-   * @return string
-   *   Rendered view.
+   * @return array|null
+   *   Render array of the view, NULL if it is missing or not accessible.
    */
   public function renderView($view, $display) {
     if (!isset($display) && empty($display)) {
       throw new \InvalidArgumentException(sprintf('For views you need to specify the view display (at 3 param)'));
     }
-    $views_render = views_embed_view($display, $view);
-    return $views_render ?? views_embed_view($view, $display);
+    return $this->embedView($display, $view) ?? $this->embedView($view, $display);
+  }
+
+  /**
+   * Render array of a view display, as views_embed_view() returned it.
+   *
+   * Replaces views_embed_view(), deprecated in Drupal 11.4 (Redmine #72292):
+   * the '#type' => 'view' render element works on every core version.
+   *
+   * @param string $name
+   *   Views machine name.
+   * @param string $display_id
+   *   Views display id.
+   *
+   * @return array|null
+   *   The render array, NULL if the view is missing or not accessible.
+   */
+  private function embedView($name, $display_id): ?array {
+    $view = Views::getView($name);
+    if (!$view || !$view->access($display_id)) {
+      return NULL;
+    }
+    return [
+      '#type' => 'view',
+      '#name' => $name,
+      '#display_id' => $display_id,
+      '#arguments' => [],
+    ];
   }
 
   /**

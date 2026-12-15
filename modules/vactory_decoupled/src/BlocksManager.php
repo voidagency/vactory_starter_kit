@@ -2,7 +2,6 @@
 
 namespace Drupal\vactory_decoupled;
 
-use Drupal\block\BlockRepositoryInterface;
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Block\BlockManagerInterface;
@@ -17,6 +16,7 @@ use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\node\Entity\Node;
+use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -252,7 +252,7 @@ class BlocksManager {
     $blocksManager = $this->entityTypeManager->getStorage('block');
     $theme = $this->themeManager->getActiveTheme()->getName();
     $conditionPluginManager = $this->conditionPluginManager;
-    $regions = system_region_list($theme, BlockRepositoryInterface::REGIONS_VISIBLE);
+    $regions = CoreCompat::visibleRegions($theme);
 
     $blocks_list = [];
     foreach ($regions as $key => $region) {
