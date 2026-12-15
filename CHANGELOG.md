@@ -13,6 +13,8 @@ Ces consignes complètent le guide 3.4.0 (Redmine #72705, #72551). Un projet enc
 - **Thèmes du projet en Bootstrap 4 sous Drupal 11 (jQuery 4) :** Bootstrap 4, bootstrap-select et les vieilles copies de jQuery UI lèvent des exceptions au chargement (carrousels, menus, AJAX, datepicker cassés). Servir jQuery 3.7.1 aux seules pages du thème (étape 1).
 - **Si `drupal/swiftmailer` est encore exigé :** sa dernière version (2.4.0) exige Drupal 10 et composer refuse Drupal 11 ; le module se désinstalle **avant** la montée, sur le code actuel, en recette puis en production (étape 0).
 - **Si le projet exige `league/oauth2-google ^3` :** composer refuse `drupal/social_auth_google` 4, exigé par le profil (étape 1).
+- **Tous les sites : `composer/installers` 2.4 ou plus** (mise à jour de sécurité). La contrainte vient du `composer.json` du projet, pas du profil (étape 1).
+- **Si le projet quitte une copie ancienne de `vactory_dynamic_field` :** un champ `file` qui stockait un id de fichier est lu par le profil comme un id de média ; sans migration, les documents sont vides, ou pointent un autre document (étape 1).
 
 **Procédure**
 ```
@@ -22,14 +24,16 @@ drush pmu swiftmailer
 # 1. Code et composer (en local, puis commit)
 composer remove --no-update drupal/swiftmailer                 # si le projet l'exige encore
 composer remove --no-update league/oauth2-google              # ou : composer require --no-update league/oauth2-google:^4.0, voir l'étape 1
+composer require composer/installers:^2.4                     # si le projet l'exige sous 2.4, voir l'étape 1
 #    composer.json : drupal/core-composer-scaffold actif + extra.drupal-scaffold.file-mapping, voir l'étape 1
 #    thème en Bootstrap 4 : libraries-override de core/jquery vers jQuery 3.7.1, voir l'étape 1
+#    copie ancienne de vactory_dynamic_field / vactory_locator : migration des documents, consommateurs du locator, voir l'étape 1
 composer require voidagency/vactory_starter_kit:3.4.1 -W
 composer install                            # « Skip … : disabled », « Append to [web-root]/robots.txt », puis git status
-# 2. Aucune mise à jour de base propre à cette version
+# 2. Aucune mise à jour de base propre à cette version (update hook du projet si copie ancienne de vactory_dynamic_field)
 drush updb -y
 # 3. Features : aucune
-# 4. Back-office : aucun
+# 4. Back-office : « Auto populate » si le projet s'en sert, voir l'étape 4
 # 5. Caches
 drush cr
 # 6. Vérifications : voir ci-dessous
@@ -96,16 +100,22 @@ drush cr
 
   Vérifier : voir l'étape 6.
 - **Tous les sites : `drupal/admin_toolbar` 3.7 ou plus.** Le profil l'exige en `^3.7` (au lieu de `^3.0`) : avec admin_toolbar 3.6, une installation neuve en Drupal 11 affiche 12 avertissements « Undefined array key … ViewsLocalTask.php » (Redmine #72207). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte (3.8.0 aujourd'hui) ; un projet déjà monté qui l'aurait gardé sous 3.7 : `composer update drupal/admin_toolbar`. Si le `composer.json` du projet fige admin_toolbar sous 3.7, passer sa contrainte en `^3.7`. Vérifier : `composer show drupal/admin_toolbar` affiche 3.7 ou plus.
+- **Tous les sites : `composer/installers` 2.4 ou plus** (mise à jour de sécurité, avis GHSA-cq4x-wmwc-7frq). Le profil ne l'exige pas : la contrainte vient du `composer.json` du projet (l'ancien gabarit vactory8 l'exigeait en `^1.0.24`, vactory8 `develop` l'exige en `^2.4`). Si le projet l'exige sous 2.4 (`^1…`, version figée, `^2.x` sous 2.4) : `composer require composer/installers:^2.4`, qui change la contrainte et ne monte que ce paquet (1.12.0 → 2.4.0, par exemple). Se fait aussi sur le code actuel, sans attendre la montée. `extra.installer-paths` et `"composer/installers": true` dans `config.allow-plugins` restent tels quels. Vérifier : `composer show composer/installers` affiche 2.4 ou plus ; `composer audit` ne cite plus GHSA-cq4x-wmwc-7frq ; aucun module, thème ou library déplacé (même liste de dossiers avant et après, par exemple `find . -path ./vendor -prune -o -type d -print | sort`, et `git status` sans fichier déplacé). Sur vactory8, arborescence identique après la montée ; sur trois `composer.json` du parc (`^1.0.24`, version figée, `^2.2`), seul `composer/installers` change dans le lock (Redmine #72707).
+- **Si le projet quitte une copie ancienne de `vactory_dynamic_field` / `vactory_locator`** (modules du profil recopiés dans le projet, remplacés par ceux du profil) (Redmine #72465) :
+  - **Documents des champs dynamiques.** Dans le profil, un champ `file` de modèle se remplit par la médiathèque (médias de type `file`), et le rendu Drupal comme la réponse de `vactory_decoupled` lisent sa valeur comme un id de **média**. Une copie qui stockait un id de fichier (élément `managed_file`) donne des documents vides, ou le document d'un autre média qui porte le même id. Migrer ces valeurs par un update hook du projet : pour chaque valeur `file` des champs dynamiques, créer (ou retrouver) le média `file` du fichier, puis écrire la valeur au format qu'enregistre la modale du profil (`selection` avec le `target_id` du média ; relever en base une valeur enregistrée par la modale). Vérifier : relever les URL des documents (pages, ou réponse JSON:API d'un front découplé) avant la migration, sur l'ancien code, puis après : mêmes URL, aucun document vide.
+  - **« Auto populate » dans la modale du champ dynamique.** La case n'apparaît que si `vactory_dynamic_field.settings:auto_populate` est vrai ; la config livrée le met à `false`. Si le projet s'en sert : l'activer (étape 4). Si une feature du projet exporte `vactory_dynamic_field.settings`, y mettre `auto_populate: true`, sinon un `drush features:import` le remet à `false`.
+  - **Réponse REST du locator** (`vactory/locator/list/%` et `vactory/locator/agence/%`, affichages `vactory_locator_listing` et `vactory_locator_listing_agence` de la vue `vactory_locator`). Depuis la 2.2.0, le profil remplace dans chaque résultat `field_locator_category_1` (id du terme) et `field_locator_category` (libellé) par `field_locator_category_infos` : `id_category`, `label_category` et, si le terme a un marqueur, `marker` (`marker_url`, `marker_height`, `marker_width`). Il ajoute aussi `pin` et `search_list_element` (HTML rendu) et met l'URL de l'image dans `field_locator_image`. Chercher dans les consommateurs (front, applications, JS du thème) les lectures de `field_locator_category` et `field_locator_category_1`, et les passer sur `field_locator_category_infos`. Vérifier : la réponse de `vactory/locator/list/…` comparée avant et après, et la carte ou la liste des agences affiche catégories et marqueurs.
 - **Tous les sites : `voidagency/jquery_colorpicker` 6.0.1 ou plus.** Le profil l'exige en `^6.0.1` (au lieu de `^5.0 || ^6.0`) : jusqu'à 6.0.0, le fond du sélecteur de couleur pointait vers `…/vactory_jquerycolorpicker_css_fix/images/colorpicker/select.png`, en 404 (l'image est sous `assets/images/`), et le fond `select2.png` était ignoré (Redmine #72457). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte ; un projet en 5.0.0 passe en 6 sans autre action (6.x exige `drupal/core ^10.3 || ^11`). Un projet qui exige encore `drupal/jquery_colorpicker` ou `voidagency/jquery_colorpicker` en 4.x dans son `composer.json` : remplacer par `voidagency/jquery_colorpicker:^6.0.1`. Vérifier : `composer show voidagency/jquery_colorpicker` affiche 6.0.1 ou plus.
 
 **2. `drush updb -y`**
-Aucune mise à jour propre à ces consignes.
+Aucune mise à jour propre à ces consignes. Si le projet migre les documents de ses champs dynamiques (étape 1), son update hook passe ici.
 
 **3. `drush fr -y <module>`**
 Aucune.
 
 **4. Back-office**
 Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par défaut est celui relevé à l'étape 0 (`/admin/config/system/mailer/transport`).
+Si le projet quitte une copie ancienne de `vactory_dynamic_field` et se sert de « Auto populate » : cocher « Enable auto populate feature. » dans `/admin/config/system/dynamic-field-configuration`.
 
 **5. `drush cr`**
 
@@ -115,6 +125,8 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - admin_toolbar : `composer show drupal/admin_toolbar` affiche 3.7 ou plus ; le menu d'administration et les onglets de `/admin/content` s'affichent.
 - jquery_colorpicker : sur un formulaire avec un sélecteur de couleur (ex. `/block/add/vactory_banner`), l'onglet Réseau ne montre plus de 404 sur `select.png`.
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
+- composer/installers : `composer show composer/installers` affiche 2.4 ou plus, `composer audit` ne cite plus GHSA-cq4x-wmwc-7frq.
+- Copie ancienne de `vactory_dynamic_field` / `vactory_locator` : URL des documents identiques avant et après, case « Auto populate » dans la modale si le projet s'en sert, carte ou liste des agences avec catégories et marqueurs.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 
 ### Changements de comportement
@@ -140,6 +152,7 @@ Aucun réglage. Si swiftmailer était actif : le transport `symfony_mailer` par 
 - Hook pre-commit : `installed_paths` de phpcs inclut `vendor/slevomat/coding-standard`. Avec `drupal/coder` 8.3.31, le standard Drupal référence des sniffs Slevomat ; le hook ne déclarait que coder et tout commit d'un fichier PHP échouait (« Referenced sniff SlevomatCodingStandard… does not exist ») (Redmine #72714).
 - `composer.json` : `dealerdirect/phpcodesniffer-composer-installer` autorisé dans `config.allow-plugins`. Depuis l'alignement de `drupal/coder` sur 8.3.31 (Redmine #72269), ce plugin est dans le `composer.lock` mais n'était pas autorisé : `composer install` s'arrêtait sur un poste de développement, et le hook pre-commit gardait une ancienne version de coder, d'où des résultats phpcs différents de la CI (Redmine #72714).
 - `CHANGELOG.md`, guide 3.4.1 : scaffold du cœur actif avec `file-mapping` (bloc de vactory8, raison de chaque `false`, `robots.txt` en `append`, comparaison du `.htaccess`, racine web `web/`, exclusions Sonar), `league/oauth2-google` en `^4.0` ou retiré, swiftmailer remplacé par symfony_mailer avant la montée puis retiré du `composer.json`, jQuery 3.7.1 servi aux seules pages d'un thème en Bootstrap 4 (Redmine #72705, #72551).
+- `CHANGELOG.md`, guide 3.4.1 : `composer/installers` en `^2.4` (mise à jour de sécurité, contrainte du projet) ; projet qui quitte une copie ancienne de `vactory_dynamic_field` / `vactory_locator` : documents à migrer en médias, réglage `auto_populate`, clés de la réponse REST du locator (Redmine #72707, #72465).
 - Tests du routeur découplé : le chemin d'un identifiant écrit avec un zéro devant (`/node/0N`, `/taxonomy/term/0N`) attend le message qui suit le chargement du cœur (« No decoupled page » jusqu'à Drupal 10, « No route found » à partir de Drupal 11, page d'erreur 404 dans les deux cas), au lieu d'échouer en Drupal 11 (Redmine #72713).
 - Parcours e2e `tests/e2e/specs/dynamic-field-add-one-more.spec.ts` : dans la popin du champ dynamique, template multiple « Cards » avec l'image de la carte 1 vide, « Add one more » deux fois (3 composants, valeurs gardées, aucun message), « Save template » refusé avec les messages des champs requis dans la popin, « Remove » du composant 3 (Redmine #72708).
 
