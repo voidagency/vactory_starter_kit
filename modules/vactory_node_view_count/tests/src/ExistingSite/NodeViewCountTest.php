@@ -4,8 +4,13 @@ namespace Drupal\Tests\vactory_node_view_count\ExistingSite;
 
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\Core\Routing\RouteObjectInterface;
+use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\user\UserInterface;
+use Symfony\Component\HttpFoundation\InputBag;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * View count of a node, sent by an anonymous visitor over HTTP.
@@ -148,6 +153,110 @@ class NodeViewCountTest extends VactoryExistingSiteBase {
       $this->assertSame(200, $this->put($node->id())[0]);
     }
     $this->assertSame(25, (int) $this->reload($node)->get(self::FIELD)->value);
+  }
+
+  /**
+   * The counter script is sent on the page of the node only, not to its owner.
+   *
+   * Characterization (Redmine #72292): written and passed on the code that
+   * called node_is_page(), unchanged with its test of the route copied.
+   */
+  public function testCounterOnNodePageOnly(): void {
+    $owner = $this->createUser();
+    $node = $this->createNode([
+      'type' => self::BUNDLE,
+      'uid' => $owner->id(),
+      'moderation_state' => 'published',
+    ]);
+    $other = $this->createNode([
+      'type' => self::BUNDLE,
+      'uid' => $owner->id(),
+      'moderation_state' => 'published',
+    ]);
+    $counter_url = Url::fromRoute('vactory_node_view_count.increment_counter', ['nid' => $node->id()])->toString();
+
+    // A visitor on the page of the node.
+    $this->assertSame($counter_url, $this->pageCounterUrl($node));
+    // Its owner on the same page.
+    $this->logInByOneTimeLink($owner);
+    $this->assertNull($this->pageCounterUrl($node));
+    $this->getSession()->reset();
+
+    // Rendered elsewhere than on its page: not counted. On the page of a node:
+    // only that node, and only in the full view mode.
+    $this->assertFalse($this->rendersCounter($node, 'full', NULL));
+    $this->assertTrue($this->rendersCounter($node, 'full', $node));
+    $this->assertFalse($this->rendersCounter($node, 'teaser', $node));
+    $this->assertFalse($this->rendersCounter($other, 'full', $node));
+
+    // Deleted here: deleting the owner after the count field (tearDown)
+    // would save its nodes with a field that no longer exists.
+    $node->delete();
+    $other->delete();
+    $owner->delete();
+  }
+
+  /**
+   * URL of the counter in the settings of the page of a node, if any.
+   */
+  private function pageCounterUrl(NodeInterface $node): ?string {
+    $this->drupalGet($node->toUrl());
+    $this->assertSession()->statusCodeEquals(200);
+    $script = $this->getSession()->getPage()->find('css', 'script[data-drupal-selector="drupal-settings-json"]');
+    $settings = $script ? json_decode($script->getHtml(), TRUE) : [];
+    return $settings['vactory_node_view_count']['url'] ?? NULL;
+  }
+
+  /**
+   * Whether a node rendered in a view mode attaches the counter.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   The node rendered.
+   * @param string $view_mode
+   *   The view mode.
+   * @param \Drupal\node\NodeInterface|null $page
+   *   The node of the current page (entity.node.canonical), NULL for none.
+   */
+  private function rendersCounter(NodeInterface $node, string $view_mode, ?NodeInterface $page): bool {
+    $request_stack = \Drupal::requestStack();
+    if ($page) {
+      $request = Request::create($page->toUrl()->toString());
+      $request->attributes->add([
+        RouteObjectInterface::ROUTE_NAME => 'entity.node.canonical',
+        RouteObjectInterface::ROUTE_OBJECT => \Drupal::service('router.route_provider')->getRouteByName('entity.node.canonical'),
+        'node' => $page,
+        '_raw_variables' => new InputBag(['node' => $page->id()]),
+      ]);
+      $request->setSession(\Drupal::request()->getSession());
+      $request_stack->push($request);
+    }
+    try {
+      $build = \Drupal::entityTypeManager()->getViewBuilder('node')->view($node, $view_mode);
+      // Rendered each time: the render cache does not vary by route.
+      unset($build['#cache']['keys']);
+      \Drupal::service('renderer')->renderRoot($build);
+    }
+    finally {
+      if ($page) {
+        $request_stack->pop();
+      }
+    }
+    return in_array('vactory_node_view_count/vactory_node_view_count.increment', $build['#attached']['library'] ?? [], TRUE);
+  }
+
+  /**
+   * Logs in by the one-time link of core, without following the redirect.
+   */
+  private function logInByOneTimeLink(UserInterface $account): void {
+    preg_match('#/user/reset/(\d+)/(\d+)/([^/?]+)#', user_pass_reset_url($account), $parts);
+    $client = $this->getSession()->getDriver()->getClient();
+    $client->followRedirects(FALSE);
+    $this->drupalGet(Url::fromRoute('user.reset.login', [
+      'uid' => $parts[1],
+      'timestamp' => $parts[2],
+      'hash' => $parts[3],
+    ]));
+    $client->followRedirects(TRUE);
   }
 
   /**

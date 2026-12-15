@@ -8,6 +8,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
+use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -162,7 +163,7 @@ class OtpController extends ControllerBase {
       if ($user_otp['otp'] == $body['otp'] && $request_time - $otp_time <= $otp_expiration) {
         return new JsonResponse([
           'timestamp' => $request_time,
-          'hash' => user_pass_rehash($user, $request_time),
+          'hash' => CoreCompat::userPassRehash($user, $request_time),
         ]);
       }
     }

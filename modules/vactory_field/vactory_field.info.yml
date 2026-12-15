@@ -18,6 +18,7 @@ dependencies:
   - metatag
   - yoast_seo
   - search_api_exclude_entity
+  - vactory_core
   - vactory_dynamic_field
   - colorapi
   - 'drupal:comment'

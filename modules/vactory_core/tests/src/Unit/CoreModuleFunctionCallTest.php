@@ -14,6 +14,11 @@ use Drupal\Tests\UnitTestCase;
  * <core module>_cron() is refused on any core version. Any other call to a
  * <core module>_*() function must name a function the core on disk defines.
  *
+ * Functions that core deprecates and removes in Drupal 13 are refused too,
+ * whatever the core on disk (Redmine #72292). On Drupal 10, their replacement
+ * does not exist yet: only \Drupal\vactory_core\CoreCompat calls them, as a
+ * fallback.
+ *
  * @group vactory_core
  */
 class CoreModuleFunctionCallTest extends UnitTestCase {
@@ -34,6 +39,27 @@ class CoreModuleFunctionCallTest extends UnitTestCase {
     T_NEW,
     T_CONST,
   ];
+
+  /**
+   * Deprecated core functions, removed from Drupal 13, and their replacement.
+   */
+  private const DEPRECATED = [
+    'filter_fallback_format' => 'FilterFormatRepositoryInterface::getFallbackFormatId()',
+    'node_is_page' => 'the route match, or the view mode',
+    'node_type_get_names' => "entity_type.bundle.info getBundleInfo('node')",
+    'system_region_list' => 'CoreCompat::visibleRegions()',
+    'text_summary' => 'CoreCompat::textSummary()',
+    'user_cancel_url' => 'CoreCompat::userCancelUrl()',
+    'user_load_by_mail' => "user storage loadByProperties(['mail' => ...])",
+    'user_load_by_name' => "user storage loadByProperties(['name' => ...])",
+    'user_pass_rehash' => 'CoreCompat::userPassRehash()',
+    'views_embed_view' => "a '#type' => 'view' render element",
+  ];
+
+  /**
+   * The only file allowed to call a deprecated function, on older cores.
+   */
+  private const COMPAT_FILE = 'modules/vactory_core/src/CoreCompat.php';
 
   /**
    * Functions defined by each core module, keyed by module name.
@@ -82,13 +108,13 @@ class CoreModuleFunctionCallTest extends UnitTestCase {
     }
     $found = [];
     foreach ($calls as [$name, $where]) {
-      $problem = isset($defined[$name]) || isset($internal[$name]) ? NULL : $this->problem($name);
+      $problem = isset($defined[$name]) || isset($internal[$name]) ? NULL : $this->problem($name, $where);
       if ($problem !== NULL) {
         $found[] = "$where $name(): $problem";
       }
     }
     sort($found);
-    $this->assertSame([], $found, 'Calls to functions of core modules that are hook implementations or do not exist in this core: use the service or class of core that replaces them.');
+    $this->assertSame([], $found, 'Calls to functions of core modules that are hook implementations, deprecated or missing in this core: use the service or class of core that replaces them.');
   }
 
   /**
@@ -96,11 +122,16 @@ class CoreModuleFunctionCallTest extends UnitTestCase {
    *
    * @param string $name
    *   The called function, lower case.
+   * @param string $where
+   *   The file and line of the call, relative to the profile.
    *
    * @return string|null
    *   Why the call is refused, NULL if it is not.
    */
-  private function problem(string $name): ?string {
+  private function problem(string $name, string $where): ?string {
+    if (isset(self::DEPRECATED[$name]) && !str_starts_with($where, self::COMPAT_FILE . ':')) {
+      return 'deprecated, removed from Drupal 13: use ' . self::DEPRECATED[$name];
+    }
     $module = $this->owningCoreModule($name);
     if ($module === NULL) {
       return NULL;
