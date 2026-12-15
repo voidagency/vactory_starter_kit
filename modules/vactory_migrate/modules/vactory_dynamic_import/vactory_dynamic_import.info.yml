@@ -1,7 +1,7 @@
 name: 'Vactory Dynamic Import'
 type: module
 description: Vactory Dynamic Import.
-configure: vactory_dynamic_import.form
+configure: entity.dynamic_import.collection
 package: vactory
 core_version_requirement: ^10.3 || ^11
 dependencies:
