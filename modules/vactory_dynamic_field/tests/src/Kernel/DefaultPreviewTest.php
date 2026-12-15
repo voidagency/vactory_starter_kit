@@ -152,6 +152,47 @@ class DefaultPreviewTest extends KernelTestBase {
   }
 
   /**
+   * The lists of widgets read screenshots and statics as before.
+   *
+   * Screenshot: screenshot.png, else screenshoot.png, else
+   * screenshot.gif, else FALSE. Same values from getWidgetsList(),
+   * getModalWidgetsList() and loadSettings().
+   */
+  public function testWidgetListsScreenshotAndStatic(): void {
+    $manager = $this->container->get('vactory_dynamic_field.vactory_provider_manager');
+    $lists = [
+      'getWidgetsList' => $manager->getWidgetsList()[self::PLATFORM],
+      'getModalWidgetsList' => $manager->getModalWidgetsList([self::PLATFORM => self::PLATFORM])['Content'],
+    ];
+    $expected = [
+      'missing' => [FALSE, FALSE],
+      'blank' => ['/blank/screenshoot.png', FALSE],
+      'filled' => ['/filled/screenshot.png', '/filled/static.html.twig'],
+    ];
+    foreach ($expected as $widget => [$screenshot, $static]) {
+      $uuid = self::PLATFORM . ':' . $widget;
+      $widgets = $lists + ['loadSettings' => [$uuid => $manager->loadSettings($uuid)]];
+      foreach ($widgets as $source => $list) {
+        $data = $list[$uuid];
+        $message = "$source $widget";
+        $this->assertSame($uuid, $data['uuid'], $message);
+        if ($screenshot === FALSE) {
+          $this->assertFalse($data['screenshot'], $message);
+        }
+        else {
+          $this->assertStringEndsWith($screenshot, $data['screenshot'], $message);
+        }
+        if ($static === FALSE) {
+          $this->assertFalse($data['static_widget'], $message);
+        }
+        else {
+          $this->assertStringEndsWith($static, $data['static_widget'], $message);
+        }
+      }
+    }
+  }
+
+  /**
    * Renders the field of an entity holding the auto-populated widget.
    */
   protected function renderAutoPopulated(string $widget): string {
