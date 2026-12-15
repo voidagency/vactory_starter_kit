@@ -131,13 +131,13 @@ class WidgetsManagerCharacterizationTest extends VactoryExistingSiteBase {
   /**
    * Expected static_widget of a copied widget.
    *
-   * The path of a static.html.twig with content, FALSE without one. Before
-   * #72725, an empty (gif) or blank static.html.twig gave its path too.
+   * The path of a static.html.twig with content, FALSE without one. Since
+   * #72725, an empty (gif) or blank static.html.twig gives FALSE: the widget
+   * shows its default preview. Before, it gave its path.
    */
   protected function expectedStatic(string $name): string|false {
     return match ($name) {
       'df-72725-filled', 'df-72725-override' => static::volatilePath($name, 'static.html.twig'),
-      'df-72725-blank', 'df-72725-gif' => static::volatilePath($name, 'static.html.twig'),
       default => FALSE,
     };
   }
