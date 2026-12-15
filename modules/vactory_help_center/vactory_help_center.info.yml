@@ -17,3 +17,6 @@ dependencies:
   - 'drupal:user'
   - 'pathauto:pathauto'
   - 'scheduler:scheduler'
+  - 'vactory_cross_content:vactory_cross_content'
+  - 'vactory_field:vactory_field'
+  - 'vactory_paragraphs:vactory_paragraphs'
