@@ -416,8 +416,9 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     // change the site for the next classes (rate, votingapi, flag…).
     $added = array_diff(self::installedModules(), $before, $modules);
     $previous = array_diff(self::$classModules, $modules);
-    // Dependencies before the requested modules: uninstalled after them.
-    self::$classModules = array_values(array_unique([...$previous, ...$added, ...$modules]));
+    // Dependencies after the requested modules: uninstalled first, with
+    // their dependents (see uninstallClassModules()).
+    self::$classModules = array_values(array_unique([...$previous, ...$modules, ...$added]));
   }
 
   /**
@@ -427,7 +428,9 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    *   Module names.
    */
   private static function installedModules(): array {
-    return array_keys(\Drupal::config('core.extension')->get('module') ?? []);
+    // Editable: read from the storage, not from the static cache of the
+    // config factory, stale in the test process after an install.
+    return array_keys(\Drupal::configFactory()->getEditable('core.extension')->get('module') ?? []);
   }
 
   /**
@@ -644,14 +647,18 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     $owner = self::$classModulesOwner;
     self::$classModules = [];
     if (!empty($modules)) {
-      // One module at a time, the last installed first: uninstalling
-      // vactory_publication with vactory_smart_search (or vactory_partner,
-      // vactory_tender…) in one call fails with a FieldException.
+      // One module at a time, in reverse order, the dependencies first:
+      // - uninstalling vactory_publication with vactory_smart_search (or
+      //   vactory_partner, vactory_tender…) in one call fails with a
+      //   FieldException;
+      // - with votingapi installed (dependency of vactory_academy), deleting
+      //   an entity queue (vactory_testimonials) fails on MySQL: votingapi
+      //   deletes the results of the subqueue, whose ID is a string.
+      // Already uninstalled modules (dependents of an earlier one) are
+      // skipped by the installer.
       foreach (array_reverse($modules) as $module) {
-        if (in_array($module, self::installedModules(), TRUE)) {
-          $moduleInstaller->uninstall([$module]);
-          $moduleInstaller = \Drupal::service('module_installer');
-        }
+        $moduleInstaller->uninstall([$module]);
+        $moduleInstaller = \Drupal::service('module_installer');
       }
       if ($owner !== NULL) {
         $owner::afterClassModulesUninstalled($modules);
