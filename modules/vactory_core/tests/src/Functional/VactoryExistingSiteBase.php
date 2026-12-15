@@ -2,8 +2,6 @@
 
 namespace Drupal\Tests\vactory_core\Functional;
 
-use Drupal\Core\Config\FileStorage;
-use Drupal\Core\Config\StorageInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Serialization\Yaml;
@@ -408,29 +406,9 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     if (empty($modules)) {
       return;
     }
-    $before = self::installedModules();
     self::$classModules = [...self::$classModules, ...$modules];
     $moduleInstaller = $this->container->get('module_installer');
     $moduleInstaller->install($modules);
-    // Track the dependencies installed with them too: left installed, they
-    // change the site for the next classes (rate, votingapi, flag…).
-    $added = array_diff(self::installedModules(), $before, $modules);
-    $previous = array_diff(self::$classModules, $modules);
-    // Dependencies after the requested modules: uninstalled first, with
-    // their dependents (see uninstallClassModules()).
-    self::$classModules = array_values(array_unique([...$previous, ...$modules, ...$added]));
-  }
-
-  /**
-   * Names of the installed modules.
-   *
-   * @return string[]
-   *   Module names.
-   */
-  private static function installedModules(): array {
-    // Editable: read from the storage, not from the static cache of the
-    // config factory, stale in the test process after an install.
-    return array_keys(\Drupal::configFactory()->getEditable('core.extension')->get('module') ?? []);
   }
 
   /**
@@ -647,19 +625,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     $owner = self::$classModulesOwner;
     self::$classModules = [];
     if (!empty($modules)) {
-      // One module at a time, in reverse order, the dependencies first:
-      // - uninstalling vactory_publication with vactory_smart_search (or
-      //   vactory_partner, vactory_tender…) in one call fails with a
-      //   FieldException;
-      // - with votingapi installed (dependency of vactory_academy), deleting
-      //   an entity queue (vactory_testimonials) fails on MySQL: votingapi
-      //   deletes the results of the subqueue, whose ID is a string.
-      // Already uninstalled modules (dependents of an earlier one) are
-      // skipped by the installer.
-      foreach (array_reverse($modules) as $module) {
-        $moduleInstaller->uninstall([$module]);
-        $moduleInstaller = \Drupal::service('module_installer');
-      }
+      $moduleInstaller->uninstall($modules);
       if ($owner !== NULL) {
         $owner::afterClassModulesUninstalled($modules);
       }
@@ -673,50 +639,6 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    *   The uninstalled modules.
    */
   protected static function afterClassModulesUninstalled(array $modules): void {
-  }
-
-  /**
-   * Deletes the config shipped by modules that their uninstall left behind.
-   *
-   * Some content modules keep config after their uninstall (a migration
-   * without dependency on the module, translations of config they do not
-   * ship), so installing them again fails with PreExistingConfigException.
-   * Call it from afterClassModulesUninstalled() when a later test class
-   * installs the same modules. Only config/install is read: it is what the
-   * install checks (config/optional is skipped when it exists).
-   *
-   * @param string[] $modules
-   *   The uninstalled modules.
-   */
-  protected static function deleteConfigLeftByUninstall(array $modules): void {
-    $active = \Drupal::service('config.storage');
-    $extensions = \Drupal::service('extension.list.module');
-    foreach ($modules as $module) {
-      $dir = $extensions->getPath($module) . '/config/install';
-      if (is_dir($dir)) {
-        self::deleteShippedConfig(new FileStorage($dir), $active);
-      }
-    }
-    \Drupal::configFactory()->reset();
-  }
-
-  /**
-   * Deletes from the active storage the config names of a shipped storage.
-   *
-   * Config that other config still depends on (a field storage shared with
-   * another module) is kept.
-   */
-  private static function deleteShippedConfig(StorageInterface $shipped, StorageInterface $active): void {
-    $config_manager = \Drupal::service('config.manager');
-    foreach (['', ...$shipped->getAllCollectionNames()] as $collection) {
-      $from = $shipped->createCollection($collection);
-      $to = $active->createCollection($collection);
-      $names = array_filter($from->listAll(), fn($name) => $to->exists($name));
-      if ($collection === '') {
-        $names = array_filter($names, fn($name) => !$config_manager->findConfigEntityDependencies('config', [$name]));
-      }
-      array_map([$to, 'delete'], $names);
-    }
   }
 
   /**
