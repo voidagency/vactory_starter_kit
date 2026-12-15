@@ -15,6 +15,7 @@ Ces consignes complètent le guide 3.4.0 (Redmine #72705, #72551). Un projet enc
 - **Si le projet exige `league/oauth2-google ^3` :** composer refuse `drupal/social_auth_google` 4, exigé par le profil (étape 1).
 - **Si le projet ignore le patch `drupal/features` du profil et pose le sien :** `composer install` s'arrête sur l'échec de son patch tant qu'il n'est pas retiré (étape 1).
 - **Tous les sites : `composer/installers` 2.4 ou plus** (mise à jour de sécurité). La contrainte vient du `composer.json` du projet, pas du profil (étape 1).
+- **Site en français ou multilingue : traductions d'interface réécrites en anglais par `drush updb`, sans erreur** (« Il y a @interval » → « @interval ago », « Décalage » → « Offset »…). Les post-updates du cœur 11 et de better_exposed_filters réenregistrent les vues, et le module locale recopie leurs valeurs comme traduction, même personnalisée. L'update `vactory_core` 10003 du profil corrige d'abord la source des vues : rien à coder dans le projet. Relever les traductions avant, comparer après (étapes 0, 2 et 6 ; Redmine #72443). Un site déjà passé en Drupal 11 sans cet update a déjà perdu ces traductions : les remettre avant la montée en 3.4.1 (étape 0).
 - **Si le projet quitte une copie ancienne de `vactory_dynamic_field` :** un champ `file` qui stockait un id de fichier est lu par le profil comme un id de média ; sans migration, les documents sont vides, ou pointent un autre document (étape 1).
 
 **Procédure**
@@ -22,6 +23,7 @@ Ces consignes complètent le guide 3.4.0 (Redmine #72705, #72551). Un projet enc
 # 0. Avant, sur le code ACTUEL, si swiftmailer est actif (recette puis production) : voir l'étape 0
 drush en symfony_mailer                     # transport équivalent, par défaut, e-mail de test reçu, puis :
 drush pmu swiftmailer
+# 0. Site en français ou multilingue : relever les traductions d'interface, voir l'étape 0
 # 1. Code et composer (en local, puis commit)
 composer remove --no-update drupal/swiftmailer                 # si le projet l'exige encore
 composer remove --no-update league/oauth2-google              # ou : composer require --no-update league/oauth2-google:^4.0, voir l'étape 1
@@ -31,7 +33,8 @@ composer require composer/installers:^2.4                     # si le projet l'e
 #    copie ancienne de vactory_dynamic_field / vactory_locator : migration des documents, consommateurs du locator, voir l'étape 1
 composer require voidagency/vactory_starter_kit:3.4.1 -W
 composer install                            # « Skip … : disabled », « Append to [web-root]/robots.txt », puis git status
-# 2. Aucune mise à jour de base propre à cette version (update hook du projet si copie ancienne de vactory_dynamic_field)
+# 2. vactory_core 10003 : source des vues remise dans la langue du site avant les post-updates, voir l'étape 2
+#    (update hook du projet si copie ancienne de vactory_dynamic_field)
 drush updb -y
 # 3. Features : aucune
 # 4. Back-office : « Auto populate » si le projet s'en sert, voir l'étape 4
@@ -49,6 +52,11 @@ drush cr
   5. même chose **en production**, sur le code actuel, avant de déployer la montée.
 
   Vérifier : `drush pm:list --status=enabled --filter=swiftmailer` ne liste rien, et un e-mail du site arrive, en recette et en production.
+- **Site en français ou multilingue : relever les traductions d'interface**, sur une copie de la base de production, avec le code actuel, pour la comparaison de l'étape 6 (Redmine #72443) :
+  ```
+  drush sqlq "SELECT s.lid, s.source, s.context, t.language, t.translation, t.customized FROM locales_source s JOIN locales_target t ON t.lid = s.lid ORDER BY s.lid, t.language" > traductions-avant.tsv
+  ```
+  Site déjà passé en Drupal 11 (3.4.0 ou montée du projet) : les traductions des chaînes des vues ont pu être réécrites en anglais par son `drush updb`. Les comparer avec le même relevé fait sur une sauvegarde d'avant cette montée, et remettre celles qui ont changé (`/admin/config/regional/translate`), **avant** de déployer la 3.4.1 : l'update 10003 reprend la traduction présente au moment où il passe, et ne fait rien pour une chaîne dont la traduction est redevenue l'anglais.
 
 **1. Code et composer**
 - **Tous les sites : scaffold du cœur actif, fichiers du projet protégés par `file-mapping`.** Plus de désactivation globale du scaffold : `drupal/core-composer-scaffold` exigé avec la même contrainte que le cœur (`~11.4.0`, ou la version exacte du cœur si le projet la fige), et `"drupal/core-composer-scaffold": true` dans `config.allow-plugins` (un projet qui l'avait à `false`, comme l'ancien gabarit vactory8, le passe à `true`). Bloc du `composer.json`, validé sur vactory8, à fusionner avec les clés `extra` existantes :
@@ -117,7 +125,9 @@ drush cr
 - **Tous les sites : `voidagency/jquery_colorpicker` 6.0.1 ou plus.** Le profil l'exige en `^6.0.1` (au lieu de `^5.0 || ^6.0`) : jusqu'à 6.0.0, le fond du sélecteur de couleur pointait vers `…/vactory_jquerycolorpicker_css_fix/images/colorpicker/select.png`, en 404 (l'image est sous `assets/images/`), et le fond `select2.png` était ignoré (Redmine #72457). `composer require voidagency/vactory_starter_kit:3.4.1 -W` le monte ; un projet en 5.0.0 passe en 6 sans autre action (6.x exige `drupal/core ^10.3 || ^11`). Un projet qui exige encore `drupal/jquery_colorpicker` ou `voidagency/jquery_colorpicker` en 4.x dans son `composer.json` : remplacer par `voidagency/jquery_colorpicker:^6.0.1`. Vérifier : `composer show voidagency/jquery_colorpicker` affiche 6.0.1 ou plus.
 
 **2. `drush updb -y`**
-Aucune mise à jour propre à ces consignes. Si le projet migre les documents de ses champs dynamiques (étape 1), son update hook passe ici.
+- **`vactory_core` 10003, site en français ou multilingue : source des vues remise dans la langue du site** (Redmine #72443). Dans les vues suivies par locale (livrées en anglais par le cœur, un contrib ou le profil, puis passées dans la langue du site), chaque chaîne traduisible encore égale à l'anglais d'origine est remplacée par sa traduction présente sur le site, dans chaque langue de la vue (config active et surcharges `language.<langcode>`). Un `hook_update_N` passe avant tous les post-updates : ceux qui réenregistrent ensuite les vues recopient la traduction, qui reste juste. Pas touchés : une valeur changée à dessein dans la vue, une chaîne sans traduction, les vues livrées dans une autre langue que l'anglais (`vactory_news`, `vactory_event`… en `fr`), les sites en anglais seul ou sans locale. Le message de l'update donne le nombre de vues et de valeurs remplacées, et le journal (`vactory_core`) le détail par vue et par langue.
+  - Projet qui a déjà écrit son propre `hook_update_N` pour ce défaut (recopie des valeurs françaises dans les vues, Redmine #72370) : devenu inutile. Le retirer s'il n'est pas encore déployé ; déjà déployé, il peut rester : les deux updates passent avant les post-updates, et celui qui passe en second ne trouve plus rien à remplacer.
+- Si le projet migre les documents de ses champs dynamiques (étape 1), son update hook passe ici.
 
 **3. `drush fr -y <module>`**
 Aucune.
@@ -136,15 +146,18 @@ Si le projet quitte une copie ancienne de `vactory_dynamic_field` et se sert de 
 - jquery_colorpicker : sur un formulaire avec un sélecteur de couleur (ex. `/block/add/vactory_banner`), l'onglet Réseau ne montre plus de 404 sur `select.png`.
 - swiftmailer : un e-mail du site (mot de passe oublié, webform) arrive après la montée.
 - composer/installers : `composer show composer/installers` affiche 2.4 ou plus, `composer audit` ne cite plus GHSA-cq4x-wmwc-7frq.
+- Site en français ou multilingue : refaire le relevé de l'étape 0 (`traductions-apres.tsv`) ; `diff traductions-avant.tsv traductions-apres.tsv` ne montre aucune traduction repassée en anglais (« Il y a @interval », libellés du pager et des filtres des vues d'administration). Puis enregistrer une vue d'administration (`/admin/structure/views/view/content`, « Enregistrer » sans rien changer) : les traductions ne bougent pas.
 - Copie ancienne de `vactory_dynamic_field` / `vactory_locator` : URL des documents identiques avant et après, case « Auto populate » dans la modale si le projet s'en sert, carte ou liste des agences avec catégories et marqueurs.
 - Thème en Bootstrap 4 : console du navigateur vide sur les pages du thème (plus de « requires … less than v4.0.0 », « reading 'Constructor' », « isArray / isFunction is not a function ») ; carrousels, AJAX (vues, formulaires), datepicker et listes à choix (bootstrap-select) fonctionnent ; une page d'administration charge toujours jQuery 4.
 - Features (projets qui avaient leur propre patch features) : un `drush fex <feature>` d'une feature qui contient une config traduite ne change rien dans le dépôt (`git status` propre) : les fichiers `config/install/language/<langcode>/…` restent identiques.
 
 ### Changements de comportement
+- `vactory_core` (update 10003) : sur un site en français ou multilingue, les vues livrées en anglais et passées dans la langue du site prennent, pour chaque chaîne traduisible encore en anglais, la traduction du site (« Offset » → « Décalage » dans la config de la vue). Ces textes s'affichent désormais traduits là où la vue les montre tels quels (Redmine #72443).
 - Patch `features` du profil (export des traductions de config, drupal.org 2869336) : `drush fex` / l'export Features n'exporte plus que les collections de traduction `language.*`. Une collection de config dont le nom contient seulement « language » sans être une traduction (par exemple `<module>.language_settings`) n'est plus exportée avec le module. Un projet qui s'appuyait sur cet export trop large réexporte ces collections par sa propre Feature ou les déclare autrement (Redmine #72703).
 - `vactory_dynamic_field` : la description (`options: '#description'`) d'un champ média (`image`, `file`, `video`, `remote_video`) d'un modèle du champ dynamique s'affiche désormais sous le champ, dans la modale ; elle était ignorée (seuls le libellé et `#required` passaient au champ de la médiathèque). 25 modèles du profil en ont une sur une image, invisible jusque-là ; celles des modèles des projets s'afficheront aussi. Aucune action : relire au besoin le texte de ces descriptions (Redmine #72261).
 
 ### Correctifs
+- `vactory_core` : `drush updb` ne réécrit plus en anglais les traductions d'interface des chaînes des vues (même personnalisées) sur un site en français ou multilingue. Les post-updates qui réenregistrent les vues (cœur 11, better_exposed_filters) faisaient recopier par locale leurs valeurs restées anglaises comme traduction ; l'update 10003 remet d'abord la traduction dans la source des vues (Redmine #72443).
 - `vactory_devtools`, `vactory_diff_config_client` : l'icône d'avertissement de la barre d'outils (`toolbar-warning.css`) et le throbber de la comparaison de config (`comparison.css`) s'affichent : leur `url()` relatif vers `core/misc` comptait un `../` de trop peu pour un profil installé dans `profiles/contrib/`, et donnait un 404. Règles retirées là où l'image n'a jamais été livrée (404 sans rendu) : coins `starter1` de `vactory_annual_report`, images de démonstration et loader `rings.svg` des modèles `vactory_default` 37 et 39 et `vactory_sliders` 2 et 3 (CSS que le profil ne charge pas) ; rendu inchangé (Redmine #72726).
 - `vactory_paragraphs` déclare `viewsreference`, dont sa config a besoin (paragraphe « views_reference ») : installé avec ses seules dépendances, le module échouait (`UnmetDependenciesException`). Masqué par l'installation du site (le profil installe `viewsreference`), le défaut ressortait selon l'ordre d'une installation groupée (Drupal 11.1+). Aucune action sur les sites : `viewsreference` y est déjà actif. Test `ParagraphsDependenciesInstallTest` (Redmine #72292).
 - `vactory_cloudinary` : le SDK Cloudinary est configuré aussi sous Drush. Le module `cloudinary_sdk` ne le configure qu'au début d'une requête web : sur un site qui stocke ses fichiers sur Cloudinary, une commande Drush qui charge ou enregistre un fichier `cloudinary://` (`drush updb`, scripts, enregistrement d'un contenu) échouait sur « Invalid configuration, please set up your environment ». Un hook Drush `pre-command` (`CloudinarySdkHooks`) applique désormais les réglages de `cloudinary_sdk` avant chaque commande ; sans effet si Cloudinary n'est pas configuré (Redmine #72741).

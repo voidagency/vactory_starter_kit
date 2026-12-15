@@ -6,6 +6,7 @@
  */
 
 use Drupal\user\Entity\Role;
+use Drupal\vactory_core\Update\ViewTranslationSourceFixer;
 
 /**
  * Implements hook_requirements().
@@ -60,4 +61,46 @@ function vactory_core_update_10002() {
   }
   $role->grantPermission('view pending database updates')->save();
   return t('Permission "View pending database updates" given to the webmaster role.');
+}
+
+/**
+ * Views in the site language: keep the interface translations (#72443).
+ */
+function vactory_core_update_10003(&$sandbox) {
+  // Runs before the post updates of core and contrib, which save the views:
+  // each value still equal to its English source is replaced by the
+  // translation already on the site, so that locale copies back that
+  // translation instead of the English value.
+  if (!\Drupal::moduleHandler()->moduleExists('locale')) {
+    return t('Locale is not installed: nothing to do.');
+  }
+  $fixer = ViewTranslationSourceFixer::create();
+  if (!isset($sandbox['names'])) {
+    $sandbox['names'] = $fixer->viewNames();
+    $sandbox['done'] = 0;
+    $sandbox['views'] = [];
+  }
+  foreach (array_slice($sandbox['names'], $sandbox['done'], 25) as $name) {
+    $changes = $fixer->fixView($name);
+    if ($changes) {
+      $sandbox['views'][$name] = $changes;
+      \Drupal::logger('vactory_core')->notice('Translatable values of @view replaced by their translation: @changes.', [
+        '@view' => $name,
+        '@changes' => http_build_query($changes, '', ', '),
+      ]);
+    }
+    $sandbox['done']++;
+  }
+  $total = count($sandbox['names']);
+  $sandbox['#finished'] = $total ? $sandbox['done'] / $total : 1;
+  if ($sandbox['#finished'] < 1) {
+    return NULL;
+  }
+  $keys = array_sum(array_map('array_sum', $sandbox['views']));
+  return t('Views checked: @total. Translatable values still in English replaced by their translation: @keys, in @count view(s)@list.', [
+    '@total' => $total,
+    '@keys' => $keys,
+    '@count' => count($sandbox['views']),
+    '@list' => $sandbox['views'] ? ' (' . implode(', ', array_keys($sandbox['views'])) . ')' : '',
+  ]);
 }
