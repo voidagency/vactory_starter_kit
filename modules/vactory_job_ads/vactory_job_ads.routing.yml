@@ -1,0 +1,7 @@
+vactory_job_ads.admin_settings:
+  path: '/admin/config/system/vactory-job-ads'
+  defaults:
+    _form: '\Drupal\vactory_job_ads\Form\JobApplicationConfig'
+    _title: 'Job ads settings'
+  requirements:
+    _permission: 'administer site configuration'

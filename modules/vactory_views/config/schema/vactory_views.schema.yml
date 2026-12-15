@@ -1,0 +1,19 @@
+# Filters date_vactory and datetime_vactory: the options of the core date
+# filter (value.type takes also date_year and date_month). datetime_vactory
+# follows views.filter.date too, the schema of the core datetime filter, so
+# that this module does not need the datetime module.
+views.filter.date_vactory:
+  type: views.filter.date
+  label: 'Date (Vactory)'
+
+views.filter_value.date_vactory:
+  type: views.filter_value.date
+  label: 'Date (Vactory)'
+
+views.filter.datetime_vactory:
+  type: views.filter.date
+  label: 'Datetime (Vactory)'
+
+views.filter_value.datetime_vactory:
+  type: views.filter_value.date
+  label: 'Datetime (Vactory)'
