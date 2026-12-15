@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_decoupled\Plugin\Field;
 
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Field\FieldItemList;
 use Drupal\Core\Session\AccountInterface;
@@ -47,7 +48,7 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
   /**
    * {@inheritDoc}
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $instance = parent::createInstance($definition, $name, $parent);
     $container = \Drupal::getContainer();
     $instance->blockManager = $container->get('vactory_decoupled.blocksManager');
@@ -90,6 +91,15 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
     $this->cacheMetadata->addCacheTags($tags);
     // Blocks visibility may depend on the response status of the router.
     $this->cacheMetadata->addCacheContexts(['url.query_args:' . BlocksManager::RESPONSE_STATUS_QUERY_PARAMETER]);
+    // The content of a block, its lists included, comes from a sub-request:
+    // its cacheability applies to the field (Redmine #72279).
+    foreach ($value as &$block) {
+      if (($block['cacheability'] ?? NULL) instanceof CacheableDependencyInterface) {
+        $this->cacheMetadata->addCacheableDependency($block['cacheability']);
+      }
+      unset($block['cacheability']);
+    }
+    unset($block);
     $this->moduleHandler->alter('internal_blocks_cacheability', $this->cacheMetadata, $entity, $value);
     $this->moduleHandler->alter('node_internal_blocks', $value, $entity);
     $this->list[0] = $this->createItem(0, $value);
@@ -98,7 +108,7 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
   /**
    * {@inheritdoc}
    */
-  public function access($operation = 'view', AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($operation = 'view', ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $access = parent::access($operation, $account, TRUE);
 
     if ($return_as_object) {
