@@ -351,11 +351,11 @@ class MenusController extends ControllerBase {
    * The 1.10 release of menu_link_attributes renames, on every existing
    * link, the attributes whose name has "_" (wrapper_class becomes
    * wrapper-class). A front that still reads the former name would get
-   * nothing. Until 3.5.0, each attribute with "-" is also sent under its
-   * former name, unless the link has a value for that name, or it is an
-   * aria-* or data-* attribute. Deprecated in vactory_starter_kit:3.3.0 and
-   * removed from vactory_starter_kit:3.5.0: fronts must read the name with
-   * "-".
+   * nothing. Each attribute with "-" is also sent under its former name,
+   * unless the link has a value for that name, or it is an aria-* or data-*
+   * attribute. Kept for the backward compatibility of the fronts, with no
+   * planned removal (decision of 2026-12-16): fronts may read either name;
+   * new code should read the name with "-".
    *
    * @param array $options
    *   The options of the menu link.
