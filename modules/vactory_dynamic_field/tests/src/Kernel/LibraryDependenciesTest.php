@@ -24,24 +24,6 @@ class LibraryDependenciesTest extends KernelTestBase {
    */
   protected static $modules = ['system', 'user'];
 
-  // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
-
-  /**
-   * Off: the field shipped by the module fails the schema.
-   *
-   * The field config
-   * field.field.block_content.vactory_block_component.field_dynamic_block_components
-   * has no schema for default_value.0.value and settings.allowed_providers
-   * (field type field_wysiwyg_dynamic). Known keys, listed with their ticket
-   * in vactory_core/tests/fixtures/shipped-config-missing-schema.txt
-   * (Redmine #71770). Turn strict back on once they have a schema.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  // phpcs:enable
-
   /**
    * {@inheritdoc}
    */

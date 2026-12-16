@@ -94,6 +94,23 @@ du parcours, puis remis ; sans `E2E_DRUSH`, le parcours est sauté.
 4. Page de démo du template (`/vactory/templates/view/vactory_default:33`) : même
    aperçu, sans « Template non disponible ».
 
+`specs/dynamic-field-block-component.spec.ts` : bloc de contenu
+`vactory_block_component` (champ `field_dynamic_block_components`) rempli par la
+popin Dynamic Field, template « D47 - Ancre V1 » (`vactory_default:47`, deux
+éléments) (Redmine #72623). Réglages du champ remis comme avant et placement du
+bloc retiré à la fin (`E2E_DRUSH` ; sans lui, le parcours est sauté).
+
+1. Réglages du champ enregistrés par Field UI, sans erreur, aucun fournisseur
+   coché ; puis réglages livrés par le module réappliqués par l'API de config
+   (deux fournisseurs décochés, `'0'` avec le schéma), comme sur un site neuf.
+2. Nouveau bloc (`/block/add/vactory_block_component`) : champ vide, « Choose
+   template ».
+3. Popin : onglet Content, le template (fournisseur décoché : la popin les
+   propose tous), Next, deux éléments (« Add one more »), « Save template ».
+4. Bloc enregistré : données du Dynamic Field en base.
+5. Bloc placé dans la région content du thème par défaut : `/user` affiche les
+   deux éléments.
+
 `specs/core-replacements.spec.ts` : pages qui passent par les fonctions du cœur
 remplacées en Drupal 11.4 (Redmine #72292). Contenu créé puis supprimé par
 `fixtures/core-replacements-setup.php` et `-cleanup.php` (`drush php:script`).
