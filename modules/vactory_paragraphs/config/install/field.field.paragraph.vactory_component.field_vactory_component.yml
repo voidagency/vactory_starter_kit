@@ -14,10 +14,7 @@ label: Template
 description: ''
 required: false
 translatable: true
-default_value:
-  -
-    value:
-      template: -1
+default_value: {  }
 default_value_callback: ''
 settings:
   allowed_providers: {  }

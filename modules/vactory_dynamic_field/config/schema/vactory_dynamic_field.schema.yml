@@ -20,3 +20,25 @@ vactory_dynamic_field.settings:
     excluded_widgets:
       type: string
       label: 'Excluded widgets (YAML)'
+
+field.field_settings.field_wysiwyg_dynamic:
+  type: mapping
+  label: 'Dynamic Field settings'
+  mapping:
+    allowed_providers:
+      type: sequence
+      label: 'Allowed providers'
+      sequence:
+        type: string
+        label: 'Provider'
+
+field.value.field_wysiwyg_dynamic:
+  type: mapping
+  label: 'Default value'
+  mapping:
+    widget_id:
+      type: string
+      label: 'Widget ID'
+    widget_data:
+      type: string
+      label: 'Widget data'
