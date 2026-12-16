@@ -836,7 +836,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -998,7 +998,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -1145,7 +1145,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -1279,7 +1279,7 @@ display:
           md: col-md-6
           lg: col-lg-6
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'

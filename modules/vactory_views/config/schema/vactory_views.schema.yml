@@ -17,3 +17,32 @@ views.filter.datetime_vactory:
 views.filter_value.datetime_vactory:
   type: views.filter_value.date
   label: 'Datetime (Vactory)'
+
+# Style vactory_views_grid: the options of VactoryViewsGrid::defineOptions(),
+# on top of those of every style (views_style). The Bootstrap column classes
+# are read by template_preprocess_vactory_views_grid().
+views.style.vactory_views_grid:
+  type: views_style
+  label: 'Columns (Vactory)'
+  mapping:
+    xs:
+      type: string
+      label: 'Column class, extra small devices'
+    sm:
+      type: string
+      label: 'Column class, small devices'
+    md:
+      type: string
+      label: 'Column class, medium devices'
+    lg:
+      type: string
+      label: 'Column class, large devices'
+    wrapper_class_custom:
+      type: string
+      label: 'Wrapper custom classes'
+    row_class_default:
+      type: boolean
+      label: 'Default views row classes'
+    row_class_custom:
+      type: string
+      label: 'Custom row classes'

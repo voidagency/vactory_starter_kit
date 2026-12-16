@@ -820,8 +820,7 @@ display:
           plugin_id: standard
           required: true
       display_description: ''
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       path: admin/newsletters
       menu:
         type: normal
@@ -1078,8 +1077,7 @@ display:
       relationships: {  }
       display_description: ''
       rendering_language: '***LANGUAGE_language_interface***'
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       block_description: 'Block filtered by taxonomy - Card image'
       block_category: Newsletter
     cache_metadata:
@@ -1321,8 +1319,7 @@ display:
       relationships: {  }
       display_description: ''
       rendering_language: '***LANGUAGE_language_interface***'
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       block_description: 'Block filtered by taxonomy - Card simple'
       block_category: Newsletter
     cache_metadata:

@@ -22,8 +22,6 @@ third_party_settings:
     unpublish_enable: false
     unpublish_required: false
     unpublish_revision: false
-  wysiwyg_template:
-    default_template: ''
 name: Post
 type: vactory_post
 description: ''

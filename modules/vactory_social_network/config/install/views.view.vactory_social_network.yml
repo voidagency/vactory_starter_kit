@@ -93,7 +93,7 @@ display:
           md: col-md-12
           lg: col-lg-12
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -321,8 +321,7 @@ display:
     display_title: Page
     position: 1
     display_options:
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       path: social-network
     cache_metadata:
       max-age: -1
