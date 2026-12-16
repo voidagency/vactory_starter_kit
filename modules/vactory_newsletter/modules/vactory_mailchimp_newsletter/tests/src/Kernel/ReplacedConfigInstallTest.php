@@ -38,9 +38,6 @@ class ReplacedConfigInstallTest extends KernelTestBase {
     // Open Graph tags: their schema comes with metatag_open_graph, not
     // installed here.
     'metatag.metatag_defaults.node',
-    // Optional module, not checked by ShippedConfigSchemaTest on a new site
-    // (Redmine #72224).
-    'views.view.newsletter',
   ];
 
   /**

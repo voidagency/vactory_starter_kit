@@ -45,12 +45,6 @@ class SharedConfigGroupedInstallTest extends KernelTestBase {
     // Open Graph tags: their schema comes with metatag_open_graph, not
     // installed here.
     'metatag.metatag_defaults.node',
-    // Optional modules, not checked by ShippedConfigSchemaTest on a new site
-    // (Redmine #72224).
-    'node.type.vactory_post',
-    'vactory_social_network.settings',
-    'views.view.newsletter',
-    'views.view.vactory_social_network',
   ];
 
   /**
