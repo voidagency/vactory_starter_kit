@@ -7,6 +7,7 @@
 
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\link\LinkItemInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
@@ -200,14 +201,50 @@ function vactory_decoupled_update_10202() {
 /**
  * Adds the setting of the profile fields accepted on JSON:API registration.
  *
- * Empty: only the name, the e-mail and the password are accepted until fields
- * are allowed in the Registration tab of the decoupled settings.
+ * Existing sites accept the profile fields that their registration form
+ * already shows to visitors, so that a front sending them keeps working.
+ * A new site starts with an empty list (config/install).
  */
 function vactory_decoupled_update_10203() {
   $config = \Drupal::configFactory()->getEditable('vactory_decoupled.settings');
-  if ($config->get('registration_allowed_fields') === NULL) {
-    $config->set('registration_allowed_fields', [])->save(TRUE);
+  if ($config->get('registration_allowed_fields') !== NULL) {
+    return t('Profile fields accepted on JSON:API registration already set: unchanged.');
   }
+  $fields = _vactory_decoupled_registration_form_fields();
+  $config->set('registration_allowed_fields', $fields)->save(TRUE);
+  return t('Profile fields accepted on JSON:API registration: @fields. Check the list in the Registration tab of the decoupled settings.', [
+    '@fields' => $fields ? implode(', ', $fields) : 'none',
+  ]);
+}
+
+/**
+ * Returns the allowable fields that the registration form shows to visitors.
+ *
+ * Builds the user registration form as an anonymous visitor, as the site
+ * shows it (register form display, or the default one as core does, form
+ * alters included), and keeps the fields that are present and accessible,
+ * among those the Registration tab may allow.
+ *
+ * @return string[]
+ *   Field names; empty if the form cannot be built.
+ */
+function _vactory_decoupled_registration_form_fields(): array {
+  $allowable = \Drupal::service('vactory_decoupled.user_registration_fields_subscriber')->allowableFields();
+  $switcher = \Drupal::service('account_switcher');
+  $switcher->switchTo(new AnonymousUserSession());
+  try {
+    $account = \Drupal::entityTypeManager()->getStorage('user')->create();
+    $form = \Drupal::service('entity.form_builder')->getForm($account, 'register');
+  }
+  catch (\Throwable $e) {
+    \Drupal::logger('vactory_decoupled')->warning('Registration form not built, no profile field accepted on JSON:API registration: @message', ['@message' => $e->getMessage()]);
+    return [];
+  }
+  finally {
+    $switcher->switchBack();
+  }
+  $shown = array_filter(array_keys($allowable), static fn(string $field_name) => isset($form[$field_name]) && ($form[$field_name]['#access'] ?? TRUE) !== FALSE);
+  return array_values($shown);
 }
 
 /**
