@@ -14,8 +14,13 @@ use weitzman\DrupalTestTraits\ExistingSiteBase;
 /**
  * Fields that an anonymous JSON:API registration sets on the new account.
  *
- * Goes through the real route (POST /api/user/register), as an anonymous
- * visitor.
+ * Only name, mail and pass are accepted, plus the profile fields allowed in
+ * the back office (vactory_decoupled.settings:registration_allowed_fields).
+ * Roles and status are decided by the site. Any other field is refused (403)
+ * and no account is created. Goes through the real route
+ * (POST /api/user/register), as an anonymous visitor.
+ *
+ * @see \Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
  *
  * @group vactory_decoupled
  */
@@ -62,6 +67,9 @@ class UserRegistrationFieldsTest extends ExistingSiteBase {
     \Drupal::configFactory()->getEditable('vactory_decoupled.settings')
       ->set('registration_default_roles', [])
       ->save();
+    // The site's own required fields (first name, last name...) must be
+    // allowed for any registration to go through.
+    $this->setAllowedFields(array_keys($this->requiredSiteFields()));
   }
 
   /**
@@ -89,44 +97,72 @@ class UserRegistrationFieldsTest extends ExistingSiteBase {
    * Fields of the account, other than name, mail and pass, and a test value.
    *
    * @return array
-   *   Public field name, value sent (NULL: a new UUID), and the getter that
-   *   reads it back.
+   *   Public field name and value sent (NULL: a new UUID).
    */
   public static function sensitiveFields(): array {
     return [
-      'init' => ['init', 'other@example.org', 'getInitialEmail'],
-      'uuid' => ['uuid', NULL, 'uuid'],
-      'langcode' => ['langcode', 'ar', 'langcodeOf'],
-      'preferred_langcode' => ['preferred_langcode', 'ar', 'getPreferredLangcode'],
-      'preferred_admin_langcode' => ['preferred_admin_langcode', 'ar', 'getPreferredAdminLangcode'],
-      'access' => ['access', 1234567, 'getLastAccessedTime'],
-      'login' => ['login', 1234567, 'getLastLoginTime'],
-      'timezone' => ['timezone', 'Asia/Tokyo', 'getTimeZone'],
+      'init' => ['init', 'other@example.org'],
+      'uuid' => ['uuid', NULL],
+      'langcode' => ['langcode', 'ar'],
+      'preferred_langcode' => ['preferred_langcode', 'ar'],
+      'preferred_admin_langcode' => ['preferred_admin_langcode', 'ar'],
+      'access' => ['access', 1234567],
+      'login' => ['login', 1234567],
+      'timezone' => ['timezone', 'Asia/Tokyo'],
     ];
   }
 
   /**
-   * Characterization: each field sent is stored on the new account.
+   * Each field sent, not allowed in the back office, is refused.
    *
    * @dataProvider sensitiveFields
    */
-  public function testSensitiveFieldIsTakenFromPayload(string $field, $value, string $getter): void {
+  public function testSensitiveFieldIsRefused(string $field, $value): void {
     $value ??= \Drupal::service('uuid')->generate();
-    $response = $this->register([$field => $value]);
-    $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
-    $account = $this->loadAccount();
-    $stored = $getter === 'langcodeOf' ? $account->language()->getId() : $account->{$getter}();
-    $this->assertEquals($value, $stored);
+    $this->assertRefused($this->register([$field => $value]), $field);
   }
 
   /**
-   * Characterization: a custom user field sent is stored on the new account.
+   * A custom user field sent, not allowed in the back office, is refused.
    */
-  public function testCustomFieldIsTakenFromPayload(): void {
+  public function testCustomFieldIsRefused(): void {
     $this->createCustomField();
+    $this->assertRefused($this->register([self::CUSTOM_FIELD => 'sent']), self::CUSTOM_FIELD);
+  }
+
+  /**
+   * A custom user field allowed in the back office is stored.
+   */
+  public function testAllowedCustomFieldIsStored(): void {
+    $this->createCustomField();
+    $allowed = \Drupal::config('vactory_decoupled.settings')->get('registration_allowed_fields');
+    $this->setAllowedFields(array_merge($allowed, [self::CUSTOM_FIELD]));
     $response = $this->register([self::CUSTOM_FIELD => 'sent']);
     $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
     $this->assertSame('sent', $this->loadAccount()->get(self::CUSTOM_FIELD)->value);
+  }
+
+  /**
+   * An allowed base field (timezone) is stored, the others stay refused.
+   */
+  public function testAllowedBaseFieldIsStored(): void {
+    $allowed = \Drupal::config('vactory_decoupled.settings')->get('registration_allowed_fields');
+    $this->setAllowedFields(array_merge($allowed, ['timezone', 'init']));
+    $this->assertRefused($this->register(['timezone' => 'Asia/Tokyo', 'init' => 'other@example.org']), 'init');
+    $response = $this->register(['timezone' => 'Asia/Tokyo']);
+    $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+    $this->assertSame('Asia/Tokyo', $this->loadAccount()->getTimeZone());
+  }
+
+  /**
+   * Status sent is accepted and decided by the site.
+   */
+  public function testStatusIsDecidedBySite(): void {
+    $response = $this->register(['status' => TRUE]);
+    $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+    $settings = \Drupal::config('user.settings');
+    $expected = $settings->get('register') === UserInterface::REGISTER_VISITORS && !$settings->get('verify_mail');
+    $this->assertSame($expected, $this->loadAccount()->isActive());
   }
 
   /**
@@ -178,22 +214,54 @@ class UserRegistrationFieldsTest extends ExistingSiteBase {
   }
 
   /**
-   * Attributes the site requires on every account (first name, last name...).
+   * Sets the profile fields accepted on registration.
+   */
+  protected function setAllowedFields(array $fields): void {
+    \Drupal::configFactory()->getEditable('vactory_decoupled.settings')
+      ->set('registration_allowed_fields', $fields)
+      ->save();
+  }
+
+  /**
+   * Asserts a registration was refused, naming the field, with no account.
+   */
+  protected function assertRefused(ResponseInterface $response, string $field): void {
+    $body = (string) $response->getBody();
+    $this->assertSame(403, $response->getStatusCode(), $body);
+    $this->assertStringContainsString('cannot be set on registration', $body);
+    $this->assertMatchesRegularExpression('/[:,] ' . preg_quote($field, '/') . '[,.]/', $body);
+    $storage = \Drupal::entityTypeManager()->getStorage('user');
+    $storage->resetCache();
+    $this->assertSame([], $storage->loadByProperties(['name' => $this->name]), 'No account is created.');
+  }
+
+  /**
+   * Text fields the site requires on every account (first name, last name...).
    *
    * @return array
-   *   Values keyed by public field name.
+   *   Public field names, keyed by internal field name.
    */
-  protected function requiredSiteAttributes(): array {
-    $attributes = [];
+  protected function requiredSiteFields(): array {
+    $fields = [];
     $resource_type = \Drupal::service('jsonapi.resource_type.repository')->get('user', 'user');
     $definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('user', 'user');
     foreach ($definitions as $field_name => $definition) {
       if ($definition->isRequired() && !$definition->getFieldStorageDefinition()->isBaseField()
         && in_array($definition->getType(), ['string', 'string_long'], TRUE)) {
-        $attributes[$resource_type->getPublicName($field_name)] = 'Test';
+        $fields[$field_name] = $resource_type->getPublicName($field_name);
       }
     }
-    return $attributes;
+    return $fields;
+  }
+
+  /**
+   * Attributes the site requires on every account.
+   *
+   * @return array
+   *   Values keyed by public field name.
+   */
+  protected function requiredSiteAttributes(): array {
+    return array_fill_keys($this->requiredSiteFields(), 'Test');
   }
 
   /**

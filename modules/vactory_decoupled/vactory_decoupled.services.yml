@@ -60,6 +60,12 @@ services:
     tags:
       - { name: event_subscriber }
 
+  vactory_decoupled.user_registration_fields_subscriber:
+    class: Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
+    arguments: ['@config.factory', '@entity_field.manager']
+    tags:
+      - { name: event_subscriber }
+
   vactory_decoupled.user_registration_roles_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber
     arguments: ['@config.factory', '@entity_type.manager']

@@ -198,6 +198,19 @@ function vactory_decoupled_update_10202() {
 }
 
 /**
+ * Adds the setting of the profile fields accepted on JSON:API registration.
+ *
+ * Empty: only the name, the e-mail and the password are accepted until fields
+ * are allowed in the Registration tab of the decoupled settings.
+ */
+function vactory_decoupled_update_10203() {
+  $config = \Drupal::configFactory()->getEditable('vactory_decoupled.settings');
+  if ($config->get('registration_allowed_fields') === NULL) {
+    $config->set('registration_allowed_fields', [])->save(TRUE);
+  }
+}
+
+/**
  * Implements hook_update_dependencies().
  */
 function vactory_decoupled_update_dependencies() {

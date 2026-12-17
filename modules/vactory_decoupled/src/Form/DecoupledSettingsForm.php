@@ -7,6 +7,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\Entity\NodeType;
 use Drupal\user\Entity\Role;
 use Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Add protected routes.
@@ -14,6 +15,22 @@ use Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber;
  * @package Drupal\vactory_decoupled\Form
  */
 class DecoupledSettingsForm extends ConfigFormBase {
+
+  /**
+   * The subscriber that limits the fields accepted on registration.
+   *
+   * @var \Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
+   */
+  protected $registrationFields;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    $instance = parent::create($container);
+    $instance->registrationFields = $container->get('vactory_decoupled.user_registration_fields_subscriber');
+    return $instance;
+  }
 
   /**
    * Gets the configuration names that will be editable.
@@ -122,6 +139,13 @@ class DecoupledSettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('registration_default_roles') ?? [],
       '#description' => $this->t('Roles added to accounts created through the JSON:API registration resource (/api/user/register) and through the "espace privé" registration webform (vactory_espace_prive_register). Roles sent in the registration request are always ignored. Administrator roles cannot be selected.'),
     ];
+    $form['registration']['registration_allowed_fields'] = [
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Profile fields accepted on registration'),
+      '#options' => $this->registrationFields->allowableFields(),
+      '#default_value' => $config->get('registration_allowed_fields') ?? [],
+      '#description' => $this->t('Fields that the JSON:API registration resource (/api/user/register) accepts besides the name, the e-mail and the password. A registration that sends any other field is refused. Only allow fields that the user may fill in.'),
+    ];
 
     $form['iframe_excluded_paths']['iframe_paths'] = [
       '#type' => 'textarea',
@@ -145,6 +169,8 @@ class DecoupledSettingsForm extends ConfigFormBase {
     if ($form['registration']['#access']) {
       $roles = array_filter($form_state->getValue('registration_default_roles') ?? []);
       $config->set('registration_default_roles', array_values($roles));
+      $fields = array_filter($form_state->getValue('registration_allowed_fields') ?? []);
+      $config->set('registration_allowed_fields', array_values($fields));
     }
     $config->save();
     drupal_flush_all_caches();
