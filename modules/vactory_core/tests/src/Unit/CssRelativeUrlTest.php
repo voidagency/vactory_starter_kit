@@ -18,9 +18,13 @@ use Drupal\Tests\UnitTestCase;
  *
  * Not checked: data: URIs, URLs with a scheme (https:, …) or protocol-relative
  * (//…), fragments (#…), and absolute paths (/…): an absolute path depends on
- * the base path of the site and may name a file of the project (its theme),
- * not of the profile. Neither are the CSS files of third-party libraries
- * copied as published (THIRD_PARTY), nor tests, vendor and node_modules.
+ * the base path of the site and may name a file of the project, not of the
+ * profile. Neither are the CSS files of third-party libraries copied as
+ * published (THIRD_PARTY), nor tests, vendor and node_modules.
+ *
+ * An absolute url() towards /themes/… in a CSS or SCSS file of the profile is
+ * refused, unless it names a file shipped by the profile at that path: it
+ * names the theme of one project, a 404 on every other site (Redmine #72860).
  *
  * Known cases are listed, each with its ticket, in
  * tests/fixtures/css-missing-url-targets.txt.
@@ -78,6 +82,24 @@ class CssRelativeUrlTest extends UnitTestCase {
   }
 
   /**
+   * No CSS or SCSS file of the profile names the theme of a project.
+   */
+  public function testNoAbsoluteUrlToProjectTheme(): void {
+    $profile = dirname(__DIR__, 5);
+
+    $found = [];
+    foreach ($this->cssFiles($profile, ['.css', '.scss']) as $relative) {
+      foreach ($this->urls(file_get_contents($profile . '/' . $relative)) as $url) {
+        $path = preg_replace('@[?#].*$@', '', $url);
+        if (str_starts_with($path, '/themes/') && !file_exists($profile . $path)) {
+          $found[] = $relative . ' | ' . $url;
+        }
+      }
+    }
+    $this->assertSame([], array_values(array_unique($found)), 'Absolute url() towards /themes/… in a CSS or SCSS file of the profile: it names the theme of a project, a 404 on every other site. Use a file shipped by the profile, with a relative url(), or remove the rule.');
+  }
+
+  /**
    * Returns the place of the profile, relative to the Drupal root.
    */
   private function profilePlace(): string {
@@ -92,20 +114,42 @@ class CssRelativeUrlTest extends UnitTestCase {
   /**
    * Returns the CSS files of the profile, relative to the profile, sorted.
    *
+   * @param string $profile
+   *   The directory of the profile.
+   * @param string[] $extensions
+   *   The extensions of the files, dot included.
+   *
    * @return string[]
    *   Paths of the files.
    */
-  private function cssFiles(string $profile): array {
+  private function cssFiles(string $profile, array $extensions = ['.css']): array {
     $files = [];
     $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($profile, \FilesystemIterator::SKIP_DOTS));
     foreach ($iterator as $file) {
       $relative = substr($file->getPathname(), strlen($profile) + 1);
-      if (str_ends_with($relative, '.css') && !preg_match('@(^|/)(node_modules|tests|vendor)/@', $relative) && !$this->isThirdParty($relative)) {
+      if ($this->hasExtension($relative, $extensions) && !preg_match('@(^|/)(node_modules|tests|vendor)/@', $relative) && !$this->isThirdParty($relative)) {
         $files[] = $relative;
       }
     }
     sort($files);
     return $files;
+  }
+
+  /**
+   * Tells whether a path ends with one of the extensions.
+   *
+   * @param string $path
+   *   The path.
+   * @param string[] $extensions
+   *   The extensions, dot included.
+   */
+  private function hasExtension(string $path, array $extensions): bool {
+    foreach ($extensions as $extension) {
+      if (str_ends_with($path, $extension)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
@@ -127,16 +171,25 @@ class CssRelativeUrlTest extends UnitTestCase {
    *   The values, unquoted.
    */
   private function relativeUrls(string $css): array {
-    $css = preg_replace('@/\*.*?\*/@s', '', $css);
-    preg_match_all('@url\(\s*([\'"]?)(.*?)\1\s*\)@i', $css, $matches);
     $urls = [];
-    foreach ($matches[2] as $url) {
-      $url = trim($url);
-      if ($url !== '' && !preg_match('@^([a-z][a-z0-9+.-]*:|/|#)@i', $url)) {
+    foreach ($this->urls($css) as $url) {
+      if (!preg_match('@^([a-z][a-z0-9+.-]*:|/|#)@i', $url)) {
         $urls[] = $url;
       }
     }
     return $urls;
+  }
+
+  /**
+   * Returns the url() values of a CSS text, comments left out.
+   *
+   * @return string[]
+   *   The values, unquoted and not empty.
+   */
+  private function urls(string $css): array {
+    $css = preg_replace('@/\*.*?\*/@s', '', $css);
+    preg_match_all('@url\(\s*([\'"]?)(.*?)\1\s*\)@i', $css, $matches);
+    return array_values(array_filter(array_map('trim', $matches[2]), static fn (string $url): bool => $url !== ''));
   }
 
   /**
