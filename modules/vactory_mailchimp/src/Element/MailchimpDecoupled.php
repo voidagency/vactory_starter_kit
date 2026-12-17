@@ -5,6 +5,7 @@ namespace Drupal\vactory_mailchimp\Element;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element\FormElement;
 use Drupal\Core\Utility\Error;
+use Drupal\vactory_mailchimp\MailchimpCompat;
 
 /**
  * Provide a Mailchimp form element for dynamic field.
@@ -71,7 +72,7 @@ class MailchimpDecoupled extends FormElement {
   protected static function getWebforms(): array {
     $forms_options = [];
     // NULL without API access; the mailchimp module shows why.
-    $mcapi = mailchimp_get_api_object('MailchimpLists');
+    $mcapi = MailchimpCompat::getApiObject('MailchimpLists');
     if ($mcapi === NULL) {
       return [];
     }

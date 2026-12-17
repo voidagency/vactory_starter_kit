@@ -8,6 +8,7 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Render\RenderContext;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Url;
+use Drupal\vactory_mailchimp\MailchimpCompat;
 use Mailchimp\MailchimpCampaigns;
 
 /**
@@ -70,15 +71,15 @@ class CampaignsService {
    */
   public function mailchimpGetInfos() {
     $infos = [];
-    $config_data = $this->configFactory->getEditable('webform.webform.' . 'newsletter')->getRawData();
+    $config_data = $this->configFactory->getEditable('webform.webform.newsletter')->getRawData();
 
     try {
       if (!empty($config_data)) {
-        $handler_setting = isset($config_data['handlers']['vactory_mailchimp_webform_handler']['settings']) ? $config_data['handlers']['vactory_mailchimp_webform_handler']['settings'] : '';
+        $handler_setting = $config_data['handlers']['vactory_mailchimp_webform_handler']['settings'] ?? '';
         if (!empty($handler_setting)) {
-          $infos['api_key'] = isset($handler_setting['api_key']) ? $handler_setting['api_key'] : '';
-          $infos['server_prefix'] = isset($handler_setting['server_prefix']) ? $handler_setting['server_prefix'] : '';
-          $infos['list_id'] = isset($handler_setting['list_id']) ? $handler_setting['list_id'] : '';
+          $infos['api_key'] = $handler_setting['api_key'] ?? '';
+          $infos['server_prefix'] = $handler_setting['server_prefix'] ?? '';
+          $infos['list_id'] = $handler_setting['list_id'] ?? '';
         }
       }
     }
@@ -106,7 +107,7 @@ class CampaignsService {
       'html' => $template,
     ];
     /** @var \Mailchimp\MailchimpCampaigns $mc_campaigns */
-    $mc_campaigns = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaigns = MailchimpCompat::getApiObject('MailchimpCampaigns');
     try {
       if (!$mc_campaigns) {
         throw new \Exception('Cannot create campaign without Mailchimp API. Check API key has been entered.');
@@ -137,7 +138,7 @@ class CampaignsService {
    */
   public function mailchimpSendCampaign($campaign) {
     /** @var \Mailchimp\MailchimpCampaigns $mc_campaign */
-    $mc_campaign = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaign = MailchimpCompat::getApiObject('MailchimpCampaigns');
     // Send campaign.
     try {
       $mc_campaign->send($campaign->id);
@@ -171,7 +172,7 @@ class CampaignsService {
    * Sends a Newsletter.
    */
   public function mailchimpSendNewsletter($node, $list_id) {
-    $mc_campaign = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaign = MailchimpCompat::getApiObject('MailchimpCampaigns');
     $url = Url::fromRoute('view.newsletter.listing');
     try {
       if (!$mc_campaign) {

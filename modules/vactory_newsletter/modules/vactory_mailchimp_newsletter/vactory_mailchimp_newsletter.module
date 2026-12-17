@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Url;
+use Drupal\vactory_mailchimp\MailchimpCompat;
 use Drupal\views\ViewExecutable;
 use MailchimpMarketing\ApiClient;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -77,12 +78,12 @@ function vactory_mailchimp_newsletter_node_presave($node) {
     $url = Url::fromRoute('view.newsletter.listing');
     $tester_email = $node->get('tester_email')->value;
     $list_id = $node->get('test_audience')->value;
-    $mc_campaign = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaign = MailchimpCompat::getApiObject('MailchimpCampaigns');
     if (!$mc_campaign) {
       throw new Exception('Cannot send campaign without Mailchimp API. Check API key has been entered.');
     }
     /** @var \Mailchimp\MailchimpLists $mcapi */
-    $mcapi = mailchimp_get_api_object('MailchimpLists');
+    $mcapi = MailchimpCompat::getApiObject('MailchimpLists');
 
     // Get list members.
     $members = $mcapi->getMembers($list_id, ['count' => 50]);
@@ -182,7 +183,10 @@ function vactory_mailchimp_newsletter_form_node_form_alter(&$form) {
 
 /**
  * Get Mailchimp lists.
+ *
+ * Name kept: code outside this module may call it.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 function get_lists($mc_infos) {
   $lists = [];
 
@@ -295,7 +299,7 @@ function vactory_mailchimp_newsletter_preprocess_views_view(&$variables) {
               }
               if (empty($filter_name)) {
                 $filters_ids = array_map(function ($filter) {
-                  return isset($filter['expose']['identifier']) ? $filter['expose']['identifier'] : $filter['id'];
+                  return $filter['expose']['identifier'] ?? $filter['id'];
                 }, $filters);
                 $field_name = $meta_data['field_name'];
                 $matches = preg_grep('#(.)*' . $field_name . '(.)*#', array_flip($filters_ids));
