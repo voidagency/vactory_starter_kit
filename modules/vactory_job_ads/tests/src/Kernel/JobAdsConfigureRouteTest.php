@@ -6,6 +6,7 @@ use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\SchemaCheckTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_job_ads\Form\JobApplicationConfig;
 
@@ -16,25 +17,20 @@ use Drupal\vactory_job_ads\Form\JobApplicationConfig;
  * "configure" route of its .info.yml: the route did not exist and the command
  * failed (Redmine #72211).
  *
+ * The settings are saved with the strict schema check of kernel tests: they
+ * had no schema and every save failed (Redmine #72852).
+ *
  * @group vactory_job_ads
  */
 class JobAdsConfigureRouteTest extends KernelTestBase {
 
+  use SchemaCheckTestTrait;
   use UserCreationTrait;
 
   /**
    * {@inheritdoc}
    */
   protected static $modules = ['system', 'user', 'vactory_job_ads'];
-
-  /**
-   * {@inheritdoc}
-   *
-   * Shipped by vactory_job_ads, which declares no schema for it.
-   */
-  protected static $configSchemaCheckerExclusions = [
-    'vactory_job_ads.admin_settings',
-  ];
 
   /**
    * {@inheritdoc}
@@ -87,6 +83,21 @@ class JobAdsConfigureRouteTest extends KernelTestBase {
     $form_builder->submitForm(JobApplicationConfig::class, $form_state);
     $this->assertSame([], $form_state->getErrors());
     $this->assertEquals(VACTORY_JOB_ADS_CANDIDATE_VIA_EMAIL, $this->config('vactory_job_ads.admin_settings')->get('vactory_job_ads_candidate_mode'));
+  }
+
+  /**
+   * The shipped settings, and those saved by the form, match their schema.
+   */
+  public function testSettingsSchema(): void {
+    $this->assertConfigSchemaByName('vactory_job_ads.admin_settings');
+
+    $form_state = (new FormState())->setValues([
+      'vactory_job_ads_candidate_mode' => (string) VACTORY_JOB_ADS_CANDIDATE_VIA_USER_SPACE,
+    ]);
+    $this->container->get('form_builder')->submitForm(JobApplicationConfig::class, $form_state);
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertConfigSchemaByName('vactory_job_ads.admin_settings');
+    $this->assertSame((string) VACTORY_JOB_ADS_CANDIDATE_VIA_USER_SPACE, $this->config('vactory_job_ads.admin_settings')->get('vactory_job_ads_candidate_mode'));
   }
 
 }

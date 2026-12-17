@@ -1,0 +1,10 @@
+vactory_job_ads.admin_settings:
+  type: config_object
+  label: 'Job ads settings'
+  mapping:
+    vactory_job_ads_candidate_mode:
+      type: string
+      label: 'Candidate mode: 0 = email, 1 = application form, 2 = user space'
+    dependencies:
+      type: config_dependencies
+      label: 'Dependencies'
