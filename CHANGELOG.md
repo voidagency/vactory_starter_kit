@@ -5,6 +5,9 @@
 
 ## [Non publié]
 
+### Mise à jour des projets
+- **Front découplé qui se connecte par le fournisseur OAuth `drupal` de next-auth (dont l'aperçu depuis le back-office, `/account/sessionless`), projets déjà en 3.4.0 ou plus compris :** depuis simple_oauth 6 (profil 3.4.0), le jeton d'identité et le jeton d'accès portent l'émetteur `https://<hôte>/`, sans port ni préfixe de langue, même pour un site servi en http. Un front qui attend encore `${DRUPAL_BASE_URL}/${lang}` refuse le jeton (« unexpected iss value ») : la connexion et l'aperçu échouent alors que `/oauth/token` répond 200 ; la connexion par identifiant et mot de passe n'est pas touchée. Dans `pages/api/auth/[...nextauth].js` du front, fournisseur `drupal` : ``issuer: `https://${new URL(process.env.DRUPAL_BASE_URL).hostname}/` ``, déployé en même temps que la montée du profil (Redmine #72871). Vérifier en recette : aperçu d'un contenu depuis le back-office, et connexion par ce fournisseur si le front la propose.
+
 ## [3.4.1] - 2026-12-16
 
 > **Version corrective 3.4.1, par exception aux règles de numérotation de RELEASING.md** (décision du 16/12/2026, Redmine #72712) : elle contient des update hooks, des contraintes composer relevées, des changements de comportement et des actions sur les projets, que RELEASING.md réserve à une version mineure. Elle reste une 3.4.1 parce qu'elle termine la standardisation et la correction du socle commencées avec la 3.4.0, sans nouvelle fonctionnalité. Lire « Mise à jour des projets » avant de mettre à jour.
