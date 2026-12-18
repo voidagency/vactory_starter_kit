@@ -16,6 +16,7 @@ vactory_annual_report.muuri_grid:
     ./assets/js/annual_report.js: {}
   dependencies:
     - core/jquery
+    - core/drupal
 
 vactory_annual_report.views_filter_links:
   js:
@@ -23,3 +24,4 @@ vactory_annual_report.views_filter_links:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal

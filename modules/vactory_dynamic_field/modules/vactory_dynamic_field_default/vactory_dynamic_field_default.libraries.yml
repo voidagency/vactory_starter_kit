@@ -125,6 +125,7 @@ df_default_widget_21:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 df_default_widget_21_rtl:
   css:
@@ -135,6 +136,7 @@ df_default_widget_21_rtl:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 ###############################################################################
 

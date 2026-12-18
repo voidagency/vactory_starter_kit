@@ -114,6 +114,7 @@ vactory_header.variant1:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.variant2:
   js:
@@ -121,10 +122,14 @@ vactory_header.variant2:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.variant3:
   js:
     ./assets/js/variant3.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
 
 vactory_header.variant4:
   js:
@@ -132,6 +137,7 @@ vactory_header.variant4:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.variant5:
   js:
@@ -139,6 +145,7 @@ vactory_header.variant5:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.variant6:
   js:
@@ -146,6 +153,7 @@ vactory_header.variant6:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.variant7:
   js:
@@ -153,6 +161,7 @@ vactory_header.variant7:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.variant8:
   js:
@@ -160,6 +169,7 @@ vactory_header.variant8:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.full-menu:
   js:
@@ -167,6 +177,7 @@ vactory_header.full-menu:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_header.header-helper:
   js:
@@ -174,3 +185,4 @@ vactory_header.header-helper:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
