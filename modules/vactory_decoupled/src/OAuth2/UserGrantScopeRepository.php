@@ -22,6 +22,17 @@ use League\OAuth2\Server\Repositories\ScopeRepositoryInterface;
  * "authenticated" scope and the default scopes of its client that allow
  * the grant. Simple_oauth 6 then intersects the permissions of these scopes
  * with those of the user: the token never gets more than the user has.
+ *
+ * Authorization code (the "drupal" provider of the front, preview from the
+ * back office): the front asks for "openid" only, a scope that carries no
+ * permission, and simple_oauth 6 then skips the default scopes of the
+ * client. Such a token gets the scopes configured on its client: its
+ * authorization code scopes, or else, as for the password grant, the
+ * "authenticated" scope and the scopes of the client (field "scopes"), only
+ * those enabled for authorization_code (Redmine #72974). Never a scope
+ * derived from the roles of the user: what the token may do is what the
+ * client was configured for, within what the user has. A request with a
+ * scope that carries permissions is kept as is.
  */
 class UserGrantScopeRepository implements ScopeRepositoryInterface {
 
@@ -63,6 +74,9 @@ class UserGrantScopeRepository implements ScopeRepositoryInterface {
    */
   public function finalizeScopes(array $scopes, string $grantType, ClientEntityInterface $clientEntity, ?string $userIdentifier = NULL, ?string $authCodeId = NULL): array {
     $finalized = $this->inner->finalizeScopes($scopes, $grantType, $clientEntity, $userIdentifier, $authCodeId);
+    if ($grantType === 'authorization_code') {
+      return $this->authorizationCodeScopes($finalized, $clientEntity, $userIdentifier);
+    }
     // Only an empty request gets the defaults: requested scopes that the
     // decorated repository reduced to nothing are never widened.
     if ($scopes || $finalized || $userIdentifier === NULL || in_array($grantType, self::OWN_DEFAULTS, TRUE)) {
@@ -93,6 +107,44 @@ class UserGrantScopeRepository implements ScopeRepositoryInterface {
       }
     }
     return $defaults;
+  }
+
+  /**
+   * Completes an authorization code token whose scopes carry no permission.
+   *
+   * The OpenID Connect scopes ("openid", "profile"...) are not oauth2_scope
+   * entities and give no permission. Only then, the token gets the
+   * authorization code scopes of its client or, when it has none, the
+   * "authenticated" scope and the scopes of the client (defaultScopes()).
+   * Only scopes enabled for authorization_code are added, as simple_oauth
+   * requires of any scope of such a token.
+   *
+   * @return \League\OAuth2\Server\Entities\ScopeEntityInterface[]
+   *   The finalized scopes, completed when they carry no permission.
+   */
+  protected function authorizationCodeScopes(array $finalized, ClientEntityInterface $client_entity, ?string $user_identifier): array {
+    if ($user_identifier === NULL) {
+      return $finalized;
+    }
+    foreach ($finalized as $scope) {
+      if ($scope instanceof ScopeEntity) {
+        return $finalized;
+      }
+    }
+    $consumer = $client_entity instanceof ClientEntity ? $client_entity->getDrupalEntity() : NULL;
+    $added = [];
+    if ($consumer && $consumer->hasField('authorization_code_scopes')) {
+      foreach ($consumer->get('authorization_code_scopes')->getScopes() as $scope) {
+        $added[$scope->getName()] = new ScopeEntity($scope);
+      }
+    }
+    $added = $added ?: $this->defaultScopes('authorization_code', $client_entity);
+    foreach ($added as $name => $scope) {
+      if ($scope instanceof ScopeEntity && $scope->getScopeObject()->isGrantTypeEnabled('authorization_code')) {
+        $finalized[$name] = $scope;
+      }
+    }
+    return $finalized;
   }
 
 }
