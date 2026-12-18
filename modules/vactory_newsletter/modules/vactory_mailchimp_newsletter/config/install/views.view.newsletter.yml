@@ -972,7 +972,7 @@ display:
           plugin_id: bundle
           operator: in
           value:
-            bfig_insight: bfig_insight
+            newsletter: newsletter
           group: 1
           exposed: false
           expose:
@@ -1214,7 +1214,7 @@ display:
           plugin_id: bundle
           operator: in
           value:
-            bfig_insight: bfig_insight
+            newsletter: newsletter
           group: 1
           exposed: false
           expose:

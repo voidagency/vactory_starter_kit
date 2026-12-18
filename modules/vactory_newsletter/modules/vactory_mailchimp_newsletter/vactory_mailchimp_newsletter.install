@@ -158,3 +158,54 @@ function _vactory_mailchimp_newsletter_contains(array $data, array $values): boo
   }
   return TRUE;
 }
+
+/**
+ * Newsletter blocks filtered by taxonomy: filter on the newsletter type.
+ *
+ * Their content type filter named a type that the profile does not ship, so
+ * both blocks were always empty. A filter that names only types missing from
+ * the site is set to "newsletter"; a filter that names a type of the site is
+ * a project choice and is kept (Redmine #72851).
+ */
+function vactory_mailchimp_newsletter_update_10001() {
+  $config = \Drupal::configFactory()->getEditable('views.view.newsletter');
+  if ($config->isNew()) {
+    return t('No newsletter view: nothing to do.');
+  }
+  $bundles = \Drupal::service('entity_type.bundle.info')->getBundleInfo('node');
+  $fixed = [];
+  $kept = [];
+  foreach (_vactory_mailchimp_newsletter_taxonomy_block_displays() as $display_id) {
+    $key = "display.$display_id.display_options.filters.type.value";
+    $types = $config->get($key);
+    if (!is_array($types) || $types === []) {
+      continue;
+    }
+    if (array_intersect_key($types, $bundles) !== []) {
+      $kept[] = $display_id;
+      continue;
+    }
+    $config->set($key, ['newsletter' => 'newsletter']);
+    $fixed[] = $display_id;
+  }
+  if ($fixed !== []) {
+    $config->save();
+  }
+  return t('Newsletter view, content type filter set to "newsletter": @fixed. Kept (content type of the site): @kept.', [
+    '@fixed' => $fixed ? implode(', ', $fixed) : t('none'),
+    '@kept' => $kept ? implode(', ', $kept) : t('none'),
+  ]);
+}
+
+/**
+ * The newsletter view displays used by the block filtered by taxonomy.
+ *
+ * @return string[]
+ *   The display IDs.
+ */
+function _vactory_mailchimp_newsletter_taxonomy_block_displays(): array {
+  return [
+    'nl_block_filtred_by_taxonomy_card_image',
+    'nl_block_filtred_by_taxonomy_card_simple',
+  ];
+}

@@ -47,9 +47,42 @@ class MailchimpDecoupledElementTest extends KernelTestBase implements FormInterf
    */
   public function testElementWithoutMailchimpAccess(): void {
     $this->config('mailchimp.settings')->set('use_oauth', TRUE)->set('test_mode', FALSE)->save();
-    $this->assertNull(mailchimp_get_api_object('MailchimpLists'), 'No Mailchimp access.');
+    $this->assertNull($this->container->get('mailchimp.api')->getApiObject('MailchimpLists'), 'No Mailchimp access.');
 
     $this->assertNoListWithMessage();
+  }
+
+  /**
+   * The Mailchimp lists are the options, without the deprecated API.
+   *
+   * The function mailchimp_get_api_object() is deprecated in mailchimp 3.1
+   * and removed from mailchimp 4.0 (Redmine #72851).
+   */
+  public function testElementListsMailchimpListsWithoutDeprecatedApi(): void {
+    $lists = $this->createMock(MailchimpLists::class);
+    $lists->method('hasApiAccess')->willReturn(TRUE);
+    $lists->method('getLists')->willReturn((object) [
+      'lists' => [(object) ['id' => 'list-1', 'name' => 'Newsletter']],
+    ]);
+    $this->setMailchimpClient($lists);
+
+    $deprecations = [];
+    $previous = set_error_handler(static function (int $level, string $message) use (&$deprecations, &$previous) {
+      if ($level === E_USER_DEPRECATED && str_contains($message, 'mailchimp_get_api_object')) {
+        $deprecations[] = $message;
+        return TRUE;
+      }
+      return $previous ? $previous(...func_get_args()) : FALSE;
+    });
+    try {
+      $form = $this->container->get('form_builder')->getForm($this);
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    $this->assertSame(['list-1' => 'Newsletter'], $form['mailchimp_list']['id']['#options']);
+    $this->assertSame([], $deprecations);
   }
 
   /**
@@ -62,17 +95,24 @@ class MailchimpDecoupledElementTest extends KernelTestBase implements FormInterf
     $lists = $this->createMock(MailchimpLists::class);
     $lists->method('hasApiAccess')->willReturn(TRUE);
     $lists->method('getLists')->willThrowException(new MailchimpAPIException('401: API Key Invalid'));
-    $factory = $this->createMock(ClientFactory::class);
-    $factory->method('getByClassNameOrNull')->willReturn($lists);
-    $this->container->set('mailchimp.client_factory', $factory);
-    // Built again with the replaced client factory.
-    $this->container->set('mailchimp.api', NULL);
+    $this->setMailchimpClient($lists);
     $logger = $this->createMock(LoggerInterface::class);
     $logger->expects($this->once())->method('log')
       ->with(RfcLogLevel::ERROR, $this->stringContains('Mailchimp lists could not be loaded'));
     $this->container->get('logger.factory')->get('vactory_mailchimp')->addLogger($logger);
 
     $this->assertNoListWithMessage();
+  }
+
+  /**
+   * Replaces the Mailchimp client: no network call in the test.
+   */
+  protected function setMailchimpClient(MailchimpLists $lists): void {
+    $factory = $this->createMock(ClientFactory::class);
+    $factory->method('getByClassNameOrNull')->willReturn($lists);
+    $this->container->set('mailchimp.client_factory', $factory);
+    // Built again with the replaced client factory.
+    $this->container->set('mailchimp.api', NULL);
   }
 
   /**
