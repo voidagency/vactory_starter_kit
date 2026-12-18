@@ -2,14 +2,12 @@
 
 namespace Drupal\Tests\vactory_decoupled\Unit\OAuth2;
 
-use Drupal\Core\Entity\EntityStorageInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\consumers\Entity\Consumer;
+use Drupal\simple_oauth\Entities\ClientEntity;
 use Drupal\simple_oauth\Entities\ScopeEntity;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
-use Drupal\simple_oauth\Oauth2ScopeInterface;
-use Drupal\simple_oauth\Oauth2ScopeProviderInterface;
+use Drupal\simple_oauth\Plugin\Field\FieldType\Oauth2ScopeReferenceItemListInterface;
 use Drupal\Tests\UnitTestCase;
-use Drupal\user\UserInterface;
 use Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
@@ -28,7 +26,7 @@ class UserGrantScopeRepositoryTest extends UnitTestCase {
    */
   public function testEmptyRequestGetsAuthenticated(): void {
     $authenticated = $this->scope(UserGrantScopeRepository::AUTHENTICATED_SCOPE);
-    $repository = $this->repository($this->inner([], $authenticated));
+    $repository = new UserGrantScopeRepository($this->inner([], $authenticated));
 
     $finalized = $repository->finalizeScopes([], 'password', $this->createMock(ClientEntityInterface::class), '5');
     $this->assertSame([UserGrantScopeRepository::AUTHENTICATED_SCOPE => $authenticated], $finalized);
@@ -39,34 +37,62 @@ class UserGrantScopeRepositoryTest extends UnitTestCase {
    */
   public function testReducedRequestIsNotWidened(): void {
     $authenticated = $this->scope(UserGrantScopeRepository::AUTHENTICATED_SCOPE);
-    $repository = $this->repository($this->inner([], $authenticated));
+    $repository = new UserGrantScopeRepository($this->inner([], $authenticated));
 
     $finalized = $repository->finalizeScopes([$this->scope('editor')], 'password', $this->createMock(ClientEntityInterface::class), '5');
     $this->assertSame([], $finalized);
   }
 
   /**
-   * Authorization code, "openid" only: "authenticated" and the user's roles.
+   * Authorization code, "openid" only, client without scopes: authenticated.
    *
-   * Only role scopes enabled for authorization_code are listed by the
-   * provider; among them, the scope of a role the user does not have and an
-   * umbrella scope are left out.
+   * Nothing comes from the roles of the user (an administrator included):
+   * the repository does not even read them.
    */
-  public function testAuthorizationCodeOpenidGetsUserRoleScopes(): void {
+  public function testAuthorizationCodeClientWithoutScopes(): void {
     $openid = $this->scope('openid');
-    $authenticated = $this->drupalScope('authenticated', 'authenticated');
-    $editor = $this->drupalScope('editor', 'editor');
-    $other = $this->drupalScope('other_role', 'other_role');
-    $umbrella = $this->drupalScope('editor_umbrella', 'editor', TRUE);
-    $repository = $this->repository(
-      $this->inner([$openid], $this->scope('unused')),
-      [$authenticated, $editor, $other, $umbrella],
-      ['authenticated', 'editor'],
+    $repository = $this->authenticatedRepository([$openid]);
+
+    $finalized = $repository->finalizeScopes([$openid], 'authorization_code', $this->client([], []), '1', 'code');
+    $this->assertSame(['openid', 'authenticated'], $this->identifiers($finalized));
+  }
+
+  /**
+   * Client with a role scope: authenticated and that scope.
+   *
+   * A scope of the client without the authorization_code grant is left out.
+   */
+  public function testAuthorizationCodeClientScopes(): void {
+    $openid = $this->scope('openid');
+    $repository = $this->authenticatedRepository([$openid]);
+    $client = $this->client([], [
+      $this->drupalScope('editor', ['authorization_code', 'refresh_token']),
+      $this->drupalScope('password_only', ['password']),
+    ]);
+
+    $finalized = $repository->finalizeScopes([$openid], 'authorization_code', $client, '5', 'code');
+    $this->assertSame(['openid', 'authenticated', 'editor'], $this->identifiers($finalized));
+    $this->assertInstanceOf(ScopeEntity::class, $finalized['editor']);
+  }
+
+  /**
+   * The authorization code scopes of the client replace its other scopes.
+   *
+   * One of them without the authorization_code grant is left out.
+   */
+  public function testAuthorizationCodeClientAuthorizationCodeScopes(): void {
+    $openid = $this->scope('openid');
+    $repository = $this->authenticatedRepository([$openid]);
+    $client = $this->client(
+      [
+        $this->drupalScope('reader', ['authorization_code']),
+        $this->drupalScope('password_only', ['password']),
+      ],
+      [$this->drupalScope('editor', ['authorization_code'])],
     );
 
-    $finalized = $repository->finalizeScopes([$openid], 'authorization_code', $this->createMock(ClientEntityInterface::class), '5', 'code');
-    $this->assertSame(['openid', 'authenticated', 'editor'], array_map(fn($scope) => $scope->getIdentifier(), array_values($finalized)));
-    $this->assertInstanceOf(ScopeEntity::class, $finalized['editor']);
+    $finalized = $repository->finalizeScopes([$openid], 'authorization_code', $client, '5', 'code');
+    $this->assertSame(['openid', 'reader'], $this->identifiers($finalized));
   }
 
   /**
@@ -74,14 +100,11 @@ class UserGrantScopeRepositoryTest extends UnitTestCase {
    */
   public function testAuthorizationCodeRequestedScopeUnchanged(): void {
     $openid = $this->scope('openid');
-    $requested = new ScopeEntity($this->drupalScope('authenticated', 'authenticated'));
-    $repository = $this->repository(
-      $this->inner([$openid, $requested], $this->scope('unused')),
-      [$this->drupalScope('editor', 'editor')],
-      ['authenticated', 'editor'],
-    );
+    $requested = new ScopeEntity($this->drupalScope('authenticated', ['authorization_code']));
+    $repository = new UserGrantScopeRepository($this->inner([$openid, $requested], $this->scope('unused')));
+    $client = $this->client([], [$this->drupalScope('editor', ['authorization_code'])]);
 
-    $finalized = $repository->finalizeScopes([$openid, $requested], 'authorization_code', $this->createMock(ClientEntityInterface::class), '5', 'code');
+    $finalized = $repository->finalizeScopes([$openid, $requested], 'authorization_code', $client, '5', 'code');
     $this->assertSame([$openid, $requested], $finalized);
   }
 
@@ -90,13 +113,10 @@ class UserGrantScopeRepositoryTest extends UnitTestCase {
    */
   public function testClientCredentialsUnchanged(): void {
     $openid = $this->scope('openid');
-    $repository = $this->repository(
-      $this->inner([$openid], $this->scope(UserGrantScopeRepository::AUTHENTICATED_SCOPE)),
-      [$this->drupalScope('editor', 'editor')],
-      ['authenticated', 'editor'],
-    );
+    $repository = $this->authenticatedRepository([$openid]);
+    $client = $this->client([], [$this->drupalScope('editor', ['client_credentials'])]);
 
-    $finalized = $repository->finalizeScopes([$openid], 'client_credentials', $this->createMock(ClientEntityInterface::class), '5');
+    $finalized = $repository->finalizeScopes([$openid], 'client_credentials', $client, '5');
     $this->assertSame([$openid], $finalized);
   }
 
@@ -105,62 +125,67 @@ class UserGrantScopeRepositoryTest extends UnitTestCase {
    */
   public function testAuthorizationCodeWithoutUserUnchanged(): void {
     $openid = $this->scope('openid');
-    $repository = $this->repository(
-      $this->inner([$openid], $this->scope(UserGrantScopeRepository::AUTHENTICATED_SCOPE)),
-      [$this->drupalScope('authenticated', 'authenticated')],
-      ['authenticated'],
-    );
+    $repository = $this->authenticatedRepository([$openid]);
 
-    $finalized = $repository->finalizeScopes([$openid], 'authorization_code', $this->createMock(ClientEntityInterface::class));
+    $finalized = $repository->finalizeScopes([$openid], 'authorization_code', $this->client([], []));
     $this->assertSame([$openid], $finalized);
   }
 
   /**
-   * Builds the repository around the decorated one.
-   *
-   * @param \League\OAuth2\Server\Repositories\ScopeRepositoryInterface $inner
-   *   The decorated repository.
-   * @param \Drupal\simple_oauth\Oauth2ScopeInterface[] $authorization_code_scopes
-   *   Scopes enabled for authorization_code; one named "authenticated" is
-   *   also found by name.
-   * @param string[] $roles
-   *   Roles of the user 5.
+   * Builds the repository: "authenticated" exists, enabled for the grants.
    */
-  private function repository(ScopeRepositoryInterface $inner, array $authorization_code_scopes = [], array $roles = []): UserGrantScopeRepository {
-    $provider = $this->createMock(Oauth2ScopeProviderInterface::class);
-    $provider->method('loadByGrantType')->with('authorization_code')->willReturn($authorization_code_scopes);
-    $by_name = [];
-    foreach ($authorization_code_scopes as $scope) {
-      $by_name[$scope->getName()] = $scope;
-    }
-    $provider->method('loadByName')->willReturnCallback(fn($name) => $by_name[$name] ?? NULL);
-
-    $user = $this->createMock(UserInterface::class);
-    $user->method('getRoles')->willReturn($roles);
-    $storage = $this->createMock(EntityStorageInterface::class);
-    $storage->method('load')->willReturnCallback(fn($id) => $id === '5' ? $user : NULL);
-    $entity_type_manager = $this->createMock(EntityTypeManagerInterface::class);
-    $entity_type_manager->method('getStorage')->with('user')->willReturn($storage);
-
-    return new UserGrantScopeRepository($inner, $provider, $entity_type_manager);
+  private function authenticatedRepository(array $finalized): UserGrantScopeRepository {
+    $authenticated = new ScopeEntity($this->drupalScope(UserGrantScopeRepository::AUTHENTICATED_SCOPE, [
+      'authorization_code',
+      'password',
+      'refresh_token',
+    ]));
+    return new UserGrantScopeRepository($this->inner($finalized, $authenticated));
   }
 
   /**
-   * Builds a role scope (oauth2_scope) enabled for authorization_code.
+   * Builds a client entity and its consumer.
+   *
+   * @param \Drupal\simple_oauth\Oauth2ScopeInterface[] $authorization_code_scopes
+   *   Authorization code scopes of the consumer.
+   * @param \Drupal\simple_oauth\Oauth2ScopeInterface[] $scopes
+   *   Scopes of the consumer (field "scopes").
    */
-  private function drupalScope(string $name, string $role, bool $umbrella = FALSE): Oauth2Scope {
+  private function client(array $authorization_code_scopes, array $scopes): ClientEntity {
+    $fields = [
+      'authorization_code_scopes' => $authorization_code_scopes,
+      'scopes' => $scopes,
+    ];
+    $consumer = $this->createMock(Consumer::class);
+    $consumer->method('hasField')->willReturnCallback(fn($name) => isset($fields[$name]));
+    $consumer->method('get')->willReturnCallback(function ($name) use ($fields) {
+      $list = $this->createMock(Oauth2ScopeReferenceItemListInterface::class);
+      $list->method('getScopes')->willReturn($fields[$name]);
+      return $list;
+    });
+    $client = $this->createMock(ClientEntity::class);
+    $client->method('getDrupalEntity')->willReturn($consumer);
+    return $client;
+  }
+
+  /**
+   * Builds a scope (oauth2_scope) enabled for the given grants.
+   */
+  private function drupalScope(string $name, array $grants): Oauth2Scope {
     $scope = $this->createMock(Oauth2Scope::class);
     $scope->method('getName')->willReturn($name);
-    $scope->method('isUmbrella')->willReturn($umbrella);
-    $scope->method('isGrantTypeEnabled')->willReturn(TRUE);
-    $scope->method('get')->willReturnMap([
-      ['granularity_id', Oauth2ScopeInterface::GRANULARITY_ROLE],
-      ['granularity_configuration', [Oauth2ScopeInterface::GRANULARITY_ROLE => $role]],
-    ]);
+    $scope->method('isGrantTypeEnabled')->willReturnCallback(fn($grant) => in_array($grant, $grants, TRUE));
     $scope->method('getCacheContexts')->willReturn([]);
     $scope->method('getCacheTags')->willReturn([]);
     $scope->method('getCacheMaxAge')->willReturn(-1);
     return $scope;
+  }
+
+  /**
+   * Identifiers of the scopes, in order.
+   */
+  private function identifiers(array $scopes): array {
+    return array_values(array_map(fn(ScopeEntityInterface $scope) => $scope->getIdentifier(), $scopes));
   }
 
   /**

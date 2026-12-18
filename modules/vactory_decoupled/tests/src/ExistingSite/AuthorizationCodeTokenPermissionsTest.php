@@ -10,6 +10,7 @@ use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use Drupal\Tests\vactory_decoupled\Traits\OauthHttpTrait;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use GuzzleHttp\Cookie\CookieJar;
 
@@ -20,7 +21,8 @@ use GuzzleHttp\Cookie\CookieJar;
  * through /account/sessionless) logs in with the authorization code grant
  * and asks for the "openid" scope only. With simple_oauth 6, such a token had
  * no permission at all: 403 on the content, even for an editor who previews
- * a draft (Redmine #72974).
+ * a draft (Redmine #72974). The token now gets the scopes configured on
+ * its client, never scopes derived from the roles of its user.
  *
  * The test logs in with a Drupal session, goes through /oauth/authorize,
  * exchanges the code on /oauth/token, then reads the content with the token.
@@ -89,7 +91,8 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
       'roles' => [$this->editorRole],
     ]);
     $this->member = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
-    $this->setUpAuthorizationCodeClient();
+    // The client of the front, configured with the scope of the editor role.
+    $this->setUpAuthorizationCodeClient([$this->editorRole]);
   }
 
   /**
@@ -115,7 +118,7 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * An editor previews a draft with the token; refresh keeps it.
+   * An editor previews a draft through the client with the role scope.
    */
   public function testEditorDraft(): void {
     $draft = $this->createPage(FALSE);
@@ -133,15 +136,57 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * An account without the role gets neither its scope nor the draft.
+   * An account without the role does not read the draft, same client.
+   *
+   * The token carries the scope of the client; simple_oauth limits it to the
+   * roles of its user.
    */
   public function testMemberDraft(): void {
     $draft = $this->createPage(FALSE);
     $this->assertContentStatus(403, $draft, NULL, 'anonymous');
 
     $token = $this->authorizationCodeToken($this->member, 'openid');
-    $this->assertNotContains($this->editorRole, $this->tokenScopes($token['access_token']));
     $this->assertContentStatus(403, $draft, $token['access_token'], 'member, openid');
+  }
+
+  /**
+   * A client without scopes gives "authenticated" only, even to an editor.
+   */
+  public function testClientWithoutScopes(): void {
+    $draft = $this->createPage(FALSE);
+    $published = $this->createPage(TRUE);
+    $this->setUpAuthorizationCodeClient();
+
+    $token = $this->authorizationCodeToken($this->editor, 'openid');
+    $this->assertSame(['authenticated'], $this->tokenScopes($token['access_token']));
+    $this->assertContentStatus(200, $published, $token['access_token'], 'editor, client without scopes');
+    $this->assertContentStatus(403, $draft, $token['access_token'], 'editor, client without scopes');
+  }
+
+  /**
+   * An administrator through a client without scopes: no admin right.
+   *
+   * The role has its scope, enabled for authorization_code (as
+   * simple_oauth_update_8604() creates it): it is not given to the token.
+   */
+  public function testAdministratorClientWithoutScopes(): void {
+    $rid = 'test_admin_' . strtolower($this->randomMachineName(8));
+    $role = Role::create(['id' => $rid, 'label' => $rid, 'is_admin' => TRUE]);
+    $role->save();
+    $this->markEntityForCleanup($role);
+    $this->createRoleScope($rid, ['authorization_code', 'refresh_token']);
+    $admin = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD, 'roles' => [$rid]]);
+    $other = $this->createUser();
+    $this->setUpAuthorizationCodeClient();
+
+    $token = $this->authorizationCodeToken($admin, 'openid');
+    $this->assertSame(['authenticated'], $this->tokenScopes($token['access_token']));
+    $url = Url::fromRoute('jsonapi.user--user.individual', ['entity' => $other->uuid()])->toString();
+    $response = $this->bearerGet($url, $token['access_token'], ['Accept' => 'application/vnd.api+json']);
+    $this->assertSame(200, $response['status'], $response['raw']);
+    $this->assertArrayNotHasKey('mail', $response['body']['data']['attributes'], 'No "administer users" through the token.');
+    $users = $this->bearerGet('/admin/people', $token['access_token'], ['Accept' => 'text/html']);
+    $this->assertSame(403, $users['status'], 'Admin page refused to the token.');
   }
 
   /**
@@ -158,9 +203,10 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * The authorization code scopes of the client replace the user's roles.
+   * The authorization code scopes of the client replace its other scopes.
    *
-   * A role scope that is not enabled for authorization_code is never added.
+   * A scope of the client that is not enabled for authorization_code is
+   * never added.
    */
   public function testClientScopesRespected(): void {
     $draft = $this->createPage(FALSE);
@@ -170,10 +216,11 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
     $this->editor->addRole($password_only);
     $this->editor->save();
 
+    $this->setUpAuthorizationCodeClient([$this->editorRole, $password_only]);
     $token = $this->authorizationCodeToken($this->editor, 'openid');
-    $this->assertNotContains($password_only, $this->tokenScopes($token['access_token']), 'Scope not enabled for authorization_code.');
+    $this->assertEqualsCanonicalizing(['authenticated', $this->editorRole], $this->tokenScopes($token['access_token']), 'Scope not enabled for authorization_code left out.');
 
-    $this->setUpAuthorizationCodeClient(['authenticated']);
+    $this->setUpAuthorizationCodeClient([$this->editorRole], ['authenticated']);
     $token = $this->authorizationCodeToken($this->editor, 'openid');
     $this->assertSame(['authenticated'], $this->tokenScopes($token['access_token']));
     $this->assertContentStatus(200, $published, $token['access_token'], 'editor, client limited to authenticated');
@@ -181,19 +228,21 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Creates the authorization code client, as the front's.
+   * Creates an authorization code client, as the front's.
    *
    * @param string[] $scopes
+   *   Scopes of the client (field "scopes").
+   * @param string[] $authorization_code_scopes
    *   Authorization code scopes of the client.
    */
-  private function setUpAuthorizationCodeClient(array $scopes = []): void {
-    $this->setUpOauth(['authorization_code', 'refresh_token']);
+  private function setUpAuthorizationCodeClient(array $scopes = [], array $authorization_code_scopes = []): void {
+    $this->setUpOauth(['authorization_code', 'refresh_token'], [], $scopes);
     $consumers = \Drupal::entityTypeManager()->getStorage('consumer')->loadByProperties(['client_id' => $this->clientId]);
     $consumer = reset($consumers);
     $this->assertInstanceOf(Consumer::class, $consumer);
     $consumer->set('redirect', self::REDIRECT_URI);
     $consumer->set('automatic_authorization', TRUE);
-    $consumer->set('authorization_code_scopes', array_map(fn($scope) => ['scope_id' => $scope], $scopes));
+    $consumer->set('authorization_code_scopes', array_map(fn($scope) => ['scope_id' => $scope], $authorization_code_scopes));
     $consumer->save();
   }
 

@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
 use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
+use Drupal\pathauto\PathautoState;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
@@ -202,7 +203,12 @@ class FrontTokenPermissionsTest extends VactoryExistingSiteBase {
       'type' => 'vactory_page',
       'title' => 'Test 72212 ' . $this->randomMachineName(),
       'status' => (int) $published,
-      'path' => ['alias' => '/test-72212-' . strtolower($this->randomMachineName(10))],
+      'langcode' => 'en',
+      // Pathauto would replace the alias: the router is asked for this one.
+      'path' => [
+        'alias' => '/test-72212-' . strtolower($this->randomMachineName(10)),
+        'pathauto' => PathautoState::SKIP,
+      ],
     ];
     $fields = \Drupal::service('entity_field.manager')->getFieldDefinitions('node', 'vactory_page');
     if (isset($fields['moderation_state'])) {
@@ -232,6 +238,9 @@ class FrontTokenPermissionsTest extends VactoryExistingSiteBase {
 
   /**
    * Asserts the status of the node on JSON:API and, if asked, the router.
+   *
+   * The router answers 200 with the error page for a node it does not
+   * resolve: a 200 must also resolve to the node itself.
    */
   private function assertContentStatus(int $expected, NodeInterface $node, ?string $token, string $case, bool $router = TRUE): void {
     $jsonapi = Url::fromRoute('jsonapi.node--vactory_page.individual', ['entity' => $node->uuid()])->toString();
@@ -239,8 +248,12 @@ class FrontTokenPermissionsTest extends VactoryExistingSiteBase {
     $this->assertSame($expected, $response['status'], "JSON:API, $case: " . substr($response['raw'], 0, 300));
     if ($router) {
       $alias = $node->get('path')->alias;
-      $response = $this->bearerGet('/api/router?path=' . rawurlencode($alias), $token);
+      $router_url = Url::fromRoute('vactory_decoupled_router.path_translation', [], ['query' => ['path' => $alias]])->toString();
+      $response = $this->bearerGet($router_url, $token);
       $this->assertSame($expected, $response['status'], "Router, $case: " . substr($response['raw'], 0, 300));
+      if ($expected === 200) {
+        $this->assertSame($node->uuid(), $response['body']['entity']['uuid'] ?? NULL, "Router resolves the node, $case: " . substr($response['raw'], 0, 300));
+      }
     }
   }
 
