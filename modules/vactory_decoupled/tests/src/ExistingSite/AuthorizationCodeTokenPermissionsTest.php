@@ -54,7 +54,7 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   private const REDIRECT_URI = 'https://front.example.com/api/auth/callback/drupal';
 
   /**
-   * Role allowed to see the drafts, with its role scope.
+   * Role allowed to see and edit the drafts, with its role scope.
    */
   private string $editorRole = '';
 
@@ -74,7 +74,15 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   protected function setUp(): void {
     parent::setUp();
     $this->modifyConfigValue('vactory_decoupled.settings', 'routes', '');
-    $this->editorRole = $this->createRole(['access content', 'view any unpublished content']);
+    // An editor of the site: with content moderation, editing a draft also
+    // takes a transition of its workflow.
+    $permissions = array_intersect([
+      'access content',
+      'view any unpublished content',
+      'edit any vactory_page content',
+      'use editorial transition create_new_draft',
+    ], array_keys(\Drupal::service('user.permissions')->getPermissions()));
+    $this->editorRole = $this->createRole(array_values($permissions));
     $this->createRoleScope($this->editorRole, ['authorization_code', 'refresh_token']);
     $this->editor = $this->createUser([], NULL, FALSE, [
       'pass' => self::PASSWORD,
@@ -93,29 +101,35 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Token asked with "openid" only: it has no scope, so no permission at all.
+   * Token asked with "openid" only: it reads the published content.
    */
   public function testOpenidToken(): void {
     $node = $this->createPage(TRUE);
     $this->assertContentStatus(200, $node, NULL, 'anonymous');
 
     $token = $this->authorizationCodeToken($this->member, 'openid');
-    $this->assertSame([], $this->tokenScopes($token['access_token']));
-    $this->assertContentStatus(403, $node, $token['access_token'], 'member, openid');
+    $this->assertContains('authenticated', $this->tokenScopes($token['access_token']));
+    $this->assertContentStatus(200, $node, $token['access_token'], 'member, openid');
     $menu = $this->bearerGet('/_menus?menu_name=footer', $token['access_token']);
-    $this->assertSame(403, $menu['status'], 'Menus, member, openid: ' . substr($menu['raw'], 0, 300));
+    $this->assertSame(200, $menu['status'], 'Menus, member, openid: ' . substr($menu['raw'], 0, 300));
   }
 
   /**
-   * An editor cannot preview a draft with the token.
+   * An editor previews a draft with the token; refresh keeps it.
    */
   public function testEditorDraft(): void {
     $draft = $this->createPage(FALSE);
+    $published = $this->createPage(TRUE);
     $this->assertContentStatus(403, $draft, NULL, 'anonymous');
 
     $token = $this->authorizationCodeToken($this->editor, 'openid');
-    $this->assertSame([], $this->tokenScopes($token['access_token']));
-    $this->assertContentStatus(403, $draft, $token['access_token'], 'editor, openid');
+    $this->assertEqualsCanonicalizing(['authenticated', $this->editorRole], $this->tokenScopes($token['access_token']));
+    $this->assertContentStatus(200, $published, $token['access_token'], 'editor, openid, published');
+    $this->assertContentStatus(200, $draft, $token['access_token'], 'editor, openid');
+
+    $refreshed = $this->frontRefresh($token['refresh_token']);
+    $this->assertSame(200, $refreshed['status'], $refreshed['raw']);
+    $this->assertContentStatus(200, $draft, $refreshed['body']['access_token'], 'editor, refreshed');
   }
 
   /**
@@ -123,6 +137,7 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
    */
   public function testMemberDraft(): void {
     $draft = $this->createPage(FALSE);
+    $this->assertContentStatus(403, $draft, NULL, 'anonymous');
 
     $token = $this->authorizationCodeToken($this->member, 'openid');
     $this->assertNotContains($this->editorRole, $this->tokenScopes($token['access_token']));
@@ -140,6 +155,29 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
     $this->assertSame(['authenticated'], $this->tokenScopes($token['access_token']));
     $this->assertContentStatus(200, $published, $token['access_token'], 'editor, openid authenticated');
     $this->assertContentStatus(403, $draft, $token['access_token'], 'editor, openid authenticated');
+  }
+
+  /**
+   * The authorization code scopes of the client replace the user's roles.
+   *
+   * A role scope that is not enabled for authorization_code is never added.
+   */
+  public function testClientScopesRespected(): void {
+    $draft = $this->createPage(FALSE);
+    $published = $this->createPage(TRUE);
+    $password_only = $this->createRole(['access content', 'view any unpublished content']);
+    $this->createRoleScope($password_only, ['password']);
+    $this->editor->addRole($password_only);
+    $this->editor->save();
+
+    $token = $this->authorizationCodeToken($this->editor, 'openid');
+    $this->assertNotContains($password_only, $this->tokenScopes($token['access_token']), 'Scope not enabled for authorization_code.');
+
+    $this->setUpAuthorizationCodeClient(['authenticated']);
+    $token = $this->authorizationCodeToken($this->editor, 'openid');
+    $this->assertSame(['authenticated'], $this->tokenScopes($token['access_token']));
+    $this->assertContentStatus(200, $published, $token['access_token'], 'editor, client limited to authenticated');
+    $this->assertContentStatus(403, $draft, $token['access_token'], 'editor, client limited to authenticated');
   }
 
   /**
@@ -262,16 +300,17 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   /**
    * Asserts the access to the node on JSON:API and the router.
    *
-   * The router resolves a node out of reach to the error page (200, with
-   * "routerStatus=404" in its JSON:API link), or answers 403 without the
-   * "access content" permission.
+   * The router is called as the front previews a page ("preview=true": a
+   * draft is resolved for a user who can edit it). It resolves a node out of
+   * reach to the error page (200, with "routerStatus=404" in its JSON:API
+   * link), or answers 403 without the "access content" permission.
    */
   private function assertContentStatus(int $expected, NodeInterface $node, ?string $token, string $case): void {
     $jsonapi = Url::fromRoute('jsonapi.node--vactory_page.individual', ['entity' => $node->uuid()])->toString();
     $response = $this->bearerGet($jsonapi, $token, ['Accept' => 'application/vnd.api+json']);
     $this->assertSame($expected, $response['status'], "JSON:API, $case: " . substr($response['raw'], 0, 300));
     $alias = $node->get('path')->alias;
-    $response = $this->bearerGet('/en/api/router?path=' . rawurlencode($alias), $token);
+    $response = $this->bearerGet('/en/api/router?preview=true&path=' . rawurlencode($alias), $token);
     $resolved = $response['status'] === 200 && ($response['body']['entity']['uuid'] ?? NULL) === $node->uuid();
     $this->assertSame($expected === 200, $resolved, "Router resolves the node, $case: " . substr($response['raw'], 0, 300));
   }
