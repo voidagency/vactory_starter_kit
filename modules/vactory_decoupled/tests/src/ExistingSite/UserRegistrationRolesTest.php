@@ -39,6 +39,13 @@ class UserRegistrationRolesTest extends ExistingSiteBase {
   protected $originalDefaultRoles;
 
   /**
+   * Original "vactory_decoupled.settings:registration_allowed_fields" value.
+   *
+   * @var array
+   */
+  protected $originalAllowedFields;
+
+  /**
    * Name of the account registered by the test.
    *
    * @var string
@@ -60,6 +67,10 @@ class UserRegistrationRolesTest extends ExistingSiteBase {
     // decoupled settings): each test sets the value it expects.
     $this->originalDefaultRoles = \Drupal::config('vactory_decoupled.settings')->get('registration_default_roles') ?? [];
     $this->setDefaultRoles([]);
+    // The site's required text fields, filled by registerAsking(), must be
+    // accepted on registration.
+    $this->originalAllowedFields = \Drupal::config('vactory_decoupled.settings')->get('registration_allowed_fields') ?? [];
+    $this->setAllowedFields(array_merge($this->originalAllowedFields, array_keys($this->requiredTextFields())));
   }
 
   /**
@@ -73,6 +84,7 @@ class UserRegistrationRolesTest extends ExistingSiteBase {
       $account->delete();
     }
     $this->setDefaultRoles($this->originalDefaultRoles);
+    $this->setAllowedFields($this->originalAllowedFields);
     if ($this->originalRegister !== NULL) {
       \Drupal::configFactory()->getEditable('user.settings')
         ->set('register', $this->originalRegister)->save();
@@ -115,6 +127,34 @@ class UserRegistrationRolesTest extends ExistingSiteBase {
   }
 
   /**
+   * Sets the profile fields accepted on registration.
+   */
+  protected function setAllowedFields(array $fields): void {
+    \Drupal::configFactory()->getEditable('vactory_decoupled.settings')
+      ->set('registration_allowed_fields', array_values(array_unique($fields)))
+      ->save();
+  }
+
+  /**
+   * Text fields the site requires on every account (first name, last name...).
+   *
+   * @return array
+   *   Public field names, keyed by internal field name.
+   */
+  protected function requiredTextFields(): array {
+    $fields = [];
+    $resource_type = \Drupal::service('jsonapi.resource_type.repository')->get('user', 'user');
+    $definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('user', 'user');
+    foreach ($definitions as $field_name => $definition) {
+      if ($definition->isRequired() && !$definition->getFieldStorageDefinition()->isBaseField()
+        && in_array($definition->getType(), ['string', 'string_long'], TRUE)) {
+        $fields[$field_name] = $resource_type->getPublicName($field_name);
+      }
+    }
+    return $fields;
+  }
+
+  /**
    * Roles that a registration must never get from its payload.
    *
    * @return \Drupal\user\RoleInterface[]
@@ -151,14 +191,7 @@ class UserRegistrationRolesTest extends ExistingSiteBase {
       'mail' => $this->name . '@example.com',
     ];
     // Fill the site's own required text fields (first name, last name...).
-    $resource_type = \Drupal::service('jsonapi.resource_type.repository')->get('user', 'user');
-    $definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('user', 'user');
-    foreach ($definitions as $field_name => $definition) {
-      if ($definition->isRequired() && !$definition->getFieldStorageDefinition()->isBaseField()
-        && in_array($definition->getType(), ['string', 'string_long'], TRUE)) {
-        $attributes[$resource_type->getPublicName($field_name)] = 'Test';
-      }
-    }
+    $attributes += array_fill_keys($this->requiredTextFields(), 'Test');
     if (!\Drupal::config('user.settings')->get('verify_mail')) {
       $attributes['pass'] = ['value' => $this->randomString(16) . 'aA1!'];
     }

@@ -116,4 +116,56 @@ class DecoupledSettingsRegistrationTest extends ExistingSiteBase {
     $this->markEntityForCleanup(Role::load($member));
   }
 
+  /**
+   * Only profile fields are offered for registration, and the choice is saved.
+   *
+   * @covers ::buildForm
+   * @covers ::submitForm
+   */
+  public function testAllowedFieldsOptionsAndSubmit(): void {
+    $admin = $this->createUser([], NULL, TRUE);
+    $form = $this->buildFormAs($admin);
+    $options = array_keys($form['registration']['registration_allowed_fields']['#options']);
+    $this->assertContains('timezone', $options);
+    $this->assertContains('preferred_langcode', $options);
+    $never = [
+      'uid', 'uuid', 'name', 'mail', 'pass', 'init', 'roles', 'status',
+      'langcode', 'preferred_admin_langcode', 'access', 'login', 'created',
+      'changed', 'default_langcode',
+    ];
+    foreach ($never as $field_name) {
+      $this->assertNotContains($field_name, $options, "Field $field_name must not be offered.");
+    }
+    $definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('user', 'user');
+    foreach ($definitions as $field_name => $definition) {
+      if (!$definition->getFieldStorageDefinition()->isBaseField()) {
+        $this->assertContains($field_name, $options, "Configurable field $field_name is offered.");
+      }
+    }
+
+    $switcher = \Drupal::service('account_switcher');
+    $switcher->switchTo($admin);
+    try {
+      $config = \Drupal::config('vactory_decoupled.settings');
+      $form_state = (new FormState())->setValues([
+        'routes' => $config->get('routes'),
+        'cache_excluded_types' => $config->get('cache_excluded_types') ?? [],
+        'auth_roles_excluded' => $config->get('auth_roles_excluded') ?? [],
+        'iframe_paths' => $config->get('iframe_excluded_paths'),
+        'registration_default_roles' => [],
+        'registration_allowed_fields' => ['timezone' => 'timezone', 'preferred_langcode' => 0],
+      ]);
+      $form_object = \Drupal::classResolver(DecoupledSettingsForm::class);
+      $build_state = new FormState();
+      $built = \Drupal::formBuilder()->buildForm($form_object, $build_state);
+      $form_object->submitForm($built, $form_state);
+    }
+    finally {
+      $switcher->switchBack();
+      $batch = &batch_get();
+      $batch = [];
+    }
+    $this->assertSame(['timezone'], \Drupal::config('vactory_decoupled.settings')->get('registration_allowed_fields'));
+  }
+
 }
