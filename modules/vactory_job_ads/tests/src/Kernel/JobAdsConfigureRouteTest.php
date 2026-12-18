@@ -86,6 +86,28 @@ class JobAdsConfigureRouteTest extends KernelTestBase {
   }
 
   /**
+   * The form shows the saved candidate mode, not a settings.php override.
+   *
+   * The form declared another config as editable: it read the candidate mode
+   * with the overrides, and a submit saved the overridden value (Redmine
+   * #72852).
+   */
+  public function testSettingsFormIgnoresOverrides(): void {
+    $GLOBALS['config']['vactory_job_ads.admin_settings']['vactory_job_ads_candidate_mode'] = (string) VACTORY_JOB_ADS_CANDIDATE_VIA_USER_SPACE;
+    $this->container->get('config.factory')->reset();
+    // The module reads the overridden value.
+    $this->assertEquals(VACTORY_JOB_ADS_CANDIDATE_VIA_USER_SPACE, \Drupal::config('vactory_job_ads.admin_settings')->get('vactory_job_ads_candidate_mode'));
+
+    try {
+      $form = $this->container->get('form_builder')->getForm(JobApplicationConfig::class);
+      $this->assertEquals(VACTORY_JOB_ADS_CANDIDATE_VIA_FORM, $form['vactory_job_ads_candidate_mode']['#default_value']);
+    }
+    finally {
+      unset($GLOBALS['config']['vactory_job_ads.admin_settings']);
+    }
+  }
+
+  /**
    * The shipped settings, and those saved by the form, match their schema.
    */
   public function testSettingsSchema(): void {
