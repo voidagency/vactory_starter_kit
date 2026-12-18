@@ -90,7 +90,7 @@ class SendNewslettersCommands extends DrushCommands {
       $node->save();
     }
 
-    $this->loggerChannelFactory->get('bfig_mailchimp')->notice('Sending Newsletters has been completed.');
+    $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->notice('Sending Newsletters has been completed.');
   }
 
 }

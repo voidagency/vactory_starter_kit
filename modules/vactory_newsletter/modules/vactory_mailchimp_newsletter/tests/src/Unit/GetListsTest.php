@@ -8,7 +8,7 @@ use Drupal\Tests\UnitTestCase;
 use Psr\Log\LoggerInterface;
 
 /**
- * Tests get_lists() when Mailchimp cannot be reached.
+ * Tests vactory_mailchimp_newsletter_get_lists() and get_lists(), deprecated.
  *
  * @group vactory_mailchimp_newsletter
  */
@@ -45,7 +45,7 @@ class GetListsTest extends UnitTestCase {
     // out of the test output.
     $error_level = error_reporting(E_ALL & ~E_DEPRECATED);
     try {
-      $lists = get_lists([
+      $lists = vactory_mailchimp_newsletter_get_lists([
         'api_key' => 'key-us1',
         'server_prefix' => '127.0.0.1:1/',
       ]);
@@ -55,6 +55,31 @@ class GetListsTest extends UnitTestCase {
     }
 
     $this->assertSame([], $lists);
+  }
+
+  /**
+   * The old name triggers a deprecation and gives the same result.
+   */
+  public function testDeprecatedGetLists(): void {
+    // Without API key nor server prefix: no Mailchimp call.
+    $infos = ['list_id' => 'list-1'];
+    $deprecations = [];
+    $previous = set_error_handler(static function (int $level, string $message) use (&$deprecations, &$previous) {
+      if ($level === E_USER_DEPRECATED && str_contains($message, 'get_lists()')) {
+        $deprecations[] = $message;
+        return TRUE;
+      }
+      return $previous ? $previous(...func_get_args()) : FALSE;
+    });
+    try {
+      $lists = get_lists($infos);
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    $this->assertSame(vactory_mailchimp_newsletter_get_lists($infos), $lists);
+    $this->assertSame(['get_lists() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. Use vactory_mailchimp_newsletter_get_lists() instead. See https://github.com/voidagency/vactory_starter_kit/pull/1190'], $deprecations);
   }
 
 }

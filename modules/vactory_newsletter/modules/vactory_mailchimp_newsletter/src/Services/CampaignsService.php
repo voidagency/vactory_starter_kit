@@ -8,6 +8,7 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Render\RenderContext;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Url;
+use Drupal\vactory_mailchimp\MailchimpCompat;
 use Mailchimp\MailchimpCampaigns;
 
 /**
@@ -70,20 +71,20 @@ class CampaignsService {
    */
   public function mailchimpGetInfos() {
     $infos = [];
-    $config_data = $this->configFactory->getEditable('webform.webform.' . 'newsletter')->getRawData();
+    $config_data = $this->configFactory->getEditable('webform.webform.newsletter')->getRawData();
 
     try {
       if (!empty($config_data)) {
-        $handler_setting = isset($config_data['handlers']['vactory_mailchimp_webform_handler']['settings']) ? $config_data['handlers']['vactory_mailchimp_webform_handler']['settings'] : '';
+        $handler_setting = $config_data['handlers']['vactory_mailchimp_webform_handler']['settings'] ?? '';
         if (!empty($handler_setting)) {
-          $infos['api_key'] = isset($handler_setting['api_key']) ? $handler_setting['api_key'] : '';
-          $infos['server_prefix'] = isset($handler_setting['server_prefix']) ? $handler_setting['server_prefix'] : '';
-          $infos['list_id'] = isset($handler_setting['list_id']) ? $handler_setting['list_id'] : '';
+          $infos['api_key'] = $handler_setting['api_key'] ?? '';
+          $infos['server_prefix'] = $handler_setting['server_prefix'] ?? '';
+          $infos['list_id'] = $handler_setting['list_id'] ?? '';
         }
       }
     }
     catch (\Exception $e) {
-      $this->loggerChannelFactory->get('bfig_mailchimp')->error('An error occurred requesting Mailchimp information from Vactory mailchimp webform handler. "{message}"', ['message' => $e->getMessage()]);
+      $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->error('An error occurred requesting Mailchimp information from Vactory mailchimp webform handler. "{message}"', ['message' => $e->getMessage()]);
     }
     return $infos;
   }
@@ -98,15 +99,16 @@ class CampaignsService {
    * @param object $settings
    *   Campaign settings.
    *
-   * @return string
-   *   New campaign ID.
+   * @return string|null
+   *   New campaign ID, NULL if the campaign was not created.
    */
   public function mailchimpCreateCampaign($template, $recipients, $settings) {
+    $campaign_id = NULL;
     $content_parameters = [
       'html' => $template,
     ];
     /** @var \Mailchimp\MailchimpCampaigns $mc_campaigns */
-    $mc_campaigns = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaigns = MailchimpCompat::getApiObject('MailchimpCampaigns');
     try {
       if (!$mc_campaigns) {
         throw new \Exception('Cannot create campaign without Mailchimp API. Check API key has been entered.');
@@ -115,13 +117,13 @@ class CampaignsService {
 
       if (!empty($result->id)) {
         $campaign_id = $result->id;
-        $this->loggerChannelFactory->get('bfig_mailchimp')->notice(t('Campaign %name (%cid) was successfully saved on Mailchimp.',
+        $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->notice(t('Campaign %name (%cid) was successfully saved on Mailchimp.',
           ['%name' => $settings->title, '%cid' => $campaign_id]));
         $mc_campaigns->setCampaignContent($campaign_id, $content_parameters);
       }
     }
     catch (\Exception $e) {
-      $this->loggerChannelFactory->get('bfig_mailchimp')->error('An error occurred while creating this campaign on mailchimp: {message}', [
+      $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->error('An error occurred while creating this campaign on mailchimp: {message}', [
         'message' => $e->getMessage(),
       ]);
       return NULL;
@@ -137,14 +139,20 @@ class CampaignsService {
    */
   public function mailchimpSendCampaign($campaign) {
     /** @var \Mailchimp\MailchimpCampaigns $mc_campaign */
-    $mc_campaign = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaign = MailchimpCompat::getApiObject('MailchimpCampaigns');
+    if (!$mc_campaign) {
+      $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->error('Cannot send campaign {id} without Mailchimp API. Check API key has been entered.', [
+        'id' => $campaign->id ?? '',
+      ]);
+      return FALSE;
+    }
     // Send campaign.
     try {
       $mc_campaign->send($campaign->id);
       $result = $mc_campaign->getCampaign($campaign->id);
       if (($result->status == MAILCHIMP_STATUS_SENDING) || ($result->status == MAILCHIMP_STATUS_SENT)) {
         // Log action, and notify the user.
-        $this->loggerChannelFactory->get('bfig_mailchimp')->notice('Mailchimp campaign {id} has been sent.', [
+        $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->notice('Mailchimp campaign {id} has been sent.', [
           'id' => $campaign->id,
         ]);
 
@@ -159,7 +167,7 @@ class CampaignsService {
     }
     catch (\Exception $e) {
       \Drupal::messenger()->addError($e->getMessage());
-      $this->loggerChannelFactory->get('bfig_mailchimp')
+      $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')
         ->error('An error occurred while sending to this campaign: {message}', [
           'message' => $e->getMessage(),
         ]);
@@ -171,7 +179,7 @@ class CampaignsService {
    * Sends a Newsletter.
    */
   public function mailchimpSendNewsletter($node, $list_id) {
-    $mc_campaign = mailchimp_get_api_object('MailchimpCampaigns');
+    $mc_campaign = MailchimpCompat::getApiObject('MailchimpCampaigns');
     $url = Url::fromRoute('view.newsletter.listing');
     try {
       if (!$mc_campaign) {
@@ -215,7 +223,7 @@ class CampaignsService {
     }
     catch (\Exception $e) {
       $response['message'] = t("An exception occurred while sending the Newsletter : @message", ['@message' => $e]);
-      $this->loggerChannelFactory->get('bfig_mailchimp')->error($response['message']);
+      $this->loggerChannelFactory->get('vactory_mailchimp_newsletter')->error($response['message']);
       \Drupal::messenger()->addError($response['message']);
     }
   }
