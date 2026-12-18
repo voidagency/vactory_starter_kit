@@ -26,4 +26,10 @@ vactory_decoupled.settings:
       sequence:
         type: string
         label: 'Role'
+    registration_allowed_fields:
+      type: sequence
+      label: 'Profile fields accepted on JSON:API registration'
+      sequence:
+        type: string
+        label: 'Field name'
 
