@@ -11,6 +11,8 @@
 
 ### Correctifs
 - `vactory_header` : la feuille RTL de l'en-tête 9 (`vactory_header_v9-rtl.css`) ne cite plus une image d'un thème de projet (404 sur les autres sites) ; la flèche du sélecteur de langue est retirée, comme dans la feuille LTR, qui n'en a pas. Aucune action (Redmine #72860).
+- `vactory_job_ads` : la config `vactory_job_ads.admin_settings` (mode de candidature) a son schéma. Elle n'était pas vérifiée ni typée par le cœur, et un test qui l'enregistrait en mode strict échouait (« No schema for vactory_job_ads.admin_settings »). Valeur enregistrée et comportement inchangés. Aucune action (Redmine #72852).
+- `vactory_job_ads` : le formulaire du mode de candidature (`/admin/config/system/vactory-job-ads`) affiche la valeur enregistrée, et non une valeur surchargée par `settings.php` : il déclarait éditable `vactory_job_ads.settings` au lieu de `vactory_job_ads.admin_settings`, la config qu'il lit et écrit. La config `vactory_job_ads.settings`, livrée mais lue nulle part, n'est plus installée ; sur un site existant elle reste, sans effet. Aucune action (Redmine #72852).
 
 ### Interne
 - Garde-fou `CssRelativeUrlTest` (`vactory_core`) étendu : un `url()` absolu vers `/themes/…` dans une CSS ou une SCSS du profil fait échouer la CI, sauf s'il vise un fichier livré par le profil à ce chemin (Redmine #72860).
