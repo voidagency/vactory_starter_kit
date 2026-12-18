@@ -2,9 +2,11 @@
 
 namespace Drupal\Tests\vactory_mailchimp_newsletter\Kernel;
 
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mailchimp\ClientFactory;
 use Mailchimp\MailchimpCampaigns;
+use Psr\Log\LoggerInterface;
 
 /**
  * The campaigns service gets the Mailchimp client from mailchimp.api.
@@ -51,13 +53,29 @@ class CampaignsServiceTest extends KernelTestBase {
     $this->installConfig(['mailchimp']);
     $this->campaigns = $this->createMock(MailchimpCampaigns::class);
     $this->campaigns->method('hasApiAccess')->willReturn(TRUE);
+    $this->setMailchimpClient($this->campaigns);
+  }
+
+  /**
+   * Replaces the Mailchimp client; NULL: no Mailchimp access.
+   */
+  protected function setMailchimpClient(?MailchimpCampaigns $campaigns): void {
     $factory = $this->createMock(ClientFactory::class);
     $factory->method('getByClassNameOrNull')
       ->with('MailchimpCampaigns')
-      ->willReturn($this->campaigns);
+      ->willReturn($campaigns);
     $this->container->set('mailchimp.client_factory', $factory);
     // Built again with the replaced client factory.
     $this->container->set('mailchimp.api', NULL);
+  }
+
+  /**
+   * Adds a logger to the channel of the module, returns it.
+   */
+  protected function addModuleLogger(): LoggerInterface {
+    $logger = $this->createMock(LoggerInterface::class);
+    $this->container->get('logger.factory')->get('vactory_mailchimp_newsletter')->addLogger($logger);
+    return $logger;
   }
 
   /**
@@ -70,12 +88,46 @@ class CampaignsServiceTest extends KernelTestBase {
       ->willReturn((object) ['id' => 'campaign-1']);
     $this->campaigns->expects($this->once())->method('setCampaignContent')
       ->with('campaign-1', ['html' => '<p>Newsletter</p>']);
+    // Logged on the channel named after the module.
+    $this->addModuleLogger()->expects($this->once())->method('log')
+      ->with(RfcLogLevel::NOTICE, $this->callback(fn ($message) => str_contains((string) $message, 'was successfully saved on Mailchimp')));
 
     $campaign_id = $this->withoutDeprecatedApi(fn () => $this->container->get('vactory_mailchimp_newsletter.campaigns.manage')
       ->mailchimpCreateCampaign('<p>Newsletter</p>', (object) ['list_id' => 'list-1'], (object) ['title' => 'Newsletter']));
 
     $this->assertSame('campaign-1', $campaign_id);
     $this->assertSame([], $this->deprecations);
+  }
+
+  /**
+   * Mailchimp answers without campaign ID: NULL, nothing else is called.
+   *
+   * @covers ::mailchimpCreateCampaign
+   */
+  public function testCreateCampaignWithoutId(): void {
+    $this->campaigns->method('addCampaign')->willReturn((object) []);
+    $this->campaigns->expects($this->never())->method('setCampaignContent');
+
+    $campaign_id = $this->container->get('vactory_mailchimp_newsletter.campaigns.manage')
+      ->mailchimpCreateCampaign('<p>Newsletter</p>', (object) ['list_id' => 'list-1'], (object) ['title' => 'Newsletter']);
+
+    $this->assertNull($campaign_id);
+  }
+
+  /**
+   * Without Mailchimp access, sending a campaign logs an error: no crash.
+   *
+   * @covers ::mailchimpSendCampaign
+   */
+  public function testSendCampaignWithoutMailchimpAccess(): void {
+    $this->setMailchimpClient(NULL);
+    $this->addModuleLogger()->expects($this->once())->method('log')
+      ->with(RfcLogLevel::ERROR, $this->stringContains('Cannot send campaign'));
+
+    $sent = $this->container->get('vactory_mailchimp_newsletter.campaigns.manage')
+      ->mailchimpSendCampaign((object) ['id' => 'campaign-1']);
+
+    $this->assertFalse($sent);
   }
 
   /**

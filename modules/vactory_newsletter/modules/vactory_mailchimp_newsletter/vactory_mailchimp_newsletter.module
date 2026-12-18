@@ -13,7 +13,6 @@ use Drupal\Core\Url;
 use Drupal\vactory_mailchimp\MailchimpCompat;
 use Drupal\views\ViewExecutable;
 use MailchimpMarketing\ApiClient;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * Implements hook_theme().
@@ -75,7 +74,6 @@ function vactory_mailchimp_newsletter_preprocess(&$variables) {
  */
 function vactory_mailchimp_newsletter_node_presave($node) {
   if ($node->bundle() === 'newsletter' && $node->get('send_test')->value == 1 && !empty($node->get('test_audience')->value) && !empty($node->get('tester_email')->value)) {
-    $url = Url::fromRoute('view.newsletter.listing');
     $tester_email = $node->get('tester_email')->value;
     $list_id = $node->get('test_audience')->value;
     $mc_campaign = MailchimpCompat::getApiObject('MailchimpCampaigns');
@@ -103,7 +101,6 @@ function vactory_mailchimp_newsletter_node_presave($node) {
     }
     // Send created newsletter via mailchimp.
     \Drupal::service('vactory_mailchimp_newsletter.campaigns.manage')->mailchimpSendNewsletter($node, $list_id);
-    return new RedirectResponse($url->toString());
   }
 }
 
@@ -138,7 +135,7 @@ function vactory_mailchimp_newsletter_entity_base_field_info(EntityTypeInterface
       ->setDescription(t('Select the Test list you want to send this submission to.'))
       ->setRevisionable(TRUE)
       ->setTranslatable(TRUE)
-      ->setSetting('allowed_values', get_lists($mc_infos))
+      ->setSetting('allowed_values', vactory_mailchimp_newsletter_get_lists($mc_infos))
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('form', [
@@ -181,13 +178,41 @@ function vactory_mailchimp_newsletter_form_node_form_alter(&$form) {
   $form['send_test']['#group'] = 'node_newsletter_test';
 }
 
+// The profile is not on drupal.org: its change records are its pull
+// requests.
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Get Mailchimp lists.
  *
- * Name kept: code outside this module may call it.
+ * @param array $mc_infos
+ *   The Mailchimp API key ('api_key') and server prefix ('server_prefix').
+ *
+ * @return array
+ *   The list names, keyed by list ID. Empty when Mailchimp cannot be reached.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. Use vactory_mailchimp_newsletter_get_lists()
+ *   instead (Redmine #72851).
+ * @see https://github.com/voidagency/vactory_starter_kit/pull/1190
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 function get_lists($mc_infos) {
+  // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+  @trigger_error('get_lists() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. Use vactory_mailchimp_newsletter_get_lists() instead. See https://github.com/voidagency/vactory_starter_kit/pull/1190', E_USER_DEPRECATED);
+  return vactory_mailchimp_newsletter_get_lists($mc_infos);
+}
+
+/**
+ * Get Mailchimp lists.
+ *
+ * @param array $mc_infos
+ *   The Mailchimp API key ('api_key') and server prefix ('server_prefix').
+ *
+ * @return array
+ *   The list names, keyed by list ID. Empty when Mailchimp cannot be reached.
+ */
+function vactory_mailchimp_newsletter_get_lists($mc_infos) {
   $lists = [];
 
   if (isset($mc_infos['api_key']) && isset($mc_infos['server_prefix'])) {
