@@ -15,7 +15,7 @@ class JobApplicationConfig extends ConfigFormBase {
    */
   protected function getEditableConfigNames() {
     return [
-      "vactory_job_ads.settings",
+      "vactory_job_ads.admin_settings",
     ];
   }
 
@@ -51,13 +51,9 @@ class JobApplicationConfig extends ConfigFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-
-
     $this->configFactory->getEditable('vactory_job_ads.admin_settings')
       ->set('vactory_job_ads_candidate_mode', $form_state->getValue('vactory_job_ads_candidate_mode'))
       ->save();
-
-
     parent::submitForm($form, $form_state);
   }
 
