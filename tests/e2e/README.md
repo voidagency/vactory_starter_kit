@@ -121,6 +121,19 @@ default » (Redmine #72975). N'enregistre rien.
 3. L'éditeur CKEditor 5 de la popin se remplit ; global `CKEDITOR` absent ;
    aucune erreur JavaScript.
 
+`specs/dynamic-field-wysiwyg.spec.ts` : champs WYSIWYG (CKEditor 5) de la popin
+Dynamic Field (Redmine #72975). Deux pages publiées laissées sur l'instance.
+
+1. « D28 - Content with CTA » (`vactory_default:28`) : gras, liste à puces et
+   lien (formulaire de lien de CKEditor 5) saisis par la barre d'outils ; page
+   enregistrée ; HTML retrouvé en base, dans la page rendue, dans le JSON:API
+   lu par le front et dans l'éditeur à la réouverture.
+2. « D29 - Content Paragraphs 2 Cols » (`vactory_default:29`, multiple) :
+   « Add one more » deux fois, saisie dans chaque éditeur et de nouveau dans le
+   premier après les rechargements AJAX ; « Remove » d'un élément, éditeurs
+   toujours utilisables ; ordre inversé par les poids ; ordre et contenus
+   retrouvés dans la page rendue, le JSON:API et la popin rouverte.
+
 `specs/core-replacements.spec.ts` : pages qui passent par les fonctions du cœur
 remplacées en Drupal 11.4 (Redmine #72292). Contenu créé puis supprimé par
 `fixtures/core-replacements-setup.php` et `-cleanup.php` (`drush php:script`).
