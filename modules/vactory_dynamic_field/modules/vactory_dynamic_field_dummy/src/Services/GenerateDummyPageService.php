@@ -172,6 +172,10 @@ class GenerateDummyPageService {
   private static function prepareImageField($random, $example) {
     try {
       $source = static::imageSource($example);
+      if ($source === NULL) {
+        \Drupal::messenger()->addError(t('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.'));
+        return NULL;
+      }
       $filePath = 'public://generated-media-for-dummy-content-' . basename($source);
       $image_data = file_get_contents($source);
       $file_repository = \Drupal::service('file.repository');
@@ -221,9 +225,9 @@ class GenerateDummyPageService {
    * Local file of a dummy image: the example, or an image of the module.
    *
    * No image is downloaded (Redmine #72981): a remote example is replaced by
-   * an image shipped by the module.
+   * an image shipped by the module. NULL: the module ships no image.
    */
-  private static function imageSource($example): string {
+  private static function imageSource($example): ?string {
     if (is_string($example) && $example !== '') {
       if (static::isLocalPath($example) && is_readable($example)) {
         return $example;
@@ -231,10 +235,7 @@ class GenerateDummyPageService {
       \Drupal::logger('vactory_dynamic_field_dummy')->warning('Example image @example is not a readable local file: an image shipped by the module is used instead.', ['@example' => $example]);
     }
     $images = glob(dirname(__DIR__, 2) . '/assets/images/*.jpg') ?: [];
-    if (!$images) {
-      throw new \RuntimeException('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.');
-    }
-    return $images[array_rand($images)];
+    return $images ? $images[array_rand($images)] : NULL;
   }
 
   /**
