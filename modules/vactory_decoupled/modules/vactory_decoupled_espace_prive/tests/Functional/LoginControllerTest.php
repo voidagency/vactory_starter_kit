@@ -7,6 +7,7 @@ use Drupal\user\Entity\User;
 use Drupal\Core\Url;
 use GuzzleHttp\ClientInterface;
 use Drupal\consumers\Entity\Consumer;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Tests the login controller.
@@ -63,6 +64,13 @@ class LoginControllerTest extends VactoryExistingSiteBase {
    * @var \GuzzleHttp\ClientInterface
    */
   protected ClientInterface $httpClient;
+
+  /**
+   * Settings override of simple_oauth.settings before the test.
+   *
+   * @var array|null
+   */
+  protected ?array $settingsOverrideBackup = NULL;
 
   /**
    * {@inheritDoc}
@@ -205,43 +213,35 @@ class LoginControllerTest extends VactoryExistingSiteBase {
 
   /**
    * Test login attempt with invalid or missing public/private keys.
+   *
+   * A project may set the key paths in settings.php ($config, as vactory8
+   * does since Redmine #71354), which wins over the stored config: the keys
+   * are overridden at that level, in this process, and the request goes
+   * through the HTTP kernel of the site (route, controller, simple_oauth).
    */
   public function testInvalidOrMissingKeys(): void {
-    $this->modifyConfigValue('simple_oauth.settings', 'public_key', '/invalid/path/public.key');
-    $this->modifyConfigValue('simple_oauth.settings', 'private_key', '/invalid/path/private.key');
+    $cases = [
+      'invalid paths' => ['/invalid/path/public.key', '/invalid/path/private.key'],
+      'empty paths' => ['', ''],
+    ];
+    foreach ($cases as $case => [$public_key, $private_key]) {
+      $this->overrideOauthKeys($public_key, $private_key);
 
-    $response = $this->postJson('/oauth/login-token', [
-      'grant_type' => 'password',
-      'client_id' => $this->clientId,
-      'client_secret' => $this->clientSecret,
-      'username' => $this->user->getAccountName(),
-      'password' => self::USER_PASSWORD,
-    ]);
+      $response = $this->handleInProcess('/oauth/login-token', [
+        'grant_type' => 'password',
+        'client_id' => $this->clientId,
+        'client_secret' => $this->clientSecret,
+        'username' => $this->user->getAccountName(),
+        'password' => self::USER_PASSWORD,
+      ]);
 
-    // Assert HTTP status is 500.
-    $this->assertEquals(500, $response['status'], 'HTTP status should be 500.');
+      // Assert HTTP status is 500.
+      $this->assertEquals(500, $response['status'], "HTTP status should be 500 ($case).");
 
-    // Assert error exists in response body.
-    $this->assertArrayHasKey('error', $response['body'], 'Should return an error.');
-    $this->assertEquals('server_error', $response['body']['error'], 'Invalid keys should return server_error.');
-
-    $this->modifyConfigValue('simple_oauth.settings', 'public_key', '');
-    $this->modifyConfigValue('simple_oauth.settings', 'private_key', '');
-
-    $response = $this->postJson('/oauth/login-token', [
-      'grant_type' => 'password',
-      'client_id' => $this->clientId,
-      'client_secret' => $this->clientSecret,
-      'username' => $this->user->getAccountName(),
-      'password' => self::USER_PASSWORD,
-    ]);
-
-    // Assert HTTP status is 500.
-    $this->assertEquals(500, $response['status'], 'HTTP status should be 500.');
-
-    // Assert error exists in response body.
-    $this->assertArrayHasKey('error', $response['body'], 'Should return an error.');
-    $this->assertEquals('server_error', $response['body']['error'], 'Should return an error for server_error.');
+      // Assert error exists in response body.
+      $this->assertArrayHasKey('error', $response['body'], "Should return an error ($case).");
+      $this->assertEquals('server_error', $response['body']['error'], "Invalid or missing keys should return server_error ($case).");
+    }
   }
 
   /**
@@ -342,9 +342,70 @@ class LoginControllerTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * Overrides the OAuth key paths as settings.php does ($config).
+   */
+  protected function overrideOauthKeys(string $public_key, string $private_key): void {
+    if (!isset($this->settingsOverrideBackup)) {
+      $this->settingsOverrideBackup = ['value' => $GLOBALS['config']['simple_oauth.settings'] ?? NULL];
+    }
+    $GLOBALS['config']['simple_oauth.settings']['public_key'] = $public_key;
+    $GLOBALS['config']['simple_oauth.settings']['private_key'] = $private_key;
+    \Drupal::configFactory()->reset('simple_oauth.settings');
+  }
+
+  /**
+   * Restores the settings override of the OAuth keys.
+   */
+  protected function restoreOauthKeys(): void {
+    if (!isset($this->settingsOverrideBackup)) {
+      return;
+    }
+    if ($this->settingsOverrideBackup['value'] === NULL) {
+      unset($GLOBALS['config']['simple_oauth.settings']);
+    }
+    else {
+      $GLOBALS['config']['simple_oauth.settings'] = $this->settingsOverrideBackup['value'];
+    }
+    $this->settingsOverrideBackup = NULL;
+    \Drupal::configFactory()->reset('simple_oauth.settings');
+  }
+
+  /**
+   * Sends a POST request through the HTTP kernel of the site, in this process.
+   */
+  protected function handleInProcess(string $path, array $data): array {
+    $request = Request::create($path, 'POST', $data, [], [], ['HTTP_ACCEPT' => 'application/json']);
+    $http_kernel = $this->container->get('http_kernel');
+    // A missing key file makes simple_oauth warn while it reads it
+    // (file_get_contents); on a site, the warning goes to the log. Any other
+    // warning fails the test.
+    $warnings = [];
+    set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
+      $warnings[] = $message;
+      return TRUE;
+    }, E_WARNING);
+    try {
+      $response = $http_kernel->handle($request);
+      $http_kernel->terminate($request, $response);
+    }
+    finally {
+      restore_error_handler();
+    }
+    foreach ($warnings as $warning) {
+      $this->assertStringStartsWith('file_get_contents(', $warning, 'Only the read of a missing key file may warn.');
+    }
+    return [
+      'status' => $response->getStatusCode(),
+      'body' => json_decode((string) $response->getContent(), TRUE) ?: [],
+    ];
+  }
+
+  /**
    * {@inheritDoc}
    */
   protected function tearDown(): void {
+    $this->restoreOauthKeys();
+
     // Delete the test consumer.
     if ($this->consumerEntity) {
       $this->consumerEntity->delete();
