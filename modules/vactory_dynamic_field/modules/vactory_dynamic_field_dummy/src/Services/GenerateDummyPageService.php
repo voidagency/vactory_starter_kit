@@ -173,6 +173,7 @@ class GenerateDummyPageService {
     try {
       $source = static::imageSource($example);
       if ($source === NULL) {
+        // phpcs:ignore -- Back-office message, not a front string.
         \Drupal::messenger()->addError(t('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.'));
         return NULL;
       }
