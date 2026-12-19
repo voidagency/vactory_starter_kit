@@ -111,6 +111,16 @@ bloc retiré à la fin (`E2E_DRUSH` ; sans lui, le parcours est sauté).
 5. Bloc placé dans la région content du thème par défaut : `/user` affiche les
    deux éléments.
 
+`specs/dynamic-field-modal-ckeditor5.spec.ts` : popin Dynamic Field, recherche
+d'un template puis champ texte formaté (CKEditor 5) du template « Banner
+default » (Redmine #72975). N'enregistre rien.
+
+1. Nouvelle page : le script CKEditor 4 de `vactory_core` n'est plus chargé.
+2. Popin, onglet « Banners » : la recherche ne laisse que « Banner default » ;
+   choix, Next.
+3. L'éditeur CKEditor 5 de la popin se remplit ; global `CKEDITOR` absent ;
+   aucune erreur JavaScript.
+
 `specs/core-replacements.spec.ts` : pages qui passent par les fonctions du cœur
 remplacées en Drupal 11.4 (Redmine #72292). Contenu créé puis supprimé par
 `fixtures/core-replacements-setup.php` et `-cleanup.php` (`drush php:script`).
