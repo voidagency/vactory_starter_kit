@@ -7,3 +7,4 @@ vactory_frequent_searches.settings_form:
     js/frequent-searches.js: { }
   dependencies:
     - core/jquery
+    - core/drupal

@@ -21,6 +21,7 @@ dynamic.modal:
     - core/jquery
     - core/drupalSettings
     - jquery_ui_accordion/accordion
+    - core/drupal
 #    - simonwep.selection
 #
 #simonwep.selection:
@@ -59,6 +60,7 @@ dynamic.form_modal:
   dependencies:
     - vactory_dynamic_field/dynamic.libraries.jquery.select2
     - vactory_dynamic_field/dynamic.modal
+    - core/drupal
 pop_in:
   js:
     ./assets/js/pop-in.js: {}
@@ -66,6 +68,7 @@ pop_in:
     - core/jquery
     - core/drupalSettings
     - core/js-cookie
+    - core/drupal
 drag_and_drop:
   js:
     /libraries/sortable/Sortable.min.js: { }
@@ -74,6 +77,7 @@ drag_and_drop:
     - core/jquery
     - core/once
     - core/drupalSettings
+    - core/drupal
 
 pending_content:
   css:
@@ -84,3 +88,4 @@ pending_content:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
