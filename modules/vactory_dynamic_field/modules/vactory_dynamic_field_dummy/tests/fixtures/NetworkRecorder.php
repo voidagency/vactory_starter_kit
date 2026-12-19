@@ -3,12 +3,17 @@
 namespace Drupal\Tests\vactory_dynamic_field_dummy\Fixtures;
 
 /**
- * Stream wrapper for http and https that records and refuses every request.
+ * Stream wrapper for network protocols that records and refuses every request.
  *
  * Stands for a host without network access: a read of a remote URL (as with
  * file_get_contents()) fails, and the test sees which URL was asked for.
  */
 final class NetworkRecorder {
+
+  /**
+   * Network protocols of PHP replaced.
+   */
+  private const PROTOCOLS = ['http', 'https', 'ftp', 'ftps'];
 
   /**
    * URLs asked for since the wrappers were replaced.
@@ -25,21 +30,21 @@ final class NetworkRecorder {
   public $context;
 
   /**
-   * Replaces the http and https wrappers of PHP.
+   * Replaces the network wrappers of PHP.
    */
   public static function register(): void {
     self::$requests = [];
-    foreach (['http', 'https'] as $protocol) {
+    foreach (self::PROTOCOLS as $protocol) {
       stream_wrapper_unregister($protocol);
       stream_wrapper_register($protocol, self::class, STREAM_IS_URL);
     }
   }
 
   /**
-   * Gives back the http and https wrappers of PHP.
+   * Gives back the network wrappers of PHP.
    */
   public static function unregister(): void {
-    foreach (['http', 'https'] as $protocol) {
+    foreach (self::PROTOCOLS as $protocol) {
       stream_wrapper_restore($protocol);
     }
   }

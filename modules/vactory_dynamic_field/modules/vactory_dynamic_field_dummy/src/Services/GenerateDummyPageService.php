@@ -4,6 +4,8 @@ namespace Drupal\vactory_dynamic_field_dummy\Services;
 
 use Drupal\Component\Utility\Random;
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\file\Entity\File;
 use Drupal\file_entity\Entity\FileEntity;
 use Drupal\media\Entity\Media;
@@ -223,8 +225,7 @@ class GenerateDummyPageService {
    */
   private static function imageSource($example): string {
     if (is_string($example) && $example !== '') {
-      $scheme = strtolower((string) parse_url($example, PHP_URL_SCHEME));
-      if (!in_array($scheme, ['http', 'https', 'ftp'], TRUE) && is_readable($example)) {
+      if (static::isLocalPath($example) && is_readable($example)) {
         return $example;
       }
       \Drupal::logger('vactory_dynamic_field_dummy')->warning('Example image @example is not a readable local file: an image shipped by the module is used instead.', ['@example' => $example]);
@@ -234,6 +235,20 @@ class GenerateDummyPageService {
       throw new \RuntimeException('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.');
     }
     return $images[array_rand($images)];
+  }
+
+  /**
+   * Whether a path is local: no scheme, or a local Drupal stream wrapper.
+   *
+   * Allow list: every other scheme (http, ftp, data, phar…) is refused.
+   */
+  private static function isLocalPath(string $path): bool {
+    $scheme = StreamWrapperManager::getScheme($path);
+    if ($scheme === FALSE) {
+      return TRUE;
+    }
+    $local = \Drupal::service('stream_wrapper_manager')->getWrappers(StreamWrapperInterface::LOCAL);
+    return isset($local[$scheme]);
   }
 
   /**

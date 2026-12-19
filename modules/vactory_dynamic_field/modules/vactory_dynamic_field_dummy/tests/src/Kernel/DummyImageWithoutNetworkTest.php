@@ -14,8 +14,9 @@ require_once __DIR__ . '/../../fixtures/NetworkRecorder.php';
  * Images of the dummy content come from the module, never from the network.
  *
  * The image of a dummy page was downloaded from picsum.photos: without network
- * access (a CI runner), the generation failed (Redmine #72981). The http and
- * https wrappers of PHP are replaced by a recorder that refuses every request.
+ * access (a CI runner), the generation failed (Redmine #72981). The network
+ * wrappers of PHP (http, https, ftp, ftps) are replaced by a recorder that
+ * refuses every request.
  *
  * @group vactory_dynamic_field
  */
@@ -101,6 +102,39 @@ class DummyImageWithoutNetworkTest extends KernelTestBase {
 
     $this->assertSame([], NetworkRecorder::$requests);
     $this->assertSame(file_get_contents($example), $this->imageOf($content));
+  }
+
+  /**
+   * An example on a local stream wrapper (public://) is used.
+   */
+  public function testPublicExampleIsUsed(): void {
+    file_put_contents('public://example.png', file_get_contents($this->root . '/core/misc/druplicon.png'));
+
+    $content = GenerateDummyPageService::prepareContent(self::SETTINGS + [
+      'examples' => ['fields' => [['image' => 'public://example.png']]],
+    ]);
+
+    $this->assertSame(file_get_contents('public://example.png'), $this->imageOf($content));
+  }
+
+  /**
+   * Other schemes are refused (allow list): a shipped image replaces them.
+   */
+  public function testOtherSchemesAreRefused(): void {
+    $png = base64_encode(file_get_contents($this->root . '/core/misc/druplicon.png'));
+    $examples = [
+      'ftp://example.com/photo.jpg',
+      'ftps://example.com/photo.jpg',
+      "data://image/png;base64,$png",
+      "data:image/png;base64,$png",
+    ];
+    foreach ($examples as $example) {
+      $content = GenerateDummyPageService::prepareContent(self::SETTINGS + [
+        'examples' => ['fields' => [['image' => $example]]],
+      ]);
+      $this->assertContains($this->imageOf($content), $this->shippedImages(), $example);
+    }
+    $this->assertSame([], NetworkRecorder::$requests);
   }
 
   /**
