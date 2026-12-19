@@ -230,7 +230,7 @@ class DynamicFieldJsonGenerator extends ModalForm {
         return 'https://www.example.com';
 
       case 'image':
-        return 'https://placehold.co/500x300';
+        return 'https://www.example.com/image.jpg';
 
       case 'file':
         return 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf';

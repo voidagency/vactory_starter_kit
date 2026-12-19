@@ -4,6 +4,8 @@ namespace Drupal\vactory_dynamic_field_dummy\Services;
 
 use Drupal\Component\Utility\Random;
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\file\Entity\File;
 use Drupal\file_entity\Entity\FileEntity;
 use Drupal\media\Entity\Media;
@@ -169,15 +171,9 @@ class GenerateDummyPageService {
    */
   private static function prepareImageField($random, $example) {
     try {
-      $random_number = random_int(1, 20);
-      $url = "https://picsum.photos/id/" . $random_number . "/650/650.jpg";
-      $filePath = "public://generated-media-for-dummy-content-{$random_number}.png";
-      if (!empty($example)) {
-        $fileName = basename(parse_url($example, PHP_URL_PATH));
-        $filePath = "public://generated-media-for-dummy-content-{$fileName}";
-        $url = $example;
-      }
-      $image_data = file_get_contents($url);
+      $source = static::imageSource($example);
+      $filePath = 'public://generated-media-for-dummy-content-' . basename($source);
+      $image_data = file_get_contents($source);
       $file_repository = \Drupal::service('file.repository');
       $image = $file_repository->writeData($image_data, $filePath, FileSystemInterface::EXISTS_REPLACE);
       $image_file = File::load($image->id());
@@ -219,6 +215,40 @@ class GenerateDummyPageService {
       \Drupal::messenger()->addError($e->getMessage());
       return NULL;
     }
+  }
+
+  /**
+   * Local file of a dummy image: the example, or an image of the module.
+   *
+   * No image is downloaded (Redmine #72981): a remote example is replaced by
+   * an image shipped by the module.
+   */
+  private static function imageSource($example): string {
+    if (is_string($example) && $example !== '') {
+      if (static::isLocalPath($example) && is_readable($example)) {
+        return $example;
+      }
+      \Drupal::logger('vactory_dynamic_field_dummy')->warning('Example image @example is not a readable local file: an image shipped by the module is used instead.', ['@example' => $example]);
+    }
+    $images = glob(dirname(__DIR__, 2) . '/assets/images/*.jpg') ?: [];
+    if (!$images) {
+      throw new \RuntimeException('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.');
+    }
+    return $images[array_rand($images)];
+  }
+
+  /**
+   * Whether a path is local: no scheme, or a local Drupal stream wrapper.
+   *
+   * Allow list: every other scheme (http, ftp, data, phar…) is refused.
+   */
+  private static function isLocalPath(string $path): bool {
+    $scheme = StreamWrapperManager::getScheme($path);
+    if ($scheme === FALSE) {
+      return TRUE;
+    }
+    $local = \Drupal::service('stream_wrapper_manager')->getWrappers(StreamWrapperInterface::LOCAL);
+    return isset($local[$scheme]);
   }
 
   /**
