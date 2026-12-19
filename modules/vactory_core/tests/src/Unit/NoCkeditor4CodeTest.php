@@ -38,7 +38,7 @@ class NoCkeditor4CodeTest extends UnitTestCase {
   }
 
   /**
-   * The vactory_core/ckeditor_config library stays declared until 3.5.0.
+   * The vactory_core/ckeditor_config library stays declared until 3.6.0.
    *
    * A project may attach or extend it: it is kept, deprecated, without
    * script. Drupal refuses a library without asset nor dependency, and then
@@ -47,7 +47,7 @@ class NoCkeditor4CodeTest extends UnitTestCase {
   public function testCkeditorConfigLibraryDeprecated(): void {
     $libraries = Yaml::parseFile(dirname(__DIR__, 3) . '/vactory_core.libraries.yml');
     $library = $libraries['ckeditor_config'];
-    $this->assertStringContainsString('is removed from vactory_starter_kit:3.5.0', $library['deprecated']);
+    $this->assertStringContainsString('is removed from vactory_starter_kit:3.6.0', $library['deprecated']);
     $this->assertArrayNotHasKey('js', $library);
     $this->assertNotEmpty($library['dependencies']);
   }

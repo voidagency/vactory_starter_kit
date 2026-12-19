@@ -9,7 +9,7 @@ ckeditor_config:
   version: 1.x
   dependencies:
     - core/drupal
-  deprecated: The %library_id% asset library is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. It configured CKEditor 4 and did nothing since Drupal 10, there is no replacement. See https://github.com/voidagency/vactory_starter_kit/pull/NNNN
+  deprecated: The %library_id% asset library is deprecated in vactory_starter_kit:3.5.0 and is removed from vactory_starter_kit:3.6.0. It configured CKEditor 4 and did nothing since Drupal 10, there is no replacement. See https://github.com/voidagency/vactory_starter_kit/pull/1194
 
 pending_database_updates:
   css:
