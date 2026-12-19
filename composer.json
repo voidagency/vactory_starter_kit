@@ -253,19 +253,6 @@
     {
       "type": "composer",
       "url": "https://packages.drupal.org/8"
-    },
-    {
-      "type": "package",
-      "package": {
-        "name": "ckeditor/templates",
-        "type": "drupal-library",
-        "version": "4.11.1",
-        "dist": {
-          "type": "zip",
-          "url": "https://void-factory.s3.amazonaws.com/Drupal8/Composer/templates_4.11.1.zip",
-          "reference": "master"
-        }
-      }
     }
   ],
   "scripts": {
