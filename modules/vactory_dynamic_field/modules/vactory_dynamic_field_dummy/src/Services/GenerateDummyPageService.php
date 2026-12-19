@@ -229,7 +229,10 @@ class GenerateDummyPageService {
       }
       \Drupal::logger('vactory_dynamic_field_dummy')->warning('Example image @example is not a readable local file: an image shipped by the module is used instead.', ['@example' => $example]);
     }
-    $images = glob(dirname(__DIR__, 2) . '/assets/images/*.jpg');
+    $images = glob(dirname(__DIR__, 2) . '/assets/images/*.jpg') ?: [];
+    if (!$images) {
+      throw new \RuntimeException('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.');
+    }
     return $images[array_rand($images)];
   }
 
