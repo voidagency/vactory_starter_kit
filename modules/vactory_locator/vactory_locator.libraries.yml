@@ -20,6 +20,7 @@ vactory_locator.locator:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 backgroundLoader:
   js:

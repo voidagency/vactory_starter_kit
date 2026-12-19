@@ -5,3 +5,4 @@ script:
   dependencies:
     - core/drupalSettings
     - core/jquery
+    - core/drupal

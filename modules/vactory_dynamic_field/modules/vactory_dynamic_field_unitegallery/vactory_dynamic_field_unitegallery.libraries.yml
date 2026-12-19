@@ -19,6 +19,7 @@ unitegallery.tiles.columns:
     js/variants/tiles.columns.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.tiles.columns.with_links:
   js:
@@ -26,6 +27,7 @@ unitegallery.tiles.columns.with_links:
     js/variants/tiles.columns-with-links.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.tiles.columns.videos:
   js:
@@ -33,6 +35,7 @@ unitegallery.tiles.columns.videos:
     js/variants/tiles.columns-videos.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.tiles.justified:
   js:
@@ -40,6 +43,7 @@ unitegallery.tiles.justified:
     js/variants/tiles.justified.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.tiles.justified.with_links:
   js:
@@ -47,6 +51,7 @@ unitegallery.tiles.justified.with_links:
     js/variants/tiles.justified-with-links.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.tiles.nested:
   js:
@@ -54,6 +59,7 @@ unitegallery.tiles.nested:
     js/variants/tiles.nested.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.grid:
   js:
@@ -61,6 +67,7 @@ unitegallery.grid:
     js/variants/grid.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.carousel:
   js:
@@ -68,6 +75,7 @@ unitegallery.carousel:
     js/variants/carousel.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.slider:
   js:
@@ -75,6 +83,7 @@ unitegallery.slider:
     js/variants/slider.js: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal
 
 unitegallery.video:
   js:
@@ -88,3 +97,4 @@ unitegallery.video:
       js/library/unitegallery/themes/video/skin-right-title-only.css: {}
   dependencies:
     - vactory_dynamic_field_unitegallery/vvvmax.unitegallery
+    - core/drupal

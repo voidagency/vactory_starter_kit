@@ -6,6 +6,7 @@ guideScripts:
     - core/jquery
     - core/drupalSettings
     - core/js-cookie
+    - core/drupal
 guideStyleLtr:
   version: VERSION
   css:
