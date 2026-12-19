@@ -1,0 +1,8 @@
+# Libraries of the profile whose JS uses a core global (Drupal,
+# drupalSettings, jQuery, once) without declaring the core library that
+# defines it: "<*.libraries.yml file> | <library> | <missing dependencies> |
+# <ticket>".
+# Read by LibraryCoreDependenciesTest: a line listed here does not fail the
+# test. From Drupal 11.5 such a library breaks in the browser ("Drupal is not
+# defined"). Declare the dependency, then remove the line. Do not add a line
+# without a ticket.

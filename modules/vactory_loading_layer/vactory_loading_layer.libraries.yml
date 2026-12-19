@@ -8,4 +8,5 @@ loading_layer_libs:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 

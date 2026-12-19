@@ -7,8 +7,12 @@ autocomplete:
     ./assets/js/vactory-google-places-autocomplete.js: {}
   dependencies:
     - core/drupalSettings
+    - core/jquery
+    - core/drupal
 map:
   js:
     ./assets/js/vactory-google-places-map.js: {}
   dependencies:
     - core/drupalSettings
+    - core/jquery
+    - core/drupal

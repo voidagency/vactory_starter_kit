@@ -12,8 +12,12 @@ vactory_icon.fonticonpicker:
     - core/jquery
     - core/drupalSettings
     - core/once
+    - core/drupal
 
 settings_form:
   version: 1.0
   js:
     js/settings-form.js: { }
+  dependencies:
+    - core/jquery
+    - core/drupal
