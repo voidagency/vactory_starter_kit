@@ -231,7 +231,7 @@ class DynamicFieldJsonGenerator extends ModalForm {
       // A type equal to FALSE ('', NULL) gets the text, as with the former
       // switch on in_array().
       !$type, in_array($type, ['text', 'textfield'], TRUE) => 'Duis aute irure dolor',
-      $type === 'number' => rand(1, 200),
+      $type === 'number' => random_int(1, 200),
       default => self::DUMMY_DATA[$type] ?? '',
     };
   }
