@@ -366,7 +366,6 @@ function vactory_core_page_attachments(array &$page) {
   $active_theme = \Drupal::service('theme.manager')->getActiveTheme();
   $front_theme = \Drupal::config('system.theme')->get('default');
   if ($active_theme->getName() != $front_theme) {
-    $page['#attached']['library'][] = 'vactory_core/ckeditor_config';
     $page['#attached']['library'][] = 'vactory_core/vactory_admin';
   }
 }
