@@ -10,8 +10,8 @@ import { test, expect } from '@playwright/test';
  * parcours ouvre chaque onglet de la liste des templates
  * (/vactory/templates/list) puis l'aperçu de chaque template
  * (/vactory/templates/view/…) des modules de widgets du profil, et échoue si
- * une requête part vers un autre domaine que le site, ou si une image livrée
- * par vactory_core (vactory_placeholder_image()) n'est pas servie.
+ * une requête part vers un autre domaine que le site, ou si une image de
+ * vactory_placeholder_image() (SVG en ligne de vactory_core) ne s'affiche pas.
  *
  * Les modules de widgets inactifs sont activés par drush (E2E_DRUSH, donné par
  * run.sh) et restent actifs, comme vactory_dynamic_field_default pour les
@@ -55,14 +55,9 @@ test('liste et aperçus des templates : aucune requête vers un domaine externe'
     await route.abort('blockedbyclient');
   });
 
-  // Images livrées par vactory_core (vactory_placeholder_image()) : servies.
-  const placeholders: string[] = [];
+  // Images de vactory_placeholder_image() (SVG en ligne) : affichées.
+  let placeholders = 0;
   const brokenPlaceholders: string[] = [];
-  page.on('response', (response) => {
-    if (!response.url().includes('/vactory_core/assets/images/placeholder/')) return;
-    placeholders.push(response.url());
-    if (response.status() >= 400) brokenPlaceholders.push(`${current} -> ${response.url()} (${response.status()})`);
-  });
 
   const visit = async (path: string) => {
     current = path;
@@ -71,6 +66,11 @@ test('liste et aperçus des templates : aucune requête vers un domaine externe'
     // Images différées (lazyload) : faire défiler la page.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForLoadState('networkidle');
+    const images = await page.locator('img[src^="data:image/svg+xml"]').evaluateAll(
+      (imgs) => imgs.map((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0),
+    );
+    placeholders += images.length;
+    if (images.includes(false)) brokenPlaceholders.push(path);
   };
 
   const views = new Set<string>();
@@ -94,8 +94,8 @@ test('liste et aperçus des templates : aucune requête vers un domaine externe'
     for (const view of views) await visit(view);
   });
 
-  expect(placeholders.length, 'images livrées par vactory_core chargées').toBeGreaterThan(0);
-  expect(brokenPlaceholders, 'images livrées par vactory_core en erreur').toEqual([]);
+  expect(placeholders, 'images de vactory_placeholder_image() affichées').toBeGreaterThan(0);
+  expect(brokenPlaceholders, 'pages dont une image de vactory_placeholder_image() ne s\'affiche pas').toEqual([]);
 
   const found = [...new Set(external)];
   for (const line of found) console.error(`[requête externe] ${line}`);

@@ -183,8 +183,8 @@ templates du champ dynamique sans requête externe (Redmine #72981).
    page défilée jusqu'en bas (images différées).
 3. Toute requête vers un autre domaine que le site est notée et coupée ; le
    test échoue s'il y en a une (liste dans la sortie : page, puis adresse), ou
-   si une image livrée par `vactory_core` (`vactory_placeholder_image()`) ne
-   répond pas (aucune chargée, ou erreur HTTP).
+   si une image de `vactory_placeholder_image()` (SVG en ligne de
+   `vactory_core`) ne s'affiche pas, ou si aucune n'est trouvée.
 
 ## Ce que le parcours ne couvre pas
 

@@ -8,3 +8,4 @@ dependencies:
   - vactory_user
   - vactory_locator
   - views_data_export
+  - vactory_core
