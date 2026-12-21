@@ -5,6 +5,7 @@
  * Contain related hooks.
  */
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Template\Attribute;
 use Drupal\menu_link_content\Plugin\Menu\MenuLinkContent;
 
@@ -170,8 +171,9 @@ function vactory_header_preprocess(&$variables, $hook) {
  * field_injected_template, added to the menu links by the project) to the
  * answer of the menu endpoint of vactory_decoupled. Static links have no
  * entity, links without the field are left as they are (Redmine #72281).
+ * The cacheability of the template is added to the answer (Redmine #72868).
  */
-function vactory_header_menu_api_alter(&$returnArray, $link, $menu_name) {
+function vactory_header_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadata $cacheability = NULL) {
   if ($menu_name !== 'mega-menu' || !$link instanceof MenuLinkContent) {
     return;
   }
@@ -182,4 +184,9 @@ function vactory_header_menu_api_alter(&$returnArray, $link, $menu_name) {
   $data = $entity->get('field_injected_template')->getValue();
   $res = \Drupal::service('vactory_decoupled.dynamic_field_manager')->process(reset($data));
   $returnArray['injectedTemplate'] = $res['data'];
+  // The template has its own cacheability: the lists or the media it shows
+  // (Redmine #72868).
+  if ($cacheability && isset($res['cacheability'])) {
+    $cacheability->addCacheableDependency($res['cacheability']);
+  }
 }

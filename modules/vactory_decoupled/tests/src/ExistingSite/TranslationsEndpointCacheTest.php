@@ -109,7 +109,7 @@ class TranslationsEndpointCacheTest extends VactoryExistingSiteBase {
     $this->loginAs($this->createUser(['edit content live mode']));
     $this->getSession()->getDriver()->getClient()->request(
       'POST',
-      $this->buildUrl('/fr/api/edit_live_mode'),
+      $this->baseUrl . '/fr/api/edit_live_mode',
       [],
       [],
       ['CONTENT_TYPE' => 'application/json'],
@@ -136,7 +136,9 @@ class TranslationsEndpointCacheTest extends VactoryExistingSiteBase {
 
     $this->assertSame($live, $this->entries($this->source, $editor)['fr']['translation'] ?? NULL);
     $this->assertSame('FR ' . $this->source, $this->entries($this->source, $visitor)['fr']['translation'] ?? NULL);
-    $this->assertSame($live, $this->entries($this->source, $editor)['fr']['translation'] ?? NULL);
+    // Another editor (a one-time link logs a user in once): same permissions,
+    // same answer, from the cache.
+    $this->assertSame($live, $this->entries($this->source, $this->createUser(['edit content live mode']))['fr']['translation'] ?? NULL);
   }
 
   /**
