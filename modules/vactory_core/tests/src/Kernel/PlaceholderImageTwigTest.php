@@ -76,8 +76,9 @@ class PlaceholderImageTwigTest extends KernelTestBase {
         'content' => ['image_placeholder' => 'data:image/gif;base64,R0lGODlhAQABAAAAACw='],
       ]);
       // What the browser loads by itself: src, data-src, srcset, data-bg,
-      // poster attributes (images, iframes, scripts) and CSS url().
-      preg_match_all('~(?:\\b(?:src|srcset|bg|poster)\\s*=\\s*["\']|url\\(\\s*["\']?)\\s*((?:https?:)?//[^"\'\\s)]+)~i', $html, $matches);
+      // data-background, poster attributes (images, iframes, scripts) and CSS
+      // url().
+      preg_match_all('~(?:\\b(?:src|srcset|bg|background|poster)\\s*=\\s*["\']|url\\(\\s*["\']?)\\s*((?:https?:)?//[^"\'\\s)]+)~i', $html, $matches);
       foreach (array_unique($matches[1]) as $url) {
         $remote[] = substr($path, strlen($profile) + 1) . ': ' . $url;
       }
