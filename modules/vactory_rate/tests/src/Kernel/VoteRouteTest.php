@@ -8,6 +8,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The vote routes of vactory_rate, through the HTTP kernel.
@@ -83,10 +84,21 @@ class VoteRouteTest extends KernelTestBase {
   }
 
   /**
+   * Handles a request the way the site does.
+   */
+  protected function handle(Request $request): Response {
+    // An error page is built by a sub-request, which leaves a GET context on
+    // the router: the next request of the same process would then get a 405.
+    // @see \Drupal\Core\EventSubscriber\DefaultExceptionHtmlSubscriber::makeSubrequest()
+    $this->container->get('router.no_access_checks')->setContext($this->container->get('router.request_context'));
+    return $this->container->get('http_kernel')->handle($request);
+  }
+
+  /**
    * Sends a request and returns its status and decoded body.
    */
   protected function request(string $method, string $path): array {
-    $response = $this->container->get('http_kernel')->handle(Request::create($path, $method));
+    $response = $this->handle(Request::create($path, $method));
     return [
       'status' => $response->getStatusCode(),
       'body' => json_decode((string) $response->getContent(), TRUE),
@@ -127,36 +139,80 @@ class VoteRouteTest extends KernelTestBase {
   }
 
   /**
-   * Behaviour of 3.x, before Redmine #71498 and #71383.
+   * Values outside those of the vote type are refused, before any storage.
    */
-  public function testCurrentBehaviour(): void {
+  public function testValueChecked(): void {
     $published = $this->published->id();
+
+    foreach (['999999', '0', '-1', '5.5', '4.2', 'abc'] as $value) {
+      $out = $this->request('POST', "/api/rate/node/$published/fivestar/$value");
+      $this->assertSame(400, $out['status'], $value);
+    }
+    $this->assertSame(0, $this->countVotes('node', $published));
+
+    // A vote type that does not exist.
+    $type = $this->request('POST', "/api/rate/node/$published/nope/3");
+    $this->assertSame(404, $type['status']);
+    $this->assertSame(0, $this->countVotes('node', $published));
+
+    foreach (['0.5', '1', '5'] as $value) {
+      $this->assertSame(200, $this->request('POST', "/api/rate/node/$published/fivestar/$value")['status'], $value);
+    }
+  }
+
+  /**
+   * An entity the voter cannot see takes no vote and shows no results.
+   */
+  public function testHiddenOrMissingEntity(): void {
     $unpublished = $this->unpublished->id();
 
-    // A value out of the five-star range is stored.
-    $out = $this->request('POST', "/api/rate/node/$published/fivestar/999999");
-    $this->assertSame(200, $out['status']);
-    $this->assertEquals(999999, $out['body']['fivestar']['vote_average']);
-
-    // A node the voter cannot see takes the vote, and shows its results.
+    // A node the voter cannot see.
     $hidden = $this->request('POST', "/api/rate/node/$unpublished/fivestar/3");
-    $this->assertSame(200, $hidden['status']);
+    $this->assertSame(403, $hidden['status']);
+    $this->assertSame(0, $this->countVotes('node', $unpublished));
+    $this->assertSame(403, $this->request('GET', "/api/rate/results/node/$unpublished")['status']);
+    $this->assertSame(403, $this->request('POST', "/api/rate/undo/node/$unpublished")['status']);
+
+    // The same node for an account that can see it.
+    $this->setCurrentUser($this->createUser([
+      'access content',
+      'can vote entity',
+      'bypass node access',
+    ]));
+    $this->assertSame(200, $this->request('POST', "/api/rate/node/$unpublished/fivestar/3")['status']);
     $this->assertSame(1, $this->countVotes('node', $unpublished));
-    $results = $this->request('GET', "/api/rate/results/node/$unpublished");
-    $this->assertSame(200, $results['status']);
-    $this->assertEquals(3, $results['body']['fivestar']['vote_average']);
 
-    // The two errors below are logged to stderr, which fails an isolated test.
-    ini_set('error_log', '/dev/null');
-
-    // A node that does not exist: error, after the vote is stored.
+    // A node that does not exist.
     $missing = $this->request('POST', '/api/rate/node/4242/fivestar/3');
-    $this->assertSame(500, $missing['status']);
-    $this->assertSame(1, $this->countVotes('node', 4242));
+    $this->assertSame(404, $missing['status']);
+    $this->assertSame(0, $this->countVotes('node', 4242));
+    $this->assertSame(404, $this->request('GET', '/api/rate/results/node/4242')['status']);
 
-    // An entity type that does not exist: error.
-    $type = $this->request('POST', '/api/rate/nope/1/fivestar/3');
-    $this->assertSame(500, $type['status']);
+    // An entity type that does not exist.
+    $this->assertSame(404, $this->request('POST', '/api/rate/nope/1/fivestar/3')['status']);
+    $this->assertSame(404, $this->request('GET', '/api/rate/results/nope/1')['status']);
+  }
+
+  /**
+   * A request with a session cookie must send the CSRF header of the session.
+   *
+   * The account is authenticated by another provider (an OAuth token, for
+   * instance) and the request also carries a Drupal session cookie, as when a
+   * browser holds a back-office session. The header is then required.
+   * Without a session cookie it is not (testVoteOnPublishedNode()).
+   */
+  public function testSessionCookieNeedsCsrfHeader(): void {
+    $id = $this->published->id();
+    $session_name = $this->container->get('session_configuration')->getOptions(Request::create('/'))['name'];
+    $path = "/api/rate/node/$id/fivestar/4";
+
+    $request = Request::create($path, 'POST', [], [$session_name => 'session-id']);
+    $this->assertSame(403, $this->handle($request)->getStatusCode());
+
+    $request = Request::create($path, 'POST', [], [$session_name => 'session-id']);
+    $request->headers->set('X-CSRF-Token', 'not-the-session-token');
+    $this->assertSame(403, $this->handle($request)->getStatusCode());
+    $this->assertSame(0, $this->countVotes('node', $id));
   }
 
 }
