@@ -14,3 +14,4 @@ dependencies:
   - 'drupal:text'
   - 'drupal:user'
   - 'scheduler:scheduler'
+  - 'vactory_field:vactory_field'

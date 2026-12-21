@@ -12,4 +12,7 @@ dependencies:
   - search_api_exclude_entity
   - vactory_espace_prive
   - views_autocomplete_filters
+  - menu_ui
+  - pathauto
+  - vactory_cross_content
 package: Vactory

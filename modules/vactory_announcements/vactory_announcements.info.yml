@@ -8,3 +8,13 @@ dependencies:
   - media_library
   - scheduler
   - smart_trim
+  - better_exposed_filters
+  - jsonapi_extras
+  - menu_ui
+  - path
+  - pathauto
+  - taxonomy
+  - vactory_core
+  - vactory_cross_content
+  - vactory_field
+  - vactory_views

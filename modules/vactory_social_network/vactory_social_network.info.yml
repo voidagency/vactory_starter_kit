@@ -11,4 +11,8 @@ dependencies:
   - views
   - vactory_webform_custom
   - vactory_ntcc
+  - better_exposed_filters
+  - jsonapi_extras
+  - menu_ui
+  - vactory_views
 configure: vactory_social_network.settings_form
