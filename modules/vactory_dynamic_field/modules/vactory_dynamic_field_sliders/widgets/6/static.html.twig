@@ -5,7 +5,7 @@
     <div class="vf-slider--fadein-items">
       {% for i in 0..2 %}
         {% set activeClass = (loop.index == 1) ? 'active' : '' %}
-        {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/300/450.jpg" %}
+        {% set placehold = vactory_placeholder_image(300, 450) %}
         <div class="vf-slider--fadein-item d-flex flex-lg-row flex-column {{ activeClass }}"
              data-item="{{ loop.index }}">
           <div class="item-image-wrapper">

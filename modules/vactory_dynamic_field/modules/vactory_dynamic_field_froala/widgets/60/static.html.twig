@@ -13,7 +13,7 @@
             {% else %}
             <div class="col-12 col-sm-10 col-md-6 col-lg-4 m-sm-auto">
                 {% endif %}
-                {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+                {% set placehold = vactory_placeholder_image(50, 50) %}
                 <img alt="Image Alt"
                     class="lazyload fdb-icon"
                     src="{{ content.image_placeholder }}"

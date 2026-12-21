@@ -7,6 +7,10 @@ services:
       - '@renderer'
     tags:
       - { name: twig.extension }
+  vactory_core.placeholder_image.twig_extension:
+    class: Drupal\vactory_core\TwigExtension\PlaceholderImageExtension
+    tags:
+      - { name: twig.extension }
   vactory_core.disable_route_subscriber:
     class: Drupal\vactory_core\EventSubscriber\DisableRouteSubscriber
     tags:

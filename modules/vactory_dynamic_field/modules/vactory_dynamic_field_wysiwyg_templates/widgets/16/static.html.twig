@@ -3,7 +3,7 @@
     <div class="col-12">
       <div class="t-content">
         {% for item in 0..1 %}
-          {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/554/272.jpg" %}
+          {% set placehold = vactory_placeholder_image(554, 272) %}
           <div class="t-item lazyload"
                data-bg="{{ placehold }}"
                style="background-image: url('{{ content.image_placeholder }}')">

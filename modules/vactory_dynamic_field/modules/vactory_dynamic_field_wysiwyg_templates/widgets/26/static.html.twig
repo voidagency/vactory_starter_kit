@@ -8,7 +8,7 @@
   <div class="col-12 p-0">
     <div class="vf-slick-slider vf-slick-mobile row justify-content-center">
       {% for item in 0..3 %}
-        {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/90/90.jpg" %}
+        {% set placehold = vactory_placeholder_image(90, 90) %}
         <div class="col has-icon">
           <a href="#">
             <div class="block-illustration mb-2 mb-md-3">

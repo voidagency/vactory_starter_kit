@@ -9,7 +9,7 @@
 <div class="row text-center t-three-push-withtext justify-content-center">
   {% for item in 0..2 %}
     {% set classes = loop.first ? '' : 'pt-3 pt-lg-0' %}
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/248/124.jpg" %}
+    {% set placehold = vactory_placeholder_image(248, 124) %}
     <div class="col-12 col-lg-3 {{ classes }}">
       <div class="card shadow">
         <div class="card-image card-image-l2 lazy-wrapper">

@@ -1,7 +1,7 @@
 <div class="t-card-inline-inversed-parent">
   {% for item in 0..1 %}
     {% set Inversed2 = ((loop.index is odd) == 1) ? "flex-lg-row-reverse text-lg-right" : "" %}
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/555/277.jpg" %}
+    {% set placehold = vactory_placeholder_image(555, 277) %}
 
     <div class="card card--inline d-flex flex-lg-row flex-column align-items-center {{ Inversed2 }}">
       <div class="card-image--inline">

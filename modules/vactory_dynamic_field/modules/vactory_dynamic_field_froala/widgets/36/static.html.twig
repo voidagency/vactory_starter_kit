@@ -9,7 +9,7 @@
             <div class="col-12 col-sm-6 col-lg-4 mx-auto mb-3">
                 <div class="row align-items-center">
                     <div class="col-sm-4 col-12 d-flex d-sm-block justify-content-center">
-                        {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/97/97.jpg" %}
+                        {% set placehold = vactory_placeholder_image(97, 97) %}
                          <img alt="Image Alt"
                             class="img-fluid lazyload rounded-circle"
                             src="{{ content.image_placeholder }}"

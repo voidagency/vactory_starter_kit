@@ -125,7 +125,7 @@ class GenerateDummyPageService {
         break;
 
       case 'remote_video':
-        $item = self::prepareRemoteVideoField($random, $example);
+        $item = self::prepareRemoteVideoField($example);
         break;
 
       case 'checkbox':
@@ -320,38 +320,18 @@ class GenerateDummyPageService {
   }
 
   /**
-   * Prepare remote video field.
+   * Prepare remote video field: left empty, no remote media is created.
+   *
+   * Saving a remote_video media fetches its oEmbed resource and thumbnail
+   * (oembed.com, then the provider): the generation depended on the network
+   * (Redmine #72981). The field stays empty, with a line in the log; the
+   * editor picks a video in the media library.
    */
-  private static function prepareRemoteVideoField($random, $example) {
-    try {
-      $video_media = Media::create([
-        'bundle' => 'remote_video',
-        'uid' => 1,
-        'name' => 'Remote video',
-        'field_media_oembed_video' => [
-          'value' => !empty($example) ? $example : 'https://www.youtube.com/watch?v=XrM-ZneIUPw',
-        ],
-      ]);
-      $video_media->save();
-      return [
-        $random->machineName(32) => [
-          "selection" => [
-            [
-              "remove_button" => "Remove",
-              "target_id" => $video_media->id(),
-              "weight" => 0,
-            ],
-          ],
-          "open_button" => "Add media",
-          "media_library_selection" => "",
-          "media_library_update_widget" => "Update widget",
-        ],
-      ];
-    }
-    catch (\Exception $e) {
-      \Drupal::messenger()->addError($e->getMessage());
-      return NULL;
-    }
+  private static function prepareRemoteVideoField($example): ?array {
+    \Drupal::logger('vactory_dynamic_field_dummy')->notice('Remote video field of the dummy content left empty (example: @example): saving a remote_video media calls oEmbed over the network.', [
+      '@example' => is_string($example) && $example !== '' ? $example : 'none',
+    ]);
+    return NULL;
   }
 
   /**

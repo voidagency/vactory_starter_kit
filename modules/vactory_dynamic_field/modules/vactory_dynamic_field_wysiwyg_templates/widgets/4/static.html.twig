@@ -3,7 +3,7 @@
      data-mobile-centerpadding="40px">
   {% for item in 0..2 %}
     {% set random_text = random(1, 1000) %}
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/207/200.jpg" %}
+    {% set placehold = vactory_placeholder_image(207, 200) %}
 
     <div class="col-md-4 t-item">
       <div class="t-box">

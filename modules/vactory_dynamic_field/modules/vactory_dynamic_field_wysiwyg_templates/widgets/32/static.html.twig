@@ -1,6 +1,6 @@
 <div class="row t-block-push-small-positionned">
   {% for item in 0..1 %}
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1110/250.jpg" %}
+    {% set placehold = vactory_placeholder_image(1110, 250) %}
     <div class="col-12 d-flex">
       <div
         class="vf-push vf-push-small-positionned lazyload"

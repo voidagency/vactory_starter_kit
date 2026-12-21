@@ -15,3 +15,4 @@ dependencies:
   - paragraphs_edit
   - linkit
   - jquery_ui_accordion:jquery_ui_accordion
+  - vactory_core

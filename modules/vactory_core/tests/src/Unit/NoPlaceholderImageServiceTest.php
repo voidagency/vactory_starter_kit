@@ -10,7 +10,9 @@ use Drupal\Tests\UnitTestCase;
  * The dummy pages of the dynamic field downloaded their images from
  * picsum.photos: without network access the generation failed, and the CI
  * with it (Redmine #72981). An image of dummy content is shipped by the
- * profile.
+ * profile. The previews of the widgets (static.html.twig) loaded theirs from
+ * the same services: Twig templates and YAML files are searched too; a
+ * template uses vactory_placeholder_image(width, height) instead.
  *
  * @group vactory_core
  */
@@ -19,13 +21,14 @@ class NoPlaceholderImageServiceTest extends UnitTestCase {
   /**
    * Hosts of placeholder image services.
    */
-  private const PATTERN = '~\b(picsum\.photos|(via\.)?placeholder\.com|placehold\.(it|co)|source\.unsplash\.com|unsplash\.it|loremflickr\.com|dummyimage\.com|lorempixel\.com|fakeimg\.pl|placekitten\.com)\b~i';
+  private const PATTERN = '~\b(picsum\.photos|(via\.)?placeholder\.com|placehold\.(it|co)|place-hold\.it|source\.unsplash\.com|unsplash\.it|loremflickr\.com|dummyimage\.com|lorempixel\.com|fakeimg\.pl|placekitten\.com)\b~i';
 
   /**
-   * Extensions of the files searched: PHP and JavaScript.
+   * Extensions of the files searched: PHP, JavaScript, Twig and YAML.
    */
   private const EXTENSIONS = [
     'php', 'module', 'install', 'inc', 'theme', 'profile', 'js', 'mjs', 'ts', 'tsx', 'jsx',
+    'twig', 'yml', 'yaml',
   ];
 
   /**
@@ -34,7 +37,7 @@ class NoPlaceholderImageServiceTest extends UnitTestCase {
   private const SKIPPED_DIRECTORIES = ['.git', 'vendor', 'node_modules', 'tests'];
 
   /**
-   * No PHP or JavaScript file of the profile names a placeholder image host.
+   * No code, template or YAML file of the profile names a placeholder host.
    */
   public function testNoPlaceholderImageService(): void {
     $found = [];

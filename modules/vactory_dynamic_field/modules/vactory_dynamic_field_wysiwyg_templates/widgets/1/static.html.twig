@@ -1,5 +1,5 @@
 {% set mode = 0 %}
-{% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/500/219.jpg" %}
+{% set placehold = vactory_placeholder_image(500, 219) %}
 
 <aside class="t-2b-image-video-title-text-button block-with-bg inversed">
   <div class="row align-items-center">
@@ -25,7 +25,7 @@
           <img alt="Image Alt"
                class="img-fluid lazyload"
                src="{{ content.image_placeholder }}"
-               data-src="//place-hold.it/500x219">
+               data-src="{{ vactory_placeholder_image(500, 219) }}">
         </div>
       </div>
     {% else %}

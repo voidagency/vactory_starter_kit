@@ -9,7 +9,7 @@
   </div>
   <div class="row row-eq-height vf-slick-slider vf-slick-mobile justify-content-center">
     {% for item in 0..3 %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/215/205.jpg" %}
+      {% set placehold = vactory_placeholder_image(215, 205) %}
       <div class="col-sm-6 col-md-4 col-lg-3 pb-3">
         <div class="shadow text-center h-100 py-3 px-3">
           <div class="mb-4 lazy-wrapper">
