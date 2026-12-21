@@ -20,20 +20,6 @@ class PlaceholderImageTwigTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
 
-  // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
-
-  /**
-   * Off: the config shipped by the profile still fails its schema.
-   *
-   * Keys without schema remain (Redmine #71770, #1019); this test renders
-   * templates, not config.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  // phpcs:enable
-
   /**
    * {@inheritdoc}
    */
@@ -45,7 +31,8 @@ class PlaceholderImageTwigTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->setUpProfileSite();
-    $this->installWithDependencies(['vactory_core']);
+    // Without its config: the test renders templates, not config.
+    $this->enableWithDeclaredDependencies('vactory_core');
   }
 
   /**
