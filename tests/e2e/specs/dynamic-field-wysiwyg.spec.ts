@@ -14,14 +14,18 @@ import { test, expect, request, type Page, type Locator, type APIRequestContext 
  *    éditeur (y compris le premier, après les rechargements AJAX), « Remove »
  *    d'un élément, ordre changé par les poids, enregistrement, ordre et
  *    contenus retrouvés à la réouverture et dans la page rendue.
+ * 3. « D17 - Contenu libre » (vactory_default:17, non multiple, un seul champ
+ *    texte formaté) : gras saisi dans CKEditor 5, page enregistrée, texte
+ *    affiché dans la page rendue (Redmine #73014 : le gabarit sortait vide).
  *
- * Données : deux pages publiées « E2E page DF wysiwyg … », laissées sur
+ * Données : trois pages publiées « E2E page DF wysiwyg … », laissées sur
  * l'instance comme les autres parcours.
  */
 
 const TEMPLATE_TAB = 'Content';
 const SINGLE_ID = 'vactory_default:28';
 const MULTIPLE_ID = 'vactory_default:29';
+const FREE_CONTENT_ID = 'vactory_default:17';
 
 type JsError = { path: string; message: string };
 
@@ -377,5 +381,42 @@ test('WYSIWYG répété : ajouter, retirer, réordonner des éléments ; chaque 
     await page.keyboard.type(' ok');
     expect(await editorData(second)).toContain(`${texts[0]} (suite) ok`);
     await capture(page, testInfo, '07-d29-reouverture');
+  });
+});
+
+test('WYSIWYG seul : « D17 - Contenu libre » affiche son texte dans la page rendue', async ({ page }, testInfo) => {
+  const run = `${Date.now()}`;
+  const title = `E2E page DF contenu libre ${run}`;
+  const text = `Contenu libre ${run}`;
+  const bold = `Gras libre ${run}`;
+  const field = 'components[0][content][value]';
+
+  await test.step('Popin « D17 - Contenu libre » : texte et gras dans CKEditor 5', async () => {
+    await newPageWithTemplate(page, title, FREE_CONTENT_ID);
+    const editable = editorOf(topDialog(page), field);
+    await openDetails(editable);
+    await expect(editable).toBeVisible();
+    await editable.click();
+    await page.keyboard.type(`${text} `);
+    await typeBold(page, editable, bold);
+    const html = await editorData(editable);
+    expect(html).toContain(text);
+    expect(html).toContain(`<strong>${bold}</strong>`);
+    await capture(page, testInfo, '08-d17-ckeditor5-saisi');
+    await saveTemplate(page);
+  });
+
+  let nid = '';
+  await test.step('Page enregistrée publiée', async () => {
+    nid = await savePage(page, title, 'created');
+  });
+
+  await test.step('Page Drupal rendue : texte et gras affichés', async () => {
+    const res = await page.goto(`/en/node/${nid}`);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByText(text).first()).toBeVisible();
+    await expect(page.locator('strong', { hasText: bold })).toBeVisible();
+    await page.locator('strong', { hasText: bold }).scrollIntoViewIfNeeded();
+    await capture(page, testInfo, '09-d17-page-rendue');
   });
 });
