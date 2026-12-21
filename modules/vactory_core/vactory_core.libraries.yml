@@ -2,13 +2,14 @@ vactory_admin:
   css:
     theme:
       ./assets/css/vactory-admin.css: {}
+# Deprecated, without script: it configured CKEditor 4, which Drupal 10+ does
+# not load (Redmine #72975). A library needs an asset or a dependency to be
+# valid: core/drupal, already on every page that loads Drupal behaviors.
 ckeditor_config:
   version: 1.x
-  js:
-    ./assets/js/ckeditor-config.js: {}
   dependencies:
-    - core/jquery
     - core/drupal
+  deprecated: The %library_id% asset library is deprecated in vactory_starter_kit:3.5.0 and is removed from vactory_starter_kit:3.6.0. It configured CKEditor 4 and did nothing since Drupal 10, there is no replacement. See https://github.com/voidagency/vactory_starter_kit/pull/1194
 
 pending_database_updates:
   css:
