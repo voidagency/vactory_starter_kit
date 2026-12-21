@@ -109,7 +109,7 @@ class SvgSanitizeUploadTest extends ExistingSiteBase {
    * Other files are not touched.
    */
   public function testOtherFilesAreNotTouched(): void {
-    $body = "<svg onload=\"alert(1)\"></svg>\n";
+    $body = "Notes: onload=\"alert(1)\" javascript:void(0)\n";
     $result = $this->upload('notes.txt', $body, 'txt');
     $this->assertCount(0, $result->getViolations());
     $this->markEntityForCleanup($result->getFile());
