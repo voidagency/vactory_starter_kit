@@ -8,7 +8,7 @@ use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * Cleans a site of the modules removed from the profile in 3.5.0.
+ * Cleans a site of the modules removed from the profile.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
  * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342). A

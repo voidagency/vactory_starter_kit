@@ -10,11 +10,16 @@ use Psr\Log\AbstractLogger;
  * Update 10004 of vactory_core cleans the sites of the three removed modules.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
- * vactory_wysiwyg_301to200 left the profile in 3.5.0 (Redmine #71340, #71341,
- * #71342). The state of a site that still lists them is written as the module
- * installer stored it (core.extension, system.schema, settings, view, filter,
- * role), then the update runs as "drush updb" runs it, without the code of the
- * modules.
+ * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342).
+ * The state of a site that still lists them is written as the module installer
+ * stored it (core.extension, system.schema, settings, view, filter, role), then
+ * the update runs as "drush updb" runs it, without the code of the modules.
+ *
+ * The config schema is checked strictly: the text format, the role and
+ * core.extension that the cleanup saves must follow the schema of core. The
+ * settings and the view of the removed modules have no schema anymore (their
+ * code is gone, views is not installed here): they are written to the config
+ * storage as such a site still has them, without the schema checker.
  *
  * The contrib module views_json_source, which vactory_wysiwyg_301to200 needed,
  * stays in the profile: the update leaves it installed.
@@ -26,21 +31,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'user'];
-
-  // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
-
-  /**
-   * Off: the configs of the removed modules have no schema anymore.
-   *
-   * Their code, and so their schema, is gone, as on a site after the update of
-   * the profile: the test writes these configs as such a site still has them.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  // phpcs:enable
+  protected static $modules = ['system', 'user', 'filter'];
 
   /**
    * Contrib module that vactory_wysiwyg_301to200 needed, kept in the profile.
@@ -96,20 +87,46 @@ class RemovedModulesUpdateTest extends KernelTestBase {
       $this->container->get('keyvalue')->get('system.schema')->set($module, 8000);
     }
     $extension->set('module', $modules)->save();
-    $this->config('vactory_redirect.settings')->set('fid', 12)->save();
-    $this->config('vactory_seo_noindex.settings')->set('artifact_json', $artifact_json)->save();
-    $this->config(RemovedModulesCleaner::VIEW)->set('id', 'wysiwyg_301to200')->save();
+    $storage = $this->container->get('config.storage');
+    $storage->write('vactory_redirect.settings', ['fid' => 12]);
+    $storage->write('vactory_seo_noindex.settings', ['artifact_json' => $artifact_json]);
+    $storage->write(RemovedModulesCleaner::VIEW, ['id' => 'wysiwyg_301to200']);
     $this->config('filter.format.basic_html')->setData([
-      'format' => 'basic_html',
+      'langcode' => 'en',
+      'status' => TRUE,
       'dependencies' => ['module' => ['vactory_wysiwyg_301to200']],
+      'name' => 'Basic HTML',
+      'format' => 'basic_html',
+      'weight' => 0,
       'filters' => [
-        'filter_html' => ['id' => 'filter_html', 'status' => TRUE],
-        RemovedModulesCleaner::FILTER => ['id' => RemovedModulesCleaner::FILTER, 'status' => TRUE],
+        'filter_html' => [
+          'id' => 'filter_html',
+          'provider' => 'filter',
+          'status' => TRUE,
+          'weight' => -10,
+          'settings' => [
+            'allowed_html' => '<p> <a href>',
+            'filter_html_help' => TRUE,
+            'filter_html_nofollow' => FALSE,
+          ],
+        ],
+        RemovedModulesCleaner::FILTER => [
+          'id' => RemovedModulesCleaner::FILTER,
+          'provider' => 'vactory_wysiwyg_301to200',
+          'status' => TRUE,
+          'weight' => 0,
+          'settings' => [],
+        ],
       ],
     ])->save();
     $this->config('user.role.webmaster')->setData([
-      'id' => 'webmaster',
+      'langcode' => 'en',
+      'status' => TRUE,
       'dependencies' => ['module' => ['vactory_wysiwyg_301to200', 'system']],
+      'id' => 'webmaster',
+      'label' => 'Webmaster',
+      'weight' => 3,
+      'is_admin' => FALSE,
       'permissions' => [
         'access content',
         'view wysiwyg 301 redirects log',
@@ -129,7 +146,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
    * A site that lists none of the modules is left as it is.
    */
   public function testNothingListedDoesNothing(): void {
-    $this->config('vactory_seo_noindex.settings')->set('artifact_json', '["/a"]')->save();
+    $this->container->get('config.storage')->write('vactory_seo_noindex.settings', ['artifact_json' => '["/a"]']);
     $before = $this->config('core.extension')->get('module');
 
     $message = vactory_core_update_10004();
