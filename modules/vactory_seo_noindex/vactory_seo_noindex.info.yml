@@ -1,5 +1,0 @@
-name: Vactory SEO noindex
-type: module
-description: Provides console to load list of pages that should not be indexed by exploration robots
-package: Vactory
-core_version_requirement: ^10.3 || ^11
