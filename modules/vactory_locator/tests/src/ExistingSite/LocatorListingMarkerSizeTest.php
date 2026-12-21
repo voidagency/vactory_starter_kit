@@ -26,6 +26,7 @@ class LocatorListingMarkerSizeTest extends VactoryExistingSiteBase {
    * Each listing sends the width and the height of the category marker.
    */
   public function testMarkerSize(): void {
+    $name = 'Agence test marqueur ' . $this->randomMachineName();
     $category = Term::create([
       'vid' => 'locator_category',
       'name' => 'Catégorie test marqueur',
@@ -33,29 +34,33 @@ class LocatorListingMarkerSizeTest extends VactoryExistingSiteBase {
       'field_locator_marker_height' => 50,
     ]);
     $category->save();
+    $this->markEntityForCleanup($category);
     $locator = LocatorEntity::create([
       'type' => 'vactory_locator',
-      'name' => 'Agence test marqueur',
+      'name' => $name,
       'status' => 1,
       'field_locator_category' => $category->id(),
       'field_locator_info' => ['lat' => '33.5', 'lon' => '-7.6'],
     ]);
     $locator->save();
+    $this->markEntityForCleanup($locator);
 
+    // The listings inherit the access of the default display of the view: the
+    // administrator role.
+    $user = $this->createUser();
+    $user->addRole('administrator');
+    $user->save();
+    $this->drupalLogin($user);
     foreach (['/vactory/locator/list/all', '/vactory/locator/agence/all'] as $path) {
       $this->drupalGet($path, ['query' => ['_format' => 'json']]);
       $this->assertSession()->statusCodeEquals(200);
       $results = Json::decode($this->getSession()->getPage()->getContent())['results'] ?? [];
-      $items = array_values(array_filter($results, static fn(array $item): bool => ($item['name'] ?? '') === 'Agence test marqueur'));
+      $items = array_values(array_filter($results, fn(array $item): bool => ($item['name'] ?? '') === $name));
       $this->assertCount(1, $items, $path);
       $marker = $items[0]['field_locator_category_infos']['marker'];
       $this->assertEquals(30, $marker['marker_width'], $path);
       $this->assertEquals(50, $marker['marker_height'], $path);
     }
-
-    // Removed before the module is uninstalled by the base class.
-    $locator->delete();
-    $category->delete();
   }
 
 }
