@@ -20,6 +20,8 @@ use Drupal\media\Entity\Media;
  */
 class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
 
+  use MapKeyTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -264,6 +266,10 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
    * {@inheritdoc}
    */
   public function build() {
+    $map_key = $this->mapKey();
+    if ($map_key === '') {
+      return $this->buildWithoutMapKey();
+    }
     $config = $this->getConfiguration();
     $locator_settings = \Drupal::config('vactory_locator.settings');
 
@@ -280,7 +286,6 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
     $picture_overlay = (isset($config['picture_overlay_url']) && !empty($config['picture_overlay_url'])) ? $config['picture_overlay_url'] : '';
     $picture_overlay_mobile = (isset($config['picture_overlay_mobile_url']) && !empty($config['picture_overlay_mobile_url'])) ? $config['picture_overlay_mobile_url'] : '';
     $btn_overlay = (isset($config['btn_overlay']) && !empty($config['btn_overlay'])) ? $config['btn_overlay'] : '';
-    $map_key = (!empty($locator_settings->get('map_api_key'))) ? $locator_settings->get('map_api_key') : 'AIzaSyDFP5cawOX1Z3qvtMz2mb5MwRWHSBV0EDc';
     $use_geolocation = !empty($locator_settings->get('use_geolocation')) ? $locator_settings->get('use_geolocation') : FALSE;
     $url_geolocation_marker = isset($use_geolocation) && !empty($locator_settings->get('url_geolocation_marker')) ? $locator_settings->get('url_geolocation_marker') : NULL;
     $map_style = (!empty($locator_settings->get('map_style'))) ? $locator_settings->get('map_style') : '';

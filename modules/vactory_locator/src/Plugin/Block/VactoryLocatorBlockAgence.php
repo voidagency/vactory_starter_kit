@@ -19,6 +19,8 @@ use Drupal\file\Entity\File;
  */
 class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterface {
 
+  use MapKeyTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -109,13 +111,16 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
    * {@inheritdoc}
    */
   public function build() {
+    $map_key = $this->mapKey();
+    if ($map_key === '') {
+      return $this->buildWithoutMapKey();
+    }
     $config = $this->getConfiguration();
     $locator_settings = \Drupal::config('vactory_locator.settings');
 
     $category = (isset($config['locator_agence']) && !empty($config['locator_agence'])) ? $config['locator_agence'] : ['all'];
     $marker = (isset($config['locator_marker_url']) && !empty($config['locator_marker_url'])) ? $config['locator_marker_url'] : $locator_settings->get('locator_default_marker_url');
     $cluster = (isset($config['locator_cluster_url']) && !empty($config['locator_cluster_url'])) ? $config['locator_cluster_url'] : '';
-    $map_key = (!empty($locator_settings->get('map_api_key'))) ? $locator_settings->get('map_api_key') : 'AIzaSyDFP5cawOX1Z3qvtMz2mb5MwRWHSBV0EDc';
     $use_geolocation = !empty($locator_settings->get('use_geolocation')) ? $locator_settings->get('use_geolocation') : FALSE;
     $url_geolocation_marker = isset($use_geolocation) && !empty($locator_settings->get('url_geolocation_marker')) ? $locator_settings->get('url_geolocation_marker') : NULL;
     $map_style = (!empty($locator_settings->get('map_style'))) ? $locator_settings->get('map_style') : '';
