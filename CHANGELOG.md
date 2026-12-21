@@ -19,6 +19,7 @@
 - **Si le projet envoie des campagnes avec le gabarit de newsletter de `vactory_mailchimp_newsletter` sans le surcharger** (`mailchimp_newsletter.html.twig`) : son pied montre maintenant le nom du site (`system.site`), l'année et l'adresse du site, à la place du nom, de l'adresse, des liens de réseaux sociaux et des icônes d'un autre site. Pour garder un pied propre au projet, surcharger le gabarit dans le thème avant la montée du profil. Vérifier en recette l'aperçu d'une campagne (Redmine #72981).
 
 ### Sécurité
+- `vactory_decoupled`, `vactory_cross_content` : blocs des régions d'une page lus par le front (`internal_blocks` de JSON:API) : leur mise en cache tient compte des conditions de visibilité de chaque bloc, affiché ou non, dont le rôle de l'utilisateur. Un bloc réservé à un rôle n'est plus servi depuis un cache à un autre public. Nouvelle méthode `BlocksManager::getVisibilityCacheability()` (Redmine #72850).
 - `vactory_decoupled` : inscription JSON:API : seuls le nom, l'e-mail, le mot de passe et les champs de profil autorisés dans le back-office (onglet *Registration* des réglages découplés ; vide sur un nouveau site, repris du formulaire d'inscription sur un site existant) sont acceptés (#1186).
 
 ### Changements de comportement

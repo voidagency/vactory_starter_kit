@@ -91,8 +91,10 @@ class InternalBlocksRoleVisibilityTest extends VactoryExistingSiteBase {
 
     $this->assertTrue($this->seesBlock($shown), 'The member of the role sees the block.');
     $this->assertFalse($this->seesBlock($other), 'The member of another role does not see the block.');
-    // Reversed order: the response of the other role is cached first.
-    $this->assertTrue($this->seesBlock($shown), 'The member of the role still sees the block.');
+    // Reversed order: the response of the other role is cached first. Another
+    // member of the role (a one-time link logs a user in once).
+    $another = $this->createUser([], NULL, FALSE, ['roles' => ["vsk_shown_$suffix"]]);
+    $this->assertTrue($this->seesBlock($another), 'Another member of the role still sees the block.');
   }
 
   /**

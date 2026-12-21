@@ -11,10 +11,13 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Executable\ExecutableManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Logger\LoggerChannelFactory;
+use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Condition\ConditionInterface;
 use Drupal\node\Entity\Node;
 use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -112,6 +115,13 @@ class BlocksManager {
   protected $requestStack;
 
   /**
+   * Cacheability of the visibility of the blocks of the last call.
+   *
+   * @var \Drupal\Core\Cache\CacheableMetadata
+   */
+  protected CacheableMetadata $visibilityCacheability;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(
@@ -135,6 +145,20 @@ class BlocksManager {
     $this->logger = $logger;
     $this->accountProxy = $accountProxy;
     $this->requestStack = $requestStack ?? \Drupal::requestStack();
+    $this->visibilityCacheability = new CacheableMetadata();
+  }
+
+  /**
+   * Cacheability of the visibility of the blocks of the last getBlocksByNode().
+   *
+   * The visibility conditions of every block, shown or not, are included: a
+   * block hidden for a role is shown to another one (Redmine #72850).
+   *
+   * @return \Drupal\Core\Cache\CacheableMetadata
+   *   The cache contexts, tags and max-age of the visibility conditions.
+   */
+  public function getVisibilityCacheability(): CacheableMetadata {
+    return $this->visibilityCacheability;
   }
 
   /**
@@ -189,6 +213,7 @@ class BlocksManager {
     $node = Node::load($nid);
     $path = '/node/' . $nid;
     $status = $this->getResponseStatus();
+    $this->visibilityCacheability = new CacheableMetadata();
     $visible_blocks = [];
     foreach ($blocks as $block) {
       $conditions = [];
@@ -211,13 +236,14 @@ class BlocksManager {
           }
           else {
             if ($condition_id === 'user_role') {
-              $condition->setContextValue('user', $this->accountProxy->getAccount());
+              $condition->setContext('user', $this->currentUserContext($condition));
             }
           }
         }
 
         $conditions[$condition_id] = $condition;
       }
+      $this->addVisibilityCacheability($conditions);
 
       if ($this->resolveConditions($conditions, 'and') !== FALSE) {
         unset($block['visibilityConditions']);
@@ -225,6 +251,35 @@ class BlocksManager {
       }
     }
     return $visible_blocks;
+  }
+
+  /**
+   * The current user as the "user" context of a condition.
+   *
+   * The context carries the "user" cache context, which the user_role
+   * condition reduces to "user.roles", as the context provider of core does.
+   *
+   * @see \Drupal\user\ContextProvider\CurrentUserContext
+   * @see \Drupal\user\Plugin\Condition\UserRole::getCacheContexts()
+   */
+  protected function currentUserContext(ConditionInterface $condition): Context {
+    $context = new Context($condition->getContextDefinition('user'), $this->accountProxy->getAccount());
+    $context->addCacheContexts(['user']);
+    return $context;
+  }
+
+  /**
+   * Adds the cacheability of the visibility conditions of a block.
+   *
+   * @param \Drupal\Core\Condition\ConditionInterface[] $conditions
+   *   The conditions of the block, their contexts set.
+   */
+  protected function addVisibilityCacheability(array $conditions): void {
+    foreach ($conditions as $condition) {
+      if ($condition instanceof CacheableDependencyInterface) {
+        $this->visibilityCacheability->addCacheableDependency($condition);
+      }
+    }
   }
 
   /**
