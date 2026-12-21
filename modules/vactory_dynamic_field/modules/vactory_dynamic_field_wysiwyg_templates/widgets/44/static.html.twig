@@ -5,7 +5,7 @@
         data-arrows="true"
         data-mobile-centermode="false">
         {% for item in 0..3 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/150/150.jpg" %}
+            {% set placehold = vactory_placeholder_image(150, 150) %}
             <div class="col-lg-4 col-md-6 pt-3 pb-3">
                 <div class="mx-auto mb-2 animated fadeInDown">
                     <img src="{{ placehold }}" class="rounded-circle img-fluid d-inline">

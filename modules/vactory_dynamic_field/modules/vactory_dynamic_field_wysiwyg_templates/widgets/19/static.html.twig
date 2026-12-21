@@ -12,7 +12,7 @@
        data-arrows="true"
        data-mobile-centermode="false">
     {% for item in 0..3 %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/205/120.jpg" %}
+      {% set placehold = vactory_placeholder_image(205, 120) %}
       <div class="col-lg-3 col-md-4 col-sm-6 col-12 card-partner">
       <div class="t-bloc-item-partner d-flex align-items-center flex-wrap justify-content-center">
         <div class="t-partner-image d-flex justify-content-center align-items-center lazy-wrapper mb-3">

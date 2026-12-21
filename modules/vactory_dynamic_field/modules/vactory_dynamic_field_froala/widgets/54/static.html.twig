@@ -8,7 +8,7 @@
 
         {% for item in 0..2 %}
             <div class="col-12 col-md-8 mx-auto mb-3 mb-lg-0 col-lg-4 text-center">
-                {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/80/80.jpg" %}
+                {% set placehold = vactory_placeholder_image(80, 80) %}
                 <img alt="Image Alt" height="80"
                     class="lazyload"
                     src="{{ content.image_placeholder }}"

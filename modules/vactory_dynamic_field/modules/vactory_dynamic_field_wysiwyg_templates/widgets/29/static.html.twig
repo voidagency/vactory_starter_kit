@@ -10,7 +10,7 @@
   <div class="col">
     <div class="vf-slick-slider row" data-toshow="3" data-arrows="true" data-dots="false">
       {% for item in 0..5 %}
-        {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/301/151.jpg" %}
+        {% set placehold = vactory_placeholder_image(301, 151) %}
         <div class="col text-center">
           <div class="t-slider-box-image mb-2">
             <img class="lazyload lazy-wrapper"

@@ -5,7 +5,7 @@
   <div class="backgrounds">
     {% for i in 0..4 %}
       {% set is_active = (loop.first) ? 'is-active' : '' %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1200/600.jpg" %}
+      {% set placehold = vactory_placeholder_image(1200, 600) %}
 
       {% if item.video is not empty %}
         <div id="slider-background-video{{ loop.index }}" class="d-lg-block d-none background is-video {{ is_active }}"

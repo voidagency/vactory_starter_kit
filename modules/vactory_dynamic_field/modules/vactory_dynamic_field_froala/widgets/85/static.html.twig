@@ -11,7 +11,7 @@
   {% set wrapper_img = '' %}
   {% set wrapper_class = '' %}
   {% for item in content %}
-  {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/250/250.jpg" %}
+  {% set placehold = vactory_placeholder_image(250, 250) %}
 
   {% if x %}
     {% set x = false %}

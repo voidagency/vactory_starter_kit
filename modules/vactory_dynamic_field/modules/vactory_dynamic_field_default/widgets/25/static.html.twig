@@ -5,7 +5,7 @@
 {% endif %}
 
 <div class="row rapport-wrapper">
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/300/300.jpg" %}
+    {% set placehold = vactory_placeholder_image(300, 300) %}
     <div class="col-12 col-md-8 rapport-card">
         <div class="rapport-card_item d-flex flex-column justify-content-between" style="background-image: url('{{placehold}}');">
             <div>Morbi</div>

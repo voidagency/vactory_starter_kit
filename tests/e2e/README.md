@@ -170,6 +170,22 @@ template « Banner default » (Redmine #72981).
    (`generated-media-for-dummy-content-dummy-<n>.jpg`), aucune téléchargée.
 3. Page, paragraphes et médias générés supprimés à la fin.
 
+`specs/dynamic-field-templates-local-assets.spec.ts` : liste et aperçus des
+templates du champ dynamique sans requête externe (Redmine #72981).
+
+1. Modules de widgets du profil activés s'ils ne le sont pas (`default`,
+   `bootstrap`, `froala`, `sliders`, `wysiwyg_templates` de
+   `vactory_dynamic_field`) ; ils restent actifs (les styles d'image de
+   `vactory_dynamic_field_sliders` restent à sa désinstallation et empêchent de
+   le réactiver).
+2. Liste des templates (`/vactory/templates/list`), chaque onglet, puis
+   l'aperçu (`/vactory/templates/view/<template>`) de chaque template listé,
+   page défilée jusqu'en bas (images différées).
+3. Toute requête vers un autre domaine que le site est notée et coupée ; le
+   test échoue s'il y en a une (liste dans la sortie : page, puis adresse), ou
+   si une image livrée par `vactory_core` (`vactory_placeholder_image()`) ne
+   répond pas (aucune chargée, ou erreur HTTP).
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API

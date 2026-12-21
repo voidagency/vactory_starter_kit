@@ -1,6 +1,6 @@
 <div class="t-publication-wrapper">
   {% for item in 0..2 %}
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/100/100.jpg" %}
+    {% set placehold = vactory_placeholder_image(100, 100) %}
     <div class="t-publication-content">
       <div class="row align-items-lg-center">
         <div class="col-lg-2 col-md-3 col-12">

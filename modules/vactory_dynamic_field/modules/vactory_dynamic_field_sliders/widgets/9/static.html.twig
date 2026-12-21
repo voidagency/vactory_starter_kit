@@ -7,7 +7,7 @@
       <div class="swiper-container" data-direction="vertical">
         <div class="swiper-wrapper">
           {% for item in 0..6 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1600/600.jpg" %}
+            {% set placehold = vactory_placeholder_image(1600, 600) %}
             {% set year = (2014 + loop.index) %}
             <div class="swiper-slide swiper-lazy" data-background="{{ placehold }}"
                  style="background-image: url({{ content.image_placeholder }})" data-year="{{ year }}">
@@ -35,7 +35,7 @@
       <div class="swiper-container" data-direction="horizontal">
         <div class="swiper-wrapper">
           {% for item in 0..6 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1600/600.jpg" %}
+            {% set placehold = vactory_placeholder_image(1600, 600) %}
             {% set year = (2014 + loop.index) %}
             <div class="swiper-slide swiper-lazy" data-background="{{ placehold }}"
                  style="background-image: url({{ content.image_placeholder }})" data-year="{{ year }}">

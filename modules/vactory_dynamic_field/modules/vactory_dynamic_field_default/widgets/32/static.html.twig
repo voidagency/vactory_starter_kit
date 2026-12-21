@@ -5,7 +5,7 @@
 
 <div class="row text-center justify-content-sm-center pt-5">
     {% for i in 0..1 %}
-        {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/160/160.jpg" %}
+        {% set placehold = vactory_placeholder_image(160, 160) %}
         <div class="col-12 col-lg-4 m-auto shadow mt-5 px-4 pb-4">
            <img alt="Image Alt"
                 class="img-fluid rounded-circle lazyload"

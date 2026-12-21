@@ -1,5 +1,5 @@
 <div class="vf-slider-content-avec-background">
-  {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1600/600.jpg" %}
+  {% set placehold = vactory_placeholder_image(1600, 600) %}
 
   <div class="vf-slider-content-bg py-5 lazyload"
        data-bg="{{ placehold }}"

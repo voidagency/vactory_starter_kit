@@ -8,7 +8,7 @@
         data-arrows="true"
         data-mobile-centermode="false">
         {% for item in 0..6 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/150/150.jpg" %}
+            {% set placehold = vactory_placeholder_image(150, 150) %}
             <div class="col-lg-4 col-md-6 pt-3 pb-3">
                 <div class="card">
                     <div class="card-image mx-auto mb-0 mt-4">
@@ -36,7 +36,7 @@
         data-arrows="true"
         data-mobile-centermode="false">
         {% for item in 0..6 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/150/150.jpg" %}
+            {% set placehold = vactory_placeholder_image(150, 150) %}
             <div class="col-lg-4 col-md-6 pt-3 pb-3">
                 <div class="card d-flex flex-column-reverse">
                     <div class="card-image mx-auto mt-0 mb-4">
