@@ -5,11 +5,11 @@ namespace Drupal\Tests\vactory_core\Unit;
 use Drupal\Tests\UnitTestCase;
 
 /**
- * The three modules removed in 3.5.0 are gone, views_json_source stays.
+ * The three removed modules are gone, views_json_source stays.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
- * vactory_wysiwyg_301to200 left the profile in 3.5.0 (Redmine #71340, #71341,
- * #71342). The profile no longer ships them, nothing in it depends on them,
+ * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342).
+ * The profile no longer ships them, nothing in it depends on them,
  * and the cleanup of the sites that still list them lives in
  * RemovedModulesCleaner (see RemovedModulesUpdateTest).
  *
