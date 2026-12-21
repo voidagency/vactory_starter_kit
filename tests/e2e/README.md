@@ -161,6 +161,15 @@ avant par `-cleanup.php` (`drush php:script`).
    « Show name ») ; config stockée conforme au schéma du module (poids
    entiers, `show_name` booléen), page rendue avec la nouvelle valeur.
 
+`specs/dynamic-field-dummy-page.spec.ts` : page factice du formulaire « Generate
+page » (`/admin/dyanmic_fields/generate`, `vactory_dynamic_field_dummy`),
+template « Banner default » (Redmine #72981).
+
+1. Formulaire : titre, anglais, template coché ; batch lancé, message de succès.
+2. En base : les deux images de la page sont des images livrées par le module
+   (`generated-media-for-dummy-content-dummy-<n>.jpg`), aucune téléchargée.
+3. Page, paragraphes et médias générés supprimés à la fin.
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
