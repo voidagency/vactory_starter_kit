@@ -6,3 +6,7 @@ configure: vactory_espace_prive.settings_form
 dependencies:
   - vactory_user
   - simplify_menu
+  - datetime
+  - node
+  - taxonomy
+  - ultimate_cron

@@ -7,4 +7,8 @@ dependencies:
   - vactory_field
   - vactory_views
   - jsonapi_defaults
+  - entityqueue
+  - focal_point
+  - pathauto
+  - responsive_image
 package: Vactory

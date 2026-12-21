@@ -12,5 +12,6 @@ dependencies:
   - 'jsonapi_extras:jsonapi_extras'
   - 'scheduler:scheduler'
   - 'vactory_dynamic_field:vactory_dynamic_field'
+  - 'crop:crop'
 package: Vactory
 core_version_requirement: ^10.3 || ^11

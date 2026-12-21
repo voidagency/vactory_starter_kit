@@ -3,3 +3,5 @@ type: module
 description: Offre la possibilité de créer des DF pour l'onboarding.
 core_version_requirement: ^10.3 || ^11
 package: Vactory
+dependencies:
+  - field

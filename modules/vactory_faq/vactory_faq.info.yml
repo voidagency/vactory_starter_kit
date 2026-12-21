@@ -10,4 +10,6 @@ dependencies:
   - search_api_autocomplete
   - search_api
   - search_api_exclude_entity
+  - jsonapi_extras
+  - migrate_plus
 package: Vactory

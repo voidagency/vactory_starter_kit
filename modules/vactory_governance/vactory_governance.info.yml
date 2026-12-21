@@ -14,5 +14,7 @@ dependencies:
   - vactory_field
   - vactory_views
   - views
+  - jsonapi_extras
+  - social_media_links_field
 version: 8.x-1.0
 package: Vactory

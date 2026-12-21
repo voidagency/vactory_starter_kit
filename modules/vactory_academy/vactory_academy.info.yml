@@ -9,4 +9,9 @@ dependencies:
   - flag
   - entityqueue
   - rate
+  - content_translation
+  - migrate_plus
+  - pathauto
+  - toolbar
+  - vactory_paragraphs
 package: Vactory

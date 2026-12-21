@@ -7,4 +7,7 @@ dependencies:
   - vactory_field
   - vactory_views
   - jsonapi_extras
+  - entityqueue
+  - migrate_plus
+  - pathauto
 package: Vactory
