@@ -107,12 +107,13 @@ function vactory_core_update_10003(&$sandbox) {
 }
 
 /**
- * Cleans the site of vactory_redirect, vactory_seo_noindex and vactory_wysiwyg_301to200.
+ * Cleans up vactory_redirect, vactory_seo_noindex, vactory_wysiwyg_301to200.
  *
  * The three modules left the profile (#71340, #71341, #71342). A site that
  * still lists one of them is cleaned without calling the module installer,
  * which cannot uninstall a module whose code is gone. A site that lists none
- * of them is left as it is.
+ * of them is left as it is. views_json_source, still in the profile, is left
+ * installed.
  */
 function vactory_core_update_10004() {
   $report = RemovedModulesCleaner::create()->clean();

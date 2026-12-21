@@ -9,11 +9,15 @@ use Psr\Log\AbstractLogger;
 /**
  * Update 10004 of vactory_core cleans the sites of the three removed modules.
  *
- * vactory_redirect, vactory_seo_noindex and vactory_wysiwyg_301to200 left the
- * profile in 3.5.0 (Redmine #71340, #71341, #71342). The state of a site that
- * still lists them is written as the module installer stored it (core.extension,
- * system.schema, settings, view, filter, role), then the update runs as
- * "drush updb" runs it, without the code of the modules.
+ * The modules vactory_redirect, vactory_seo_noindex and
+ * vactory_wysiwyg_301to200 left the profile in 3.5.0 (Redmine #71340, #71341,
+ * #71342). The state of a site that still lists them is written as the module
+ * installer stored it (core.extension, system.schema, settings, view, filter,
+ * role), then the update runs as "drush updb" runs it, without the code of the
+ * modules.
+ *
+ * The contrib module views_json_source, which vactory_wysiwyg_301to200 needed,
+ * stays in the profile: the update leaves it installed.
  *
  * @group vactory_core
  */
@@ -24,10 +28,24 @@ class RemovedModulesUpdateTest extends KernelTestBase {
    */
   protected static $modules = ['system', 'user'];
 
+  // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
+
   /**
-   * {@inheritdoc}
+   * Off: the configs of the removed modules have no schema anymore.
+   *
+   * Their code, and so their schema, is gone, as on a site after the update of
+   * the profile: the test writes these configs as such a site still has them.
+   *
+   * @var bool
    */
   protected $strictConfigSchema = FALSE;
+
+  // phpcs:enable
+
+  /**
+   * Contrib module that vactory_wysiwyg_301to200 needed, kept in the profile.
+   */
+  private const KEPT_MODULE = 'views_json_source';
 
   /**
    * Records what the cleanup writes to the log.
@@ -64,13 +82,16 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   /**
    * Writes the state of a site that lists the three modules.
    *
+   * The site also has views_json_source, which vactory_wysiwyg_301to200
+   * depended on.
+   *
    * @param string $artifact_json
    *   Value of artifact_json in the settings of vactory_seo_noindex.
    */
   private function listRemovedModules(string $artifact_json = '[]'): void {
     $extension = $this->config('core.extension');
     $modules = $extension->get('module');
-    foreach (RemovedModulesCleaner::MODULES as $module) {
+    foreach ([...RemovedModulesCleaner::MODULES, self::KEPT_MODULE] as $module) {
       $modules[$module] = 0;
       $this->container->get('keyvalue')->get('system.schema')->set($module, 8000);
     }
@@ -89,7 +110,11 @@ class RemovedModulesUpdateTest extends KernelTestBase {
     $this->config('user.role.webmaster')->setData([
       'id' => 'webmaster',
       'dependencies' => ['module' => ['vactory_wysiwyg_301to200', 'system']],
-      'permissions' => ['access content', 'view wysiwyg 301 redirects log', 'administer vactory_seo_noindex configuration'],
+      'permissions' => [
+        'access content',
+        'view wysiwyg 301 redirects log',
+        'administer vactory_seo_noindex configuration',
+      ],
     ])->save();
   }
 
@@ -118,6 +143,9 @@ class RemovedModulesUpdateTest extends KernelTestBase {
 
   /**
    * The three modules are forgotten with their data, the others are not.
+   *
+   * The module views_json_source stays in core.extension and system.schema:
+   * its package is still in the profile.
    */
   public function testListedModulesAreCleaned(): void {
     $this->listRemovedModules();
@@ -132,6 +160,8 @@ class RemovedModulesUpdateTest extends KernelTestBase {
     }
     $this->assertArrayHasKey('system', $modules);
     $this->assertArrayHasKey('user', $modules);
+    $this->assertArrayHasKey(self::KEPT_MODULE, $modules);
+    $this->assertTrue($schema->has(self::KEPT_MODULE));
     $this->assertTrue($this->config('vactory_redirect.settings')->isNew());
     $this->assertTrue($this->config('vactory_seo_noindex.settings')->isNew());
     $this->assertTrue($this->config(RemovedModulesCleaner::VIEW)->isNew());

@@ -10,17 +10,21 @@ use Psr\Log\LoggerInterface;
 /**
  * Cleans a site of the modules removed from the profile in 3.5.0.
  *
- * vactory_redirect, vactory_seo_noindex and vactory_wysiwyg_301to200 left the
- * profile (Redmine #71340, #71341, #71342). A site that still lists one of
- * them in core.extension, with its code gone, fails the updates that install a
- * module ("The module ... does not exist"). The module installer cannot
- * uninstall a module whose code is missing, so the cleanup is done here on the
- * stored data: core.extension, the installed schema versions, the settings,
- * the view and the text format filter of the removed modules, and the
- * permissions they declared.
+ * The modules vactory_redirect, vactory_seo_noindex and
+ * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342). A
+ * site that still lists one of them in core.extension, with its code gone,
+ * fails the updates that install a module ("The module ... does not exist").
+ * The module installer cannot uninstall a module whose code is missing, so the
+ * cleanup is done here on the stored data: core.extension, the installed schema
+ * versions, the settings, the view and the text format filter of the removed
+ * modules, and the permissions they declared.
  *
  * The list of paths of vactory_seo_noindex is never lost silently: when it is
  * not empty, it is written to the log and its settings are kept.
+ *
+ * The contrib module views_json_source, which vactory_wysiwyg_301to200 needed,
+ * is not touched: its package stays in the profile until the sites that enabled
+ * it are surveyed, and a site may use it in a view of its own.
  *
  * Nothing is done on a site that lists none of the three modules.
  *
