@@ -214,7 +214,11 @@ trait FormWidgetTrait {
 
     // JSON:API Collection default value.
     if ($type === 'json_api_collection' && $default_value) {
+      // The optional filters are declared by the widget settings. They are not
+      // part of a stored value, and never read from it.
+      $optional_filters = $options['#default_value']['optional_filters'] ?? [];
       $options['#default_value'] = array_merge($options['#default_value'], $default_value);
+      $options['#default_value']['optional_filters'] = $optional_filters;
     }
 
     // Webform Decoupled default value.
