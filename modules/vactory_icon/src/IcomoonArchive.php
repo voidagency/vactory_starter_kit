@@ -44,9 +44,13 @@ final class IcomoonArchive {
   ];
 
   /**
-   * Markup that has no place in an icon font or icon SVG.
+   * Elements of an SVG font, the only SVG an Icomoon package has.
    */
-  private const UNSAFE_SVG = '/<script|<foreignObject|<iframe|<embed|<object|<!ENTITY|\son[a-z]+\s*=|javascript:|\bhref\s*=\s*(?!["\']?#)/i';
+  private const SVG_FONT_ELEMENTS = [
+    'svg', 'metadata', 'json', 'title', 'desc', 'defs', 'font', 'font-face',
+    'font-face-src', 'font-face-name', 'missing-glyph', 'glyph', 'hkern',
+    'vkern',
+  ];
 
   /**
    * Reads the expected files of an archive.
@@ -115,7 +119,7 @@ final class IcomoonArchive {
       return NULL;
     }
     $contents = self::readEntry($zip, $index);
-    if (str_ends_with(strtolower($name), '.svg') && preg_match(self::UNSAFE_SVG, $contents)) {
+    if (str_ends_with(strtolower($name), '.svg') && !self::isSvgFont($contents)) {
       return NULL;
     }
     return $contents;
@@ -134,6 +138,36 @@ final class IcomoonArchive {
       throw new IcomoonArchiveException('a file cannot be read');
     }
     return $contents;
+  }
+
+  /**
+   * Whether an SVG only has the elements of an SVG font, without handlers.
+   *
+   * The SVG is parsed (no entity substitution, no network): an element out
+   * of the list, an event handler or a link attribute, or a document type
+   * with its own declarations makes the file skipped.
+   */
+  private static function isSvgFont(string $contents): bool {
+    $document = new \DOMDocument();
+    $previous = libxml_use_internal_errors(TRUE);
+    $loaded = $document->loadXML($contents, LIBXML_NONET);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    if (!$loaded || $document->documentElement?->localName !== 'svg' || ($document->doctype && ($document->doctype->internalSubset || $document->doctype->entities->length))) {
+      return FALSE;
+    }
+    foreach ($document->getElementsByTagName('*') as $element) {
+      if (!in_array($element->localName, self::SVG_FONT_ELEMENTS, TRUE)) {
+        return FALSE;
+      }
+      foreach ($element->attributes as $attribute) {
+        $attribute_name = strtolower($attribute->localName);
+        if (str_starts_with($attribute_name, 'on') || in_array($attribute_name, ['href', 'style'], TRUE)) {
+          return FALSE;
+        }
+      }
+    }
+    return TRUE;
   }
 
   /**

@@ -94,6 +94,10 @@ class IcomoonArchiveExtractionTest extends KernelTestBase {
       'fonts/icomoon.php' => '<?php echo "x";',
       'fonts/extra.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
       'fonts/handler.svg' => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>',
+      'fonts/link.svg' => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink"><a x:href="javascript&#58;alert(1)"><text>x</text></a></svg>',
+      'fonts/animate.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="onmouseover" to="alert(1)"/></svg>',
+      'fonts/entity.svg' => '<!DOCTYPE svg [<!ENTITY e "x">]><svg xmlns="http://www.w3.org/2000/svg"><metadata>&e;</metadata></svg>',
+      'fonts/broken.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)',
     ];
     $this->submitArchive($entries);
 
