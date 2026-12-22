@@ -2,6 +2,9 @@ vactory_locator.settings:
   type: config_object
   label: 'Locator Form Config'
   mapping:
+    map_api_key:
+      type: string
+      label: 'Google Maps API key'
     path_url:
       type: label
       label: 'Path Locator Full Page'
