@@ -12,8 +12,10 @@ import {
  *    rempli par la popin ; page cible : un paragraphe vide de template.
  * 2. Formulaire de la source : icône « copier » du paragraphe ; formulaire de la
  *    cible : « Paste » ; la page se recharge.
- * 3. En base : un paragraphe de plus sur la cible, nouvel identifiant, même
- *    champ dynamique ; page cible rendue avec la valeur copiée.
+ * 3. En base (dernière révision ; sous modération, le collage crée une
+ *    révision dans l'état par défaut) : un paragraphe de plus sur la cible,
+ *    nouvel identifiant, même champ dynamique ; révision rendue avec la valeur
+ *    copiée.
  * 4. Source modifiée par la popin : la copie ne change pas.
  * Module activé le temps du parcours s'il ne l'était pas ; pages supprimées.
  */
@@ -50,7 +52,7 @@ test.afterEach(({}, testInfo) => {
 
 function paragraphs(nid: string): { id: string; widget_id: string; title: string }[] {
   return phpJson(
-    `$n = \\Drupal::entityTypeManager()->getStorage('node')->loadUnchanged(${Number(nid)}); $out = [];`
+    `$s = \\Drupal::entityTypeManager()->getStorage('node'); $n = $s->loadRevision($s->getLatestRevisionId(${Number(nid)})); $out = [];`
     + ` foreach ($n->get('field_vactory_paragraphs')->referencedEntities() as $p) { $f = $p->hasField('field_vactory_component') ? $p->get('field_vactory_component') : NULL;`
     + ` $d = $f && $f->widget_data ? json_decode($f->widget_data, TRUE) : [];`
     + ` $out[] = ['id' => (string) $p->id(), 'widget_id' => (string) ($f?->widget_id ?? ''), 'title' => (string) ($d['0']['title'] ?? '')]; } echo json_encode($out);`,
@@ -107,7 +109,10 @@ test('copier-coller : le paragraphe et son champ dynamique sont dupliqués sur u
     expect(copied.widget_id).toBe(widgetId);
     expect(copied.title).toBe(value);
     expect(copied.id, 'nouveau paragraphe, pas une référence au paragraphe source').not.toBe(original.id);
-    const res = await page.goto(`/en/node/${targetNid}`);
+    // Sous modération, le collage crée une révision dans l'état par défaut
+    // (brouillon) : dernière révision, onglet « Latest version ».
+    const moderated = phpJson<{ m: boolean }>(`echo json_encode(['m' => \\Drupal::moduleHandler()->moduleExists('content_moderation') && \\Drupal::service('content_moderation.moderation_information')->isModeratedEntity(\\Drupal\\node\\Entity\\Node::load(${Number(targetNid)}))]);`).m;
+    const res = await page.goto(moderated ? `/en/node/${targetNid}/latest` : `/en/node/${targetNid}`);
     expect(res?.status()).toBe(200);
     await expect(page.locator('.e2e-all-fields [data-e2e="title"]').first()).toHaveText(value);
     await w.noErrorOnScreen('cible rendue');
