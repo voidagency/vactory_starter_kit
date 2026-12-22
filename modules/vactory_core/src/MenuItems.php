@@ -261,7 +261,9 @@ class MenuItems extends MenuItemsBase {
 
     // A saved link invalidates the tag of its menu; the active link and the
     // active trail follow the page; the links are filtered by the language
-    // of the content (menu_manipulator).
+    // of the content (menu_manipulator). The active link is compared with the
+    // whole URI of the request, query string included: one variant per path
+    // and query string, the cost of a right active link.
     $previous = $this->treeCacheability;
     $this->treeCacheability = (new CacheableMetadata())
       ->addCacheTags(['config:system.menu.' . $menuId])
