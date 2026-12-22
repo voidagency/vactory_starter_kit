@@ -272,6 +272,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     $this->assertStringContainsString('other installed modules depend on it', $refused);
     $this->assertStringContainsString('Fields pending deletion', $invalid);
     $this->assertCount(2, $this->uninstalled);
+    $this->assertSame([RfcLogLevel::WARNING, RfcLogLevel::WARNING], array_column($this->logger->records, 'level'));
   }
 
   /**

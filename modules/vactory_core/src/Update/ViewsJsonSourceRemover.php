@@ -123,7 +123,17 @@ final class ViewsJsonSourceRemover {
       $this->logger->warning($message);
       return $message;
     }
-    $message = $this->moduleList->exists(self::MODULE) ? $this->uninstall() : $this->forget();
+    if (!$this->moduleList->exists(self::MODULE)) {
+      $message = $this->forget();
+      $this->logger->notice($message);
+      return $message;
+    }
+    $refused = $this->uninstall();
+    if ($refused !== NULL) {
+      $this->logger->warning($refused);
+      return $refused;
+    }
+    $message = 'views_json_source uninstalled: no view uses it.';
     $this->logger->notice($message);
     return $message;
   }
@@ -131,10 +141,10 @@ final class ViewsJsonSourceRemover {
   /**
    * Uninstalls the module with the module installer (its code is there).
    *
-   * @return string
-   *   What was done.
+   * @return string|null
+   *   Why the module was kept, or NULL when it was uninstalled.
    */
-  private function uninstall(): string {
+  private function uninstall(): ?string {
     try {
       if (!$this->moduleInstaller->uninstall([self::MODULE], FALSE)) {
         return 'views_json_source kept: other installed modules depend on it. The profile no longer requires drupal/views_json_source: require it in the composer.json of the project.';
@@ -143,7 +153,7 @@ final class ViewsJsonSourceRemover {
     catch (ModuleUninstallValidatorException $e) {
       return sprintf('views_json_source kept: it cannot be uninstalled (%s). The profile no longer requires drupal/views_json_source: require it in the composer.json of the project, or uninstall it by hand.', $e->getMessage());
     }
-    return 'views_json_source uninstalled: no view uses it.';
+    return NULL;
   }
 
   /**
