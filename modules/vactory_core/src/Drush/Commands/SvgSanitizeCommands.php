@@ -116,12 +116,16 @@ final class SvgSanitizeCommands extends DrushCommands {
     ],
   ): RowsOfFields {
     $apply = !empty($options['apply']);
-    $backup_dir = $options['backup-dir'] === 'none' ? NULL : ($options['backup-dir'] ?: self::BACKUP_DIR);
+    $backup_dir = $options['backup-dir'] ?: self::BACKUP_DIR;
+    if ($backup_dir === 'none') {
+      $backup_dir = NULL;
+    }
     $fids = $this->svgFileIds($options['fid'] ?? NULL, (int) $options['limit']);
     $rows = [];
     foreach (array_chunk($fids, self::CHUNK) as $chunk) {
       $storage = $this->entityTypeManager->getStorage('file');
-      foreach ($storage->loadMultiple($chunk) as $file) {
+      $files = array_filter($storage->loadMultiple($chunk), [$this->svgSanitizer, 'isSvg']);
+      foreach ($files as $file) {
         $row = $this->check($file, $apply, $backup_dir);
         if ($row) {
           $rows[] = $row;
@@ -175,9 +179,6 @@ final class SvgSanitizeCommands extends DrushCommands {
    *   The output row, or NULL if nothing would be removed.
    */
   private function check(FileInterface $file, bool $apply, ?string $backup_dir): ?array {
-    if (!$this->svgSanitizer->isSvg($file)) {
-      return NULL;
-    }
     $row = [
       'fid' => (int) $file->id(),
       'uri' => $file->getFileUri(),
@@ -186,24 +187,36 @@ final class SvgSanitizeCommands extends DrushCommands {
       'backup' => '',
     ];
     $dirty = @file_get_contents($file->getFileUri());
-    if ($dirty === FALSE) {
-      $row['removed'] = 'File missing or not readable.';
-      return $row;
-    }
-    $result = $this->svgSanitizer->sanitize($dirty);
-    if ($result['clean'] === FALSE) {
-      $row['removed'] = 'Not a valid SVG: ' . implode('; ', $this->summary($result['issues']));
-      return $row;
-    }
-    if (!$result['issues']) {
-      return NULL;
-    }
-    $row['status'] = self::SANITIZE;
-    $row['removed'] = implode('; ', $this->summary($result['issues']));
-    if ($apply) {
-      $this->write($file, $dirty, $result, $backup_dir, $row);
+    $result = $dirty === FALSE ? NULL : $this->svgSanitizer->sanitize($dirty);
+    $row['removed'] = $this->removed($result);
+    if ($result && $result['clean'] !== FALSE) {
+      if (!$result['issues']) {
+        // Nothing would be removed: not listed, never rewritten.
+        return NULL;
+      }
+      $row['status'] = self::SANITIZE;
+      if ($apply) {
+        $this->write($file, $dirty, $result, $backup_dir, $row);
+      }
     }
     return $row;
+  }
+
+  /**
+   * Describes what the sanitizer removes, or why the file is unreadable.
+   *
+   * @param array|null $result
+   *   The result of SvgSanitizer::sanitize(), NULL if the file was not read.
+   *
+   * @return string
+   *   The text of the "removed" column.
+   */
+  private function removed(?array $result): string {
+    if ($result === NULL) {
+      return 'File missing or not readable.';
+    }
+    $summary = implode('; ', $this->summary($result['issues']));
+    return $result['clean'] === FALSE ? 'Not a valid SVG: ' . $summary : $summary;
   }
 
   /**
