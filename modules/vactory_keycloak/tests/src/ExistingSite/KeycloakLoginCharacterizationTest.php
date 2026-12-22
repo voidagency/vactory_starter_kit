@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_keycloak\ExistingSite;
 
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use Drupal\Tests\vactory_decoupled\Traits\KeycloakBrowserTrait;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use GuzzleHttp\Cookie\CookieJar;
 
@@ -154,6 +155,21 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
     finally {
       User::load(1)->setEmail($mail)->save();
     }
+  }
+
+  /**
+   * An account with an admin role, found by a verified email.
+   *
+   * Characterization (Redmine #72183): linked and logged in.
+   */
+  public function testAdminRoleByEmail(): void {
+    $role = Role::create(['id' => strtolower($this->randomMachineName()), 'label' => 'Admin 72183', 'is_admin' => TRUE]);
+    $role->save();
+    $this->markEntityForCleanup($role);
+    $admin = $this->createUser([], NULL, FALSE, ['mail' => $this->mail('verified'), 'roles' => [$role->id()]]);
+    $jar = new CookieJar();
+    $login = $this->keycloakLogin('/user/login/keycloak', 'verified', $jar);
+    $this->assertSame((int) $admin->id(), $this->currentUid($jar), implode("\n", $login['chain']));
   }
 
   /**
