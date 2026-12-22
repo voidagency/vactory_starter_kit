@@ -32,7 +32,7 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
    *
    * Config installed with the dependencies of vactory_decoupled whose keys
    * have no schema. Only those: the JSON:API settings, the subject of this
-   * test, are checked (their missing keys, Redmine #72206, are not errors).
+   * test, are checked.
    */
   protected static $configSchemaCheckerExclusions = [
     // Listed in vactory_core/tests/fixtures/shipped-config-missing-schema.txt
@@ -121,14 +121,18 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
   public function testInstallInOneCallSetsJsonapiSettings(): void {
     $this->container->get('module_installer')->install(['jsonapi', 'jsonapi_extras', 'vactory_decoupled']);
 
+    // With every key of the schema (Redmine #72206).
     $this->assertSame([
       'langcode' => 'fr',
+      'maintenance_header_retry_seconds' => ['min' => 5, 'max' => 10],
       'read_only' => FALSE,
     ], $this->rawData('jsonapi.settings'));
     $this->assertSame([
+      'default_disabled' => FALSE,
       'include_count' => TRUE,
       'langcode' => 'fr',
       'path_prefix' => 'api',
+      'validate_configuration_integrity' => FALSE,
     ], $this->rawData('jsonapi_extras.settings'));
   }
 
