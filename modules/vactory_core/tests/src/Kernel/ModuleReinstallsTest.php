@@ -69,6 +69,22 @@ class ModuleReinstallsTest extends ModuleInstallTestBase {
   }
 
   /**
+   * The entity queues of vactory_tender leave with the module.
+   *
+   * Vactory_tender itself does not install again: its content type and its
+   * webform have no dependency on it and stay (Redmine #72858). Only its
+   * queues are checked here.
+   */
+  public function testTenderQueuesLeaveWithTheModule(): void {
+    $installer = $this->container->get('module_installer');
+    $installer->install(['vactory_tender']);
+    $installer->uninstall(['vactory_tender']);
+    foreach (['tender_three_columns', 'tender_two_columns'] as $queue) {
+      $this->assertTrue(\Drupal::config('entityqueue.entity_queue.' . $queue)->isNew(), $queue . ' is removed with vactory_tender.');
+    }
+  }
+
+  /**
    * The modules of REINSTALLED.
    *
    * @return array<string, string[]>
