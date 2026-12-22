@@ -87,6 +87,10 @@ if (!$node) {
     'status' => 1,
     'langcode' => 'en',
   ]);
+  // Content moderation, when active, publishes through the state only.
+  if ($node->hasField('moderation_state')) {
+    $node->set('moderation_state', 'published');
+  }
   $node->save();
   $entities['node'] = $node->id();
 }
