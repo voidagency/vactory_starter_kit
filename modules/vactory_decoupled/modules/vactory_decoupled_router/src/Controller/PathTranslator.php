@@ -119,7 +119,6 @@ class PathTranslator extends ControllerBase {
     EntityRepositoryInterface $entityRepository,
     RedirectRepository $redirectRepository,
     ?PageRules $pageRules = NULL,
-    ?KillSwitch $pageCacheKillSwitch = NULL,
   ) {
     $this->logger = $logger;
     $this->router = $router;
@@ -133,14 +132,13 @@ class PathTranslator extends ControllerBase {
     $this->entityRepository = $entityRepository;
     $this->redirectRepository = $redirectRepository;
     $this->pageRules = $pageRules;
-    $this->pageCacheKillSwitch = $pageCacheKillSwitch;
   }
 
   /**
    * Create function for dependency injection.
    */
   public static function create(ContainerInterface $container) {
-    return new static(
+    $instance = new static(
       $container->get('logger.channel.vactory_decoupled_router'),
       $container->get('router.no_access_checks'),
       $container->get('jsonapi.resource_type.repository'),
@@ -148,8 +146,10 @@ class PathTranslator extends ControllerBase {
       $container->get('entity.repository'),
       $container->get('redirect.repository'),
       $container->get('vactory_decoupled_router.page_rules'),
-      $container->get('page_cache_kill_switch'),
     );
+    // Set here, not in the constructor: it has enough parameters.
+    $instance->pageCacheKillSwitch = $container->get('page_cache_kill_switch');
+    return $instance;
   }
 
   /**
