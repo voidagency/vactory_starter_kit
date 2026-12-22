@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_decoupled_router\Kernel;
 
 use Drupal\Core\Cache\Cache;
 use Drupal\entity_test\Entity\EntityTest;
+use Drupal\entity_test\Entity\EntityTestRevPub;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -65,6 +66,7 @@ class PathTranslatorErrorsTest extends KernelTestBase {
     $this->installEntitySchema('path_alias');
     $this->installEntitySchema('redirect');
     $this->installEntitySchema('entity_test');
+    $this->installEntitySchema('entity_test_revpub');
     $this->installSchema('node', ['node_access']);
     $this->installConfig(['system', 'user', 'node', 'filter', 'vactory_decoupled_router']);
     // The requests are anonymous.
@@ -174,15 +176,16 @@ class PathTranslatorErrorsTest extends KernelTestBase {
    * A page entity type without JSON:API resource: no page, the error page.
    */
   public function testPageEntityTypeWithoutJsonApiResource(): void {
-    $this->addPageEntityType('entity_test');
-    $this->container->get('state')->set('jsonapi_test_resource_type_builder.disabled_resource_types', ['entity_test--entity_test']);
+    $this->addPageEntityType('entity_test_revpub');
+    $this->container->get('state')->set('jsonapi_test_resource_type_builder.disabled_resource_types', ['entity_test_revpub--entity_test_revpub']);
     Cache::invalidateTags(['jsonapi_resource_types']);
     $this->container->get('router.builder')->rebuild();
-    $entity = EntityTest::create(['name' => 'No resource']);
-    $entity->save();
+    $entity = EntityTestRevPub::create(['name' => 'No resource']);
+    $entity->setPublished()->save();
+    $path = '/entity_test_revpub/manage/' . $entity->id();
 
-    $data = $this->assertErrorPage($this->translate('/entity_test/' . $entity->id()), 404);
-    $this->assertSame('No decoupled page for /entity_test/' . $entity->id(), $data['message']);
+    $data = $this->assertErrorPage($this->translate($path), 404);
+    $this->assertSame('No decoupled page for ' . $path, $data['message']);
   }
 
   /**
@@ -220,11 +223,11 @@ class PathTranslatorErrorsTest extends KernelTestBase {
    */
   public function testMissingLoginRoute(): void {
     Route::load('account_login')->delete();
-    $this->addPageEntityType('entity_test');
-    $entity = EntityTest::create(['name' => 'Private']);
-    $entity->save();
+    $this->addPageEntityType('entity_test_revpub');
+    $entity = EntityTestRevPub::create(['name' => 'Private']);
+    $entity->setPublished()->save();
 
-    $data = $this->assertErrorPage($this->translate('/entity_test/' . $entity->id()), 403);
+    $data = $this->assertErrorPage($this->translate('/entity_test_revpub/manage/' . $entity->id()), 403);
     $this->assertArrayNotHasKey('redirect', $data);
   }
 
