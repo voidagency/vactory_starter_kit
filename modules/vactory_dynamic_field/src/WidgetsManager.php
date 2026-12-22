@@ -96,17 +96,8 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     }
 
     foreach ($plugins as $platform_id => $platform) {
-      $widget_path = $platform->getWidgetsPath();
-      $finder = new Finder();
-
-      // Find settings.yml files.
-      $finder->depth('== 1')
-        ->files()
-        ->name('settings.yml')
-        ->in($widget_path);
-
       // Load settings.yml files.
-      foreach ($finder as $file) {
+      foreach ($this->widgetSettingsFiles($platform->getWidgetsPath()) as $file) {
         $data = $this->readWidgetSettings($file, $platform_id);
 
         // Keep only enabled widgets.
@@ -134,17 +125,8 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
         continue;
       }
 
-      $widget_path = $platform->getWidgetsPath();
-      $finder = new Finder();
-
-      // Find settings.yml files.
-      $finder->depth('== 1')
-        ->files()
-        ->name('settings.yml')
-        ->in($widget_path);
-
       // Load settings.yml files.
-      foreach ($finder as $file) {
+      foreach ($this->widgetSettingsFiles($platform->getWidgetsPath()) as $file) {
         $data = $this->readWidgetSettings($file, $platform_id);
 
         // Keep only enabled widgets.
@@ -177,6 +159,31 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     }
 
     return $widgets_alter;
+  }
+
+  /**
+   * Finds the settings.yml of the widgets of a platform.
+   *
+   * A platform whose folder does not exist has no widget: the folder of the
+   * imported pages, for example, before any import. Symfony Finder throws
+   * on a missing folder, and the lists of widgets answered 500 (Redmine
+   * #73020).
+   *
+   * @param string|null $widget_path
+   *   The folder of the widgets of the platform.
+   *
+   * @return iterable<\Symfony\Component\Finder\SplFileInfo>
+   *   The settings.yml files, one folder deep.
+   */
+  protected function widgetSettingsFiles(?string $widget_path): iterable {
+    if ($widget_path === NULL || $widget_path === '' || !is_dir($widget_path)) {
+      return [];
+    }
+    return (new Finder())
+      ->depth('== 1')
+      ->files()
+      ->name('settings.yml')
+      ->in($widget_path);
   }
 
   /**

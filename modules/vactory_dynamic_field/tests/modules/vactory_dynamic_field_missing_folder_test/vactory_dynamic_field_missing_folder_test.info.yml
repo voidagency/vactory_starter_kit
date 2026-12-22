@@ -1,0 +1,8 @@
+name: 'Vactory Dynamic Field missing folder test'
+type: module
+description: 'A platform whose widgets folder does not exist, for the tests of vactory_dynamic_field.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_dynamic_field
