@@ -504,6 +504,9 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
   /**
    * The super admin (uid 1) and blocked users are refused.
    *
+   * A blocked account is not marked with the Keycloak identifier either: once
+   * unblocked, it is not logged in by an identity that tried while blocked.
+   *
    * @covers ::authenticate
    */
   public function testRefusedAccounts(): void {
@@ -515,12 +518,24 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
     $this->assertRefused($admin_mail, 'Access denied');
     $this->assertSame(1, $this->userCount());
 
-    $this->createAccount('blocked', 'blocked@example.test', 0);
+    $blocked = $this->createAccount('blocked', 'blocked@example.test', 0);
     $by_name = $this->tokenFor('blocked', 'blocked@example.test');
     $this->assertRefused($by_name, 'Access denied');
     $by_mail = $this->tokenFor('other', 'blocked@example.test');
     $this->assertRefused($by_mail, 'Access denied');
     $this->assertSame(2, $this->userCount());
+    $user_data = $this->container->get('user.data');
+    $this->assertNull($user_data->get('vactory_decoupled', $blocked->id(), 'keycloak_identity'), 'A blocked account is not marked.');
+
+    // Unblocked: an identity that tried while it was blocked does not log in
+    // to it through a mark (without its verified email, it gets its own
+    // account, as at any first login).
+    $blocked->activate()->save();
+    $other = $this->authenticate($this->tokenFor('other', 'other@example.test', [
+      'sub' => 'sub-other',
+      'email_verified' => FALSE,
+    ]));
+    $this->assertNotSame((int) $blocked->id(), (int) $other->id());
   }
 
   /**

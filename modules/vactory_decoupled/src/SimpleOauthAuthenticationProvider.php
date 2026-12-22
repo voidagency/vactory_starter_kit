@@ -461,14 +461,16 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
   /**
    * Refuses to link an account that is not this Keycloak identity's.
    *
-   * Refused: the super admin, accounts with an admin role, accounts marked
-   * with another identifier, and (by username) accounts with a password.
+   * Refused: the super admin, blocked accounts (never marked, so a later
+   * unblock does not log in an identity linked while blocked), accounts with
+   * an admin role, accounts marked with another identifier, and (by username)
+   * accounts with a password.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
    */
   private function assertKeycloakLinkAllowed($user, bool $by_name): void {
     $marked = \Drupal::service('user.data')->get('vactory_decoupled', $user->id(), 'keycloak_identity');
-    $refused = (int) $user->id() === 1 || $this->hasAdminRole($user)
+    $refused = (int) $user->id() === 1 || $user->isBlocked() || $this->hasAdminRole($user)
       || ($by_name && ($marked || !empty($user->getPassword())));
     if ($refused) {
       \Drupal::logger('vactory_decoupled')->warning('Keycloak: account @uid not linked to a new Keycloak identity.', ['@uid' => $user->id()]);
