@@ -2,6 +2,8 @@
 
 namespace Drupal\vactory_decoupled;
 
+use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\Core\State\StateInterface;
 use Drupal\simple_oauth\Authentication\Provider\SimpleOauthAuthenticationProvider as BaseSimpleOauthAuthenticationProvider;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
@@ -27,6 +29,20 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
   const SOCIAL_AUDIENCE_STATE = 'vactory_decoupled.social_audience_missing';
 
   /**
+   * The state, for the refusals of a provider not configured.
+   *
+   * @var \Drupal\Core\State\StateInterface
+   */
+  protected $state;
+
+  /**
+   * The logger factory.
+   *
+   * @var \Drupal\Core\Logger\LoggerChannelFactoryInterface
+   */
+  protected $loggerFactory;
+
+  /**
    * The Social Auth user manager.
    *
    * @var \Drupal\social_auth\User\UserManager
@@ -46,6 +62,19 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * @var \Drupal\Core\Extension\ModuleHandlerInterface
    */
   protected $moduleHandler;
+
+  /**
+   * Sets the services of the Google and Facebook refusals.
+   *
+   * Called by the service definition (VactoryDecoupledServiceProvider): the
+   * constructor is simple_oauth's.
+   *
+   * @internal
+   */
+  public function setSocialServices(StateInterface $state, LoggerChannelFactoryInterface $logger_factory): void {
+    $this->state = $state;
+    $this->loggerFactory = $logger_factory;
+  }
 
   /**
    * {@inheritdoc}
@@ -207,17 +236,16 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     $logged = 'social_audience_missing:' . $provider;
     if (!$this->cache->get($logged)) {
       $settings = $provider === 'google' ? 'GOOGLE_CLIENT_ID' : 'FACEBOOK_APP_ID and FACEBOOK_APP_SECRET';
-      \Drupal::logger('vactory_decoupled')->warning('@provider token refused: @settings not set in settings.php.', [
+      $this->loggerFactory->get('vactory_decoupled')->warning('@provider token refused: @settings not set in settings.php.', [
         '@provider' => ucfirst($provider),
         '@settings' => $settings,
       ]);
       $this->cache->set($logged, TRUE, $this->getRequestTime() + 3600);
     }
-    $state = \Drupal::state();
-    $refused = $state->get(self::SOCIAL_AUDIENCE_STATE, []);
+    $refused = $this->state->get(self::SOCIAL_AUDIENCE_STATE, []);
     if (!isset($refused[$provider])) {
       $refused[$provider] = $this->getRequestTime();
-      $state->set(self::SOCIAL_AUDIENCE_STATE, $refused);
+      $this->state->set(self::SOCIAL_AUDIENCE_STATE, $refused);
     }
     throw new UnauthorizedHttpException($realm, ucfirst($provider) . ' authentication is not configured');
   }

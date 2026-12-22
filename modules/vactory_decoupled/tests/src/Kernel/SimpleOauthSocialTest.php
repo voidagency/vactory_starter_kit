@@ -9,6 +9,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
+use Drupal\vactory_decoupled\VactoryDecoupledServiceProvider;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -121,6 +122,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $request->headers->set('Authorization', 'Bearer ' . $token);
     $class = new \ReflectionClass(SimpleOauthAuthenticationProvider::class);
     $instance = $class->newInstanceWithoutConstructor();
+    $instance->setSocialServices($this->container->get('state'), $this->container->get('logger.factory'));
     return $instance->authenticate($request);
   }
 
@@ -407,6 +409,20 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $this->queueFacebook($this->facebook('f1', 'bob@example.test'));
     $this->authenticate('facebook', 'tok-4');
     $this->assertCount(2, $logs->records);
+  }
+
+  /**
+   * The service definition sets the services of the refusals.
+   */
+  public function testServiceDefinition(): void {
+    $container = new ContainerBuilder();
+    $container->register('simple_oauth.authentication.simple_oauth', \stdClass::class);
+    (new VactoryDecoupledServiceProvider())->alter($container);
+    $definition = $container->getDefinition('simple_oauth.authentication.simple_oauth');
+    $this->assertSame(SimpleOauthAuthenticationProvider::class, $definition->getClass());
+    $this->assertEquals([
+      ['setSocialServices', [new Reference('state'), new Reference('logger.factory')]],
+    ], array_map(fn ($call) => [$call[0], $call[1]], $definition->getMethodCalls()));
   }
 
   /**
