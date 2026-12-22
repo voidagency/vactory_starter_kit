@@ -10,3 +10,4 @@ dependencies:
   - views_data_export
   - ultimate_cron
   - migrate_plus
+  - vactory_migrate

@@ -19,4 +19,3 @@ dependencies:
   - 'jsonapi_extras:jsonapi_extras'
   - 'vactory_decoupled:vactory_decoupled'
   - 'vactory_reminder:vactory_reminder'
-  - 'vactory_sondage:vactory_sondage'

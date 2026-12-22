@@ -1,6 +1,10 @@
 id: node_vactory_faq_migration_default
 migration_group: default
 label: 'node vactory_faq migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_faq
 source:
   plugin: csv
   header_row_count: 1
