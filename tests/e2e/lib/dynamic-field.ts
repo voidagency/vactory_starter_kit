@@ -321,8 +321,13 @@ export async function addMedia(page: Page, scope: Locator, file: string, alt?: s
   ]);
   await chooser.setFiles(file);
   await waitAjax(page);
-  const altInput = ml.locator('input[name$="[alt]"]').first();
-  if (alt && await altInput.count()) await altInput.fill(alt);
+  // Formulaire du média envoyé : nom, puis texte alternatif pour une image.
+  await expect(ml.locator('input[name^="media[0][fields][name]"]').first()).toBeVisible();
+  if (alt) {
+    const altInput = ml.locator('input[name="media[0][fields][field_media_image][0][alt]"]');
+    await expect(altInput).toBeVisible();
+    await altInput.fill(alt);
+  }
   await dialogButton(ml, /^Save( and insert)?$/).click();
   await waitAjax(page);
   const insert = dialogButton(topDialog(page), 'Insert selected');
