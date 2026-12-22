@@ -110,11 +110,7 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
   /**
    * {@inheritdoc}
    */
-  public function build() {
-    $map_key = $this->mapKey();
-    if ($map_key === '') {
-      return $this->buildWithoutMapKey();
-    }
+  protected function buildMap(string $map_key): array {
     $config = $this->getConfiguration();
     $locator_settings = \Drupal::config('vactory_locator.settings');
 

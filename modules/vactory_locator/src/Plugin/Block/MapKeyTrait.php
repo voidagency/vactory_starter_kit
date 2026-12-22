@@ -13,6 +13,45 @@ use Drupal\Core\Url;
 trait MapKeyTrait {
 
   /**
+   * {@inheritdoc}
+   */
+  public function build() {
+    $map_key = $this->mapKey();
+    if ($map_key === '') {
+      return $this->buildWithoutMapKey();
+    }
+    return $this->buildMap($map_key);
+  }
+
+  /**
+   * Build of the block when the site has a Google Maps key.
+   *
+   * @param string $map_key
+   *   The Google Maps key of the site.
+   *
+   * @return array
+   *   The render array of the map.
+   */
+  abstract protected function buildMap(string $map_key): array;
+
+  /**
+   * Returns a value when it is not empty, else the default.
+   *
+   * @param array $values
+   *   The values, for example the block configuration.
+   * @param string $key
+   *   The key of the value.
+   * @param mixed $default
+   *   The default when the value is missing or empty.
+   *
+   * @return mixed
+   *   The value or the default.
+   */
+  protected function valueOr(array $values, string $key, $default) {
+    return !empty($values[$key]) ? $values[$key] : $default;
+  }
+
+  /**
    * Returns the Google Maps key of the site, or an empty string.
    */
   protected function mapKey(): string {
