@@ -80,6 +80,39 @@ class IcomoonArchiveExtractionTest extends KernelTestBase {
     $this->assertFileDoesNotExist('public://vactory_icon/Read Me.txt');
     $this->assertNotEmpty($this->icons());
     $this->assertSame((int) $this->fid, (int) $this->config('vactory_icon.settings')->get('icomoon_fid'));
+    // The SVG font keeps its glyphs and their metrics once sanitized.
+    $source = file_get_contents(self::PACKAGE . '/fonts/icomoon.svg');
+    $written = file_get_contents('public://vactory_icon/fonts/icomoon.svg');
+    foreach (['<glyph ', 'horiz-adv-x=', 'units-per-em=', '<font-face ', '<missing-glyph '] as $needle) {
+      $this->assertSame(substr_count($source, $needle), substr_count($written, $needle), $needle);
+    }
+  }
+
+  /**
+   * An SVG font is written sanitized: active content is removed.
+   */
+  public function testSvgFontIsSanitized(): void {
+    $entries = $this->packageEntries();
+    $entries['fonts/icomoon.svg'] = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink" onload="alert(1)">'
+      . '<script>alert(2)</script><defs><font id="f" horiz-adv-x="512"><font-face units-per-em="512" ascent="480" descent="-32"/>'
+      . '<glyph unicode="a" d="M0 0h512v512h-512z" onmouseover="alert(3)"/>'
+      . '<a x:href="javascript:alert(4)"><text>x</text></a>'
+      . '<foreignObject><iframe src="https://example.com"/></foreignObject>'
+      . '<set attributeName="onmouseover" to="alert(5)"/></font></defs></svg>';
+    $this->submitArchive($entries);
+
+    $written = file_get_contents('public://vactory_icon/fonts/icomoon.svg');
+    $this->assertStringContainsString('<glyph unicode="a" d="M0 0h512v512h-512z"', $written);
+    $this->assertStringContainsString('horiz-adv-x="512"', $written);
+    $this->assertStringContainsString('units-per-em="512"', $written);
+    $removed = [
+      'alert', 'script', 'onload', 'onmouseover', 'javascript', 'foreignObject',
+      'iframe', 'example.com', '<set', '<a', '<text',
+    ];
+    foreach ($removed as $needle) {
+      $this->assertStringNotContainsString($needle, $written);
+    }
+    $this->assertNotEmpty($this->icons());
   }
 
   /**
@@ -98,6 +131,9 @@ class IcomoonArchiveExtractionTest extends KernelTestBase {
       'fonts/animate.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="onmouseover" to="alert(1)"/></svg>',
       'fonts/entity.svg' => '<!DOCTYPE svg [<!ENTITY e "x">]><svg xmlns="http://www.w3.org/2000/svg"><metadata>&e;</metadata></svg>',
       'fonts/broken.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)',
+      'fonts/entity-font.svg' => '<!DOCTYPE svg [<!ENTITY e "x">]><svg xmlns="http://www.w3.org/2000/svg"><defs><font><glyph unicode="&e;" d="M0 0h1z"/></font></defs></svg>',
+      'fonts/broken-font.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><defs><font><glyph unicode="a" d="M0 0h1z"></font>',
+      'fonts/other-root.svg' => '<html xmlns="http://www.w3.org/1999/xhtml"><defs><font><glyph unicode="a" d="M0 0h1z"/></font></defs></html>',
     ];
     $this->submitArchive($entries);
 

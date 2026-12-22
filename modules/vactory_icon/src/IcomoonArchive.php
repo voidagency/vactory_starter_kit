@@ -3,14 +3,16 @@
 namespace Drupal\vactory_icon;
 
 use Drupal\Component\Serialization\Json;
+use enshrined\svgSanitize\Sanitizer;
 
 /**
  * Reads the files of an Icomoon font package from a zip archive.
  *
  * Only the files the Icomoon provider uses are kept: selection.json, the
  * stylesheets at the root of the archive and the fonts of the fonts folder.
- * Any other file (demo page, scripts, readme…) is skipped. An archive with an
- * unsafe path, too many entries or oversized files is refused as a whole.
+ * Any other file (demo page, scripts, readme…) is skipped, and an SVG font is
+ * kept as sanitized. An archive with an unsafe path, too many entries or
+ * oversized files is refused as a whole.
  */
 final class IcomoonArchive {
 
@@ -41,15 +43,6 @@ final class IcomoonArchive {
     '#^selection\.json$#',
     '#^[A-Za-z0-9][A-Za-z0-9 ._-]*\.s?css$#',
     '#^fonts/[A-Za-z0-9][A-Za-z0-9 ._-]*\.(eot|svg|ttf|woff2?)$#',
-  ];
-
-  /**
-   * Elements of an SVG font, the only SVG an Icomoon package has.
-   */
-  private const SVG_FONT_ELEMENTS = [
-    'svg', 'metadata', 'json', 'title', 'desc', 'defs', 'font', 'font-face',
-    'font-face-src', 'font-face-name', 'missing-glyph', 'glyph', 'hkern',
-    'vkern',
   ];
 
   /**
@@ -119,10 +112,7 @@ final class IcomoonArchive {
       return NULL;
     }
     $contents = self::readEntry($zip, $index);
-    if (str_ends_with(strtolower($name), '.svg') && !self::isSvgFont($contents)) {
-      return NULL;
-    }
-    return $contents;
+    return str_ends_with(strtolower($name), '.svg') ? self::sanitizedSvgFont($contents) : $contents;
   }
 
   /**
@@ -141,51 +131,31 @@ final class IcomoonArchive {
   }
 
   /**
-   * Whether an SVG only has the elements of an SVG font, without handlers.
+   * Sanitized SVG font, or NULL for an SVG to skip.
    *
-   * The SVG is parsed (no entity substitution, no network): an element out
-   * of the list, an event handler or a link attribute, or a document type
-   * with its own declarations makes the file skipped.
+   * The SVG is sanitized by enshrined/svg-sanitize, like the SVG files
+   * uploaded to the site (vactory_core), with the elements and attributes of
+   * an SVG font only: any other element, event handler, link or remote
+   * reference is removed, and a document type with its own declarations makes
+   * the SVG unreadable. An SVG that cannot be read, or that has no font left,
+   * is skipped.
    */
-  private static function isSvgFont(string $contents): bool {
+  private static function sanitizedSvgFont(string $contents): ?string {
+    $allowlist = new SvgFontAllowlist();
+    $sanitizer = new Sanitizer();
+    $sanitizer->setAllowedTags($allowlist);
+    $sanitizer->setAllowedAttrs($allowlist);
+    $sanitizer->removeRemoteReferences(TRUE);
+    $clean = $sanitizer->sanitize($contents);
+    if (!is_string($clean) || $clean === '') {
+      return NULL;
+    }
     $document = new \DOMDocument();
     $previous = libxml_use_internal_errors(TRUE);
-    $loaded = $document->loadXML($contents, LIBXML_NONET);
+    $loaded = $document->loadXML($clean, LIBXML_NONET);
     libxml_clear_errors();
     libxml_use_internal_errors($previous);
-    if (!$loaded || $document->documentElement?->localName !== 'svg' || self::declaresEntities($document)) {
-      return FALSE;
-    }
-    foreach ($document->getElementsByTagName('*') as $element) {
-      if (!self::isSvgFontElement($element)) {
-        return FALSE;
-      }
-    }
-    return TRUE;
-  }
-
-  /**
-   * Whether an element is one of an SVG font, without handler nor link.
-   */
-  private static function isSvgFontElement(\DOMElement $element): bool {
-    if (!in_array($element->localName, self::SVG_FONT_ELEMENTS, TRUE)) {
-      return FALSE;
-    }
-    foreach ($element->attributes as $attribute) {
-      $attribute_name = strtolower($attribute->localName);
-      if (str_starts_with($attribute_name, 'on') || in_array($attribute_name, ['href', 'style'], TRUE)) {
-        return FALSE;
-      }
-    }
-    return TRUE;
-  }
-
-  /**
-   * Whether the document type of a document has its own declarations.
-   */
-  private static function declaresEntities(\DOMDocument $document): bool {
-    $doctype = $document->doctype;
-    return $doctype && ($doctype->internalSubset || $doctype->entities->length);
+    return $loaded && $document->getElementsByTagName('glyph')->length ? $clean : NULL;
   }
 
   /**
