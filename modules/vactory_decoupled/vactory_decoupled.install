@@ -28,35 +28,35 @@ function vactory_decoupled_requirements($phase) {
 }
 
 /**
- * Google and Facebook tokens accepted without an audience check.
+ * Google and Facebook tokens refused for a missing application setting.
  *
- * Redmine #71742: a token issued for any application is accepted when the
- * setting is empty. Warned once such a token was accepted, or when only one
- * of the two Facebook settings is set. Required from 3.5.0.
+ * Redmine #71742: without the application the token must be issued for, a
+ * token is refused (401). Reported once such a token was refused, or when
+ * only one of the two Facebook settings is set.
  */
 function _vactory_decoupled_social_audience_requirements(): array {
-  $seen = \Drupal::state()->get(SimpleOauthAuthenticationProvider::SOCIAL_AUDIENCE_STATE, []);
+  $refused = \Drupal::state()->get(SimpleOauthAuthenticationProvider::SOCIAL_AUDIENCE_STATE, []);
   $requirements = [];
-  if (isset($seen['google']) && !array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []))) {
+  if (isset($refused['google']) && !array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []))) {
     $requirements['vactory_decoupled_google_audience'] = [
       'title' => t('Google token: audience'),
       'value' => t('Not set'),
-      'description' => t('<code>GOOGLE_CLIENT_ID</code> is empty: a Google token issued for any application is accepted (<code>X-Auth-Provider: google</code>, since @date). Set it in settings.php to the client id of the front. It will be required in vactory_starter_kit 3.5.0.', [
-        '@date' => date('Y-m-d', $seen['google']),
+      'description' => t('<code>GOOGLE_CLIENT_ID</code> is empty: Google tokens of the front are refused (<code>X-Auth-Provider: google</code>, since @date). Set it in settings.php to the Google client id of the front.', [
+        '@date' => date('Y-m-d', $refused['google']),
       ]),
-      'severity' => REQUIREMENT_WARNING,
+      'severity' => REQUIREMENT_ERROR,
     ];
   }
   $facebook = array_filter([
     (string) Settings::get('FACEBOOK_APP_ID', ''),
     (string) Settings::get('FACEBOOK_APP_SECRET', ''),
   ], 'strlen');
-  if (count($facebook) === 1 || (isset($seen['facebook']) && !$facebook)) {
+  if (count($facebook) === 1 || (isset($refused['facebook']) && !$facebook)) {
     $requirements['vactory_decoupled_facebook_audience'] = [
       'title' => t('Facebook token: audience'),
       'value' => t('Not set'),
-      'description' => t('<code>FACEBOOK_APP_ID</code> and <code>FACEBOOK_APP_SECRET</code> are not both set: a Facebook token issued for any application is accepted (<code>X-Auth-Provider: facebook</code>). Set both in settings.php, for the application of the front. They will be required in vactory_starter_kit 3.5.0.'),
-      'severity' => REQUIREMENT_WARNING,
+      'description' => t('<code>FACEBOOK_APP_ID</code> and <code>FACEBOOK_APP_SECRET</code> are not both set: Facebook tokens of the front are refused (<code>X-Auth-Provider: facebook</code>). Set both in settings.php, for the Facebook application of the front.'),
+      'severity' => REQUIREMENT_ERROR,
     ];
   }
   return $requirements;

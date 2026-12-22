@@ -17,13 +17,14 @@ use Drupal\Core\Site\Settings;
 class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationProvider {
 
   /**
-   * State: providers whose tokens were accepted without an audience check.
+   * State: providers whose tokens were refused for a missing audience setting.
    *
-   * Provider name (google, facebook) => time of the first such token.
+   * Provider name (google, facebook) => time of the first such refusal, read
+   * by vactory_decoupled_requirements().
    *
    * @internal
    */
-  const SOCIAL_AUDIENCE_STATE = 'vactory_decoupled.social_audience_not_checked';
+  const SOCIAL_AUDIENCE_STATE = 'vactory_decoupled.social_audience_missing';
 
   /**
    * The Social Auth user manager.
@@ -82,32 +83,28 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    *
    * The access token is sent to Google's userinfo endpoint. An existing
    * account is linked only by an email Google verified (Redmine #71366).
-   * Setting, required from 3.5.0 (Redmine #71742):
+   * Required setting (Redmine #71742):
    * - GOOGLE_CLIENT_ID: client id (string or list) the token must be issued
-   *   for, checked with Google's tokeninfo endpoint. Without it, the token is
-   *   still accepted (deprecated in 3.4.2): logged, and reported on the
-   *   status report.
+   *   for, checked with Google's tokeninfo endpoint. Without it, every Google
+   *   token is refused (401).
    */
   private function authenticateGoogle(string $jwt) {
     $realm = 'Bearer realm="google"';
-    $payload = $this->socialPayload('google:' . hash('sha256', $jwt), $realm, function () use ($jwt) {
-      $client_ids = array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []));
-      if ($client_ids) {
-        $info = $this->fetchJson('https://oauth2.googleapis.com/tokeninfo', [
-          'query' => ['access_token' => $jwt],
-        ]);
-        $audiences = array_filter([$info['aud'] ?? NULL, $info['azp'] ?? NULL]);
-        if (!array_intersect($audiences, $client_ids)) {
-          return NULL;
-        }
+    $client_ids = array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []));
+    if (!$client_ids) {
+      $this->refuseSocialNotConfigured('google', $realm);
+    }
+    $payload = $this->socialPayload('google:' . hash('sha256', $jwt), $realm, function () use ($jwt, $client_ids) {
+      $info = $this->fetchJson('https://oauth2.googleapis.com/tokeninfo', [
+        'query' => ['access_token' => $jwt],
+      ]);
+      $audiences = array_filter([$info['aud'] ?? NULL, $info['azp'] ?? NULL]);
+      if (!array_intersect($audiences, $client_ids)) {
+        return NULL;
       }
-      $userinfo = $this->fetchJson('https://openidconnect.googleapis.com/v1/userinfo', [
+      return $this->fetchJson('https://openidconnect.googleapis.com/v1/userinfo', [
         'headers' => ['Authorization' => 'Bearer ' . $jwt],
       ]);
-      if (!$client_ids && $userinfo) {
-        $this->socialAudienceNotChecked('google');
-      }
-      return $userinfo;
     });
 
     $id = (string) ($payload['sub'] ?? '');
@@ -123,38 +120,34 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * Authenticate facebook.
    *
    * The access token is sent to the Graph API (/me). Facebook only returns a
-   * confirmed email. Settings, required from 3.5.0 (Redmine #71742):
+   * confirmed email. Required settings (Redmine #71742):
    * - FACEBOOK_APP_ID and FACEBOOK_APP_SECRET: the token must be issued for
    *   this application, checked with the Graph API debug_token endpoint.
-   *   Without both, the token is still accepted (deprecated in 3.4.2):
-   *   logged, and reported on the status report.
+   *   Without both, every Facebook token is refused (401).
    */
   private function authenticateFacebook(string $jwt) {
     $realm = 'Bearer realm="facebook"';
-    $payload = $this->socialPayload('facebook:' . hash('sha256', $jwt), $realm, function () use ($jwt) {
-      $app_id = (string) Settings::get('FACEBOOK_APP_ID', '');
-      $app_secret = (string) Settings::get('FACEBOOK_APP_SECRET', '');
-      if ($app_id !== '' && $app_secret !== '') {
-        $debug = $this->fetchJson('https://graph.facebook.com/debug_token', [
-          'query' => [
-            'input_token' => $jwt,
-            'access_token' => $app_id . '|' . $app_secret,
-          ],
-        ]);
-        if (empty($debug['data']['is_valid']) || (string) ($debug['data']['app_id'] ?? '') !== $app_id) {
-          return NULL;
-        }
+    $app_id = (string) Settings::get('FACEBOOK_APP_ID', '');
+    $app_secret = (string) Settings::get('FACEBOOK_APP_SECRET', '');
+    if ($app_id === '' || $app_secret === '') {
+      $this->refuseSocialNotConfigured('facebook', $realm);
+    }
+    $payload = $this->socialPayload('facebook:' . hash('sha256', $jwt), $realm, function () use ($jwt, $app_id, $app_secret) {
+      $debug = $this->fetchJson('https://graph.facebook.com/debug_token', [
+        'query' => [
+          'input_token' => $jwt,
+          'access_token' => $app_id . '|' . $app_secret,
+        ],
+      ]);
+      if (empty($debug['data']['is_valid']) || (string) ($debug['data']['app_id'] ?? '') !== $app_id) {
+        return NULL;
       }
-      $me = $this->fetchJson('https://graph.facebook.com/me', [
+      return $this->fetchJson('https://graph.facebook.com/me', [
         'query' => [
           'access_token' => $jwt,
           'fields' => 'id,name,email,picture',
         ],
       ]);
-      if (($app_id === '' || $app_secret === '') && $me) {
-        $this->socialAudienceNotChecked('facebook');
-      }
-      return $me;
     });
 
     $id = (string) ($payload['id'] ?? '');
@@ -196,31 +189,37 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
   }
 
   /**
-   * Signals a token accepted without checking the application it is for.
+   * Refuses a token of a provider whose application is not configured.
    *
-   * Deprecated in 3.4.2, refused from 3.5.0 (Redmine #71742). Logged at most
-   * once an hour per provider; the time of the first one is kept in the state
-   * read by vactory_decoupled_requirements().
+   * Without the application, a token issued for any other application would
+   * be accepted (Redmine #71742). The refusal is logged at most once an hour
+   * per provider (no token data), and the time of the first one is kept in
+   * the state read by vactory_decoupled_requirements().
    *
    * @param string $provider
    *   Provider name: google or facebook.
+   * @param string $realm
+   *   WWW-Authenticate value of the refusal.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
    */
-  private function socialAudienceNotChecked(string $provider): void {
-    $logged = 'social_audience_not_checked:' . $provider;
+  private function refuseSocialNotConfigured(string $provider, string $realm): void {
+    $logged = 'social_audience_missing:' . $provider;
     if (!$this->cache->get($logged)) {
       $settings = $provider === 'google' ? 'GOOGLE_CLIENT_ID' : 'FACEBOOK_APP_ID and FACEBOOK_APP_SECRET';
-      \Drupal::logger('vactory_decoupled')->warning('@provider token accepted without checking the application it was issued for: set @settings (deprecated in 3.4.2, required in 3.5.0).', [
+      \Drupal::logger('vactory_decoupled')->warning('@provider token refused: @settings not set in settings.php.', [
         '@provider' => ucfirst($provider),
         '@settings' => $settings,
       ]);
       $this->cache->set($logged, TRUE, $this->getRequestTime() + 3600);
     }
     $state = \Drupal::state();
-    $seen = $state->get(self::SOCIAL_AUDIENCE_STATE, []);
-    if (!isset($seen[$provider])) {
-      $seen[$provider] = $this->getRequestTime();
-      $state->set(self::SOCIAL_AUDIENCE_STATE, $seen);
+    $refused = $state->get(self::SOCIAL_AUDIENCE_STATE, []);
+    if (!isset($refused[$provider])) {
+      $refused[$provider] = $this->getRequestTime();
+      $state->set(self::SOCIAL_AUDIENCE_STATE, $refused);
     }
+    throw new UnauthorizedHttpException($realm, ucfirst($provider) . ' authentication is not configured');
   }
 
   /**
