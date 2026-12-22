@@ -138,6 +138,24 @@ class ApiKeyStorageTest extends KernelTestBase {
   }
 
   /**
+   * The creation form refuses a key made of spaces only.
+   */
+  public function testCreateWithBlankKey(): void {
+    $form_object = $this->container->get('entity_type.manager')->getFormObject('api_key', 'add');
+    $form_object->setEntity(ApiKey::create());
+    $form_state = (new FormState())->setValues([
+      'label' => 'Blank',
+      'id' => 'blank',
+      'key' => '    ',
+      'user_uuid' => NULL,
+      'op' => 'Save',
+    ]);
+    $this->container->get('form_builder')->submitForm($form_object, $form_state);
+    $this->assertArrayHasKey('key', $form_state->getErrors());
+    $this->assertNull(ApiKey::load('blank'));
+  }
+
+  /**
    * Submits the edit form of an API key.
    */
   protected function submitEditForm(string $id, array $values, bool $valid = TRUE): FormState {
