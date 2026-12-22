@@ -1,0 +1,16 @@
+vactory_icon.settings:
+  type: config_object
+  label: 'Vactory icon settings'
+  mapping:
+    provider_plugin:
+      type: string
+      label: 'Icon provider plugin'
+    icomoon_fid:
+      type: integer
+      label: 'Icomoon archive file ID'
+    fid:
+      type: integer
+      label: 'Icomoon archive file ID (legacy key, read by vactory_icon_update_9501)'
+    xml_source_url:
+      type: string
+      label: 'XML source URL'

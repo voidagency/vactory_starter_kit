@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\vactory_core\Kernel;
 
+use Drupal\Core\Extension\ModuleExtensionList;
+use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
 use Psr\Log\AbstractLogger;
@@ -22,7 +24,9 @@ use Psr\Log\AbstractLogger;
  * storage as such a site still has them, without the schema checker.
  *
  * The contrib module views_json_source, which vactory_wysiwyg_301to200 needed,
- * stays in the profile: the update leaves it installed.
+ * is left installed by this update. The profile no longer requires its package
+ * (Redmine #72991): update 10006 runs next and uninstalls it when no view uses
+ * it (see ViewsJsonSourceRemoverTest).
  *
  * @group vactory_core
  */
@@ -34,9 +38,9 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   protected static $modules = ['system', 'user', 'filter'];
 
   /**
-   * Contrib module that vactory_wysiwyg_301to200 needed, kept in the profile.
+   * Contrib module that vactory_wysiwyg_301to200 needed, left to update 10006.
    */
-  private const KEPT_MODULE = 'views_json_source';
+  private const VIEWS_JSON_SOURCE = 'views_json_source';
 
   /**
    * Records what the cleanup writes to the log.
@@ -82,7 +86,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   private function listRemovedModules(string $artifact_json = '[]'): void {
     $extension = $this->config('core.extension');
     $modules = $extension->get('module');
-    foreach ([...RemovedModulesCleaner::MODULES, self::KEPT_MODULE] as $module) {
+    foreach ([...RemovedModulesCleaner::MODULES, self::VIEWS_JSON_SOURCE] as $module) {
       $modules[$module] = 0;
       $this->container->get('keyvalue')->get('system.schema')->set($module, 8000);
     }
@@ -162,7 +166,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
    * The three modules are forgotten with their data, the others are not.
    *
    * The module views_json_source stays in core.extension and system.schema:
-   * its package is still in the profile.
+   * update 10006 handles it.
    */
   public function testListedModulesAreCleaned(): void {
     $this->listRemovedModules();
@@ -177,8 +181,8 @@ class RemovedModulesUpdateTest extends KernelTestBase {
     }
     $this->assertArrayHasKey('system', $modules);
     $this->assertArrayHasKey('user', $modules);
-    $this->assertArrayHasKey(self::KEPT_MODULE, $modules);
-    $this->assertTrue($schema->has(self::KEPT_MODULE));
+    $this->assertArrayHasKey(self::VIEWS_JSON_SOURCE, $modules);
+    $this->assertTrue($schema->has(self::VIEWS_JSON_SOURCE));
     $this->assertTrue($this->config('vactory_redirect.settings')->isNew());
     $this->assertTrue($this->config('vactory_seo_noindex.settings')->isNew());
     $this->assertTrue($this->config(RemovedModulesCleaner::VIEW)->isNew());
@@ -258,6 +262,43 @@ class RemovedModulesUpdateTest extends KernelTestBase {
 
     $this->assertNotEmpty($report);
     $this->assertFalse($this->container->get('keyvalue')->get('system.schema')->has('vactory_redirect'));
+  }
+
+  /**
+   * Updates 10004 then 10006, as drush updb runs them after composer install.
+   *
+   * The package views_json_source left with the profile, so its code is gone
+   * (module list service replaced by a stub, the rest of the container is
+   * real). Once 10004 has deleted the view of
+   * vactory_wysiwyg_301to200, no view uses views_json_source: 10006 removes
+   * it. A view of the site built on it keeps it.
+   */
+  public function testViewsJsonSourceAfterTheCleanup(): void {
+    foreach (['removed' => FALSE, 'kept' => TRUE] as $case => $site_view) {
+      $this->listRemovedModules();
+      if ($site_view) {
+        $this->container->get('config.storage')->write('views.view.agences', [
+          'status' => TRUE,
+          'dependencies' => ['module' => [self::VIEWS_JSON_SOURCE]],
+          'id' => 'agences',
+          'base_table' => 'json',
+        ]);
+      }
+      vactory_core_update_10004();
+      $list = $this->createMock(ModuleExtensionList::class);
+      $list->method('exists')->willReturn(FALSE);
+      $installer = $this->createMock(ModuleInstallerInterface::class);
+      $installer->expects($this->never())->method('uninstall');
+
+      $this->container->set('extension.list.module', $list);
+      $this->container->set('module_installer', $installer);
+
+      $message = (string) vactory_core_update_10006();
+
+      $this->assertSame($site_view, array_key_exists(self::VIEWS_JSON_SOURCE, $this->config('core.extension')->get('module')), $case);
+      $this->assertSame($site_view, $this->container->get('keyvalue')->get('system.schema')->has(self::VIEWS_JSON_SOURCE), $case);
+      $this->assertStringContainsString($site_view ? 'kept' : 'removed from core.extension', $message, $case);
+    }
   }
 
 }
