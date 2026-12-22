@@ -299,6 +299,14 @@ class UserLoginMappingTest extends KernelTestBase {
     $this->assertNull(NestedAttribute::get($resource, 'a.missing'));
     $this->assertNull(NestedAttribute::get($resource, ''));
     $this->assertNull(NestedAttribute::get($resource, 'a.b.c'), 'Walks through a scalar.');
+
+    $this->assertTrue(NestedAttribute::exists($resource, 'a.b'));
+    $this->assertTrue(NestedAttribute::exists($resource, 'a'), 'Associative value.');
+    $this->assertTrue(NestedAttribute::exists(['empty' => []], 'empty'));
+    $this->assertTrue(NestedAttribute::exists(['null' => NULL], 'null'));
+    $this->assertFalse(NestedAttribute::exists($resource, 'a.missing'));
+    $this->assertFalse(NestedAttribute::exists($resource, ''));
+    $this->assertFalse(NestedAttribute::exists($resource, 'a.b.c'), 'Walks through a scalar.');
   }
 
 }

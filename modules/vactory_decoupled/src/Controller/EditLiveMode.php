@@ -3,6 +3,7 @@
 namespace Drupal\vactory_decoupled\Controller;
 
 use Drupal\block_content\Entity\BlockContent;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StreamWrapper\PublicStream;
@@ -40,7 +41,7 @@ class EditLiveMode extends ControllerBase {
    */
   public function __construct(
     StringDatabaseStorage $stringDatabaseStorage,
-    FileSystemInterface $file_system
+    FileSystemInterface $file_system,
   ) {
     $this->stringDatabaseStorage = $stringDatabaseStorage;
     $this->fileSystem = $file_system;
@@ -304,6 +305,8 @@ class EditLiveMode extends ControllerBase {
       'language' => $this->languageManager()->getCurrentLanguage()->getId(),
       'translation' => $body['content'],
     ])->save();
+    // The translations endpoint is cached by the "locale" tag (#72868).
+    Cache::invalidateTags(['locale']);
 
     return [
       'code' => 200,
