@@ -77,8 +77,9 @@ function vactory_academy_preprocess_node(&$variables) {
     $node->field_vactory_image[0]->alt = $node->label();
   }
 
-  $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
-  $instructor = User::load($instructor_id);
+  // Required in the form only: a course saved by code (import, migration,
+  // API) may have no instructor.
+  $instructor = $node->get('field_vactory_instructor')->entity;
   if (isset($instructor)) {
     $variables['instructor']['first_name'] = $instructor->get('field_first_name')->value;
     $variables['instructor']['last_name'] = $instructor->get('field_last_name')->value;
@@ -131,8 +132,9 @@ function vactory_academy_preprocess_node__vactory_academy__full(&$variables) {
   }
 
   $node = $variables['node'];
-  $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
-  $instructor = User::load($instructor_id);
+  // Required in the form only: a course saved by code (import, migration,
+  // API) may have no instructor.
+  $instructor = $node->get('field_vactory_instructor')->entity;
   if (isset($instructor)) {
     $variables['instructor']['first_name'] = $instructor->get('field_first_name')->value;
     $variables['instructor']['last_name'] = $instructor->get('field_last_name')->value;
@@ -221,7 +223,7 @@ function vactory_academy_views_pre_render(ViewExecutable $view) {
     if (!empty($results)) {
       foreach ($results as $key => $result) {
         $node = $result->_entity;
-        $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
+        $instructor_id = $node->get('field_vactory_instructor')->target_id;
         if ($instructor_id !== $current_user->id()) {
           unset($results[$key]);
         }
@@ -236,8 +238,9 @@ function vactory_academy_views_pre_render(ViewExecutable $view) {
  */
 function vactory_academy_preprocess_node__vactory_academy__card_inline(&$variables) {
   $node = $variables['node'];
-  $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
-  $instructor = User::load($instructor_id);
+  // Required in the form only: a course saved by code (import, migration,
+  // API) may have no instructor.
+  $instructor = $node->get('field_vactory_instructor')->entity;
   if (isset($instructor)) {
     $variables['instructor']['first_name'] = $instructor->get('field_first_name')->value;
     $variables['instructor']['last_name'] = $instructor->get('field_last_name')->value;

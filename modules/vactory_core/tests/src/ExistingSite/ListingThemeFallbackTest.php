@@ -35,11 +35,9 @@ class ListingThemeFallbackTest extends VactoryExistingSiteBase {
   /**
    * Listings of each content type: paths of the page displays of its view.
    *
-   * Left out: the listing-masonry page of vactory_event, whose date filter
-   * fails ("Invalid date format") and lists nothing, whatever the theme; the
-   * /publications page of vactory_publication (same card template as
-   * listing-two-columns), whose path a page alias of the site can take (the
-   * base of the local stack has one).
+   * Left out: the /publications page of vactory_publication (same card
+   * template as listing-two-columns), whose path a page alias of the site can
+   * take (the base of the local stack has one).
    */
   private const LISTINGS = [
     'announcement' => ['/annonces'],
@@ -53,6 +51,8 @@ class ListingThemeFallbackTest extends VactoryExistingSiteBase {
       '/vactory/events/listing-one-column',
       '/vactory/events/listing-two-columns',
       '/vactory/events/listing-three-columns',
+      // Listed nothing before #72857 (date filter).
+      '/vactory/events/listing-masonry',
     ],
     'vactory_faq' => ['/faq'],
     'vactory_press_kit' => [

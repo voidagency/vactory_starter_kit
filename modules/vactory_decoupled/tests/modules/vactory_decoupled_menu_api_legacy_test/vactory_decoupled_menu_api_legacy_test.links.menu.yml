@@ -1,0 +1,4 @@
+vactory_decoupled_menu_api_legacy_test.login:
+  title: 'Legacy test link'
+  route_name: user.login
+  menu_name: menu-api-legacy-test
