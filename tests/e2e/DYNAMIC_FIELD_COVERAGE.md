@@ -116,3 +116,18 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
   dashboard, #73137, n'est ouvert que par la spec de #1241).
 - Chaque spec crée, enregistre, vérifie en base (`E2E_DRUSH`), vérifie le rendu
   et nettoie ce qu'elle a créé ; les réglages changés sont remis.
+
+## Défauts trouvés par ces parcours (pile locale, Drupal 11.4)
+
+Chaque défaut garde son parcours rouge jusqu'au correctif (tickets à créer) :
+
+| Défaut | Parcours rouge | Code |
+|---|---|---|
+| Un champ `file` (ou `remote_video`) dans un groupe laisse les `#parents` du formulaire de la popin pointer sur lui : tous les champs construits ensuite sont rangés sous `components[0][<groupe>][<fichier>]`, et leurs valeurs ne sont pas enregistrées à leur place. | `all-field-types` › « fichier dans un groupe » | `ModalForm::buildWidgetForm()`, `src/Form/ModalForm.php:586` (la remise des parents ne traite que `image`, alors que la ligne 548 les change aussi pour `file` et `remote_video`) |
+| Mode « liste déroulante » des réglages : la popin ne s'ouvre plus (`TypeError: ksort(): Argument #1 ($array) must be of type array, null given`, `Drupal.AjaxError`). | `modal-settings` › « réglages … liste déroulante » | `ModalForm::buildWidgetSelectorForm()`, `src/Form/ModalForm.php:934` (`$form['templates_tabs']` n'existe pas dans ce mode) |
+| Export des pages (`/admin/structure/vactory_page/export`) : `RuntimeException: Fetch mode FETCH_KEY_PAIR is not supported` en Drupal 11.4, liste vide. | `page-import` | `vactory_page_import/src/Form/Export.php:61` |
+| Templates volatils (et importés) avec un `file_private_path` absolu hors de la racine du site : listés dans la popin mais non rendus (« Template ".../volatile-df/<id>/template.html.twig" is not defined »). | `all-field-types` › « collection JSON:API … » sur une pile au chemin privé absolu | `VactoryDynamicFieldVolatile::widgetsDirectory()` (#73138) et `VactoryPageImport::widgetsDirectory()` (#73020) ; inclusion par `templates/main.html.twig:14` |
+
+Le parcours des captures n'attend plus le message « The configuration options
+have been saved. » : `DynamicFieldScreenshot::submitForm()` n'appelle pas
+`parent::submitForm()`. L'enregistrement est vérifié dans la config.
