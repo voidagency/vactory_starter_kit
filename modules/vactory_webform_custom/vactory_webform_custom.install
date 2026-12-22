@@ -1,0 +1,70 @@
+<?php
+
+/**
+ * @file
+ * Install and update functions of vactory_webform_custom.
+ */
+
+/**
+ * Default extension lists of the webform file elements shipped by webform.
+ *
+ * Webform 6 (and the profile's optional webform.settings), then older webform
+ * versions. A site still on one of them never chose its list.
+ *
+ * @return string[]
+ *   The lists.
+ */
+function _vactory_webform_custom_shipped_file_extensions(): array {
+  return [
+    'gif jpg jpeg png bmp eps tif pict psd txt rtf html odf pdf doc docx ppt pptx xls xlsx xml avi mov mp3 mp4 ogg wav bz2 dmg gz jar rar sit svg tar zip',
+    'gif jpg png bmp eps tif pict psd txt rtf html odf pdf doc docx ppt pptx xls xlsx xml avi mov mp3 ogg wav bz2 dmg gz jar rar sit svg tar zip',
+  ];
+}
+
+/**
+ * Removes html from webform's default extensions, if still as shipped.
+ *
+ * @return string
+ *   'removed', 'kept' (a list the site changed still allows html) or 'none'.
+ */
+function _vactory_webform_custom_remove_html_extension(): string {
+  $config = \Drupal::configFactory()->getEditable('webform.settings');
+  $value = (string) $config->get('file.default_managed_file_extensions');
+  $extensions = preg_split('/[\s,]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+  if (!in_array('html', $extensions, TRUE)) {
+    return 'none';
+  }
+  if (!in_array($value, _vactory_webform_custom_shipped_file_extensions(), TRUE)) {
+    return 'kept';
+  }
+  $extensions = array_diff($extensions, ['html']);
+  $config->set('file.default_managed_file_extensions', implode(' ', $extensions))->save();
+  return 'removed';
+}
+
+/**
+ * Implements hook_install().
+ *
+ * Webform's settings already exist when this module is installed (webform is
+ * a dependency), so the module's optional webform.settings is not applied:
+ * html is removed here.
+ */
+function vactory_webform_custom_install($is_syncing) {
+  if (!$is_syncing) {
+    _vactory_webform_custom_remove_html_extension();
+  }
+}
+
+/**
+ * Webform: html removed from the default extensions of file elements.
+ *
+ * Only a list still as shipped by webform changes; a list the site changed is
+ * kept. Extensions set on an element (#file_extensions) are not touched.
+ */
+function vactory_webform_custom_update_10401() {
+  return match (_vactory_webform_custom_remove_html_extension()) {
+    'removed' => t('webform.settings: html removed from the default extensions of file elements.'),
+    'kept' => t('webform.settings: the default extensions of file elements were changed on this site and still allow html; kept, to check.'),
+    default => t('Nothing to do.'),
+  };
+}
