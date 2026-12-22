@@ -2,10 +2,12 @@
 
 namespace Drupal\Tests\vactory_form_autosave\Kernel;
 
+use Drupal\Core\Access\CsrfRequestHeaderAccessCheck;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\RoleInterface;
+use Drupal\vactory_form_autosave\Controller\VactoryFormAutosaveController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -81,22 +83,101 @@ class AutosaveRouteTest extends KernelTestBase {
   }
 
   /**
-   * A visitor without an account stores a draft (behaviour before #71360).
+   * A visitor without an account stores nothing.
    */
-  public function testAnonymousStoresDraft(): void {
+  public function testAnonymousRefused(): void {
     $response = $this->update('contact_form', '{"name":"x"}');
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame(0, $this->countDrafts());
+  }
+
+  /**
+   * A logged-in account stores a draft with the CSRF header of its session.
+   */
+  public function testAuthenticatedNeedsCsrfHeader(): void {
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertSame(403, $this->update('contact_form', '{"name":"x"}')->getStatusCode());
+    $this->assertSame(403, $this->update('contact_form', '{"name":"x"}', 'not-the-session-token')->getStatusCode());
+    $this->assertSame(0, $this->countDrafts());
+
+    $response = $this->update('contact_form', '{"name":"x"}', $this->csrfToken());
     $this->assertSame(200, $response->getStatusCode());
     $this->assertSame(1, $this->countDrafts());
   }
 
   /**
-   * A logged-in account stores a draft without CSRF header (before #71360).
+   * Only the forms of the settings, and drafts of a reasonable size.
    */
-  public function testAuthenticatedWithoutCsrfHeaderStoresDraft(): void {
+  public function testFormAndSizeChecked(): void {
     $this->setCurrentUser($this->createUser(['access content']));
-    $response = $this->update('contact_form', '{"name":"x"}');
-    $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame(1, $this->countDrafts());
+    $this->assertSame(403, $this->update('any_form', '{"name":"x"}', $this->csrfToken())->getStatusCode());
+    $too_large = str_repeat('x', VactoryFormAutosaveController::MAX_DATA_LENGTH + 1);
+    $this->assertSame(413, $this->update('contact_form', $too_large, $this->csrfToken())->getStatusCode());
+    $this->assertSame(0, $this->countDrafts());
+  }
+
+  /**
+   * The cron deletes the drafts older than the lifetime of the settings.
+   */
+  public function testCronPurgesExpiredDrafts(): void {
+    $this->config('vactory_form_autosave.settings')->set('lifetime', '3')->save();
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $this->insertDraft(2, $now - 4 * 86400);
+    $this->insertDraft(2, $now - 3600);
+
+    $this->container->get('cron')->run();
+
+    $this->assertSame([(string) ($now - 3600)], $this->createdTimes());
+  }
+
+  /**
+   * The update deletes expired drafts and the drafts of visitors.
+   */
+  public function testUpdatePurgesDrafts(): void {
+    // An empty lifetime, as the settings form used to save it.
+    $this->config('vactory_form_autosave.settings')->set('lifetime', '')->save();
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $this->insertDraft(2, $now - 10 * 86400);
+    $this->insertDraft(0, $now - 3600);
+    $this->insertDraft(2, $now - 3600);
+
+    $this->container->get('module_handler')->loadInclude('vactory_form_autosave', 'install');
+    vactory_form_autosave_update_10001();
+
+    $this->assertSame('3', $this->config('vactory_form_autosave.settings')->get('lifetime'));
+    $this->assertSame([(string) ($now - 3600)], $this->createdTimes());
+  }
+
+  /**
+   * The CSRF token of the session, as /session/token gives it.
+   *
+   * Taken before each request: the test session is not the one of the cookie,
+   * so each request starts a new one, with a new token seed.
+   */
+  protected function csrfToken(): string {
+    return $this->container->get('csrf_token')->get(CsrfRequestHeaderAccessCheck::TOKEN_KEY);
+  }
+
+  /**
+   * Stores a draft.
+   */
+  protected function insertDraft(int $uid, int $created): void {
+    $this->container->get('database')->insert('vactory_form_autosave_storage')->fields([
+      'uid' => $uid,
+      'form_id' => 'contact_form',
+      'session_id' => 'session-' . $uid . '-' . $created,
+      'data' => '{}',
+      'created' => $created,
+    ])->execute();
+  }
+
+  /**
+   * Creation times of the stored drafts.
+   */
+  protected function createdTimes(): array {
+    return $this->container->get('database')
+      ->query('SELECT created FROM {vactory_form_autosave_storage}')
+      ->fetchCol();
   }
 
 }
