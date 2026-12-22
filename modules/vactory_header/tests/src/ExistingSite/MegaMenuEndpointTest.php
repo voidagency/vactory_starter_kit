@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_header\ExistingSite;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Menu\MenuTreeStorage;
 use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
@@ -172,6 +173,23 @@ class MegaMenuEndpointTest extends VactoryExistingSiteBase {
 
     $this->addStaticLink();
     $this->assertSame([...$content, $this->staticItem()], $this->megaMenuItems());
+  }
+
+  /**
+   * The cacheability of the template reaches the answer (Redmine #72868).
+   *
+   * The answer of /_menus is cached: what the template shows (its contexts
+   * and tags) is added to the $cacheability of hook_menu_api_alter().
+   */
+  public function testTemplateCacheabilityIsPassed(): void {
+    $this->requireDynamicFieldDefault(TRUE);
+    [$with] = $this->addContentLinks();
+    $link = \Drupal::service('plugin.manager.menu.link')->createInstance($with->getPluginId());
+    $item = [];
+    $cacheability = new CacheableMetadata();
+    vactory_header_menu_api_alter($item, $link, static::MENU, $cacheability);
+    $this->assertArrayHasKey('injectedTemplate', $item);
+    $this->assertContains('url.query_args:q', $cacheability->getCacheContexts());
   }
 
   /**

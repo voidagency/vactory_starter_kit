@@ -635,26 +635,27 @@ class PathTranslatorPathVariantsTest extends ExistingSiteBase {
   }
 
   /**
-   * The response is not cacheable by Drupal or by a shared cache.
+   * The response is cached by Drupal, not by a shared cache.
    *
-   * Every status (200, 404, redirect) is computed for the current user on
-   * each request.
+   * Every status (200, 404, redirect) is served by the page cache to the
+   * anonymous visitors, with its cache tags (Redmine #72868: it was computed
+   * on each request before). The Cache-Control header is unchanged, given by
+   * the page cache max-age of the site (none in the tests).
    *
    * @covers ::translate
    */
-  public function testResponseIsNotCacheable(): void {
+  public function testResponseIsCachedByDrupalOnly(): void {
     $node = $this->createPage('/' . $this->randomSegment());
     $paths = [$node->get('path')->alias, '/' . $this->randomSegment()];
     foreach ($paths as $path) {
-      // Twice: the second answer does not come from the page cache.
+      // Twice: the second answer comes from the page cache.
       $this->translate($path);
       $this->translate($path);
       $cache_control = $this->getSession()->getResponseHeader('Cache-Control');
       $this->assertStringContainsString('private', $cache_control, $path);
       $this->assertStringContainsString('no-cache', $cache_control, $path);
       $this->assertStringNotContainsString('public', $cache_control, $path);
-      $this->assertNotSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'), $path);
-      $this->assertNotSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Dynamic-Cache'), $path);
+      $this->assertSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'), $path);
     }
   }
 

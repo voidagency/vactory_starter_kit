@@ -56,6 +56,8 @@ function vactory_announcements_form_alter(&$form, FormStateInterface $form_state
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Ajax on Typology Select Change.
  */
@@ -81,12 +83,14 @@ function on_typology_select_change(&$form, FormStateInterface $form_state) {
   return $response;
 }
 
+// phpcs:enable
+
 /**
  * Implements hook_preprocess_node().
  */
 function vactory_announcements_preprocess_node(&$variables) {
-  $node = isset($variables['elements']['#node']) ? $variables['elements']['#node'] : NULL;
-  $view_mode = isset($variables['elements']['#view_mode']) ? $variables['elements']['#view_mode'] : '';
+  $node = $variables['elements']['#node'] ?? NULL;
+  $view_mode = $variables['elements']['#view_mode'] ?? '';
   // Encrypting contact information.
   if ($node->bundle() === 'announcement' && $view_mode === 'full') {
     $variables['content']['encryptedPhone'] = base64_encode($node->get('field_vactory_phone')->getValue()[0]['value']);
@@ -156,9 +160,11 @@ function vactory_announcements_node_presave($node) {
       }
     }
     // Set scheduler unpublish_on date.
-    if (isset($node->get('created')->getValue()[0]) && !empty($node->get('created')->getValue()[0])) {
-      $tid = $node->get('field_ad_display')->getValue()[0]['target_id'];
-      $term = Term::load($tid);
+    // Required in the form only: a node saved by code (import, migration,
+    // API) may have no display duration, hence no unpublishing date.
+    $tid = $node->hasField('field_ad_display') ? $node->get('field_ad_display')->target_id : NULL;
+    $term = $tid ? Term::load($tid) : NULL;
+    if ($term && isset($node->get('created')->getValue()[0]) && !empty($node->get('created')->getValue()[0])) {
       $days = isset($term->get('field_nombre_en_jours')->getValue()[0]) && !empty($term->get('field_nombre_en_jours')->getValue()[0]['value']) ? $term->get('field_nombre_en_jours')->getValue()[0]['value'] * 24 * 3600 : NULL;
       // Get unpublish_on date based on announcement date.
       $date_end = $node->get('created')->getValue()[0]['value'] + $days;
