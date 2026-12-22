@@ -25,7 +25,7 @@ use Psr\Log\AbstractLogger;
  *
  * The contrib module views_json_source, which vactory_wysiwyg_301to200 needed,
  * is left installed by this update. The profile no longer requires its package
- * (Redmine #72991): update 10005 runs next and uninstalls it when no view uses
+ * (Redmine #72991): update 10006 runs next and uninstalls it when no view uses
  * it (see ViewsJsonSourceRemoverTest).
  *
  * @group vactory_core
@@ -38,7 +38,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   protected static $modules = ['system', 'user', 'filter'];
 
   /**
-   * Contrib module that vactory_wysiwyg_301to200 needed, left to update 10005.
+   * Contrib module that vactory_wysiwyg_301to200 needed, left to update 10006.
    */
   private const VIEWS_JSON_SOURCE = 'views_json_source';
 
@@ -166,7 +166,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
    * The three modules are forgotten with their data, the others are not.
    *
    * The module views_json_source stays in core.extension and system.schema:
-   * update 10005 handles it.
+   * update 10006 handles it.
    */
   public function testListedModulesAreCleaned(): void {
     $this->listRemovedModules();
@@ -265,12 +265,12 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Updates 10004 then 10005, as drush updb runs them after composer install.
+   * Updates 10004 then 10006, as drush updb runs them after composer install.
    *
    * The package views_json_source left with the profile, so its code is gone
    * (module list service replaced by a stub, the rest of the container is
    * real). Once 10004 has deleted the view of
-   * vactory_wysiwyg_301to200, no view uses views_json_source: 10005 removes
+   * vactory_wysiwyg_301to200, no view uses views_json_source: 10006 removes
    * it. A view of the site built on it keeps it.
    */
   public function testViewsJsonSourceAfterTheCleanup(): void {
@@ -293,7 +293,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
       $this->container->set('extension.list.module', $list);
       $this->container->set('module_installer', $installer);
 
-      $message = (string) vactory_core_update_10005();
+      $message = (string) vactory_core_update_10006();
 
       $this->assertSame($site_view, array_key_exists(self::VIEWS_JSON_SOURCE, $this->config('core.extension')->get('module')), $case);
       $this->assertSame($site_view, $this->container->get('keyvalue')->get('system.schema')->has(self::VIEWS_JSON_SOURCE), $case);

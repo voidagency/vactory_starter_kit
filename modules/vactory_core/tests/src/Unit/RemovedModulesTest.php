@@ -15,7 +15,7 @@ use Drupal\Tests\UnitTestCase;
  *
  * The package drupal/views_json_source, which only vactory_wysiwyg_301to200
  * needed, is no longer required either (Redmine #72991): the survey of the
- * sites found it enabled nowhere. Update 10005 of vactory_core uninstalls it
+ * sites found it enabled nowhere. Update 10006 of vactory_core uninstalls it
  * where no view uses it (see ViewsJsonSourceRemoverTest).
  *
  * @group vactory_core

@@ -11,7 +11,7 @@ use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 use Psr\Log\AbstractLogger;
 
 /**
- * Update 10005 of vactory_core uninstalls views_json_source if no view uses it.
+ * Update 10006 of vactory_core uninstalls views_json_source if no view uses it.
  *
  * The profile no longer requires drupal/views_json_source (Redmine #72991).
  * The state of a site is written as the module installer stored it
@@ -22,7 +22,8 @@ use Psr\Log\AbstractLogger;
  * project (the package left with the profile, unless the project requires it):
  * only the module list and the module installer services are replaced by
  * stubs, so that both cases run the same way here and in the CI, where the
- * package is no longer installed.
+ * package is no longer installed. testRealServices() runs without stubs: the
+ * real module installer where the code is there, the stored data otherwise.
  *
  * @group vactory_core
  */
@@ -32,6 +33,13 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = ['system', 'user'];
+
+  /**
+   * The sample view of views_json_source has no complete schema (contrib).
+   *
+   * @var string[]
+   */
+  protected static $configSchemaCheckerExclusions = ['views.view.views_json_source'];
 
   /**
    * Records what the update writes to the log.
@@ -106,7 +114,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
   }
 
   /**
-   * Runs update 10005, with or without the code of the module.
+   * Runs update 10006, with or without the code of the module.
    *
    * @return string
    *   The message of the update.
@@ -124,7 +132,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     });
     $this->container->set('extension.list.module', $list);
     $this->container->set('module_installer', $installer);
-    return (string) vactory_core_update_10005();
+    return (string) vactory_core_update_10006();
   }
 
   /**
@@ -143,7 +151,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     $this->writeView('content', TRUE, ['node'], 'node_field_data');
     $before = $this->config('core.extension')->get('module');
 
-    $message = (string) vactory_core_update_10005();
+    $message = (string) vactory_core_update_10006();
 
     $this->assertStringContainsString('nothing to do', $message);
     $this->assertSame($before, $this->config('core.extension')->get('module'));
@@ -264,6 +272,38 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     $this->assertStringContainsString('other installed modules depend on it', $refused);
     $this->assertStringContainsString('Fields pending deletion', $invalid);
     $this->assertCount(2, $this->uninstalled);
+  }
+
+  /**
+   * Update 10006 with the real services of the container, without stubs.
+   *
+   * The path depends on the codebase, as on a project: where the code of
+   * views_json_source is there (a project that requires the package, or a
+   * codebase built before this version), the module is installed with the
+   * real module installer, then uninstalled by the update; where it is gone
+   * (the CI of the profile, which no longer requires the package), the site
+   * lists it without its code and the update removes it from the stored data.
+   */
+  public function testRealServices(): void {
+    $has_code = $this->container->get('extension.list.module')->exists(ViewsJsonSourceRemover::MODULE);
+    if ($has_code) {
+      // The uninstall of a module clears its user data.
+      $this->installSchema('user', ['users_data']);
+      $this->container->get('module_installer')->install([ViewsJsonSourceRemover::MODULE]);
+      $this->assertTrue($this->container->get('module_handler')->moduleExists(ViewsJsonSourceRemover::MODULE));
+    }
+    else {
+      $this->installViewsJsonSource();
+    }
+
+    $message = (string) vactory_core_update_10006();
+
+    $this->assertStringContainsString($has_code ? 'uninstalled' : 'removed from core.extension', $message);
+    $this->assertArrayNotHasKey(ViewsJsonSourceRemover::MODULE, $this->config('core.extension')->get('module'));
+    $this->assertFalse($this->container->get('keyvalue')->get('system.schema')->has(ViewsJsonSourceRemover::MODULE));
+    $this->assertTrue($this->config(ViewsJsonSourceRemover::SETTINGS)->isNew());
+    $this->assertTrue($this->config(ViewsJsonSourceRemover::SAMPLE_VIEW)->isNew());
+    $this->assertStringContainsString('nothing to do', (string) vactory_core_update_10006());
   }
 
 }

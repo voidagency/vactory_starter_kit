@@ -114,7 +114,7 @@ function vactory_core_update_10003(&$sandbox) {
  * still lists one of them is cleaned without calling the module installer,
  * which cannot uninstall a module whose code is gone. A site that lists none
  * of them is left as it is. views_json_source is left installed here: update
- * 10005 handles it.
+ * 10006 handles it.
  */
 function vactory_core_update_10004() {
   $report = RemovedModulesCleaner::create()->clean();
@@ -133,6 +133,6 @@ function vactory_core_update_10004() {
  * (composer install runs before drush updb), the module is removed from the
  * stored data, as the module installer cannot uninstall it.
  */
-function vactory_core_update_10005() {
+function vactory_core_update_10006() {
   return ViewsJsonSourceRemover::create()->remove();
 }
