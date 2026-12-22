@@ -3,13 +3,12 @@
 namespace Drupal\vactory_api_key_auth\Form;
 
 use Drupal\Core\Entity\EntityForm;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\user\Entity\User;
 
 /**
- * Class ApiKeyForm.
- *
- * @package Drupal\api_key_auth\Form
+ * Form to create or edit an API key.
  */
 class ApiKeyForm extends EntityForm {
 
@@ -20,7 +19,6 @@ class ApiKeyForm extends EntityForm {
     $form = parent::form($form, $form_state);
 
     $api_key = $this->entity;
-    $hex = isset($api_key->key) ? $api_key->key : substr(hash('sha256', random_bytes(16)), 0, 32);
 
     $form['label'] = [
       '#type' => 'textfield',
@@ -31,13 +29,17 @@ class ApiKeyForm extends EntityForm {
       '#required' => TRUE,
     ];
 
+    // Only a fingerprint of the key is stored: the key is shown once, when
+    // it is created, and never again (Redmine #71760).
     $form['key'] = [
       '#type' => 'textfield',
       '#title' => $this->t('API Key'),
       '#maxlength' => 42,
-      '#default_value' => $hex,
-      '#description' => $this->t("The generated API Key for an user."),
-      '#required' => TRUE,
+      '#default_value' => $api_key->isNew() ? bin2hex(random_bytes(16)) : '',
+      '#description' => $api_key->isNew()
+        ? $this->t('The generated API Key for an user. Copy it now: only its fingerprint is stored, the key cannot be shown again.')
+        : $this->t('Leave empty to keep the current key. To replace it, enter a new key and copy it before saving: it cannot be shown again.'),
+      '#required' => $api_key->isNew(),
     ];
 
     $form['user_uuid'] = [
@@ -47,7 +49,7 @@ class ApiKeyForm extends EntityForm {
       '#validate_reference' => FALSE,
       '#maxlength' => 60,
       '#description' => $this->t("Please select the user who gets authenticated with that API Key."),
-      '#default_value' => (!empty($api_key->user_uuid)) ? User::load($api_key->user_uuid) : NULL
+      '#default_value' => (!empty($api_key->user_uuid)) ? User::load($api_key->user_uuid) : NULL,
     ];
 
     $form['id'] = [
@@ -62,6 +64,18 @@ class ApiKeyForm extends EntityForm {
     /* You will need additional form elements for your custom properties. */
 
     return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {
+    $stored = $entity->key ?? NULL;
+    parent::copyFormValuesToEntity($entity, $form, $form_state);
+    // An empty field on an existing key keeps the stored fingerprint.
+    if (!$entity->isNew() && trim((string) $form_state->getValue('key')) === '') {
+      $entity->key = $stored;
+    }
   }
 
   /**
