@@ -95,8 +95,13 @@ class ApiKeyInClearTest extends KernelTestBase {
     $existing = $this->container->get('keyvalue')->get('post_update');
     $existing->set('existing_updates', array_values(array_diff($existing->get('existing_updates', []), [$function])));
     $this->assertContains($function, $this->container->get('update.post_update_registry')->getPendingUpdateFunctions());
-    $this->container->get('module_handler')->loadInclude('vactory_api_key_auth', 'php', 'vactory_api_key_auth.post_update');
-    $message = (string) vactory_api_key_auth_post_update_hash_api_keys();
+    // Run as drush updb does: core's batch operation for a post update.
+    require_once $this->root . '/core/includes/update.inc';
+    $context = ['sandbox' => [], 'results' => []];
+    update_invoke_post_update($function, $context);
+    $this->assertTrue($context['results']['vactory_api_key_auth']['hash_api_keys']['results']['success'] ?? FALSE);
+    $this->assertNotContains($function, $this->container->get('update.post_update_registry')->getPendingUpdateFunctions(), 'Recorded as run.');
+    $message = (string) $context['results']['vactory_api_key_auth']['hash_api_keys']['results']['query'];
     $this->assertStringContainsString('2 API key(s)', $message);
     $this->assertStringContainsString('first, second', $message);
 
@@ -110,7 +115,8 @@ class ApiKeyInClearTest extends KernelTestBase {
     $request->headers->set('apikey', $first);
     $this->assertSame($account->id(), $this->container->get('authentication.vactory_api_key_auth')->authenticate($request)?->id());
 
-    // Run again: nothing to do.
+    // Run again (function called directly, it is recorded as run): nothing to
+    // do.
     $this->assertStringContainsString('nothing to do', (string) vactory_api_key_auth_post_update_hash_api_keys());
   }
 
