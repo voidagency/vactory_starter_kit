@@ -11,6 +11,10 @@ Custom module for manage content (nodes) access on node edit/add form.
 
 2. Then for each existing content type you could enable access content feature,
 also you could specify the redirect type in case the node was not accessible.
+In the "detail page" mode, the restriction applies to every view access check
+of the node (node page, JSON:API, decoupled router, entity references); the
+node page answers the chosen 404 or 403. The `field_content_access_*` fields
+are only readable with the "administer content access" permission.
 
 3. Go to the concerned node edit page, and under "CONTENT ACCESS SETTINGS" field
 group you could manage your access rules:
