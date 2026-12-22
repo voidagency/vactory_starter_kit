@@ -122,3 +122,48 @@ function vactory_core_update_10004() {
   }
   return implode(' ', $report);
 }
+
+/**
+ * Config of the content modules removed with their module (#72858).
+ *
+ * The default CSV migrations of ten modules and the entity queues of
+ * vactory_academy and vactory_tender were installed without a dependency on
+ * their module: uninstalling the module left them, and enabling it again
+ * failed (PreExistingConfigException). The module is now their enforced
+ * dependency, as in the config shipped by the profile.
+ */
+function vactory_core_update_10005() {
+  $names = [
+    'migrate_plus.migration.node_vactory_academy_migration_default' => 'vactory_academy',
+    'migrate_plus.migration.node_vactory_blog_migration_default' => 'vactory_blog',
+    'migrate_plus.migration.node_vactory_event_migration_default' => 'vactory_event',
+    'migrate_plus.migration.node_vactory_faq_migration_default' => 'vactory_faq',
+    'migrate_plus.migration.node_vactory_glossary_migration_default' => 'vactory_glossary',
+    'migrate_plus.migration.node_vactory_job_ads_migration_default' => 'vactory_job_ads',
+    'migrate_plus.migration.node_vactory_mediatheque_migration_default' => 'vactory_mediatheque',
+    'migrate_plus.migration.node_vactory_publication_migration_default' => 'vactory_publication',
+    'migrate_plus.migration.news_ar' => 'vactory_news_migrate',
+    'migrate_plus.migration.news_fr' => 'vactory_news_migrate',
+    'entityqueue.entity_queue.academy_three_columns' => 'vactory_academy',
+    'entityqueue.entity_queue.academy_two_columns' => 'vactory_academy',
+    'entityqueue.entity_queue.tender_three_columns' => 'vactory_tender',
+    'entityqueue.entity_queue.tender_two_columns' => 'vactory_tender',
+  ];
+  $module_handler = \Drupal::moduleHandler();
+  $config_factory = \Drupal::configFactory();
+  $updated = [];
+  foreach ($names as $name => $module) {
+    $config = $config_factory->getEditable($name);
+    $enforced = $config->get('dependencies.enforced.module') ?? [];
+    if ($config->isNew() || !$module_handler->moduleExists($module) || in_array($module, $enforced, TRUE)) {
+      continue;
+    }
+    $enforced[] = $module;
+    $config->set('dependencies.enforced.module', $enforced)->save();
+    $updated[] = $name;
+  }
+  if (!$updated) {
+    return t('No config of the content modules to update.');
+  }
+  return t('Config now removed with its module: @list.', ['@list' => implode(', ', $updated)]);
+}
