@@ -118,7 +118,7 @@ class DrushCommandsBuildTest extends KernelTestBase {
     ];
     foreach ($former as $class => $services) {
       $new = str_replace('\Commands\\', '\Drush\Commands\\', $class);
-      $this->expectUserDeprecationMessage($class . ' is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use ' . $new . ' instead. See https://github.com/voidagency/vactory_starter_kit/pull/PRNUM');
+      $this->expectUserDeprecationMessage($class . ' is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use ' . $new . ' instead. See https://github.com/voidagency/vactory_starter_kit/pull/1253');
       $instance = new $class(...array_map([$this->container, 'get'], $services));
       $this->assertInstanceOf($new, $instance);
     }

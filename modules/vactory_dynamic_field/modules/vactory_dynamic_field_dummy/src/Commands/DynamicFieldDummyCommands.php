@@ -23,7 +23,7 @@ class DynamicFieldDummyCommands extends DrushDynamicFieldDummyCommands {
     // The profile version scheme does not follow drupal.org's: the sniff on
     // the message layout does not apply.
     // phpcs:ignore Drupal.Semantics.FunctionTriggerError
-    @trigger_error('Drupal\\vactory_dynamic_field_dummy\\Commands\\DynamicFieldDummyCommands is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use Drupal\\vactory_dynamic_field_dummy\\Drush\\Commands\\DynamicFieldDummyCommands instead. See https://github.com/voidagency/vactory_starter_kit/pull/PRNUM', E_USER_DEPRECATED);
+    @trigger_error('Drupal\\vactory_dynamic_field_dummy\\Commands\\DynamicFieldDummyCommands is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use Drupal\\vactory_dynamic_field_dummy\\Drush\\Commands\\DynamicFieldDummyCommands instead. See https://github.com/voidagency/vactory_starter_kit/pull/1253', E_USER_DEPRECATED);
     parent::__construct($vactoryProviderManager);
   }
 
