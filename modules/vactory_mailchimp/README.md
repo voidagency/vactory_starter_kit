@@ -1,29 +1,9 @@
-**API**
-----
-Create a new subscriber
+# Vactory Mailchimp
 
-* **URL**
+Newsletter subscription with Mailchimp: theme of the `mailchimp_signup` block
+`vactory_mailchimp_newsletter`, and the dynamic field platform
+`vactory_mailchimp` (widget `mailchimp_simple`, list chosen in the widget).
 
-  /fr/_mailchimp
-
-* **Method:**
-
-  `POST`
-
-*  **URL Params**
-
-   **Required:**
-
-   `id=[string]`
-   `email=[string]`
-
-
-* **Success Response:**
-
-  * **Code:** 201 <br />
-    **Content:** `{
-    "status": "success",
-    "email": "test@example.com",
-    "messages": "You have successfully subscribed"
-    }`
-
+The subscription endpoint of the module (route `vactory_mailchimp.api`) was
+removed in 3.4.2 (Redmine #71361): no front called it. Subscribe through a `mailchimp_signup` form, or a webform
+with a Mailchimp handler.

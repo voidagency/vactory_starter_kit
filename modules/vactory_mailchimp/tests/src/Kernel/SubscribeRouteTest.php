@@ -12,8 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * The subscription route of vactory_mailchimp, through the HTTP kernel.
  *
- * Requests go through routing, access checks and the controller, as a front
- * would send them (Redmine #71361).
+ * Requests go through routing and access checks, as a front would send them
+ * (Redmine #71361).
  *
  * @group vactory_mailchimp
  */
@@ -53,15 +53,17 @@ class SubscribeRouteTest extends KernelTestBase {
   }
 
   /**
-   * A visitor without an account reaches the subscription controller.
-   *
-   * Behaviour before #71361: the controller answers (here, the list is
-   * missing).
+   * The subscription endpoint is gone: 404, for visitors and accounts.
    */
-  public function testVisitorReachesSubscription(): void {
-    $response = $this->handle(Request::create('/_mailchimp', 'POST'));
-    $this->assertSame(400, $response->getStatusCode());
-    $this->assertSame('Missing id', json_decode((string) $response->getContent(), TRUE)['message']);
+  public function testSubscriptionRouteRemoved(): void {
+    $this->assertSame(404, $this->handle(Request::create('/_mailchimp', 'POST'))->getStatusCode());
+    $this->assertSame(404, $this->handle(Request::create('/_mailchimp', 'POST', [
+      'id' => 'list-1',
+      'email' => 'someone@example.com',
+    ]))->getStatusCode());
+
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertSame(404, $this->handle(Request::create('/_mailchimp', 'POST'))->getStatusCode());
   }
 
 }
