@@ -8,11 +8,31 @@
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\Site\Settings;
 use Drupal\link\LinkItemInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
 use Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository;
+
+/**
+ * Implements hook_requirements().
+ */
+function vactory_decoupled_requirements($phase) {
+  if ($phase !== 'runtime' || !Settings::get('KEYCLOAK_ISSUER') || Settings::get('KEYCLOAK_AUDIENCE')) {
+    return [];
+  }
+  // Redmine #71367: without an audience, a token issued for any client of
+  // the realm logs in. Required from 3.5.0.
+  return [
+    'vactory_decoupled_keycloak_audience' => [
+      'title' => t('Keycloak: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>KEYCLOAK_AUDIENCE</code> is empty: a Keycloak token issued for any client of the realm is accepted. Set it in settings.php to the client id of the front. It will be required in vactory_starter_kit 3.5.0.'),
+      'severity' => REQUIREMENT_WARNING,
+    ],
+  ];
+}
 
 /**
  * Add node_settings field.

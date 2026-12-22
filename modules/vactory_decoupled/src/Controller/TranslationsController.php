@@ -2,12 +2,13 @@
 
 namespace Drupal\vactory_decoupled\Controller;
 
+use Drupal\Core\Cache\CacheableJsonResponse;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\locale\StringDatabaseStorage;
 use Drupal\vactory_decoupled\EditLiveModeHelper;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\HttpFoundation\JsonResponse;
 
 // @todo Add form to add string
 // @todo Use Context for storing these values.
@@ -66,8 +67,8 @@ class TranslationsController extends ControllerBase {
   /**
    * Output all drupal translations.
    *
-   * @return \Symfony\Component\HttpFoundation\JsonResponse
-   *   json response
+   * @return \Drupal\Core\Cache\CacheableJsonResponse
+   *   json response, cacheable by the page caches (Redmine #72868).
    */
   public function index() {
     $languages = $this->languageManager->getLanguages();
@@ -79,9 +80,20 @@ class TranslationsController extends ControllerBase {
       ];
     }, array_keys($languages));
 
-    return new JsonResponse([
+    $response = new CacheableJsonResponse([
       'resources' => $translations,
     ]);
+    // Every language is in the answer, whatever the current one. A saved
+    // translation invalidates the "locale" tag; the live edit mode depends on
+    // the permissions of the user and on the dynamic field settings.
+    $response->addCacheableDependency((new CacheableMetadata())
+      ->setCacheTags([
+        'locale',
+        'config:configurable_language_list',
+        'config:vactory_dynamic_field.settings',
+      ])
+      ->setCacheContexts(['user.permissions']));
+    return $response;
   }
 
   /**

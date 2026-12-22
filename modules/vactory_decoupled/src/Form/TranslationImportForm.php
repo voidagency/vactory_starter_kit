@@ -2,17 +2,17 @@
 
 namespace Drupal\vactory_decoupled\Form;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
-use \Drupal\locale\SourceString;
+use Drupal\locale\SourceString;
 
 /**
  * Provide a strings translation import based on a context.
  *
  * @package Drupal\vactory_decoupled\Form
  */
-class TranslationImportForm extends ConfigFormBase
-{
+class TranslationImportForm extends ConfigFormBase {
 
   /**
    * Gets the configuration names that will be editable.
@@ -21,8 +21,7 @@ class TranslationImportForm extends ConfigFormBase
    *   An array of configuration object names that are editable if called in
    *   conjunction with the trait's config() method.
    */
-  protected function getEditableConfigNames()
-  {
+  protected function getEditableConfigNames() {
     return ['vactory_decoupled.settings'];
   }
 
@@ -36,16 +35,14 @@ class TranslationImportForm extends ConfigFormBase
    * @return string
    *   The unique string identifying the form.
    */
-  public function getFormId()
-  {
+  public function getFormId() {
     return 'vactory_decoupled_translation_import_form';
   }
 
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state)
-  {
+  public function buildForm(array $form, FormStateInterface $form_state) {
 
     $form['keywords'] = [
       '#type' => 'textarea',
@@ -59,8 +56,7 @@ class TranslationImportForm extends ConfigFormBase
   /**
    * {@inheritdoc}
    */
-  public function submitForm(array &$form, FormStateInterface $form_state)
-  {
+  public function submitForm(array &$form, FormStateInterface $form_state) {
     $input_keywords = $form_state->getValue('keywords');
     $keywords = explode("\n", $input_keywords);
 
@@ -68,6 +64,8 @@ class TranslationImportForm extends ConfigFormBase
       $keyword = trim($keyword);
       $this->createString($keyword);
     }
+    // The translations endpoint is cached by the "locale" tag (#72868).
+    Cache::invalidateTags(['locale']);
 
     parent::submitForm($form, $form_state);
   }
@@ -75,11 +73,10 @@ class TranslationImportForm extends ConfigFormBase
   /**
    * {@inheritdoc}
    */
-  private function createString($source_string)
-  {
+  private function createString($source_string) {
     // Find existing source string.
     $storage = \Drupal::service('locale.storage');
-    $string = $storage->findString(array('source' => $source_string));
+    $string = $storage->findString(['source' => $source_string]);
     if (is_null($string)) {
       $string = new SourceString();
       $string->context = '_FRONTEND';

@@ -1,0 +1,85 @@
+<?php
+
+namespace Drupal\Tests\vactory_decoupled\ExistingSite;
+
+use Drupal\menu_link_content\Entity\MenuLinkContent;
+use Drupal\system\Entity\Menu;
+use Drupal\Tests\vactory_decoupled\Traits\MenusEndpointTrait;
+use weitzman\DrupalTestTraits\ExistingSiteBase;
+
+/**
+ * The /_menus endpoint is cached, and a saved link is seen (Redmine #72868).
+ *
+ * The content of the answer is pinned by MenusEndpointTest and
+ * MenusEndpointRealMenuTest, unchanged by the cache.
+ *
+ * @group vactory_decoupled
+ */
+class MenusEndpointCacheTest extends ExistingSiteBase {
+
+  use MenusEndpointTrait;
+
+  /**
+   * Machine name of the test menu.
+   */
+  protected string $menuId;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->menuId = 'test-cache-' . strtolower($this->randomMachineName(6));
+    $menu = Menu::create(['id' => $this->menuId, 'label' => 'Menu cache test']);
+    $menu->save();
+    $this->markEntityForCleanup($menu);
+  }
+
+  /**
+   * Served by the page cache; a link saved or added is in the next answer.
+   */
+  public function testAnswerIsCachedAndRefreshed(): void {
+    $link = MenuLinkContent::create([
+      'title' => 'First title',
+      'link' => ['uri' => 'internal:/node'],
+      'menu_name' => $this->menuId,
+    ]);
+    $link->save();
+    $this->markEntityForCleanup($link);
+
+    $this->assertSame(['First title'], array_column($this->requestMenu($this->menuId)['items'], 'title'));
+    $this->requestMenu($this->menuId);
+    $this->assertSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'), 'Served by the page cache.');
+
+    $link->set('title', 'Second title')->save();
+    $this->assertSame(['Second title'], array_column($this->requestMenu($this->menuId)['items'], 'title'));
+
+    $added = MenuLinkContent::create([
+      'title' => 'Added link',
+      'link' => ['uri' => 'internal:/node'],
+      'menu_name' => $this->menuId,
+      'weight' => 5,
+    ]);
+    $added->save();
+    $this->markEntityForCleanup($added);
+    $this->assertSame(['Second title', 'Added link'], array_column($this->requestMenu($this->menuId)['items'], 'title'));
+
+    // A child link: the whole tree has it, the first level does not. The
+    // answer without depth is cached first, then each depth gets its own.
+    $child = MenuLinkContent::create([
+      'title' => 'Child link',
+      'link' => ['uri' => 'internal:/node'],
+      'menu_name' => $this->menuId,
+      'parent' => $link->getPluginId(),
+    ]);
+    $child->save();
+    $this->markEntityForCleanup($child);
+    $this->assertSame(['Child link'], array_column($this->requestMenu($this->menuId)['items'][0]['below'] ?? [], 'title'));
+    $this->requestMenu($this->menuId);
+    $this->assertSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'));
+    $first_level = $this->requestMenu($this->menuId, ['max_depth' => 1])['items'];
+    $this->assertSame(['Second title', 'Added link'], array_column($first_level, 'title'));
+    $this->assertEmpty($first_level[0]['below'] ?? [], 'No child link at the first level.');
+  }
+
+}

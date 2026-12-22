@@ -228,13 +228,7 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
    */
   private function assertSocialAccountAllowed($user, string $realm): void {
-    $role_storage = \Drupal::entityTypeManager()->getStorage('user_role');
-    $admin = FALSE;
-    foreach ($user->getRoles(TRUE) as $rid) {
-      $role = $role_storage->load($rid);
-      $admin = $admin || ($role && $role->isAdmin());
-    }
-    if ((int) $user->id() === 1 || $user->isBlocked() || $admin) {
+    if ((int) $user->id() === 1 || $user->isBlocked() || $this->hasAdminRole($user)) {
       throw new UnauthorizedHttpException($realm, 'Access denied');
     }
   }
@@ -394,25 +388,50 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
   }
 
   /**
-   * Loads, links (verified email only) or creates the Drupal user.
+   * Loads, links or creates the Drupal user of a Keycloak identity.
+   *
+   * The account is found by the Keycloak identifier ("sub") stored on it at
+   * its first login, never by a name a realm user could choose (Redmine
+   * #71357, #71367). Without that mark, an existing account is linked:
+   * - by the email, only when Keycloak verified it;
+   * - by the username, only for an account created by a login provider (no
+   *   password). Deprecated in 3.4.2, removed in 3.5.0: such an account is
+   *   marked at its first login after 3.4.2.
+   * The super admin and accounts with an admin role are never linked
+   * (Redmine #72183); once marked, the mark logs them in.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
-   *   When the token has no username.
+   *   When the token has no subject or username, or the account it would
+   *   link cannot be linked.
    */
   private function keycloakUser(array $claims) {
+    $sub = $claims['sub'] ?? NULL;
     $username = $claims['preferred_username'] ?? NULL;
-    if (!is_string($username) || $username === '') {
+    if (!is_string($sub) || $sub === '' || !is_string($username) || $username === '') {
       throw new UnauthorizedHttpException('Bearer realm="keycloak"', 'Access token could not be verified');
+    }
+    $user = $this->keycloakMarkedUser($sub);
+    if ($user) {
+      return $user;
     }
     $email_verified = !empty($claims['email_verified']);
     $mail = !empty($claims['email']) ? $claims['email'] : $username . "@keycloak.com";
-
-    $user = $this->loadUserBy('name', $username);
-    if (empty($user) && $email_verified && !empty($claims['email'])) {
+    if ($email_verified && !empty($claims['email'])) {
       // Only trust the email for account linking when Keycloak verified it.
       $user = $this->loadUserBy('mail', $mail);
     }
+    $by_name = FALSE;
     if (!$user) {
+      $user = $this->loadUserBy('name', $username);
+      $by_name = (bool) $user;
+    }
+    if ($user) {
+      $this->assertKeycloakLinkAllowed($user, $by_name);
+      if ($by_name) {
+        \Drupal::logger('vactory_decoupled')->warning('Keycloak: account @uid linked by its username (deprecated in 3.4.2, removed in 3.5.0).', ['@uid' => $user->id()]);
+      }
+    }
+    else {
       $user = User::create([
         'status' => 1,
         'name' => $username,
@@ -420,7 +439,59 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
       ]);
       $user->save();
     }
+    \Drupal::service('user.data')->set('vactory_decoupled', $user->id(), 'keycloak_identity', $sub);
     return $user;
+  }
+
+  /**
+   * The account marked with a Keycloak identifier, or NULL.
+   */
+  private function keycloakMarkedUser(string $sub) {
+    $uid = \Drupal::database()->select('users_data', 'd')
+      ->fields('d', ['uid'])
+      ->condition('module', 'vactory_decoupled')
+      ->condition('name', 'keycloak_identity')
+      ->condition('value', $sub)
+      ->range(0, 1)
+      ->execute()
+      ->fetchField();
+    return $uid ? User::load($uid) : NULL;
+  }
+
+  /**
+   * Refuses to link an account that is not this Keycloak identity's.
+   *
+   * Refused: the super admin, blocked accounts (never marked, so a later
+   * unblock does not log in an identity linked while blocked), accounts with
+   * an admin role, accounts marked with another identifier, and (by username)
+   * accounts with a password.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+   */
+  private function assertKeycloakLinkAllowed($user, bool $by_name): void {
+    $marked = \Drupal::service('user.data')->get('vactory_decoupled', $user->id(), 'keycloak_identity');
+    // A mark found here is another identifier's (the account of this one is
+    // found by its mark first): refused by email as by username.
+    $refused = (int) $user->id() === 1 || $user->isBlocked() || $this->hasAdminRole($user)
+      || $marked || ($by_name && !empty($user->getPassword()));
+    if ($refused) {
+      \Drupal::logger('vactory_decoupled')->warning('Keycloak: account @uid not linked to a new Keycloak identity.', ['@uid' => $user->id()]);
+      throw new UnauthorizedHttpException('Bearer realm="keycloak"', 'Access denied');
+    }
+  }
+
+  /**
+   * Whether the account has a role flagged as admin.
+   */
+  private function hasAdminRole($user): bool {
+    $role_storage = \Drupal::entityTypeManager()->getStorage('user_role');
+    foreach ($user->getRoles(TRUE) as $rid) {
+      $role = $role_storage->load($rid);
+      if ($role && $role->isAdmin()) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
