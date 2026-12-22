@@ -4,3 +4,5 @@ description: 'Create breadcrumbs from nested menu titles and/or taxonomy members
 core_version_requirement: ^10.3 || ^11
 package: Vactory Core
 configure: vactory_menu_breadcrumb.settings
+dependencies:
+  - vactory_core

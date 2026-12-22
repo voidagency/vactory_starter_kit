@@ -5,3 +5,4 @@ core_version_requirement: ^10.3 || ^11
 dependencies:
   - default_content:default_content
   - vactory_glossary:vactory_glossary
+  - pathauto:pathauto

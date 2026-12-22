@@ -5,3 +5,4 @@ package: Vactory
 core_version_requirement: ^10.3 || ^11
 dependencies:
   - single_content_sync:single_content_sync
+  - drupal:node

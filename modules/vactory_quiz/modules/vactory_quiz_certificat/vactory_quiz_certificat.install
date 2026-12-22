@@ -34,58 +34,11 @@ function vactory_quiz_certificat_requirements($phase) {
  * Implements hook_install().
  */
 function vactory_quiz_certificat_install($is_syncing) {
-  // Update quiz content type view display.
-  $certificat_require = [
-    'type' => 'list_key',
-    'weight' => 3,
-    'region' => 'content',
-    'label' => 'visually_hidden',
-  ];
-  $enable_certificat = [
-    'type' => 'boolean',
-    'weight' => 4,
-    'region' => 'content',
-    'label' => 'visually_hidden',
-    'settings' => [
-      'format' => 'default',
-      'format_custom_false' => '',
-      'format_custom_true' => '',
-    ],
-  ];
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.default')
-    ->setComponent('field_enable_certificat', $enable_certificat)
-    ->setComponent('field_certificat_require', $certificat_require)
-    ->save();
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.card')
-    ->setComponent('field_enable_certificat', $enable_certificat)
-    ->setComponent('field_certificat_require', $certificat_require)
-    ->save();
-
-  // Update quiz content type view display.
-  $certificat_require = [
-    'type' => 'options_select',
-    'weight' => 21,
-    'region' => 'content',
-  ];
-  $enable_certificat = [
-    'type' => 'boolean_checkbox',
-    'weight' => 20,
-    'region' => 'content',
-    'settings' => [
-      'display_label' => TRUE,
-    ],
-  ];
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_form_display')
-    ->load('node.vactory_quiz.default')
-    ->setComponent('field_enable_certificat', $enable_certificat)
-    ->setComponent('field_certificat_require', $certificat_require)
-    ->save();
-
+  // The certificate fields are added to the displays of vactory_quiz in
+  // vactory_quiz_certificat_modules_installed(): when both modules are
+  // installed together, the view displays of vactory_quiz (its
+  // config/optional) are created after this hook (Redmine #71392).
+  //
   // Set default real fonts directories.
   $font_directories = Drupal::config('vactory_quiz_certificat.settings')->get('font_directories');
   $real_font_directories = [];

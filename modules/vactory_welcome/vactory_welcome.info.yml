@@ -9,3 +9,4 @@ dependencies:
   - 'drupal:path'
   - 'drupal:taxonomy'
   - 'vactory_core:vactory_core'
+  - pathauto:pathauto
