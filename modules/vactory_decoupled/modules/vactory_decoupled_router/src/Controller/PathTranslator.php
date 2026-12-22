@@ -23,7 +23,11 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
 use Drupal\jsonapi\ResourceType\ResourceTypeRepository;
 use Symfony\Component\Routing\RouteCollection;
+use Drupal\redirect\Exception\RedirectLoopException;
 use Drupal\redirect\RedirectRepository;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
+use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 use Drupal\vactory_decoupled\BlocksManager;
 use Drupal\vactory_decoupled_router\PageRules;
 
@@ -109,6 +113,13 @@ class PathTranslator extends ControllerBase {
   protected $pageCacheKillSwitch;
 
   /**
+   * The route provider.
+   *
+   * @var \Drupal\Core\Routing\RouteProviderInterface|null
+   */
+  protected $routeProvider;
+
+  /**
    * EventInfoController constructor.
    */
   public function __construct(
@@ -149,6 +160,7 @@ class PathTranslator extends ControllerBase {
     );
     // Set here, not in the constructor: it has enough parameters.
     $instance->pageCacheKillSwitch = $container->get('page_cache_kill_switch');
+    $instance->routeProvider = $container->get('router.route_provider');
     return $instance;
   }
 
@@ -158,14 +170,7 @@ class PathTranslator extends ControllerBase {
   public function translate(Request $request) {
     $path = $this->getPathFromRequest($request);
 
-    if (!isset($this->systemRoutes['error_page'])) {
-      $this->logger->error('System route error_page is not found. Create one at /admin/config/system/vactory_router');
-      return;
-    }
-
-    /** @var \Drupal\vactory_decoupled_router\Entity\Route $error_route */
-    $error_route = $this->systemRoutes['error_page'];
-    $error_match_info = $this->router->match($error_route->getPath());
+    $error_match_info = $this->getErrorPageMatchInfo();
 
     // Assume a 200 from start.
     $this->response = new CacheableJsonResponse([], 200);
@@ -178,18 +183,10 @@ class PathTranslator extends ControllerBase {
     // matching. The redirect source (e.g. an old URL) usually has no Drupal
     // route, so $this->router->match() would throw and fall through to the 404
     // error_page. Resolving the redirect first lets editor-managed 301s win.
-    $redirect = $this->redirectRepository->findMatchingRedirect(
-      $path,
-      [],
-      $this->currentLangcode
-    );
+    $redirect = $this->findRedirect($path);
     $output = $redirect
       ? $this->redirectOutput($redirect, $path, $output)
       : $this->resolveOutput($request, $path, $output, $error_match_info);
-    if ($output === NULL) {
-      return;
-    }
-
     $this->response->headers->add(['Content-Type' => 'application/json']);
     $this->response->setData($output);
 
@@ -238,6 +235,53 @@ class PathTranslator extends ControllerBase {
   }
 
   /**
+   * The match info of the error page.
+   *
+   * Without the error page (system route missing, its path out of the router,
+   * its node unpublished), no page can be answered: an HTTP 404, logged
+   * (Redmine #71455).
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+   */
+  private function getErrorPageMatchInfo(): array {
+    /** @var \Drupal\vactory_decoupled_router\Entity\Route|null $error_route */
+    $error_route = $this->systemRoutes['error_page'] ?? NULL;
+    try {
+      $match_info = $error_route ? $this->router->match($error_route->getPath()) : NULL;
+    }
+    catch (RoutingException $e) {
+      $match_info = NULL;
+    }
+    if ($match_info === NULL || !$this->findEntity($match_info)) {
+      $this->logger->error('System route error_page is not found, or its page is not published. Create one at /admin/config/system/vactory_router');
+      throw new NotFoundHttpException('The error page of the router is not found.');
+    }
+    return $match_info;
+  }
+
+  /**
+   * The Redirect entity of the path, NULL without one or with a loop.
+   *
+   * A path in invalid UTF-8 has none. A loop of redirects is logged, as the
+   * Redirect module does, and not followed (Redmine #71455).
+   */
+  private function findRedirect(string $path) {
+    if (!mb_check_encoding($path, 'UTF-8')) {
+      return NULL;
+    }
+    try {
+      return $this->redirectRepository->findMatchingRedirect($path, [], $this->currentLangcode);
+    }
+    catch (RedirectLoopException $e) {
+      $this->logger->warning('Redirect loop identified at %path for redirect %rid', [
+        '%path' => $e->getPath(),
+        '%rid' => $e->getRedirectId(),
+      ]);
+      return NULL;
+    }
+  }
+
+  /**
    * Output of a path handled by a Redirect entity.
    */
   private function redirectOutput($redirect, string $path, array $output): array {
@@ -255,10 +299,10 @@ class PathTranslator extends ControllerBase {
   /**
    * Output of a path resolved to an entity, an error page or a login redirect.
    *
-   * @return array|null
-   *   The output, or NULL when the account_login system route is missing.
+   * @return array
+   *   The output.
    */
-  private function resolveOutput(Request $request, string $path, array $output, array $error_match_info): ?array {
+  private function resolveOutput(Request $request, string $path, array $output, array $error_match_info): array {
     $info = NULL;
     $match_info = $this->matchPath($request, $path, $output, $error_match_info, $info);
     $preview = $request->query->get('preview') ?? FALSE;
@@ -275,9 +319,7 @@ class PathTranslator extends ControllerBase {
     }
 
     $redirects_trace = [];
-    if (!$this->applyViewAccess($entity, $path, $output, $error_match_info, $info, $redirects_trace)) {
-      return NULL;
-    }
+    $this->applyViewAccess($entity, $path, $output, $error_match_info, $info, $redirects_trace);
 
     $output = array_merge($this->getEntityOutput($entity, $output['status']), $output);
 
@@ -346,7 +388,9 @@ class PathTranslator extends ControllerBase {
     $rules = $this->getPageRules();
     $is_page = $candidate
       && $rules->isPageEntityType($candidate->getEntityTypeId())
-      && ($is_system_route || $rules->isCanonicalPath($candidate, $path));
+      && ($is_system_route || $rules->isCanonicalPath($candidate, $path))
+      // The front reads the page from its JSON:API resource (Redmine #71455).
+      && $this->hasJsonapiIndividualRoute($candidate);
     // A path that already gave the error page keeps its own message.
     $refused = $output['status'] === 200 && $candidate && !$is_page;
     if ($refused) {
@@ -400,6 +444,19 @@ class PathTranslator extends ControllerBase {
   }
 
   /**
+   * Whether the entity has an individual JSON:API resource.
+   */
+  private function hasJsonapiIndividualRoute(EntityInterface $entity): bool {
+    $resource_type = $this->jsonapiResourceTypeRepository->get($entity->getEntityTypeId(), $entity->bundle());
+    if (!$resource_type || $resource_type->isInternal()) {
+      return FALSE;
+    }
+    $route_name = sprintf('jsonapi.%s.individual', $resource_type->getTypeName());
+    $this->routeProvider ??= \Drupal::service('router.route_provider');
+    return (bool) $this->routeProvider->getRoutesByNames([$route_name]);
+  }
+
+  /**
    * The rules of the router.
    */
   private function getPageRules(): PageRules {
@@ -428,8 +485,9 @@ class PathTranslator extends ControllerBase {
    * describe the 404.
    */
   private function matchPath(Request $request, string $path, array &$output, array $error_match_info, &$info): array {
+    $is_valid = mb_check_encoding($path, 'UTF-8');
     try {
-      if (!$this->getPageRules()->isSitePath($path)) {
+      if (!$is_valid || !$this->getPageRules()->isSitePath($path)) {
         throw new ResourceNotFoundException("Not a path of the site: $path");
       }
       // Drupal routes.
@@ -437,6 +495,9 @@ class PathTranslator extends ControllerBase {
     }
     catch (\Exception $exception) {
       try {
+        if (!$is_valid) {
+          throw new ResourceNotFoundException('Not a path in UTF-8.');
+        }
         // System routes.
         $info = $this->getRouteFromRequest($request);
         return $this->router->match($info['path']);
@@ -446,7 +507,8 @@ class PathTranslator extends ControllerBase {
           '_route' => 'error_page',
         ];
         $output['status'] = 404;
-        $output['message'] = "No route found for $path";
+        // An invalid character is replaced: the answer is encoded in JSON.
+        $output['message'] = 'No route found for ' . mb_scrub($path, 'UTF-8');
         return $error_match_info;
       }
     }
@@ -455,45 +517,40 @@ class PathTranslator extends ControllerBase {
   /**
    * Applies the view access of a content entity to the output.
    *
-   * An anonymous user is redirected to the login page; another user gets the
-   * error page with a 403.
-   *
-   * @return bool
-   *   FALSE when the account_login system route is missing.
+   * An anonymous user is redirected to the login page; another user, or an
+   * anonymous user without the account_login system route, gets the error
+   * page with a 403.
    */
-  private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): bool {
+  private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): void {
     $access = $entity->getEntityType() instanceof ContentEntityType ? $entity->access('view', NULL, TRUE) : NULL;
     if ($access) {
       // The answer depends on the view access of the entity.
       $this->response->addCacheableDependency($access);
     }
     if (!$access || $access->isAllowed()) {
-      return TRUE;
+      return;
     }
-    if (!$this->currentUser()->isAnonymous()) {
-      $entity = $this->findEntity($error_match_info);
-      $info = [
-        '_route' => 'error_page',
-      ];
-      $output['status'] = 403;
-      $output['message'] = "User is not allowed to view $path";
-      return TRUE;
-    }
-    // Redirect the anonymous user to the login page in case.
-    // they do not have access to the current page.
-    $login_route = $this->systemRoutes['account_login'];
-    if (!isset($login_route)) {
-      $this->logger->error('System route account_login is not found. Create one at /admin/config/system/vactory_router');
-    }
-    else {
+    $login_route = $this->systemRoutes['account_login'] ?? NULL;
+    if ($this->currentUser()->isAnonymous() && $login_route) {
+      // Redirect the anonymous user to the login page in case.
+      // they do not have access to the current page.
       $redirects_trace[] = [
         'to' => '/' . $this->currentLangcode . $login_route->getAlias(),
         'status' => 301,
         'from' => $path,
       ];
       $output['redirect'] = $redirects_trace;
+      return;
     }
-    return isset($login_route);
+    if ($this->currentUser()->isAnonymous()) {
+      $this->logger->error('System route account_login is not found. Create one at /admin/config/system/vactory_router');
+    }
+    $entity = $this->findEntity($error_match_info);
+    $info = [
+      '_route' => 'error_page',
+    ];
+    $output['status'] = 403;
+    $output['message'] = "User is not allowed to view $path";
   }
 
   /**
@@ -635,28 +692,37 @@ class PathTranslator extends ControllerBase {
    *   entity lives in the route ('node' vs 'entity').
    */
   protected function findEntity(array $match_info, $preview = FALSE) {
-    /** @var \Symfony\Component\Routing\Route $route */
-    $route = $match_info[RouteObjectInterface::ROUTE_OBJECT];
     $entity = $this->getRouteEntity($match_info);
 
     // Do not return unpublished entity.
-    if ($entity) {
-      $entity_type_id = $this->findEntityTypeFromRoute($route);
-      $entity_type_definition = $this->entityTypeManager->getDefinition($entity_type_id);
-      $status = $entity_type_definition->getKey('status');
-      $status = !$status ? $entity_type_definition->getKey('published') : $status;
-      $entity_status = $entity->get($status)->value;
-      if (!$entity_status) {
-        // Entity is unpublished.
-        $account = \Drupal::currentUser();
-        // If not preview OR user cannot edit → return NULL.
-        if (!$preview || !$entity->access('update', $account)) {
-          $entity = NULL;
-        }
+    if ($entity && !$this->isPublished($entity)) {
+      // Entity is unpublished.
+      $account = \Drupal::currentUser();
+      // If not preview OR user cannot edit → return NULL.
+      if (!$preview || !$entity->access('update', $account)) {
+        $entity = NULL;
       }
     }
 
     return $entity;
+  }
+
+  /**
+   * Whether the entity of a route is published.
+   *
+   * An entity type without status has no unpublished entity; the status of
+   * a config entity is its own (Redmine #71455).
+   */
+  private function isPublished(EntityInterface $entity): bool {
+    if ($entity instanceof ConfigEntityInterface) {
+      return $entity->status();
+    }
+    $definition = $entity->getEntityType();
+    $status = $definition->getKey('status') ?: $definition->getKey('published');
+    if (!$status) {
+      return $entity instanceof EntityPublishedInterface ? $entity->isPublished() : TRUE;
+    }
+    return (bool) $entity->get($status)->value;
   }
 
   /**
