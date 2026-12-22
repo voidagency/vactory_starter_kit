@@ -65,16 +65,9 @@ class DisallowTranslationWithoutContextSniff implements Sniff {
     if ($tokens[$stackPtr]['content'] !== 't') {
       return;
     }
-    // A call to the function t(), not a method or a declaration.
+    // A call to t() or $this->t(), not its declaration.
     $previous = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, NULL, TRUE);
-    $not_a_call = [
-      T_OBJECT_OPERATOR,
-      T_NULLSAFE_OBJECT_OPERATOR,
-      T_DOUBLE_COLON,
-      T_FUNCTION,
-      T_NS_SEPARATOR,
-    ];
-    if ($previous !== FALSE && in_array($tokens[$previous]['code'], $not_a_call, TRUE)) {
+    if ($previous !== FALSE && $tokens[$previous]['code'] === T_FUNCTION) {
       return;
     }
     $open = $phpcsFile->findNext(T_WHITESPACE, $stackPtr + 1, NULL, TRUE);

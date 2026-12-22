@@ -29,7 +29,8 @@ function demo() {
   $a = t('Read more');
   $b = t('Hello @name, you have @count items', ['@name' => 'Jane', '@count' => 2]);
   $c = t('Saved', [], ['context' => '_FRONTEND']);
-  return [$a, $b, $c];
+  $d = $this->t('Next');
+  return [$a, $b, $c, $d];
 }
 
 PHP;
@@ -40,7 +41,7 @@ PHP;
   public function testFrontCodeIsWarned(): void {
     $result = $this->check('modules/vactory_decoupled/src/Controller/DemoController.php');
     $this->assertSame([], $result['errors']);
-    $this->assertSame([4, 5], $result['warnings']);
+    $this->assertSame([4, 5, 7], $result['warnings']);
   }
 
   /**
@@ -48,7 +49,7 @@ PHP;
    */
   public function testJsonApiPluginIsWarned(): void {
     $result = $this->check('modules/vactory_news/src/Plugin/jsonapi/FieldEnhancer/DemoEnhancer.php');
-    $this->assertSame([4, 5], $result['warnings']);
+    $this->assertSame([4, 5, 7], $result['warnings']);
   }
 
   /**
