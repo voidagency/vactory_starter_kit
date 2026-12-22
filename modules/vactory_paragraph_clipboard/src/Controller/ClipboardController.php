@@ -86,8 +86,9 @@ class ClipboardController extends ControllerBase {
     }
 
     try {
+      // The paragraph is saved with the node, in the same transaction: no
+      // orphan paragraph if the node cannot be saved.
       $cloned_paragraph = $paragraph->createDuplicate();
-      $cloned_paragraph->save();
       $node->get(self::FIELD)->appendItem($cloned_paragraph);
       $node->save();
     }

@@ -45,6 +45,7 @@ class PasteRouteTest extends KernelTestBase {
     'workflows',
     'content_moderation',
     'vactory_paragraph_clipboard',
+    'vactory_paragraph_clipboard_test',
   ];
 
   /**
@@ -184,6 +185,11 @@ class PasteRouteTest extends KernelTestBase {
     $this->assertSame(200, $response->getStatusCode());
     $target = $this->reloadTarget();
     $this->assertCount(1, $target->get('field_vactory_paragraphs'));
+    // The pasted copy is a new paragraph, attached to the target node.
+    $pasted = $target->get('field_vactory_paragraphs')->entity;
+    $this->assertSame((string) json_decode((string) $response->getContent(), TRUE)['paragraph_id'], (string) $pasted->id());
+    $this->assertNotEquals($this->copied(), $pasted->id());
+    $this->assertSame($this->target->id(), $pasted->getParentEntity()->id());
     $this->assertNotSame($revision, $target->getRevisionId());
     $this->assertSame('Paragraph pasted from the clipboard.', $target->getRevisionLogMessage());
   }
@@ -260,6 +266,25 @@ class PasteRouteTest extends KernelTestBase {
     $latest = $storage->loadRevision($storage->getLatestRevisionId($this->target->id()));
     $this->assertCount(2, $latest->get('field_vactory_paragraphs'));
     $this->assertCount(0, $this->reloadTarget()->get('field_vactory_paragraphs'));
+  }
+
+  /**
+   * A node that cannot be saved leaves no orphan copy.
+   */
+  public function testFailedSaveLeavesNoParagraph(): void {
+    $this->editor();
+    $before = $this->countParagraphs();
+    // The node save fails after the paragraph would have been saved.
+    $this->container->get('state')->set('vactory_paragraph_clipboard_test.fail_node_save', TRUE);
+    $this->assertSame(500, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+    $this->assertSame($before, $this->countParagraphs());
+  }
+
+  /**
+   * Number of stored paragraphs.
+   */
+  protected function countParagraphs(): int {
+    return (int) $this->container->get('entity_type.manager')->getStorage('paragraph')->getQuery()->accessCheck(FALSE)->count()->execute();
   }
 
   /**
