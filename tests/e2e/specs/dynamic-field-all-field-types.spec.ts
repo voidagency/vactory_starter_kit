@@ -44,7 +44,6 @@ const createdNids: string[] = [];
 let w: Watcher;
 
 test.use({ storageState });
-test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(() => {
   requireDrush();
@@ -140,7 +139,8 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
     const df = topDialog(page);
     await field(df, 'components[0][title]').fill(v.title);
     // textfield_counter : « longueur/maximum » après le champ.
-    await expect(df.locator('.maxlength_count').first()).toHaveText('40');
+    await expect(df.locator('.js-form-item, .form-item').filter({ has: field(df, 'components[0][title]') }).last()
+      .locator('.maxlength_count')).toHaveText('40');
     await field(df, 'components[0][subtitle]').fill(v.subtitle);
     await field(df, 'components[0][summary]').fill(v.summary);
     const editable = ckEditable(df, 'components[0][body][value]');
