@@ -46,7 +46,8 @@ class JsonApiCollectionLockedSettingsTest extends KernelTestBase {
    */
   const STORED = [
     'resource' => 'node--vactory_news',
-    'filters' => "fields[node--vactory_news]=title\npage[limit]=3",
+    // A list, as in the settings.yml of the templates.
+    'filters' => ['fields[node--vactory_news]=title', 'page[limit]=3'],
     'entity_queue' => '',
     'entity_queue_field_id' => '',
     'vocabularies' => [],
