@@ -8,6 +8,7 @@
 use Drupal\user\Entity\Role;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
 use Drupal\vactory_core\Update\ViewTranslationSourceFixer;
+use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 
 /**
  * Implements hook_requirements().
@@ -112,8 +113,8 @@ function vactory_core_update_10003(&$sandbox) {
  * The three modules left the profile (#71340, #71341, #71342). A site that
  * still lists one of them is cleaned without calling the module installer,
  * which cannot uninstall a module whose code is gone. A site that lists none
- * of them is left as it is. views_json_source, still in the profile, is left
- * installed.
+ * of them is left as it is. views_json_source is left installed here: update
+ * 10005 handles it.
  */
 function vactory_core_update_10004() {
   $report = RemovedModulesCleaner::create()->clean();
@@ -121,4 +122,17 @@ function vactory_core_update_10004() {
     return t('None of vactory_redirect, vactory_seo_noindex and vactory_wysiwyg_301to200 is installed: nothing to do.');
   }
   return implode(' ', $report);
+}
+
+/**
+ * Uninstalls views_json_source when no view of the site uses it.
+ *
+ * The profile no longer requires drupal/views_json_source (#72991): only
+ * vactory_wysiwyg_301to200, removed, used it. A site with a view built on it
+ * keeps it and must require the package itself. When its code is already gone
+ * (composer install runs before drush updb), the module is removed from the
+ * stored data, as the module installer cannot uninstall it.
+ */
+function vactory_core_update_10005() {
+  return ViewsJsonSourceRemover::create()->remove();
 }
