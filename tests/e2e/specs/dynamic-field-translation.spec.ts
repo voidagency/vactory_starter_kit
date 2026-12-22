@@ -70,16 +70,15 @@ test('traduction : valeurs du champ dynamique par langue, rendu et JSON:API par 
   });
 
   await test.step('Traduction française : popin reprise, textes traduits, enregistrée', async () => {
-    await page.goto(`/fr/node/${nid}/translations/add/en/fr`);
-    await expect(page.locator('[name="title[0][value]"]')).toHaveValue(en.page);
-    await page.locator('[name="title[0][value]"]').fill(fr.page);
-    await reopenTemplate(page, page.url());
+    await reopenTemplate(page, `/fr/node/${nid}/translations/add/en/fr`);
     const df = topDialog(page);
     await expect(df.locator('[name="components[0][title]"]'), 'valeur anglaise reprise').toHaveValue(en.title);
     await df.locator('[name="components[0][title]"]').fill(fr.title);
     await df.locator('[name="components[extra_field][extra_title]"]').fill(fr.extra);
     await capture('popin-traduction');
     await saveTemplate(page, widgetId);
+    await expect(page.locator('[name="title[0][value]"]')).toHaveValue(en.page);
+    await page.locator('[name="title[0][value]"]').fill(fr.page);
     await page.locator('#edit-submit, #edit-gin-sticky-actions input[value="Save"], input[value="Save (this translation)"]').first().click();
     await expect(page.locator('[role="contentinfo"], .messages--status, [data-drupal-messages]').first())
       .toContainText(new RegExp(`${fr.page}.*(has been (created|updated)|a été)`));
