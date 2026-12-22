@@ -67,6 +67,24 @@ class ApiKeyForm extends EntityForm {
   }
 
   /**
+   * Shortest key accepted from the form: the generated key has 32 characters.
+   */
+  public const MIN_KEY_LENGTH = 32;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state) {
+    parent::validateForm($form, $form_state);
+    // Only an unsalted fingerprint is stored, and it may end up in an export:
+    // a short key could be found back from it (Redmine #71760).
+    $key = trim((string) $form_state->getValue('key'));
+    if ($key !== '' && mb_strlen($key) < static::MIN_KEY_LENGTH) {
+      $form_state->setErrorByName('key', $this->t('The API key must have at least @count characters.', ['@count' => static::MIN_KEY_LENGTH]));
+    }
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {

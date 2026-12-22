@@ -111,6 +111,11 @@ class ApiKeyStorageTest extends KernelTestBase {
     $this->assertTrue(ApiKey::load('edited')->matchesKey($new));
     $this->assertFalse(ApiKey::load('edited')->matchesKey($key));
 
+    // A short key is refused: its fingerprint could be reversed.
+    $form_state = $this->submitEditForm('edited', ['label' => 'Renamed', 'key' => 'short-key'], FALSE);
+    $this->assertArrayHasKey('key', $form_state->getErrors());
+    $this->assertTrue(ApiKey::load('edited')->matchesKey($new), 'Key unchanged.');
+
     // The edit form never shows the stored value.
     $form = $this->container->get('entity.form_builder')->getForm(ApiKey::load('edited'), 'edit');
     $this->assertSame('', $form['key']['#default_value']);
@@ -119,12 +124,15 @@ class ApiKeyStorageTest extends KernelTestBase {
   /**
    * Submits the edit form of an API key.
    */
-  protected function submitEditForm(string $id, array $values): void {
+  protected function submitEditForm(string $id, array $values, bool $valid = TRUE): FormState {
     $form_object = $this->container->get('entity_type.manager')->getFormObject('api_key', 'edit');
     $form_object->setEntity(ApiKey::load($id));
     $form_state = (new FormState())->setValues($values + ['id' => $id, 'user_uuid' => NULL, 'op' => 'Save']);
     $this->container->get('form_builder')->submitForm($form_object, $form_state);
-    $this->assertSame([], array_map('strval', $form_state->getErrors()));
+    if ($valid) {
+      $this->assertSame([], array_map('strval', $form_state->getErrors()));
+    }
+    return $form_state;
   }
 
   /**
