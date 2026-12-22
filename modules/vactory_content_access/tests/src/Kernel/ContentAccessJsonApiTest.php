@@ -226,6 +226,55 @@ class ContentAccessJsonApiTest extends KernelTestBase {
   }
 
   /**
+   * The access rules of the service: groups, extra users, roles, negation.
+   */
+  public function testAccessRules(): void {
+    $editor = $this->createUser(['access content'], NULL, FALSE, ['roles' => []]);
+    $editor_role = $editor->getRoles(TRUE)[0];
+    // Saved and loaded again, as on a site (the negation is then "1").
+    $node = function (array $values): NodeInterface {
+      $node = Node::create($values + ['type' => 'article', 'title' => 'Rules', 'status' => 1]);
+      $node->save();
+      return Node::load($node->id());
+    };
+    $group = [$this->group->id()];
+    $outsider = [$this->outsider->id()];
+    // Node values, then the expected access of member, outsider and editor.
+    $cases = [
+      'no rule' => [[], [TRUE, TRUE, TRUE]],
+      'group' => [['field_content_access_groups' => $group], [TRUE, FALSE, FALSE]],
+      'extra user' => [['field_content_access_users' => $outsider], [FALSE, TRUE, FALSE]],
+      'role' => [['field_content_access_roles' => [$editor_role]], [FALSE, FALSE, TRUE]],
+      'negated role' => [
+        [
+          'field_content_access_roles' => [$editor_role],
+          'field_content_access_negate_roles' => TRUE,
+        ],
+        [TRUE, TRUE, FALSE],
+      ],
+      'group or extra user' => [
+        [
+          'field_content_access_groups' => $group,
+          'field_content_access_users' => $outsider,
+        ],
+        [TRUE, TRUE, FALSE],
+      ],
+    ];
+    $users = ['member' => $this->member, 'outsider' => $this->outsider, 'editor' => $editor];
+    $service = $this->container->get('vactory_content_access.access_manager');
+    $fields = ['field_content_access_groups', 'field_content_access_users', 'field_content_access_roles'];
+    foreach ($cases as $label => [$values, $expected]) {
+      $subject = $node($values);
+      foreach (array_combine(array_keys($users), $expected) as $name => $allowed) {
+        $actual = $service->isAccessible($subject, ['article'], ...[...$fields, User::load($users[$name]->id())]);
+        $this->assertSame($allowed, $actual, "$label: $name");
+      }
+    }
+    $other_type = $node(['field_content_access_groups' => $group]);
+    $this->assertNull($service->isAccessible($other_type, ['page'], ...[...$fields, $this->member]), 'Other type: NULL.');
+  }
+
+  /**
    * Detail mode, node page: the configured 404 or 403 is kept (unchanged).
    */
   public function testDetailModeNodePage(): void {
