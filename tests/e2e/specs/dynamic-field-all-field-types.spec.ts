@@ -166,7 +166,11 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
     await field(df, 'components[0][moment][date]').fill(v.momentDate);
     await field(df, 'components[0][moment][time]').fill(v.momentTime);
     const color = field(df, 'components[0][color]');
-    if (await color.count()) await color.fill(v.color);
+    // jquery_colorpicker cache le champ derrière sa pastille : valeur posée
+    // comme le fait le sélecteur (champ, puis événement change).
+    if (await color.count()) {
+      await color.evaluate((el: HTMLInputElement, val) => { el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }, v.color);
+    }
   });
 
   await test.step('Lien (url_extended) et autocomplete : nœud, terme', async () => {
