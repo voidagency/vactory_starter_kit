@@ -60,6 +60,13 @@ class MenuAccessCacheabilityTest extends KernelTestBase {
   protected Block $block;
 
   /**
+   * Cache contexts of the last rendered header, bubbled ones included.
+   *
+   * @var string[]
+   */
+  protected array $lastCacheContexts = [];
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -153,7 +160,9 @@ class MenuAccessCacheabilityTest extends KernelTestBase {
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('block')
       ->view(Block::load($this->block->id()));
-    return (string) $this->container->get('renderer')->renderInIsolation($build);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $this->lastCacheContexts = $build['#cache']['contexts'] ?? [];
+    return $html;
   }
 
   /**
@@ -256,6 +265,30 @@ class MenuAccessCacheabilityTest extends KernelTestBase {
     $html = $this->renderHeaderAs($visitor);
     $this->assertMatchesRegularExpression('#<a href="/second"[^>]*class="menu__link is-active#', $html);
     $this->assertDoesNotMatchRegularExpression('#<a href="/first"[^>]*class="menu__link is-active#', $html);
+  }
+
+  /**
+   * Query parameters (tracking, for instance) neither vary nor break the menu.
+   *
+   * The menu reads no query parameter: it is cached per path, and the active
+   * link is compared on the path, whatever the query string.
+   */
+  public function testQueryStringIsIgnored(): void {
+    $role = $this->createMemberRole('member');
+    $visitor = $this->createUser([], 'visitor', FALSE, ['roles' => [$role]]);
+    $this->addLink('First', 'internal:/first');
+    $this->addLink('Second', 'internal:/second');
+    $active_first = '#<a href="/first"[^>]*class="menu__link is-active#';
+
+    $this->pushRequest('/first?utm_source=newsletter');
+    $this->assertMatchesRegularExpression($active_first, $this->renderHeaderAs($visitor));
+    $this->assertContains('url.path', $this->lastCacheContexts);
+    $this->assertEmpty(array_filter($this->lastCacheContexts, fn (string $context) => $context === 'url' || str_starts_with($context, 'url.query_args')), 'The menu does not vary by query string.');
+
+    $this->pushRequest('/first?fbclid=abc');
+    $this->assertMatchesRegularExpression($active_first, $this->renderHeaderAs($visitor));
+    $this->pushRequest('/first');
+    $this->assertMatchesRegularExpression($active_first, $this->renderHeaderAs($visitor));
   }
 
 }

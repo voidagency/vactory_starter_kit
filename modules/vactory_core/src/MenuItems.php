@@ -206,8 +206,7 @@ class MenuItems extends MenuItemsBase {
       // point of the build (Redmine #72192).
       $this->moduleHandler?->alter('simplify_menu_simplified_link', $simplifiedLink, $item->link);
 
-      $current_path = \Drupal::request()->getRequestUri();
-      if ($current_path == $simplifiedLink['url']) {
+      if ($this->isCurrentPath($simplifiedLink['url'])) {
         $simplifiedLink['active'] = TRUE;
       }
 
@@ -261,16 +260,15 @@ class MenuItems extends MenuItemsBase {
 
     // A saved link invalidates the tag of its menu; the active link and the
     // active trail follow the page; the links are filtered by the language
-    // of the content (menu_manipulator). The active link is compared with the
-    // whole URI of the request, query string included: one variant per path
-    // and query string, the cost of a right active link.
+    // of the content (menu_manipulator). The menu reads no query parameter,
+    // and the active link is compared on the path only: no variant per query
+    // string (tracking parameters such as utm_* or fbclid).
     $previous = $this->treeCacheability;
     $this->treeCacheability = (new CacheableMetadata())
       ->addCacheTags(['config:system.menu.' . $menuId])
       ->addCacheContexts([
         'route.menu_active_trails:' . $menuId,
         'url.path',
-        'url.query_args',
         'languages:language_content',
       ]);
     try {
@@ -281,6 +279,24 @@ class MenuItems extends MenuItemsBase {
       $this->treeCacheability = $previous;
     }
     return $tree;
+  }
+
+  /**
+   * Whether a link URL is the path of the current request.
+   *
+   * Compared on the path only, query string and fragment left out on both
+   * sides: the menu is cached per path (url.path), not per query string
+   * (Redmine #71389).
+   *
+   * @param mixed $url
+   *   The URL of the simplified link.
+   */
+  protected function isCurrentPath($url): bool {
+    if (!is_string($url) || $url === '') {
+      return FALSE;
+    }
+    $request_path = preg_split('/[?#]/', \Drupal::request()->getRequestUri(), 2)[0];
+    return $request_path === preg_split('/[?#]/', $url, 2)[0];
   }
 
   /**
