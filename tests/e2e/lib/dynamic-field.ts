@@ -314,7 +314,12 @@ export async function addMedia(page: Page, scope: Locator, file: string, alt?: s
   await waitAjax(page);
   const ml = topDialog(page);
   await expect(ml).toContainText(/Add or select media|Add media/);
-  await ml.locator('input[type="file"]').first().setInputFiles(file);
+  // Zone d'envoi (dropzonejs) : « Select files » ouvre le sélecteur de fichiers.
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    ml.getByText('Select files', { exact: true }).click(),
+  ]);
+  await chooser.setFiles(file);
   await waitAjax(page);
   const altInput = ml.locator('input[name$="[alt]"]').first();
   if (alt && await altInput.count()) await altInput.fill(alt);
