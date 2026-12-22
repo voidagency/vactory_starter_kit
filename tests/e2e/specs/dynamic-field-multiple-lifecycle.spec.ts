@@ -66,7 +66,7 @@ function cleanup(nids: string[]) {
   drush(['php:eval',
     `foreach ([${ids}] as $nid) { if ($n = \\Drupal\\node\\Entity\\Node::load($nid)) { foreach ($n->get('field_vactory_paragraphs')->referencedEntities() as $p) { $p->delete(); } $n->delete(); } }`
     + ` $s = \\Drupal::entityTypeManager()->getStorage('media');`
-    + ` foreach ($s->loadByProperties([]) as $m) { if (str_starts_with((string) $m->label(), '${FILE_PREFIX}')) { $file = $m->hasField('field_media_image') ? $m->get('field_media_image')->entity : NULL; $m->delete(); $file?->delete(); } }`
+    + ` foreach ($s->loadMultiple($s->getQuery()->accessCheck(FALSE)->condition('name', '${FILE_PREFIX}', 'STARTS_WITH')->execute()) as $m) { $file = $m->hasField('field_media_image') ? $m->get('field_media_image')->entity : NULL; $m->delete(); $file?->delete(); }`
     + ` $fs = \\Drupal::entityTypeManager()->getStorage('file');`
     + ` foreach ($fs->getQuery()->accessCheck(FALSE)->condition('filename', '${FILE_PREFIX}%', 'LIKE')->execute() as $fid) { $fs->load($fid)?->delete(); }`,
   ]);
@@ -183,7 +183,7 @@ let jsErrors: string[] = [];
 // Erreurs connues de vactory_dashboard : expressions Alpine.js évaluées au
 // chargement de l'éditeur de page (gabarits du module, sans lien avec le champ
 // dynamique). Tolérées seulement sur /admin/dashboard/, notées dans le rapport.
-// TICKET : à créer (vactory_dashboard), voir le rapport de la PR.
+// Erreurs connues de l'éditeur du dashboard : Redmine #73137 (retirer cette liste avec le correctif).
 const KNOWN_DASHBOARD_ERRORS = [
   /^Unexpected token '\}'$/,
   /^(field|item|fieldName|template|index|widget) is not defined$/,
@@ -321,7 +321,7 @@ test('back-office : template multiple, enregistrement, réédition et rendu dans
     await expect(df.locator('input[name="components[1][image_alt]"]')).toHaveValue(el[2].alt);
     await expect(selectedMedia(df, 1)).toHaveValue(/^\d+$/);
     // Poids saisis après « Remove » : ModalForm::removeComponent() renumérote les
-    // poids dans l'ordre des positions (un poids saisi avant est perdu).
+    // poids dans l'ordre des positions (un poids saisi avant est perdu : Redmine #73136).
     // Poids : C (élément 2 de la popin) avant B.
     await df.locator('[name="components[0][_weight]"]').fill('2');
     await df.locator('[name="components[1][_weight]"]').fill('1');
