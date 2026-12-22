@@ -157,14 +157,24 @@ final class IcomoonArchive {
       return FALSE;
     }
     foreach ($document->getElementsByTagName('*') as $element) {
-      if (!in_array($element->localName, self::SVG_FONT_ELEMENTS, TRUE)) {
+      if (!self::isSvgFontElement($element)) {
         return FALSE;
       }
-      foreach ($element->attributes as $attribute) {
-        $attribute_name = strtolower($attribute->localName);
-        if (str_starts_with($attribute_name, 'on') || in_array($attribute_name, ['href', 'style'], TRUE)) {
-          return FALSE;
-        }
+    }
+    return TRUE;
+  }
+
+  /**
+   * Whether an element is one of an SVG font, without handler nor link.
+   */
+  private static function isSvgFontElement(\DOMElement $element): bool {
+    if (!in_array($element->localName, self::SVG_FONT_ELEMENTS, TRUE)) {
+      return FALSE;
+    }
+    foreach ($element->attributes as $attribute) {
+      $attribute_name = strtolower($attribute->localName);
+      if (str_starts_with($attribute_name, 'on') || in_array($attribute_name, ['href', 'style'], TRUE)) {
+        return FALSE;
       }
     }
     return TRUE;

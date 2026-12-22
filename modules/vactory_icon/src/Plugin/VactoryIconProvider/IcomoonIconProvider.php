@@ -25,6 +25,11 @@ use Drupal\vactory_icon\VactoryIconProviderBase;
 class IcomoonIconProvider extends VactoryIconProviderBase {
 
   /**
+   * Folder of the icon files.
+   */
+  private const DIRECTORY = 'public://vactory_icon';
+
+  /**
    * {@inheritDoc}
    */
   public function settingsForm(ImmutableConfig|Config $config) {
@@ -116,20 +121,21 @@ class IcomoonIconProvider extends VactoryIconProviderBase {
   protected function writeIcons(array $files): void {
     $file_system = \Drupal::service('file_system');
     foreach ($files as $name => $contents) {
-      $directory = dirname('public://vactory_icon/' . $name);
+      $directory = dirname(self::DIRECTORY . '/' . $name);
       $file_system->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
-      $file_system->saveData($contents, 'public://vactory_icon/' . $name, FileExists::Replace);
+      $file_system->saveData($contents, self::DIRECTORY . '/' . $name, FileExists::Replace);
     }
     // Old fonts the new archive does not have, and files older versions of
     // this provider extracted.
-    $old_fonts = is_dir('public://vactory_icon/fonts') ? $file_system->scanDirectory('public://vactory_icon/fonts', '/.*/') : [];
+    $fonts_directory = self::DIRECTORY . '/fonts';
+    $old_fonts = is_dir($fonts_directory) ? $file_system->scanDirectory($fonts_directory, '/.*/') : [];
     foreach ($old_fonts as $font) {
       if (!isset($files['fonts/' . $font->filename])) {
         $file_system->delete($font->uri);
       }
     }
     foreach (['demo.html', 'Read Me.txt', 'demo-files'] as $name) {
-      $file_system->deleteRecursive('public://vactory_icon/' . $name);
+      $file_system->deleteRecursive(self::DIRECTORY . '/' . $name);
     }
   }
 
