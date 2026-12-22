@@ -11,9 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Patch of the profile on simple_oauth_password_grant: after the allowed
  * number of failures, a name without an active account is blocked like an
- * account. Without it, only existing accounts were answered
- * "flood_user_blocked", which told them apart. Requests go through the token
- * route of simple_oauth, as the front sends them.
+ * account. Requests go through the token route of simple_oauth, as the front
+ * sends them.
  *
  * @group vactory_decoupled
  */
