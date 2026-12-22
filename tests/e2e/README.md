@@ -83,6 +83,30 @@ de section commun), sans enregistrer la page (rien en base, rien à nettoyer)
    field is required. » dans la popin, valeurs gardées.
 4. « Remove » du composant 3 : 2 composants, valeurs gardées.
 
+`specs/dynamic-field-multiple-lifecycle.spec.ts` : vie complète d'un template
+multiple enregistré, « DWidget Links » (`vactory_default:16` : image, texte
+alternatif, description, lien par élément ; « Cards » n'a pas de gabarit rendu)
+(Redmine #73020). Pages, paragraphes, médias et fichiers créés supprimés à la fin
+(`E2E_DRUSH` ; sans lui, le parcours est sauté).
+
+1. Back-office Drupal : popin, templates de plusieurs plateformes et aperçus de
+   l'onglet chargés ; trois éléments (image envoyée dans la médiathèque, texte
+   alternatif, description, lien) ; « Remove » du premier, valeurs des autres
+   gardées ; ordre inversé par les poids ; page enregistrée publiée.
+2. En base : deux éléments dans l'ordre des poids, image, texte, lien.
+3. Page rendue : éléments dans l'ordre, image et lien ; élément retiré absent.
+4. Réédition : ordre et valeurs repris dans la popin ; un élément modifié,
+   enregistré ; base et page rendue à jour.
+5. Éditeur de page de `vactory_dashboard` (si le module est actif) : « Add
+   block », « Add Template », aperçus chargés, recherche du template ; trois
+   éléments (image envoyée dans la médiathèque du dashboard) ; un retiré, un
+   glissé en tête (glisser-déposer HTML5) ; page enregistrée publiée ; base et
+   page rendue dans l'ordre ; réédition : ordre repris, un élément modifié,
+   enregistré par « Enregistrer » du bloc (qui enregistre la page) ; base et
+   page rendue à jour. Erreurs JavaScript connues du dashboard au chargement de
+   l'éditeur (expressions Alpine.js, `KNOWN_DASHBOARD_ERRORS`) notées dans le
+   rapport, sans faire échouer le test.
+
 `specs/dynamic-field-default-preview.spec.ts` : template sans `static.html.twig`
 posé avec « Auto populate », « DF: Temoignage rating » (`vactory_default:33`)
 (Redmine #72725). « Auto populate » est activé par drush (`E2E_DRUSH`) le temps
@@ -212,7 +236,8 @@ fichiers et réglages des icônes rétablis).
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
   que le front lit, pas la page du front.
 - Les autres langues (fr, ar), la traduction, les autres templates et types de
-  champs du Dynamic Field (vidéo, fichier, vues, champs multiples à plusieurs
-  éléments enregistrés), le glisser-déposer des éléments.
+  champs du Dynamic Field (vidéo, fichier, vues), le glisser-déposer des
+  éléments dans la popin du back-office (tabledrag ; l'ordre y est changé par
+  les poids).
 - Les autres thèmes d'administration que celui de l'instance (gin ou claro), et
   les autres navigateurs que Chromium.
