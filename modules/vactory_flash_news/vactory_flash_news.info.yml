@@ -2,3 +2,10 @@ name: Vactory Flash News
 description: Custom module for creating flash news content.
 type: module
 core_version_requirement: ^10.3 || ^11
+dependencies:
+  - field
+  - jsonapi_extras
+  - link
+  - menu_ui
+  - node
+  - vactory_field

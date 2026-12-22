@@ -3,6 +3,7 @@ description: "Vactory frequent searches."
 type: module
 dependencies:
   - search_api
+  - ultimate_cron
 package: Vactory
 core_version_requirement: ^10.3 || ^11
 categorie: Vactory

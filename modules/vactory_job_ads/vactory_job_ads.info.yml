@@ -8,5 +8,10 @@ dependencies:
   - vactory_views
   - webform
   - yoast_seo
+  - captcha
+  - entityqueue
+  - jsonapi_extras
+  - migrate_plus
+  - pathauto
 package: Vactory
 configure: vactory_job_ads.admin_settings

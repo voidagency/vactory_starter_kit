@@ -10,3 +10,4 @@ dependencies:
   - media_library
   - options
   - paragraphs
+  - vactory_field

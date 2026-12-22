@@ -6,3 +6,4 @@ package: Vactory
 configure: vactory_reminder.settings
 dependencies:
   - vactory_sms_sender
+  - ultimate_cron
