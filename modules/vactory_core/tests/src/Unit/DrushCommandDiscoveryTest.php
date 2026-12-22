@@ -30,6 +30,11 @@ class DrushCommandDiscoveryTest extends UnitTestCase {
       'class' => 'Drupal\vactory_cloudinary\Drush\Commands\CloudinaryCommands',
       'command' => 'move-to-cloudinary',
     ],
+    'modules/vactory_core' => [
+      'module' => 'vactory_core',
+      'class' => 'Drupal\vactory_core\Drush\Commands\SvgSanitizeCommands',
+      'command' => 'vactory:svg-sanitize',
+    ],
   ];
 
   /**

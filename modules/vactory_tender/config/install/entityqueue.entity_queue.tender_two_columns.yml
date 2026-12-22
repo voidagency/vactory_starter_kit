@@ -3,6 +3,9 @@ status: true
 dependencies:
   module:
     - node
+  enforced:
+    module:
+      - vactory_tender
 id: tender_two_columns
 label: 'Tender - Two Columns'
 handler: simple
