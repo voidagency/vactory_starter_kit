@@ -105,7 +105,7 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
     day: '2026-12-24',
     momentDate: '2026-12-25',
     momentTime: '10:30:00',
-    color: 'ff0000',
+    color: '#ff0000',
     linkTitle: `E2E lien ${RUN}`,
     caption: `E2E légende ${RUN}`,
     imageAlt: `E2E alt ${RUN}`,
@@ -203,7 +203,8 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
     await group.locator('input[name="components[extra_field][group_extra][extra_link][url]"]').fill(v.extraLinkUrl);
     await group.locator('input[name="components[extra_field][group_extra][extra_flag]"]').check();
     await capture('popin-remplie');
-    await w.noErrorOnScreen('popin remplie');
+    // Message de l'étape « champ requis vide », encore affiché dans la popin.
+    await w.noErrorOnScreen('popin remplie', [/E2E title field is required\./]);
   });
 
   await test.step('« Save template », page enregistrée publiée', async () => {
@@ -232,7 +233,7 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
       expect(c.more_text).toBe(v.more);
       expect(c.day).toBe(v.day);
       expect(c.moment, 'datetime stocké en « Y-m-d H:i:s »').toBe(`${v.momentDate} ${v.momentTime}`);
-      if ('color' in c) expect(String(c.color).toLowerCase()).toContain(v.color);
+      if ('color' in c) expect(String(c.color).toLowerCase()).toBe(v.color);
       expect(c.link.title).toBe(v.linkTitle);
       expect(c.link.url).toBe(`/node/${setup.node.id}`);
       expect(String(c.node_ref)).toBe(setup.node.id);
