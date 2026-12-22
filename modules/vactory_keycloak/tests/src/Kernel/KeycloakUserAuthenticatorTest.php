@@ -21,6 +21,16 @@ use Drupal\vactory_keycloak\User\KeycloakUserAuthenticator;
 class KeycloakUserAuthenticatorTest extends KernelTestBase {
 
   /**
+   * Message of a login refused because Keycloak did not verify the email.
+   */
+  private const UNVERIFIED = 'Your email address is not verified in Keycloak. Verify it in your Keycloak account, then sign in again, or contact the administrator.';
+
+  /**
+   * Message of the other refused logins.
+   */
+  private const REFUSED = 'You could not be authenticated, please contact the administrator.';
+
+  /**
    * {@inheritdoc}
    */
   protected static $modules = [
@@ -64,6 +74,14 @@ class KeycloakUserAuthenticatorTest extends KernelTestBase {
   }
 
   /**
+   * Asserts the only error message shown, then clears the messages.
+   */
+  protected function assertErrorMessage(string $expected): void {
+    $messages = array_map('strval', $this->container->get('messenger')->deleteByType('error'));
+    $this->assertSame([$expected], $messages);
+  }
+
+  /**
    * Links of an account to a network.
    */
   protected function links(int $uid, string $network = KeycloakUserAuthenticator::NETWORK): int {
@@ -81,15 +99,23 @@ class KeycloakUserAuthenticatorTest extends KernelTestBase {
     $boss = User::create(['name' => 'boss', 'mail' => 'boss@example.test', 'status' => 1, 'roles' => ['boss']]);
     $boss->save();
 
-    // Unverified email: refused, no link, no account.
+    // Unverified email: refused, no link, no account; the message says the
+    // email must be verified (Redmine #72183).
     $count = count(User::loadMultiple());
     $this->assertSame(0, $this->login('sub-1', 'jane@example.test', FALSE));
     $this->assertSame(0, $this->links((int) $jane->id()));
-    // Admin role, super admin: refused, no link.
+    $this->assertErrorMessage(self::UNVERIFIED);
+    // Admin role, super admin: refused, no link, the generic message (an
+    // admin account is not disclosed).
     $this->assertSame(0, $this->login('sub-2', 'boss@example.test', TRUE));
     $this->assertSame(0, $this->links((int) $boss->id()));
+    $this->assertErrorMessage(self::REFUSED);
     $this->assertSame(0, $this->login('sub-3', 'admin@example.test', TRUE));
     $this->assertSame(0, $this->links(1));
+    $this->assertErrorMessage(self::REFUSED);
+    // Super admin with an unverified email: the email message.
+    $this->assertSame(0, $this->login('sub-5', 'admin@example.test', FALSE));
+    $this->assertErrorMessage(self::UNVERIFIED);
     $this->assertCount($count, User::loadMultiple(), 'No account created.');
 
     // Verified email: linked and logged in.

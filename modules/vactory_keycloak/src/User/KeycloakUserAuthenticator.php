@@ -37,7 +37,12 @@ class KeycloakUserAuthenticator extends UserAuthenticator {
         $this->loggerFactory->get(self::NETWORK)
           ->warning('Keycloak login refused: account @uid not linked by its email.', ['@uid' => $account->id()]);
         $this->nullifySessionKeys();
-        $this->messenger->addError($this->t('You could not be authenticated, please contact the administrator.'));
+        // The email message whatever the account: an admin account is not
+        // disclosed.
+        $message = empty($data[self::EMAIL_VERIFIED])
+          ? $this->t('Your email address is not verified in Keycloak. Verify it in your Keycloak account, then sign in again, or contact the administrator.')
+          : $this->t('You could not be authenticated, please contact the administrator.');
+        $this->messenger->addError($message);
         $this->response = $this->getLoginFormRedirection();
         return TRUE;
       }
