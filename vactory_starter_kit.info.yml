@@ -51,13 +51,9 @@ install:
   - media
   - media_library
   - responsive_image
-  - file
-  - image
   - link
-  - options
   - telephone
   - text
-  - datetime
   - datetime_range
   # Vactory Contrib
   - memcache
@@ -67,11 +63,9 @@ install:
   #  - features_ui
   - admin_toolbar
   - admin_toolbar_tools
-  - admin_toolbar_tools
   #  - module_filter
   - advagg
   - advagg_mod
-  - advagg_js_minify
   - advagg_js_minify
   - advagg_css_minify
   - user_registrationpassword
