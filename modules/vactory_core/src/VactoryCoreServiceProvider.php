@@ -28,7 +28,8 @@ class VactoryCoreServiceProvider extends ServiceProviderBase {
         new Reference('entity_type.manager'),
         new Reference('current_user'),
       ])
-      ->addMethodCall('setModuleHandler', [new Reference('module_handler')]);
+      ->addMethodCall('setModuleHandler', [new Reference('module_handler')])
+      ->addMethodCall('setRenderer', [new Reference('renderer')]);
     // Override menu.default_tree_manipulators service.
     $container->getDefinition('menu.default_tree_manipulators')
       ->setClass(MenuRoleLinkTreeManipulator::class)

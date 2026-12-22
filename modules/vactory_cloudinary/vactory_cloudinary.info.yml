@@ -8,3 +8,4 @@ dependencies:
   - cloudinary:cloudinary_sdk
   - cloudinary:cloudinary_stream_wrapper
   - file_entity:file_entity
+  - path

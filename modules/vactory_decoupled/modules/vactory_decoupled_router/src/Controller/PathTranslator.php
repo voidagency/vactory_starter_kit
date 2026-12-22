@@ -2,14 +2,16 @@
 
 namespace Drupal\vactory_decoupled_router\Controller;
 
+use Drupal\Core\Cache\CacheableJsonResponse;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\PageCache\ResponsePolicy\KillSwitch;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Url;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
@@ -33,7 +35,7 @@ class PathTranslator extends ControllerBase {
   /**
    * The response.
    *
-   * @var \Symfony\Component\HttpFoundation\Response
+   * @var \Drupal\Core\Cache\CacheableJsonResponse
    */
   private $response;
 
@@ -100,6 +102,13 @@ class PathTranslator extends ControllerBase {
   protected $pageRules;
 
   /**
+   * The kill switch of the page cache.
+   *
+   * @var \Drupal\Core\PageCache\ResponsePolicy\KillSwitch|null
+   */
+  protected $pageCacheKillSwitch;
+
+  /**
    * EventInfoController constructor.
    */
   public function __construct(
@@ -129,7 +138,7 @@ class PathTranslator extends ControllerBase {
    * Create function for dependency injection.
    */
   public static function create(ContainerInterface $container) {
-    return new static(
+    $instance = new static(
       $container->get('logger.channel.vactory_decoupled_router'),
       $container->get('router.no_access_checks'),
       $container->get('jsonapi.resource_type.repository'),
@@ -138,6 +147,9 @@ class PathTranslator extends ControllerBase {
       $container->get('redirect.repository'),
       $container->get('vactory_decoupled_router.page_rules'),
     );
+    // Set here, not in the constructor: it has enough parameters.
+    $instance->pageCacheKillSwitch = $container->get('page_cache_kill_switch');
+    return $instance;
   }
 
   /**
@@ -156,7 +168,8 @@ class PathTranslator extends ControllerBase {
     $error_match_info = $this->router->match($error_route->getPath());
 
     // Assume a 200 from start.
-    $this->response = new JsonResponse([], 200);
+    $this->response = new CacheableJsonResponse([], 200);
+    $this->response->addCacheableDependency($this->baseCacheability($request));
 
     $output = [];
     $output['status'] = 200;
@@ -184,9 +197,51 @@ class PathTranslator extends ControllerBase {
   }
 
   /**
+   * Cacheability of every answer of the router (Redmine #72868).
+   *
+   * Any path can become a page, an alias, a redirect or a system route when
+   * one is saved: the list tags of those are used, not only the tags of the
+   * resolved entity. The answer depends on the query (path, preview), the
+   * language, the permissions, and on whether the user is anonymous (login
+   * redirect). The preview of a draft is never cached.
+   */
+  private function baseCacheability(Request $request): CacheableMetadata {
+    $tags = [
+      'path_alias_list',
+      'redirect_list',
+      'routes',
+      'config:redirect.settings',
+      'config:vactory_route_list',
+      'config:vactory_decoupled_router.settings',
+      'config:language.negotiation',
+      'config:system.site',
+    ];
+    foreach ($this->getPageRules()->getPageEntityTypes() as $entity_type_id) {
+      $definition = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
+      $tags = array_merge($tags, $definition ? $definition->getListCacheTags() : []);
+    }
+    $cacheability = (new CacheableMetadata())
+      ->setCacheTags(array_values(array_unique($tags)))
+      ->setCacheContexts([
+        'url.query_args',
+        'languages',
+        'user.permissions',
+        'user.roles:anonymous',
+      ]);
+    if ($request->query->has('preview')) {
+      $cacheability->setCacheMaxAge(0);
+      // The page cache ignores the max-age: only the kill switch keeps the
+      // answer out of it.
+      $this->getPageCacheKillSwitch()->trigger();
+    }
+    return $cacheability;
+  }
+
+  /**
    * Output of a path handled by a Redirect entity.
    */
   private function redirectOutput($redirect, string $path, array $output): array {
+    $this->response->addCacheableDependency($redirect);
     $status_code = $redirect->getStatusCode();
     $output['status'] = $status_code;
     $output['redirect'][] = [
@@ -355,6 +410,18 @@ class PathTranslator extends ControllerBase {
   }
 
   /**
+   * The kill switch of the page cache.
+   *
+   * Taken from the container when a subclass does not pass it.
+   */
+  private function getPageCacheKillSwitch(): KillSwitch {
+    if (!$this->pageCacheKillSwitch) {
+      $this->pageCacheKillSwitch = \Drupal::service('page_cache_kill_switch');
+    }
+    return $this->pageCacheKillSwitch;
+  }
+
+  /**
    * Matches the path as a Drupal route, then as a system route.
    *
    * When nothing matches, the error page route is used and $output and $info
@@ -395,7 +462,12 @@ class PathTranslator extends ControllerBase {
    *   FALSE when the account_login system route is missing.
    */
   private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): bool {
-    if (!$entity->getEntityType() instanceof ContentEntityType || $entity->access('view', NULL, TRUE)->isAllowed()) {
+    $access = $entity->getEntityType() instanceof ContentEntityType ? $entity->access('view', NULL, TRUE) : NULL;
+    if ($access) {
+      // The answer depends on the view access of the entity.
+      $this->response->addCacheableDependency($access);
+    }
+    if (!$access || $access->isAllowed()) {
       return TRUE;
     }
     if (!$this->currentUser()->isAnonymous()) {
@@ -459,6 +531,8 @@ class PathTranslator extends ControllerBase {
    */
   protected function getEntityOutput(EntityInterface $entity, $status = 200) {
     $entity_type_id = $entity->getEntityTypeId();
+    // The label and the bundle of the entity are in the answer.
+    $this->response?->addCacheableDependency($entity);
     $rt = $this->jsonapiResourceTypeRepository->get($entity_type_id, $entity->bundle());
     $type_name = $rt->getTypeName();
     $route_name = sprintf('jsonapi.%s.individual', $type_name);

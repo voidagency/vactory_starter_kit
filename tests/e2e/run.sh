@@ -12,6 +12,7 @@
 #   E2E_OUTPUT_DIR   traces, captures, vidéos (défaut : tests/e2e/test-results)
 #   E2E_REPORT_DIR   rapport HTML (défaut : tests/e2e/playwright-report)
 #   E2E_SKIP_PREPARE=1  ne pas préparer le site
+#   E2E_USER         compte connecté (défaut : stack_editor, administrateur)
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -42,7 +43,7 @@ fi
 npx playwright install chromium >/dev/null
 
 # Lien de connexion : variable d'environnement du seul processus Playwright.
-login_url="$("$STACK" uli "$inst" </dev/null | tail -n 1)"
+login_url="$("$STACK" uli "$inst" ${E2E_USER:+"$E2E_USER"} </dev/null | tail -n 1)"
 [[ "$login_url" == http* ]] || { echo "stack uli $inst : pas de lien de connexion" >&2; exit 1; }
 
 E2E_BASE_URL="$base_url" \

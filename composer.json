@@ -164,7 +164,7 @@
     "voidagency/yaml_editor": "^2.1",
     "voidagency/mobile_native_share": "^2.1",
     "voidagency/amptheme": "^3.1.1",
-    "voidagency/cloudinary": "^4.0.2",
+    "voidagency/cloudinary": "^4.0.3",
     "drupal/block_list_override": "^1.0.3",
     "drupal/yaml_editor": "^1.2",
     "drupal/menu_manipulator": "^3.0",
@@ -244,6 +244,9 @@
       },
       "voidagency/search_api_ai": {
         "Seach ai pinecone free account issue": "https://gist.githubusercontent.com/khalidbouhouch77/097184b7b3e611ff5e052902486601f3/raw/d7255c4f884aeb39eb68830d8cd77821eeee3634/search-api-pineconebackend-namespace-lang.patch"
+      },
+      "drupal/votingapi": {
+        "Skip the vote cleanup for entities with a string ID (#3505963)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/47b2882bce318c4067284fd8f4cb7911f38ca1f0/patches/contrib/votingapi-3505963-skip-string-entity-ids.patch"
       },
       "drupal/search_api": {
         "Decode HTML in search API rendered items": "https://gist.githubusercontent.com/ismail-void/73938a4084d2981578ccef6ca4c563ff/raw/04336c5d33a885ac3937d8fbee46fa2c1756ac9f/search-api-rendered-item-decode-html.patch"

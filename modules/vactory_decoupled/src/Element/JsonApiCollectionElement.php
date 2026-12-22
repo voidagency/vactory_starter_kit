@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_decoupled\Element;
 
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element\FormElement;
 use Drupal\jsonapi_extras\ResourceType\ConfigurableResourceType;
@@ -52,8 +53,7 @@ class JsonApiCollectionElement extends FormElement {
         '#title' => t('Filters'),
       ];
       foreach ($optional_filters as $bundle => $type) {
-        $default_value = isset($element['#default_value']['optional_filters_data'][$type][$bundle]) && !empty($element['#default_value']['optional_filters_data'][$type][$bundle]) ? self::getEntityStorage($type)
-          ->load($element['#default_value']['optional_filters_data'][$type][$bundle]) : '';
+        $default_value = self::optionalFilterDefault($type, $bundle, $element['#default_value']['optional_filters_data'][$type][$bundle] ?? NULL);
 
         $element['optional_filters_data'][$type][$bundle] = [
           '#type'               => 'entity_autocomplete',
@@ -281,6 +281,34 @@ class JsonApiCollectionElement extends FormElement {
     }
 
     return $options;
+  }
+
+  /**
+   * The entity selected in an optional filter, if it belongs to the filter.
+   *
+   * The id comes from the value given to the form. The entity is shown only
+   * when it is of the type and bundle declared by the widget, and when the
+   * account can see it.
+   *
+   * @param string $type
+   *   The entity type declared by the widget.
+   * @param string $bundle
+   *   The bundle declared by the widget.
+   * @param mixed $id
+   *   The id of the selected entity, from the value.
+   *
+   * @return \Drupal\Core\Entity\EntityInterface|null
+   *   The entity, or NULL.
+   */
+  protected static function optionalFilterDefault(string $type, string $bundle, $id): ?EntityInterface {
+    if (empty($id) || !is_scalar($id)) {
+      return NULL;
+    }
+    $entity = self::getEntityStorage($type)->load($id);
+    if (!$entity || $entity->bundle() !== $bundle || !$entity->access('view')) {
+      return NULL;
+    }
+    return $entity;
   }
 
   /**

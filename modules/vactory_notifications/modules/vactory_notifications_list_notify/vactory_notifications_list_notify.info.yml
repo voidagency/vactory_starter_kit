@@ -3,4 +3,5 @@ type: module
 description: Enables automated content notifications via mailing list distribution.
 package: Vactory
 core_version_requirement: ^10.3 || ^11
-dependencies: vactory_notifications
+dependencies:
+  - vactory_notifications

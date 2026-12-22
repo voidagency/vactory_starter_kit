@@ -91,6 +91,9 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
     $this->cacheMetadata->addCacheTags($tags);
     // Blocks visibility may depend on the response status of the router.
     $this->cacheMetadata->addCacheContexts(['url.query_args:' . BlocksManager::RESPONSE_STATUS_QUERY_PARAMETER]);
+    // Visibility conditions of every block, shown or not: a block of a role
+    // varies by the roles of the user (Redmine #72850).
+    $this->cacheMetadata->addCacheableDependency($this->blockManager->getVisibilityCacheability());
     // The content of a block, its lists included, comes from a sub-request:
     // its cacheability applies to the field (Redmine #72279).
     foreach ($value as &$block) {

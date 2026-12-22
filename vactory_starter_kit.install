@@ -261,6 +261,28 @@ function vactory_starter_kit_update_10403() {
 }
 
 /**
+ * Advagg: minifies JS with JShrink (4) instead of JSqueeze (5).
+ *
+ * The profile shipped JSqueeze, which breaks modern JS (core/misc/drupal.js:
+ * "let { protocol } = window.location;" becomes "let{protocol};=...", and
+ * template literals are damaged): every aggregated script stops. Only sites
+ * still on JSqueeze change; any other choice is kept.
+ */
+function vactory_starter_kit_update_10404() {
+  $config = \Drupal::configFactory()->getEditable('advagg_js_minify.settings');
+  if ($config->isNew() || (int) $config->get('minifier') !== 5) {
+    return t('Nothing to do.');
+  }
+  $config->set('minifier', 4)->save();
+  // As the advagg_js_minify settings form does: minified files are rebuilt.
+  \Drupal::service('cache_tags.invalidator')->invalidateTags(['library_info']);
+  if (\Drupal::moduleHandler()->moduleExists('advagg')) {
+    \Drupal::cache('advagg')->deleteAll();
+  }
+  return t('advagg_js_minify: JS minifier set to JShrink instead of JSqueeze, which broke the aggregated JS.');
+}
+
+/**
  * Sets log_stdout's severity_level to 7 (debug) when absent, or always.
  *
  * Without the key (sites coming from log_stdout 1.x), log_stdout 3 compares

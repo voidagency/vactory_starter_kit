@@ -2,12 +2,16 @@
 
 namespace Drupal\vactory_decoupled\Controller;
 
+use Drupal\Core\Cache\CacheableJsonResponse;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
+use Drupal\Core\GeneratedUrl;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Menu\MenuLinkTreeInterface;
+use Drupal\Core\PageCache\ResponsePolicy\KillSwitch;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Url;
@@ -19,7 +23,6 @@ use Drupal\path_alias\AliasManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
  * Menu controler.
@@ -90,6 +93,20 @@ class MenusController extends ControllerBase {
   protected $minDepth = 1;
 
   /**
+   * Cacheability of the answer.
+   *
+   * @var \Drupal\Core\Cache\CacheableMetadata
+   */
+  protected CacheableMetadata $cacheability;
+
+  /**
+   * The kill switch of the page cache.
+   *
+   * @var \Drupal\Core\PageCache\ResponsePolicy\KillSwitch|null
+   */
+  protected ?KillSwitch $pageCacheKillSwitch;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(
@@ -99,6 +116,7 @@ class MenusController extends ControllerBase {
     EntityTypeManagerInterface $entityTypeManager,
     AliasManagerInterface $pathAlias,
     LanguageManagerInterface $languageManager,
+    ?KillSwitch $pageCacheKillSwitch = NULL,
   ) {
     $this->configFactory = $config_factory;
     $this->menuLinkTree = $menuLinkTree;
@@ -106,6 +124,8 @@ class MenusController extends ControllerBase {
     $this->entityTypeManager = $entityTypeManager;
     $this->pathAlias = $pathAlias;
     $this->languageManager = $languageManager;
+    $this->cacheability = new CacheableMetadata();
+    $this->pageCacheKillSwitch = $pageCacheKillSwitch;
   }
 
   /**
@@ -118,7 +138,8 @@ class MenusController extends ControllerBase {
       $container->get('entity.repository'),
       $container->get('entity_type.manager'),
       $container->get('path_alias.manager'),
-      $container->get('language_manager')
+      $container->get('language_manager'),
+      $container->get('page_cache_kill_switch'),
     );
   }
 
@@ -132,6 +153,7 @@ class MenusController extends ControllerBase {
     }
     // Setup variables.
     $this->setup($request);
+    $this->cacheability = $this->baseCacheability($menu_name);
 
     // Create the parameters.
     $parameters = new MenuTreeParameters();
@@ -151,7 +173,7 @@ class MenusController extends ControllerBase {
 
     // Return if the menu does not exist or has no entries.
     if (empty($tree)) {
-      return new JsonResponse([
+      return $this->response([
         'items' => [],
         'json' => json_encode([]),
       ]);
@@ -170,10 +192,12 @@ class MenusController extends ControllerBase {
 
     // Finally, build a renderable array from the transformed tree.
     $menu = $menu_tree->build($tree);
+    // Access results and links of the whole tree, hidden links included.
+    $this->cacheability->addCacheableDependency(CacheableMetadata::createFromRenderArray($menu));
 
     // Return if the menu has no entries.
     if (empty($menu['#items'])) {
-      return new JsonResponse([
+      return $this->response([
         'items' => [],
         'json' => json_encode([]),
       ]);
@@ -186,7 +210,71 @@ class MenusController extends ControllerBase {
       'json' => json_encode(array_values($this->menuItems)),
     ];
 
-    return new JsonResponse($data);
+    return $this->response($data);
+  }
+
+  /**
+   * Cacheability of every answer of a menu (Redmine #72868).
+   *
+   * A saved link invalidates the tag of its menu. The URLs depend on the
+   * aliases, on the front page and on the language; the query parameters
+   * choose the menu and its depth.
+   */
+  protected function baseCacheability(string $menu_name): CacheableMetadata {
+    return (new CacheableMetadata())
+      ->setCacheTags([
+        'config:system.menu.' . $menu_name,
+        'config:system.site',
+        'path_alias_list',
+        'locale',
+      ])
+      ->setCacheContexts([
+        'url.query_args:menu_name',
+        'url.query_args:max_depth',
+        'url.query_args:min_depth',
+        'languages',
+        'user.permissions',
+      ]);
+  }
+
+  /**
+   * The JSON answer, cacheable unless a hook_menu_api_alter() prevents it.
+   *
+   * An implementation of hook_menu_api_alter() without the $cacheability
+   * parameter may add data that changes without the menu (a processed
+   * dynamic field, for instance): the answer stays uncacheable, as before.
+   */
+  protected function response(array $data): CacheableJsonResponse {
+    if ($this->hasLegacyMenuApiAlter()) {
+      $this->cacheability->setCacheMaxAge(0);
+      // The page cache ignores the max-age: only the kill switch keeps the
+      // answer out of it.
+      // Taken from the container when a subclass does not pass it.
+      ($this->pageCacheKillSwitch ?? \Drupal::service('page_cache_kill_switch'))->trigger();
+    }
+    $response = new CacheableJsonResponse($data);
+    $response->addCacheableDependency($this->cacheability);
+    return $response;
+  }
+
+  /**
+   * Whether an implementation of hook_menu_api_alter() has no $cacheability.
+   *
+   * Such an implementation is deprecated: the answer stays uncacheable until
+   * vactory_starter_kit:4.0.0, then it is cached whatever the implementations.
+   */
+  protected function hasLegacyMenuApiAlter(): bool {
+    $legacy = [];
+    $this->moduleHandler()->invokeAllWith('menu_api_alter', function (callable $hook, string $module) use (&$legacy) {
+      if (static::hookParameterCount($hook) < 4) {
+        $legacy[] = $module;
+      }
+    });
+    if ($legacy) {
+      $message = implode(', ', $legacy) . ': implementing hook_menu_api_alter() without the $cacheability parameter is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. Add the $cacheability parameter and the cacheability of the added data: until then the menus endpoint is not cached. See https://github.com/voidagency/vactory_starter_kit/pull/1204';
+      @trigger_error($message, E_USER_DEPRECATED);
+    }
+    return (bool) $legacy;
   }
 
   /**
@@ -276,7 +364,9 @@ class MenusController extends ControllerBase {
     if (empty($decoupled_link)) {
       return '';
     }
-    return Url::fromUri($decoupled_link)->toString(TRUE)->getGeneratedUrl();
+    $generated = Url::fromUri($decoupled_link)->toString(TRUE);
+    $this->addUrlCacheability($generated);
+    return $generated->getGeneratedUrl();
   }
 
   /**
@@ -327,7 +417,9 @@ class MenusController extends ControllerBase {
     $returnArray['options'] = $this->withLegacyAttributeNames($link->getOptions());
 
     // URL.
-    $url = $link->getUrlObject()->toString();
+    $url_object = $link->getUrlObject();
+    $url = $url_object->toString();
+    $this->addUrlCacheability($url_object->toString(TRUE));
     $homepage_url = Url::fromUserInput($front_uri)->toString();
 
     // Handle homepage.
@@ -340,9 +432,43 @@ class MenusController extends ControllerBase {
     $returnArray['url'] = $url;
 
     $menu_link_name = $link->getMenuName();
-    $this->moduleHandler()->alter('menu_api', $returnArray, $link, $menu_link_name);
+    // As ModuleHandler::alter(), which passes two context arguments only:
+    // the cacheability of the answer is the fourth one (Redmine #72868).
+    $cacheability = $this->cacheability;
+    $this->moduleHandler()->invokeAllWith('menu_api_alter', function (callable $hook) use (&$returnArray, $link, $menu_link_name, $cacheability) {
+      $hook($returnArray, $link, $menu_link_name, $cacheability);
+    });
 
     return $returnArray;
+  }
+
+  /**
+   * Number of parameters of a hook implementation.
+   *
+   * A procedural implementation can be called through an object with a
+   * magic __call() (Drupal 11.1): its function is reflected then.
+   */
+  protected static function hookParameterCount(callable $hook): int {
+    if (is_array($hook) && !method_exists($hook[0], $hook[1]) && function_exists($hook[1])) {
+      $hook = $hook[1];
+    }
+    $reflection = is_array($hook)
+      ? new \ReflectionMethod($hook[0], $hook[1])
+      : new \ReflectionFunction(\Closure::fromCallable($hook));
+    return $reflection->getNumberOfParameters();
+  }
+
+  /**
+   * Adds the cacheability of a generated URL to the answer.
+   *
+   * The URL sent is generated without placeholders, as before: a URL with a
+   * placeholder (CSRF token of the session) varies by session.
+   */
+  protected function addUrlCacheability(GeneratedUrl $generated): void {
+    $this->cacheability->addCacheableDependency($generated);
+    if (!empty($generated->getAttachments()['placeholders'])) {
+      $this->cacheability->addCacheContexts(['session']);
+    }
   }
 
   /**
