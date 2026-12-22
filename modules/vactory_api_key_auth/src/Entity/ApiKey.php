@@ -151,7 +151,7 @@ class ApiKey extends ConfigEntityBase implements ApiKeyInterface {
       return FALSE;
     }
     // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
-    @trigger_error('An API key stored in clear in vactory_api_key_auth.api_key.* is deprecated in vactory_starter_kit:3.4.2 and is no longer accepted from vactory_starter_kit:3.6.0. Run the database updates or save the key again. See https://github.com/voidagency/vactory_starter_kit/pull/0000', E_USER_DEPRECATED);
+    @trigger_error('An API key stored in clear in vactory_api_key_auth.api_key.* is deprecated in vactory_starter_kit:3.4.2 and is no longer accepted from vactory_starter_kit:3.6.0. Run the database updates or save the key again. See https://github.com/voidagency/vactory_starter_kit/pull/1215', E_USER_DEPRECATED);
     \Drupal::logger('vactory_api_key_auth')->warning('The API key %id is stored in clear: run the database updates (drush updb) or save the key again. Keys stored in clear are no longer accepted from vactory_starter_kit 3.6.0.', ['%id' => $this->id()]);
     return TRUE;
   }

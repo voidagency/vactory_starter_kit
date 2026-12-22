@@ -30,7 +30,7 @@ class ApiKeyInClearTest extends KernelTestBase {
   /**
    * The deprecation message of a key stored in clear.
    */
-  private const DEPRECATION = 'An API key stored in clear in vactory_api_key_auth.api_key.* is deprecated in vactory_starter_kit:3.4.2 and is no longer accepted from vactory_starter_kit:3.6.0. Run the database updates or save the key again. See https://github.com/voidagency/vactory_starter_kit/pull/0000';
+  private const DEPRECATION = 'An API key stored in clear in vactory_api_key_auth.api_key.* is deprecated in vactory_starter_kit:3.4.2 and is no longer accepted from vactory_starter_kit:3.6.0. Run the database updates or save the key again. See https://github.com/voidagency/vactory_starter_kit/pull/1215';
 
   /**
    * {@inheritdoc}
