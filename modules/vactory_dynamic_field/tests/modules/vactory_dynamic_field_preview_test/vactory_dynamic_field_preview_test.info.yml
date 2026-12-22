@@ -1,6 +1,6 @@
 name: 'Vactory Dynamic Field preview test'
 type: module
-description: 'Widgets without, with an empty, a blank and a filled static.html.twig, for the tests of vactory_dynamic_field.'
+description: 'Widgets without, with an empty, a blank and a filled static.html.twig, and a multiple widget, for the tests of vactory_dynamic_field.'
 package: Testing
 hidden: true
 core_version_requirement: ^10.3 || ^11

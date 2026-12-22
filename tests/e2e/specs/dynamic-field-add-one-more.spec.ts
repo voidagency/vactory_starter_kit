@@ -12,6 +12,9 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
  * l'image de la carte 1 vide, aucun composant n'était ajouté et l'erreur allait
  * dans un conteneur absent de la popin (rien à l'écran).
  *
+ * « Remove » renumérotait les poids d'après la position des composants :
+ * l'ordre choisi par les poids avant le clic était perdu (Redmine #73136).
+ *
  * Données : la page n'est jamais enregistrée (rien en base, aucun média
  * envoyé) ; rien à nettoyer.
  */
@@ -138,5 +141,30 @@ test('contributeur : « Add one more » et « Remove » d\'un template multiple 
     await waitAjax(page);
     await expectState(2);
     await capture('composant-3-retire');
+  });
+
+  await test.step('Poids changés puis « Remove » : l\'ordre choisi est gardé (Redmine #73136)', async () => {
+    let df = topDialog(page);
+    await df.getByRole('button', { name: 'Add one more' }).click();
+    await waitAjax(page);
+    df = topDialog(page);
+    await expect(componentRows(df)).toHaveCount(3);
+    const card2Title = `E2E carte 2 ${run}`;
+    const card3Title = `E2E carte 3 ${run}`;
+    await cardTitle(df, 1).fill(card2Title);
+    await cardTitle(df, 2).fill(card3Title);
+    // Ordre choisi par les poids : carte 2, carte 3, puis carte 1.
+    await df.locator('[name="components[0][_weight]"]').fill('3');
+    await df.locator('[name="components[1][_weight]"]').fill('1');
+    await df.locator('[name="components[2][_weight]"]').fill('2');
+    // Carte 2 retirée : carte 3 reste avant carte 1.
+    await df.locator('[name="remove_component_1"]').click();
+    await waitAjax(page);
+    df = topDialog(page);
+    await expectState(2);
+    await expect(cardTitle(df, 1)).toHaveValue(card3Title);
+    await expect(df.locator('[name="components[0][_weight]"]')).toHaveValue('2');
+    await expect(df.locator('[name="components[1][_weight]"]')).toHaveValue('1');
+    await capture('poids-gardes-apres-retrait');
   });
 });
