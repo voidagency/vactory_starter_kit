@@ -57,16 +57,15 @@ class VactoryNodeAccessCheck {
   /**
    * Check if the given node is accessible or not.
    */
-  public function isAccessible(Node $node, $bundleFilter, $fieldUserGroupName, $fieldExtraUsersName, $fieldAccessByRolesName = NULL, User $user = NULL) {
+  public function isAccessible(Node $node, $bundleFilter, $fieldUserGroupName, $fieldExtraUsersName, $fieldAccessByRolesName = NULL, ?User $user = NULL) {
     if (in_array($node->bundle(), $bundleFilter)) {
-      if (isset($user)) {
-        $this->currentUserObject = $user;
-        $this->currentUserId = $user->id();
-      }
+      // The given user is checked without becoming the current one: a later
+      // call without user still checks the current user.
+      $account = $user ?? $this->currentUserObject;
+      $current_user_id = isset($user) ? $user->id() : $this->currentUserId;
       $is_accessible = FALSE;
-      $current_user_id = $this->currentUserId;
-      $current_user_groups = $this->currentUserObject->get('field_user_groups')
-        ->getValue();
+      $current_user_groups = $account && $account->hasField('field_user_groups') ? $account->get('field_user_groups')
+        ->getValue() : [];
       $node_groups = $node->get($fieldUserGroupName)->getValue();
       // Grant access to the user having uid = 1.
       if ($current_user_id === '1') {
@@ -100,7 +99,7 @@ class VactoryNodeAccessCheck {
 
       // Check if accessible by role.
       if (!$is_accessible && $fieldAccessByRolesName) {
-        $current_user_roles = $this->currentUserObject->getRoles();
+        $current_user_roles = $account ? $account->getRoles() : [];
         $node_allowed_roles = $node->get($fieldAccessByRolesName)->getValue();
         // Grant access to all users if the node allowed roles are not defined.
         if (empty($node_allowed_roles) && empty($extra_users) && empty($node_groups)) {

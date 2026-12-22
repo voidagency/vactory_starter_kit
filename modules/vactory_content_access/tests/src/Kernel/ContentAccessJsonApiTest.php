@@ -187,39 +187,40 @@ class ContentAccessJsonApiTest extends KernelTestBase {
   }
 
   /**
-   * Detail mode: current behaviour, the restricted node is served by JSON:API.
+   * Detail mode: a restricted node is denied to anonymous users via JSON:API.
    */
   public function testDetailModeJsonApiIndividual(): void {
     $this->setMode(TRUE, FALSE);
 
-    $this->assertSame(200, $this->request($this->individual($this->restricted))->getStatusCode(), 'Anonymous: restricted node served (defect).');
-    $this->assertSame(200, $this->request($this->individual($this->restricted), $this->outsider)->getStatusCode(), 'User outside the group: restricted node served (defect).');
+    $this->assertDenied($this->request($this->individual($this->restricted)), 'Anonymous: restricted node denied.');
+    $this->assertSame(403, $this->request($this->individual($this->restricted), $this->outsider)->getStatusCode(), 'User outside the group: restricted node denied.');
     $this->assertSame(200, $this->request($this->individual($this->restricted), $this->member)->getStatusCode(), 'Group member: restricted node readable.');
     $this->assertSame(200, $this->request($this->individual($this->public))->getStatusCode(), 'Anonymous: unrestricted node readable.');
   }
 
   /**
-   * Detail mode: current behaviour, the restricted node is in collections.
+   * Detail mode: a restricted node is absent from JSON:API collections.
    */
   public function testDetailModeJsonApiCollection(): void {
     $this->setMode(TRUE, FALSE);
 
     $titles = fn(Response $response) => array_map(fn($item) => $item['attributes']['title'], $this->document($response)['data'] ?? []);
-    $this->assertEqualsCanonicalizing(['Restricted', 'Public'], $titles($this->request('/jsonapi/node/article')), 'Anonymous: both nodes (defect).');
+    $this->assertSame(['Public'], $titles($this->request('/jsonapi/node/article')), 'Anonymous: only the unrestricted node.');
     $this->assertEqualsCanonicalizing(['Restricted', 'Public'], $titles($this->request('/jsonapi/node/article', $this->member)), 'Group member: both nodes.');
   }
 
   /**
-   * Current behaviour: the fields saying who may read a node are exposed.
+   * The fields saying who may read a node are not in JSON:API responses.
    */
   public function testAccessFieldsNotExposed(): void {
     $this->setMode(TRUE, FALSE);
 
     $data = $this->document($this->request($this->individual($this->restricted), $this->member))['data'];
     $names = array_merge(array_keys($data['attributes']), array_keys($data['relationships']));
-    $this->assertNotEmpty(preg_grep('/^field_content_access_/', $names), 'Content access fields exposed to a reader (defect).');
+    $this->assertSame([], preg_grep('/^field_content_access_/', $names), 'No content access field for a reader.');
 
     $admin = $this->createUser(['access content', 'administer content access']);
+    $admin->set('field_user_groups', [$this->group->id()])->save();
     $data = $this->document($this->request($this->individual($this->restricted), $admin))['data'];
     $this->assertArrayHasKey('field_content_access_groups', $data['relationships'], 'The content access administrator still reads them.');
   }
@@ -236,7 +237,7 @@ class ContentAccessJsonApiTest extends KernelTestBase {
   }
 
   /**
-   * Listing mode: current behaviour, the grants cache outlives a group change.
+   * Listing mode: leaving a group removes the access at once.
    */
   public function testListingModeGrantsFollowUserGroups(): void {
     $this->setMode(FALSE, TRUE);
@@ -245,7 +246,7 @@ class ContentAccessJsonApiTest extends KernelTestBase {
 
     $this->member->set('field_user_groups', [])->save();
     drupal_static_reset();
-    $this->assertSame(200, $this->request($this->individual($this->restricted), $this->member)->getStatusCode(), 'Former member: still served from the grants cache (defect).');
+    $this->assertSame(403, $this->request($this->individual($this->restricted), $this->member)->getStatusCode(), 'Former member: restricted node denied without waiting for a cache.');
   }
 
 }
