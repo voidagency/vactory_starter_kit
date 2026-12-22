@@ -6,7 +6,6 @@
  */
 
 use Drupal\Core\Database\Database;
-use Drupal\vactory_webform_auto_export\Controller\SFTPController;
 
 /**
  * Define the SFTP library location.
@@ -21,7 +20,9 @@ function vactory_webform_auto_export_requirements($phase) {
   $requirements = [];
   $downloadMessage = t('Please install the "PHP Secure Communications Library (phpseclib)" using "composer require phpseclib/phpseclib:^3.0" or check <a href="@link">@link</a> for more details, if you wish to enable SFTP transfer of generated CSV files.', ['@link' => SFTP_LIBRARY_URI]);
 
-  if (SFTPController::sftpClass() === NULL) {
+  // Same classes as SFTPController::SFTP_CLASSES. The class of the module is
+  // not autoloaded yet when the requirements are checked at install.
+  if (!class_exists('phpseclib3\Net\SFTP') && !class_exists('phpseclib\Net\SFTP')) {
     $requirements['vactory_webform_auto_export_dependencies'] = [
       'title' => t('Vactory Webform Auto Exports'),
       'description' => $downloadMessage,
