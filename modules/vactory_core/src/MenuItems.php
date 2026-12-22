@@ -3,11 +3,14 @@
 namespace Drupal\vactory_core;
 
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableDependencyInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Menu\MenuLinkTreeElement;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\menu_link_content\MenuLinkContentInterface;
@@ -74,6 +77,24 @@ class MenuItems extends MenuItemsBase {
   protected $moduleHandler;
 
   /**
+   * Renderer, to bubble the cacheability of the tree (Redmine #71389).
+   *
+   * Not typed, for the same reason as $moduleHandler.
+   *
+   * @var \Drupal\Core\Render\RendererInterface|null
+   */
+  protected $renderer;
+
+  /**
+   * Cacheability of the tree being built by getMenuTree().
+   *
+   * Not typed, for the same reason as $moduleHandler.
+   *
+   * @var \Drupal\Core\Cache\CacheableMetadata|null
+   */
+  protected $treeCacheability;
+
+  /**
    * Injects our dependencies.
    *
    * Setter injection (see VactoryCoreServiceProvider): the parent constructor
@@ -103,6 +124,13 @@ class MenuItems extends MenuItemsBase {
   }
 
   /**
+   * Injects the renderer (see VactoryCoreServiceProvider).
+   */
+  public function setRenderer(RendererInterface $renderer): void {
+    $this->renderer = $renderer;
+  }
+
+  /**
    * Map menu tree into an array.
    *
    * @param array $links
@@ -117,6 +145,10 @@ class MenuItems extends MenuItemsBase {
     $result = [];
     $current_user_roles = $this->currentUser->getRoles();
     foreach ($links as $item) {
+      $this->addTreeCacheability($item->link);
+      // The result of a link that is not shown counts too: the link shows
+      // for another user, or once its target is published.
+      $this->addTreeCacheability($item->access);
       // Same checks as simplify_menu 3.3 and MenuLinkTree::build(): the
       // checkAccess manipulator does not remove inaccessible links, the code
       // using the tree has to skip them.
@@ -143,6 +175,7 @@ class MenuItems extends MenuItemsBase {
           $entity = $this->entityRepository->loadEntityByUuid('menu_link_content', $uuid);
         }
         $entity = $this->entityRepository->getTranslationFromContext($entity);
+        $this->addLinkEntityCacheability($entity);
       }
 
       if ($entity && !self::checkMenuRole($entity, $current_user_roles)) {
@@ -226,7 +259,76 @@ class MenuItems extends MenuItemsBase {
     $this->menuId = $menuId;
     $this->menuFields = $this->entityFieldManager->getFieldDefinitions('menu_link_content', $menuId);
 
-    return parent::getMenuTree($menuId);
+    // A saved link invalidates the tag of its menu; the active link and the
+    // active trail follow the page; the links are filtered by the language
+    // of the content (menu_manipulator).
+    $previous = $this->treeCacheability;
+    $this->treeCacheability = (new CacheableMetadata())
+      ->addCacheTags(['config:system.menu.' . $menuId])
+      ->addCacheContexts([
+        'route.menu_active_trails:' . $menuId,
+        'url.path',
+        'url.query_args',
+        'languages:language_content',
+      ]);
+    try {
+      $tree = parent::getMenuTree($menuId);
+      $this->bubbleTreeCacheability($this->treeCacheability);
+    }
+    finally {
+      $this->treeCacheability = $previous;
+    }
+    return $tree;
+  }
+
+  /**
+   * Adds the cacheability of an object to the tree being built.
+   *
+   * @param mixed $object
+   *   A menu link, an access result, an entity; anything else is ignored.
+   */
+  protected function addTreeCacheability($object): void {
+    if ($this->treeCacheability && $object instanceof CacheableDependencyInterface) {
+      $this->treeCacheability->addCacheableDependency($object);
+    }
+  }
+
+  /**
+   * Adds the cacheability of a menu_link_content entity to the tree.
+   *
+   * Its roles (menu_role_show_role) are checked against the roles of the
+   * user.
+   */
+  protected function addLinkEntityCacheability(MenuLinkContentInterface $entity): void {
+    if (!$this->treeCacheability) {
+      return;
+    }
+    $this->treeCacheability->addCacheableDependency($entity);
+    if (!$entity->get('menu_role_show_role')->isEmpty()) {
+      $this->treeCacheability->addCacheContexts(['user.roles']);
+    }
+  }
+
+  /**
+   * Bubbles the cacheability of the tree to the element being rendered.
+   *
+   * The Twig function simplify_menu() returns an array, with no place for
+   * cacheability: it is bubbled to the render context, as the URLs generated
+   * in a template are. The block or the template that shows the menu is then
+   * cached per user when the access to a link varies per user, and is
+   * invalidated when the target of a link changes (Redmine #71389).
+   * Called from a controller, the cacheability reaches its response through
+   * the render context the core sets up. Outside of a render context (a
+   * Drush command), nothing is bubbled, as before.
+   */
+  protected function bubbleTreeCacheability(CacheableMetadata $cacheability): void {
+    $renderer = $this->renderer ?? \Drupal::service('renderer');
+    if (!$renderer->hasRenderContext()) {
+      return;
+    }
+    $build = [];
+    $cacheability->applyTo($build);
+    $renderer->render($build);
   }
 
   /**
