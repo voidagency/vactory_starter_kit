@@ -115,11 +115,36 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    */
   public function getModalWidgetsList($allowedProviders = []) {
     // @todo cache.
+    $widgets = $this->enabledWidgetsByCategory($allowedProviders);
+    $disabled_widgets = $this->getDisabledWidgets();
+
+    $widgets_alter = $widgets;
+    unset($widgets_alter['Froala']);
+    unset($widgets_alter['Content']);
+    $widgets['Content'] = $widgets['Content'] ?? [];
+    $widgets_alter['Content'] = isset($widgets['Froala']) && is_array($widgets['Froala']) ? array_merge($widgets['Content'], $widgets['Froala']) : $widgets['Content'];
+
+    foreach ($widgets_alter as &$items) {
+      if (is_array($items) || is_object($items)) {
+        $this->numberCategoryWidgets($items, $disabled_widgets);
+      }
+    }
+
+    return $widgets_alter;
+  }
+
+  /**
+   * Returns the enabled widgets of the allowed platforms, by category.
+   *
+   * @param array $allowedProviders
+   *   The allowed platforms, keyed by id; empty allows them all.
+   *
+   * @return array
+   *   The settings of the widgets, keyed by category then uuid.
+   */
+  private function enabledWidgetsByCategory($allowedProviders): array {
     $widgets = [];
-    $plugins = $this->getPluginsList();
-
-    foreach ($plugins as $platform_id => $platform) {
-
+    foreach ($this->getPluginsList() as $platform_id => $platform) {
       // Add only widgets from allowed providers.
       if (!empty($allowedProviders) && !array_key_exists($platform_id, $allowedProviders)) {
         continue;
@@ -135,30 +160,27 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
         }
       }
     }
+    return $widgets;
+  }
 
-    $disabled_widgets = $this->getDisabledWidgets();
+  /**
+   * Removes the disabled widgets of a category and numbers the names.
+   *
+   * @param array|object $items
+   *   The widgets of the category, keyed by uuid.
+   * @param array $disabled_widgets
+   *   The disabled widgets, from getDisabledWidgets().
+   */
+  private function numberCategoryWidgets(&$items, $disabled_widgets): void {
+    $id = 1;
+    foreach ($items as $key => &$item) {
+      $this->removeDisabledWidgetFromWidgetResults($items, $key, $disabled_widgets);
+      $old_name = $item['name'];
+      $new_name = preg_replace('/([0-9]+) - /', '', $old_name);
 
-    $widgets_alter = $widgets;
-    unset($widgets_alter['Froala']);
-    unset($widgets_alter['Content']);
-    $widgets['Content'] = $widgets['Content'] ?? [];
-    $widgets_alter['Content'] = isset($widgets['Froala']) && is_array($widgets['Froala']) ? array_merge($widgets['Content'], $widgets['Froala']) : $widgets['Content'];
-
-    foreach ($widgets_alter as $catgeory => &$items) {
-      $id = 1;
-      if (is_array($items) || is_object($items)) {
-        foreach ($items as $key => &$item) {
-          $this->removeDisabledWidgetFromWidgetResults($items, $key, $disabled_widgets);
-          $old_name = $item['name'];
-          $new_name = preg_replace('/([0-9]+) - /', '', $old_name);
-
-          $item['name'] = $id . ' - ' . $new_name;
-          $id++;
-        }
-      }
+      $item['name'] = $id . ' - ' . $new_name;
+      $id++;
     }
-
-    return $widgets_alter;
   }
 
   /**
