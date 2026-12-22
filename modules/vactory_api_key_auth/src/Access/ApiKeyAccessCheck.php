@@ -6,6 +6,7 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\Access\AccessInterface;
 use Drupal\vactory_api_key_auth\Authentication\Provider\ApiKeyAuth;
+use Drupal\vactory_api_key_auth\Entity\ApiKey;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -47,16 +48,13 @@ class ApiKeyAccessCheck implements AccessInterface {
     if ($key === FALSE) {
       return AccessResult::forbidden()->setCacheMaxAge(0);
     }
-    foreach ($this->entityTypeManager->getStorage('api_key')->loadMultiple() as $api_key) {
-      if (is_string($api_key->key) && $api_key->key !== '' && hash_equals($api_key->key, $key)) {
-        // A key without account opens nothing: every key belongs to an
-        // account (Redmine #71343).
-        $account = empty($api_key->user_uuid) ? NULL : $this->entityTypeManager->getStorage('user')->load($api_key->user_uuid);
-        if ($account && !$account->isBlocked()) {
-          return AccessResult::allowed()->setCacheMaxAge(0);
-        }
-        break;
-      }
+    $matches = ApiKey::loadMatching($key);
+    $api_key = $matches ? reset($matches) : NULL;
+    // A key without account opens nothing: every key belongs to an account
+    // (Redmine #71343).
+    $account = empty($api_key->user_uuid) ? NULL : $this->entityTypeManager->getStorage('user')->load($api_key->user_uuid);
+    if ($account && !$account->isBlocked()) {
+      return AccessResult::allowed()->setCacheMaxAge(0);
     }
     return AccessResult::forbidden()->setCacheMaxAge(0);
   }

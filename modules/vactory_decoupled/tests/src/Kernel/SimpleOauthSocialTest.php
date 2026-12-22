@@ -4,15 +4,18 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\Core\Cache\MemoryBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
+use Drupal\vactory_decoupled\VactoryDecoupledServiceProvider;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Psr\Log\AbstractLogger;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -22,7 +25,8 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  *
  * An existing account is linked only by a verified email, never by its
  * name; the super admin, blocked accounts and admin roles are refused; the
- * audience is checked when it is configured. The providers are a mocked
+ * application the token is issued for is checked, and a token is refused
+ * when it is not configured (Redmine #71742). The providers are a mocked
  * HTTP client.
  *
  * @coversDefaultClass \Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider
@@ -78,6 +82,11 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $stack = HandlerStack::create($this->mockHandler);
     $stack->push(Middleware::history($this->history));
     $this->container->set('http_client', new Client(['handler' => $stack]));
+
+    // The applications of the front (Redmine #71742).
+    $this->setSetting('GOOGLE_CLIENT_ID', 'client-a');
+    $this->setSetting('FACEBOOK_APP_ID', '1234');
+    $this->setSetting('FACEBOOK_APP_SECRET', 'app-secret');
   }
 
   /**
@@ -113,6 +122,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $request->headers->set('Authorization', 'Bearer ' . $token);
     $class = new \ReflectionClass(SimpleOauthAuthenticationProvider::class);
     $instance = $class->newInstanceWithoutConstructor();
+    $instance->setSocialServices($this->container->get('state'), $this->container->get('logger.factory'));
     return $instance->authenticate($request);
   }
 
@@ -130,6 +140,20 @@ class SimpleOauthSocialTest extends KernelTestBase {
       $realm = 'Bearer realm="' . $provider . '"';
       $this->assertSame(['WWW-Authenticate' => $realm], $e->getHeaders());
     }
+  }
+
+  /**
+   * Queues the Google answers for a token of the front: tokeninfo, userinfo.
+   */
+  protected function queueGoogle(array $userinfo): void {
+    $this->queue(['aud' => 'client-a'], $userinfo);
+  }
+
+  /**
+   * Queues the Facebook answers for a token of the front: debug_token, /me.
+   */
+  protected function queueFacebook(array $me): void {
+    $this->queue($this->debugToken(TRUE, '1234'), $me);
   }
 
   /**
@@ -169,13 +193,13 @@ class SimpleOauthSocialTest extends KernelTestBase {
    */
   public function testGoogleLinksByVerifiedEmail(): void {
     $bob = $this->createAccount('bob', 'bob@example.test');
-    $this->queue($this->google('g1', 'bob@example.test'));
+    $this->queueGoogle($this->google('g1', 'bob@example.test'));
     $this->assertSame($bob->id(), $this->authenticate('google', 'tok-1')->id());
-    $this->assertCount(1, $this->history, 'No tokeninfo call without GOOGLE_CLIENT_ID.');
+    $this->assertCount(2, $this->history, 'tokeninfo, then userinfo.');
 
     // Same token: served from the cache.
     $this->assertSame($bob->id(), $this->authenticate('google', 'tok-1')->id());
-    $this->assertCount(1, $this->history);
+    $this->assertCount(2, $this->history);
   }
 
   /**
@@ -184,7 +208,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
   public function testGoogleUnverifiedEmailNotLinked(): void {
     $bob = $this->createAccount('bob', 'bob@example.test');
     foreach ([FALSE, 'false', NULL] as $i => $verified) {
-      $this->queue($this->google('g2', 'bob@example.test', $verified));
+      $this->queueGoogle($this->google('g2', 'bob@example.test', $verified));
       $user = $this->authenticate('google', 'tok-unverified-' . $i);
       $this->assertNotEquals($bob->id(), $user->id());
       $this->assertSame('g2@google.com', $user->getAccountName());
@@ -200,7 +224,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
   public function testNoLinkByName(): void {
     // An account whose name is the email of someone else.
     $eve = $this->createAccount('carol@example.test', 'eve@example.test');
-    $this->queue($this->google('g3', 'carol@example.test'));
+    $this->queueGoogle($this->google('g3', 'carol@example.test'));
     $user = $this->authenticate('google', 'tok-3');
     $this->assertNotEquals($eve->id(), $user->id());
     // The name is taken: the new account uses the provider identity.
@@ -212,7 +236,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
    * New accounts are created with the verified email as name.
    */
   public function testAccountCreation(): void {
-    $this->queue($this->google('g4', 'dan@example.test', TRUE, ['given_name' => 'Dan']));
+    $this->queueGoogle($this->google('g4', 'dan@example.test', TRUE, ['given_name' => 'Dan']));
     $user = $this->authenticate('google', 'tok-4');
     $this->assertSame('dan@example.test', $user->getAccountName());
     $this->assertTrue($user->isActive());
@@ -234,13 +258,13 @@ class SimpleOauthSocialTest extends KernelTestBase {
       'status' => 1,
     ]);
     $squatter->save();
-    $this->queue($this->google('g5', 'victim@example.test', FALSE));
+    $this->queueGoogle($this->google('g5', 'victim@example.test', FALSE));
     $user = $this->authenticate('google', 'tok-5');
     $this->assertNotEquals($squatter->id(), $user->id());
     $this->assertStringStartsWith('google-', $user->getAccountName());
 
     // The same identity finds its own account again, by its mark.
-    $this->queue($this->google('g5', 'victim@example.test', FALSE));
+    $this->queueGoogle($this->google('g5', 'victim@example.test', FALSE));
     $this->assertSame($user->id(), $this->authenticate('google', 'tok-5b')->id());
   }
 
@@ -249,7 +273,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
    */
   public function testLegacyProviderAccount(): void {
     $legacy = $this->createAccount('f6@facebook.com', 'f6@facebook.com');
-    $this->queue(['id' => 'f6', 'name' => 'A B']);
+    $this->queueFacebook(['id' => 'f6', 'name' => 'A B']);
     $this->assertSame($legacy->id(), $this->authenticate('facebook', 'tok-6')->id());
     $mark = \Drupal::service('user.data')->get('vactory_decoupled', $legacy->id(), 'social_identity');
     $this->assertSame('facebook:f6', $mark);
@@ -269,9 +293,9 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $before = $this->userCount();
 
     foreach (['admin', 'blocked', 'boss'] as $i => $name) {
-      $this->queue($this->google('g-' . $name, $name . '@example.test'));
+      $this->queueGoogle($this->google('g-' . $name, $name . '@example.test'));
       $this->assertRefused('google', 'tok-google-' . $i, 'Access denied');
-      $this->queue($this->facebook('f-' . $name, $name . '@example.test'));
+      $this->queueFacebook($this->facebook('f-' . $name, $name . '@example.test'));
       $this->assertRefused('facebook', 'tok-facebook-' . $i, 'Access denied');
     }
     $this->assertSame($before, $this->userCount());
@@ -285,7 +309,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
    */
   public function testCacheAndAccountChanges(): void {
     $bob = $this->createAccount('bob', 'bob@example.test');
-    $this->queue($this->google('g1', 'bob@example.test'));
+    $this->queueGoogle($this->google('g1', 'bob@example.test'));
     $this->assertSame($bob->id(), $this->authenticate('google', 'tok-cached')->id());
 
     $cache = \Drupal::cache('vactory_decoupled_oauth');
@@ -302,7 +326,7 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $bob->activate()->addRole('administrator');
     $bob->save();
     $this->assertRefused('google', 'tok-cached', 'Access denied');
-    $this->assertCount(1, $this->history, 'Served from the cache.');
+    $this->assertCount(2, $this->history, 'Served from the cache.');
   }
 
   /**
@@ -341,12 +365,128 @@ class SimpleOauthSocialTest extends KernelTestBase {
   }
 
   /**
+   * Without the application settings, a token is refused (401).
+   *
+   * Redmine #71742. Before 3.4.2, the token was accepted without checking
+   * the application it was issued for. The refusal is logged at most once an
+   * hour per provider, and reported on the status report; no provider call.
+   */
+  public function testMissingSettingsRefused(): void {
+    $logs = $this->captureLogs();
+    $this->setSetting('GOOGLE_CLIENT_ID', []);
+    $this->setSetting('FACEBOOK_APP_ID', '');
+    $this->setSetting('FACEBOOK_APP_SECRET', '');
+    $count = $this->userCount();
+
+    $this->createAccount('bob', 'bob@example.test');
+    // Answers Google would give, unused: the token is refused first.
+    $this->queue($this->google('g1', 'bob@example.test'), $this->facebook('f1', 'bob@example.test'));
+    $this->assertRefused('google', 'tok-1', 'Google authentication is not configured');
+    $this->assertRefused('google', 'tok-2', 'Google authentication is not configured');
+    $this->assertCount(0, $this->history, 'No provider call.');
+    $this->assertCount(1, $logs->records, 'Logged once an hour.');
+    $this->assertSame(RfcLogLevel::WARNING, $logs->records[0][0]);
+    $this->assertStringContainsString('GOOGLE_CLIENT_ID', $logs->records[0][1]);
+    $this->assertStringNotContainsString('tok-', $logs->records[0][1]);
+    $requirements = $this->audienceRequirements();
+    $this->assertSame(['vactory_decoupled_google_audience'], array_keys($requirements));
+    $this->assertSame(REQUIREMENT_ERROR, $requirements['vactory_decoupled_google_audience']['severity']);
+    $this->assertStringContainsString('GOOGLE_CLIENT_ID', (string) $requirements['vactory_decoupled_google_audience']['description']);
+
+    $this->assertRefused('facebook', 'tok-3', 'Facebook authentication is not configured');
+    $this->assertCount(2, $logs->records);
+    $this->assertStringContainsString('FACEBOOK_APP_SECRET', $logs->records[1][1]);
+    $this->assertArrayHasKey('vactory_decoupled_facebook_audience', $this->audienceRequirements());
+    $this->assertSame($count + 1, $this->userCount(), 'No account created.');
+
+    // Configured again: accepted, nothing reported.
+    $this->setSetting('GOOGLE_CLIENT_ID', 'client-a');
+    $this->setSetting('FACEBOOK_APP_ID', '1234');
+    $this->setSetting('FACEBOOK_APP_SECRET', 'app-secret');
+    $this->assertSame([], $this->audienceRequirements());
+    $this->assertSame([], $this->audienceRequirements('install'));
+    $this->mockHandler->reset();
+    $this->queueFacebook($this->facebook('f1', 'bob@example.test'));
+    $this->authenticate('facebook', 'tok-4');
+    $this->assertCount(2, $logs->records);
+  }
+
+  /**
+   * The service definition sets the services of the refusals.
+   */
+  public function testServiceDefinition(): void {
+    $container = new ContainerBuilder();
+    $container->register('simple_oauth.authentication.simple_oauth', \stdClass::class);
+    (new VactoryDecoupledServiceProvider())->alter($container);
+    $definition = $container->getDefinition('simple_oauth.authentication.simple_oauth');
+    $this->assertSame(SimpleOauthAuthenticationProvider::class, $definition->getClass());
+    $this->assertEquals([
+      ['setSocialServices', [new Reference('state'), new Reference('logger.factory')]],
+    ], array_map(fn ($call) => [$call[0], $call[1]], $definition->getMethodCalls()));
+  }
+
+  /**
+   * Only one of the two Facebook settings: refused, reported before a token.
+   */
+  public function testFacebookIncompleteSettings(): void {
+    $this->setSetting('FACEBOOK_APP_SECRET', '');
+    $this->createAccount('bob', 'bob@example.test');
+    $this->queue($this->facebook('f1', 'bob@example.test'));
+    $this->assertRefused('facebook', 'tok-1', 'Facebook authentication is not configured');
+    $this->assertCount(0, $this->history, 'No provider call.');
+
+    // Reported even before a token; Google, configured, is not.
+    $this->container->get('state')->delete(SimpleOauthAuthenticationProvider::SOCIAL_AUDIENCE_STATE);
+    $this->assertSame(['vactory_decoupled_facebook_audience'], array_keys($this->audienceRequirements()));
+  }
+
+  /**
+   * Status report entries of the audience settings.
+   */
+  protected function audienceRequirements(string $phase = 'runtime'): array {
+    $path = $this->container->get('extension.list.module')->getPath('vactory_decoupled');
+    require_once $this->root . '/' . $path . '/vactory_decoupled.install';
+    return array_intersect_key(vactory_decoupled_requirements($phase), array_flip([
+      'vactory_decoupled_google_audience',
+      'vactory_decoupled_facebook_audience',
+    ]));
+  }
+
+  /**
+   * Captures the messages of the vactory_decoupled log channel.
+   */
+  protected function captureLogs(): object {
+    $logger = new class() extends AbstractLogger {
+
+      /**
+       * Level and message of each record.
+       *
+       * @var array
+       */
+      public array $records = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, $message, array $context = []): void {
+        if (($context['channel'] ?? '') === 'vactory_decoupled') {
+          $placeholders = array_filter($context, fn ($key) => str_starts_with((string) $key, '@'), ARRAY_FILTER_USE_KEY);
+          $this->records[] = [$level, strtr((string) $message, $placeholders)];
+        }
+      }
+
+    };
+    $this->container->get('logger.factory')->addLogger($logger);
+    return $logger;
+  }
+
+  /**
    * A token the provider rejects gives a 401, not a server error.
    */
   public function testProviderError(): void {
     $this->mockHandler->append(new Response(401, [], '{"error":"invalid_token"}'));
     $this->assertRefused('google', 'tok-bad', 'Access token could not be verified');
-    $this->queue(['id' => '']);
+    $this->queueFacebook(['id' => '']);
     $this->assertRefused('facebook', 'tok-empty', 'Access token could not be verified');
     $this->assertSame(1, $this->userCount());
   }

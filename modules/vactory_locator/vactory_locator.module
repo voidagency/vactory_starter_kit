@@ -242,8 +242,8 @@ function vactory_locator_views_post_render(ViewExecutable $view, &$output, Cache
                 $url = \Drupal::service('file_url_generator')->transformRelative(\Drupal::service('stream_wrapper_manager')->getViaUri($file->getFileUri())->getExternalUrl());
               }
             }
-            $width = ($translated_term->hasField('field_locator_marker_height') && isset($translated_term->get('field_locator_marker_height')->getValue()[0]['value'])) ? $translated_term->get('field_locator_marker_height')->getValue()[0]['value'] : '';
-            $height = ($translated_term->hasField('field_locator_marker_width') && isset($translated_term->get('field_locator_marker_width')->getValue()[0]['value'])) ? $translated_term->get('field_locator_marker_width')->getValue()[0]['value'] : '';
+            $width = ($translated_term->hasField('field_locator_marker_width') && isset($translated_term->get('field_locator_marker_width')->getValue()[0]['value'])) ? $translated_term->get('field_locator_marker_width')->getValue()[0]['value'] : '';
+            $height = ($translated_term->hasField('field_locator_marker_height') && isset($translated_term->get('field_locator_marker_height')->getValue()[0]['value'])) ? $translated_term->get('field_locator_marker_height')->getValue()[0]['value'] : '';
             $decode_data[$key]['field_locator_category_infos']['marker']['marker_url'] = $url;
             $decode_data[$key]['field_locator_category_infos']['marker']['marker_height'] = $height;
             $decode_data[$key]['field_locator_category_infos']['marker']['marker_width'] = $width;

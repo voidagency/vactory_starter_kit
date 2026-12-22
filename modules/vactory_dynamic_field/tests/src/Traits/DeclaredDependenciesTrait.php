@@ -39,6 +39,23 @@ trait DeclaredDependenciesTrait {
   }
 
   /**
+   * Installs config that the profile ships in its config/install.
+   *
+   * On the sites, the profile installs it before its modules (view modes
+   * like node.card): a module whose config needs it installs after it.
+   *
+   * @param string[] $names
+   *   The config names.
+   */
+  protected function installProfileConfig(array $names): void {
+    $path = $this->container->get('extension.list.profile')->getPath('vactory_starter_kit');
+    $storage = new FileStorage($this->root . '/' . $path . '/config/install');
+    foreach ($names as $name) {
+      $this->container->get('config.storage')->write($name, $storage->read($name));
+    }
+  }
+
+  /**
    * Enables a module with its declared dependencies only, without config.
    *
    * The container is rebuilt with exactly these modules, as after
