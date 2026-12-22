@@ -13,7 +13,7 @@ class PendingContentManager {
    * Set field content in pending.
    */
   public function getAllPendingContent($filters = []) {
-    $query_string = "SELECT * FROM content_progress WHERE pending=1 ";
+    $query_string = "SELECT * FROM {content_progress} WHERE pending=1 ";
     $query_params = [];
     if (!empty($filters)) {
       if (isset($filters['language']) && !empty($filters['language'])) {
@@ -41,7 +41,7 @@ class PendingContentManager {
    * Set field content in pending.
    */
   public function getPendingContentCount() {
-    $query_string = "SELECT count(*) as count FROM content_progress WHERE pending=1";
+    $query_string = "SELECT count(*) as count FROM {content_progress} WHERE pending=1";
     $result = \Drupal::database()->query($query_string)
       ->fetchAll();
     if (!empty($result)) {
@@ -55,7 +55,7 @@ class PendingContentManager {
    * Set field content in pending.
    */
   public function getResolvedContentCount() {
-    $query_string = "SELECT count(*) as count FROM content_progress WHERE pending=0";
+    $query_string = "SELECT count(*) as count FROM {content_progress} WHERE pending=0";
     $result = \Drupal::database()->query($query_string)
       ->fetchAll();
     if (!empty($result)) {

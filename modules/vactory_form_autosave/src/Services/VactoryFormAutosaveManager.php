@@ -45,13 +45,13 @@ class VactoryFormAutosaveManager {
    * Update form draft.
    */
   public function updateFormDraft($data, $form_id, AccountProxyInterface $account, $session_id = NULL) {
-    $query = "SELECT * FROM vactory_form_autosave_storage where uid = :uid and form_id = :form_id";
+    $query = "SELECT * FROM {vactory_form_autosave_storage} where uid = :uid and form_id = :form_id";
     $query_params = [
       ':uid' => $account->id(),
       ':form_id' => $form_id,
     ];
     if ($account->isAnonymous()) {
-      $query = "SELECT * FROM vactory_form_autosave_storage where session_id = :session_id and form_id = :form_id";
+      $query = "SELECT * FROM {vactory_form_autosave_storage} where session_id = :session_id and form_id = :form_id";
       unset($query_params[':uid']);
       $query_params[':session_id'] = $session_id;
     }
@@ -88,7 +88,7 @@ class VactoryFormAutosaveManager {
   public function getFormDraft($form_id, AccountProxyInterface $account, $session_id = NULL) {
     $data = FALSE;
     if (!empty($form_id)) {
-      $query = "SELECT * FROM vactory_form_autosave_storage WHERE uid = :uid AND form_id = :form_id";
+      $query = "SELECT * FROM {vactory_form_autosave_storage} WHERE uid = :uid AND form_id = :form_id";
       $query_params = [
         ':uid' => $account->id(),
         ':form_id' => $form_id,
@@ -97,7 +97,7 @@ class VactoryFormAutosaveManager {
         return FALSE;
       }
       if ($account->isAnonymous()) {
-        $query = "SELECT * FROM vactory_form_autosave_storage WHERE session_id = :session_id AND form_id = :form_id";
+        $query = "SELECT * FROM {vactory_form_autosave_storage} WHERE session_id = :session_id AND form_id = :form_id";
         unset($query_params[':uid']);
         $query_params[':session_id'] = $session_id;
       }

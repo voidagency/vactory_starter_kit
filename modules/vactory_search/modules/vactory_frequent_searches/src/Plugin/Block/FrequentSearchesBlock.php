@@ -16,8 +16,7 @@ use Drupal\search_api\Entity\Index;
  *   deriver = "Drupal\vactory_frequent_searches\Plugin\Derivative\FrequentSearchesDerivative"
  * )
  */
-
-class FrequentSearchesBlock extends BlockBase  {
+class FrequentSearchesBlock extends BlockBase {
 
   /**
    * {@inheritdoc}
@@ -25,7 +24,8 @@ class FrequentSearchesBlock extends BlockBase  {
   public function blockForm($form, FormStateInterface $form_state) {
 
     $numPhrases = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-      16, 17, 18, 19, 20, 25, 30];
+      16, 17, 18, 19, 20, 25, 30,
+    ];
     $form = parent::blockForm($form, $form_state);
     $config = $this->getConfiguration();
 
@@ -65,8 +65,10 @@ class FrequentSearchesBlock extends BlockBase  {
   }
 
   /**
-   * build function.
+   * Build function.
+   *
    * @return array
+   *   The render array of the block.
    */
   public function build() {
 
@@ -79,13 +81,16 @@ class FrequentSearchesBlock extends BlockBase  {
       '#param_name' => $config['param_name'],
       '#stats' => $stats,
       '#cache' => [
-        'max-age' => 0
+        'max-age' => 0,
       ],
     ];
   }
 
   /**
+   * The most frequent searches with results, in the current language.
+   *
    * @return array
+   *   Number of searches, keyed by keywords.
    */
   protected function getStats() {
     $lang_code = \Drupal::languageManager()->getCurrentLanguage()->getId();
@@ -94,12 +99,12 @@ class FrequentSearchesBlock extends BlockBase  {
     $config = $this->getConfiguration();
     $indexName = $this->getDerivativeId();
     $stats = $database->queryRange(
-      "SELECT keywords, numfound as num FROM vactory_frequent_searches WHERE language = :lang AND i_name=:i_name AND keywords != '' AND total_results != 0 AND published = 1 ORDER BY num DESC",
+      "SELECT keywords, numfound as num FROM {vactory_frequent_searches} WHERE language = :lang AND i_name=:i_name AND keywords != '' AND total_results != 0 AND published = 1 ORDER BY num DESC",
       0,
       $config['num_phrases'],
       [
         ':i_name' => $indexName,
-        ':lang' => $lang_code
+        ':lang' => $lang_code,
       ]
     );
     foreach ($stats as $stat) {
@@ -110,7 +115,10 @@ class FrequentSearchesBlock extends BlockBase  {
   }
 
   /**
+   * The search server of the index of the block.
+   *
    * @return string
+   *   The server ID, or an empty string.
    */
   protected function getServer() {
 
@@ -124,11 +132,15 @@ class FrequentSearchesBlock extends BlockBase  {
   }
 
   /**
-   * @return Index
+   * The search index of the block.
+   *
+   * @return \Drupal\search_api\Entity\Index
+   *   The index, or NULL.
    */
   protected function getIndex() {
     $id = $this->getDerivativeId();
-    $result = Index::load($id);;
+    $result = Index::load($id);
+
     return $result;
   }
 
@@ -145,4 +157,5 @@ class FrequentSearchesBlock extends BlockBase  {
   public function getCacheTags() {
     return ['vactory_frequent_searches'];
   }
+
 }

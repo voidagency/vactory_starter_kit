@@ -230,7 +230,7 @@ class AutoPopulateManager {
    */
   public function getPendingContentId($field_name, $widget_id, $context) {
     $langcode = \Drupal::languageManager()->getCurrentLanguage()->getId();
-    $query_string = "SELECT id FROM content_progress WHERE entity_id=:entity_id AND entity_type=:entity_type AND paragraph_id=:paragraph_id AND widget_id=:widget_id AND field_name=:field_name AND langcode=:langcode";
+    $query_string = "SELECT id FROM {content_progress} WHERE entity_id=:entity_id AND entity_type=:entity_type AND paragraph_id=:paragraph_id AND widget_id=:widget_id AND field_name=:field_name AND langcode=:langcode";
     $query_params = [
       'entity_id' => $context['entity_id'],
       'entity_type' => $context['entity_type'],
@@ -254,7 +254,7 @@ class AutoPopulateManager {
   public function isPendingContent($field_name, $widget_id, $context, $forward_to_default_langcode = TRUE) {
     $langcode = \Drupal::languageManager()->getCurrentLanguage()->getId();
     $default_lancode = \Drupal::languageManager()->getDefaultLanguage()->getId();
-    $query_string = "SELECT id, pending FROM content_progress WHERE entity_id=:entity_id AND entity_type=:entity_type AND paragraph_id=:paragraph_id AND widget_id=:widget_id AND field_name=:field_name AND langcode=:langcode";
+    $query_string = "SELECT id, pending FROM {content_progress} WHERE entity_id=:entity_id AND entity_type=:entity_type AND paragraph_id=:paragraph_id AND widget_id=:widget_id AND field_name=:field_name AND langcode=:langcode";
     $query_params = [
       'entity_id' => $context['entity_id'],
       'entity_type' => $context['entity_type'],

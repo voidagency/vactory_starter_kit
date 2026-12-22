@@ -55,7 +55,7 @@ class VactoryQuizManager {
    * Get quiz attempt history for the given user.
    */
   public function getQuizUserAttemptHistory($quiz_id, $user_id) {
-    $query = "SELECT * FROM vactory_quiz_history where uid = :uid and quiz_nid = :nid";
+    $query = "SELECT * FROM {vactory_quiz_history} where uid = :uid and quiz_nid = :nid";
     $searches = $this->database->query($query, [
       ':uid' => $user_id,
       ':nid' => $quiz_id,
@@ -80,7 +80,7 @@ class VactoryQuizManager {
    * Get all quiz ids passed by the given user.
    */
   public function getAllPassedQuiz($user_id) {
-    $query = "SELECT * FROM vactory_quiz_history where uid = :uid";
+    $query = "SELECT * FROM {vactory_quiz_history} where uid = :uid";
     $searches = $this->database->query($query, [
       ':uid' => $user_id,
     ]);
@@ -102,12 +102,11 @@ class VactoryQuizManager {
     return $results;
   }
 
-
   /**
    * Update user attempt history if exist or create it.
    */
   public function updateUserAttemptHistory($uid, $quiz_nid, $user_mark, $user_answers, $certificat = '', $certificat_time = NULL) {
-    $query = "SELECT * FROM vactory_quiz_history where uid = :uid and quiz_nid = :nid";
+    $query = "SELECT * FROM {vactory_quiz_history} where uid = :uid and quiz_nid = :nid";
     $quiz_perfect_mark = $this->getPerfectMark($quiz_nid);
     $searches = $this->database->query($query, [
       ':uid' => $uid,

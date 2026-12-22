@@ -62,9 +62,9 @@ class AdvaggMinifiedHeaderTest extends KernelTestBase {
    * The minified file of jquery-validation stays whole and valid.
    */
   public function testJqueryValidationAdditionalMethods(): void {
-    $path = 'libraries/jquery-validation/additional-methods.min.js';
-    if (!is_file(DRUPAL_ROOT . '/' . $path)) {
-      $this->markTestSkipped("$path is not installed.");
+    $path = $this->jqueryValidationAdditionalMethods();
+    if ($path === NULL) {
+      $this->markTestSkipped('jquery-validation/additional-methods.min.js is not installed in a libraries directory.');
     }
     $source = file_get_contents(DRUPAL_ROOT . '/' . $path);
     $this->assertStringStartsWith('/*', $source);
@@ -75,6 +75,28 @@ class AdvaggMinifiedHeaderTest extends KernelTestBase {
     $this->assertStringContainsString('image/*', $optimized);
     // Only the header comment and the blank space after it are removed.
     $this->assertStringEndsWith($optimized, $source);
+  }
+
+  /**
+   * Finds additional-methods.min.js of jquery-validation.
+   *
+   * Searched as the core finds a library: in the libraries directories of
+   * the site, the profile and the root. The file is at the root of the
+   * package when copied by hand, in dist/ when installed by composer
+   * (npm-asset/jquery-validation, Redmine #72979, #72857).
+   *
+   * @return string|null
+   *   The path from the root, or NULL when the library is not installed.
+   */
+  private function jqueryValidationAdditionalMethods(): ?string {
+    $finder = $this->container->get('library.libraries_directory_file_finder');
+    foreach (['jquery-validation/dist/additional-methods.min.js', 'jquery-validation/additional-methods.min.js'] as $file) {
+      $path = $finder->find($file);
+      if ($path !== FALSE) {
+        return $path;
+      }
+    }
+    return NULL;
   }
 
   /**
