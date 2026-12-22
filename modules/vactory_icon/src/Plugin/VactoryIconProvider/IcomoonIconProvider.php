@@ -5,6 +5,7 @@ namespace Drupal\vactory_icon\Plugin\VactoryIconProvider;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ImmutableConfig;
+use Drupal\Core\File\Exception\FileException;
 use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Form\FormStateInterface;
@@ -76,6 +77,14 @@ class IcomoonIconProvider extends VactoryIconProviderBase {
       return;
     }
 
+    try {
+      $this->writeIcons($archive['files']);
+    }
+    catch (FileException $exception) {
+      \Drupal::messenger()->addError($this->t('The icons could not be written: @message', ['@message' => $exception->getMessage()]));
+      return;
+    }
+
     $config->set('icomoon_fid', $fid)
       ->save();
     // Make sure that a used file is permanent.
@@ -84,22 +93,44 @@ class IcomoonIconProvider extends VactoryIconProviderBase {
       $file->save();
     }
 
-    // Delete old files, including those older versions used to extract.
-    foreach (['style.css', 'selection.json', 'fonts', 'demo.html', 'Read Me.txt', 'demo-files'] as $name) {
-      $file_system->deleteRecursive('public://vactory_icon/' . $name);
-    }
-    foreach ($archive['files'] as $name => $contents) {
-      $directory = dirname('public://vactory_icon/' . $name);
-      $file_system->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
-      $file_system->saveData($contents, 'public://vactory_icon/' . $name, FileExists::Replace);
-    }
-
     if ($archive['skipped']) {
       \Drupal::messenger()->addWarning($this->t('Files an Icomoon package does not need were ignored: @files.', [
         '@files' => implode(', ', array_slice($archive['skipped'], 0, 10)) . (count($archive['skipped']) > 10 ? ', …' : ''),
       ]));
     }
     \Drupal::messenger()->addMessage('file uploaded');
+  }
+
+  /**
+   * Writes the icon files, then removes the old ones the archive replaces.
+   *
+   * The new files are written over the old ones first: if a write fails, the
+   * icons in place are not removed.
+   *
+   * @param array<string, string> $files
+   *   File contents keyed by path relative to public://vactory_icon.
+   *
+   * @throws \Drupal\Core\File\Exception\FileException
+   *   When a file cannot be written.
+   */
+  protected function writeIcons(array $files): void {
+    $file_system = \Drupal::service('file_system');
+    foreach ($files as $name => $contents) {
+      $directory = dirname('public://vactory_icon/' . $name);
+      $file_system->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+      $file_system->saveData($contents, 'public://vactory_icon/' . $name, FileExists::Replace);
+    }
+    // Old fonts the new archive does not have, and files older versions of
+    // this provider extracted.
+    $old_fonts = is_dir('public://vactory_icon/fonts') ? $file_system->scanDirectory('public://vactory_icon/fonts', '/.*/') : [];
+    foreach ($old_fonts as $font) {
+      if (!isset($files['fonts/' . $font->filename])) {
+        $file_system->delete($font->uri);
+      }
+    }
+    foreach (['demo.html', 'Read Me.txt', 'demo-files'] as $name) {
+      $file_system->deleteRecursive('public://vactory_icon/' . $name);
+    }
   }
 
   /**

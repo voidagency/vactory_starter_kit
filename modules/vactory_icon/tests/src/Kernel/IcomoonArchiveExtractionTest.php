@@ -142,6 +142,40 @@ class IcomoonArchiveExtractionTest extends KernelTestBase {
   }
 
   /**
+   * A new archive replaces the fonts of the previous one.
+   */
+  public function testNewArchiveReplacesOldFonts(): void {
+    $this->submitArchive($this->packageEntries());
+
+    $entries = [];
+    foreach ($this->packageEntries() as $name => $contents) {
+      $entries[str_replace('fonts/icomoon.', 'fonts/renamed.', $name)] = $contents;
+    }
+    $this->submitArchive($entries);
+
+    $this->assertFileExists('public://vactory_icon/fonts/renamed.woff');
+    $this->assertFileDoesNotExist('public://vactory_icon/fonts/icomoon.woff');
+    $this->assertSame((int) $this->fid, (int) $this->config('vactory_icon.settings')->get('icomoon_fid'));
+  }
+
+  /**
+   * A write failure is reported; the config keeps the previous archive.
+   */
+  public function testWriteFailureKeepsPreviousArchive(): void {
+    $this->submitArchive($this->packageEntries());
+    $fid = $this->fid;
+    // A file where the fonts folder is to be makes the write fail.
+    \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/fonts');
+    file_put_contents('public://vactory_icon/fonts', '');
+
+    $this->submitArchive($this->packageEntries());
+
+    $this->assertNotEmpty(\Drupal::messenger()->messagesByType('error'));
+    $this->assertSame((int) $fid, (int) $this->config('vactory_icon.settings')->get('icomoon_fid'));
+    $this->assertNotEmpty($this->icons());
+  }
+
+  /**
    * Entries of the Icomoon package shipped with the module.
    */
   private function packageEntries(): array {
