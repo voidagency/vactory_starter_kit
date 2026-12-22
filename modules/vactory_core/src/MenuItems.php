@@ -149,72 +149,16 @@ class MenuItems extends MenuItemsBase {
       // The result of a link that is not shown counts too: the link shows
       // for another user, or once its target is published.
       $this->addTreeCacheability($item->access);
-      // Same checks as simplify_menu 3.3 and MenuLinkTree::build(): the
-      // checkAccess manipulator does not remove inaccessible links, the code
-      // using the tree has to skip them.
-      if (!$item->link->isEnabled()) {
-        continue;
-      }
-      if ($item->access instanceof AccessResultInterface && !$item->access->isAllowed()) {
+      if (!$this->isLinkShown($item)) {
         continue;
       }
 
-      $url_object = $item->link->getUrlObject();
-
-      $entity = NULL;
-      $menu_plugin_id = $item->link->getPluginId();
-
-      // Pull the path from the menu link content.
-      if (strpos($menu_plugin_id, 'menu_link_content') === 0) {
-        /** @var \Drupal\menu_link_content\Entity\MenuLinkContent $entity */
-        if ($item->link instanceof MenuLinkContentPlugin) {
-          $entity = $item->link->getEntity();
-        }
-        else {
-          [, $uuid] = explode(':', $menu_plugin_id, 2);
-          $entity = $this->entityRepository->loadEntityByUuid('menu_link_content', $uuid);
-        }
-        $entity = $this->entityRepository->getTranslationFromContext($entity);
-        $this->addLinkEntityCacheability($entity);
-      }
-
+      $entity = $this->loadLinkEntity($item);
       if ($entity && !self::checkMenuRole($entity, $current_user_roles)) {
         continue;
       }
 
-      $simplifiedLink = [
-        'text'         => (isset($entity) && !empty($entity->get('title'))) ? $entity->get('title')->first()->getValue()['value'] : $item->link->getTitle(),
-        'url'          => (isset($entity) && !empty($entity->getUrlObject()
-          ->toString())) ? $entity->getUrlObject()
-          ->toString() : $item->link->getUrlObject()->toString(),
-        'options'      => [],
-        'fields'       => [],
-        'active_trail' => FALSE,
-        'active'       => FALSE,
-      ];
-
-      if ($options = $url_object->getOptions()) {
-        $simplifiedLink['options'] = $options;
-      }
-
-      // Add fields to simplified module.
-      if ($entity) {
-        $simplifiedLink['fields'] = $entity->getFields();
-      }
-
-      // Like simplify_menu: lets modules add items to the link, at the same
-      // point of the build (Redmine #72192).
-      $this->moduleHandler?->alter('simplify_menu_simplified_link', $simplifiedLink, $item->link);
-
-      if ($this->isCurrentPath($simplifiedLink['url'])) {
-        $simplifiedLink['active'] = TRUE;
-      }
-
-      $plugin_id = $item->link->getPluginId();
-      if (isset($this->activeMenuTree[$plugin_id]) && $this->activeMenuTree[$plugin_id] == TRUE) {
-        $simplifiedLink['active_trail'] = TRUE;
-      }
-
+      $simplifiedLink = $this->buildSimplifiedLink($item, $entity);
       if ($item->hasChildren) {
         $simplifiedLink[$submenuKey] = $this->simplifyLinks($item->subtree);
       }
@@ -223,6 +167,88 @@ class MenuItems extends MenuItemsBase {
     }
 
     return $result;
+  }
+
+  /**
+   * Whether a link of the tree is shown.
+   *
+   * Same checks as simplify_menu 3.3 and MenuLinkTree::build(): the
+   * checkAccess manipulator does not remove inaccessible links, the code
+   * using the tree has to skip them.
+   */
+  private function isLinkShown(MenuLinkTreeElement $item): bool {
+    if (!$item->link->isEnabled()) {
+      return FALSE;
+    }
+    return !($item->access instanceof AccessResultInterface && !$item->access->isAllowed());
+  }
+
+  /**
+   * Returns the menu_link_content entity of a link, in the current language.
+   *
+   * @return \Drupal\menu_link_content\Entity\MenuLinkContent|null
+   *   The entity, NULL for a link that is not a menu_link_content.
+   */
+  private function loadLinkEntity(MenuLinkTreeElement $item) {
+    $menu_plugin_id = $item->link->getPluginId();
+    if (strpos($menu_plugin_id, 'menu_link_content') !== 0) {
+      return NULL;
+    }
+    // Pull the path from the menu link content.
+    if ($item->link instanceof MenuLinkContentPlugin) {
+      $entity = $item->link->getEntity();
+    }
+    else {
+      [, $uuid] = explode(':', $menu_plugin_id, 2);
+      $entity = $this->entityRepository->loadEntityByUuid('menu_link_content', $uuid);
+    }
+    $entity = $this->entityRepository->getTranslationFromContext($entity);
+    $this->addLinkEntityCacheability($entity);
+    return $entity;
+  }
+
+  /**
+   * Builds the simplified link, without its submenu.
+   *
+   * @param \Drupal\Core\Menu\MenuLinkTreeElement $item
+   *   The element of the menu tree.
+   * @param \Drupal\menu_link_content\Entity\MenuLinkContent|null $entity
+   *   The entity of the link, NULL for a static link.
+   */
+  private function buildSimplifiedLink(MenuLinkTreeElement $item, $entity): array {
+    $simplifiedLink = [
+      'text'         => (isset($entity) && !empty($entity->get('title'))) ? $entity->get('title')->first()->getValue()['value'] : $item->link->getTitle(),
+      'url'          => (isset($entity) && !empty($entity->getUrlObject()
+        ->toString())) ? $entity->getUrlObject()
+        ->toString() : $item->link->getUrlObject()->toString(),
+      'options'      => [],
+      'fields'       => [],
+      'active_trail' => FALSE,
+      'active'       => FALSE,
+    ];
+
+    if ($options = $item->link->getUrlObject()->getOptions()) {
+      $simplifiedLink['options'] = $options;
+    }
+
+    // Add fields to simplified module.
+    if ($entity) {
+      $simplifiedLink['fields'] = $entity->getFields();
+    }
+
+    // Like simplify_menu: lets modules add items to the link, at the same
+    // point of the build (Redmine #72192).
+    $this->moduleHandler?->alter('simplify_menu_simplified_link', $simplifiedLink, $item->link);
+
+    if ($this->isCurrentPath($simplifiedLink['url'])) {
+      $simplifiedLink['active'] = TRUE;
+    }
+
+    $plugin_id = $item->link->getPluginId();
+    if (isset($this->activeMenuTree[$plugin_id]) && $this->activeMenuTree[$plugin_id] == TRUE) {
+      $simplifiedLink['active_trail'] = TRUE;
+    }
+    return $simplifiedLink;
   }
 
   /**
