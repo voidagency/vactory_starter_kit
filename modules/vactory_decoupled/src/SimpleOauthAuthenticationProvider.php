@@ -2,6 +2,8 @@
 
 namespace Drupal\vactory_decoupled;
 
+use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\Core\State\StateInterface;
 use Drupal\simple_oauth\Authentication\Provider\SimpleOauthAuthenticationProvider as BaseSimpleOauthAuthenticationProvider;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
@@ -15,6 +17,30 @@ use Drupal\Core\Site\Settings;
  * Simple oauth authentication provider class.
  */
 class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationProvider {
+
+  /**
+   * State: providers whose tokens were refused for a missing audience setting.
+   *
+   * Provider name (google, facebook) => time of the first such refusal, read
+   * by vactory_decoupled_requirements().
+   *
+   * @internal
+   */
+  const SOCIAL_AUDIENCE_STATE = 'vactory_decoupled.social_audience_missing';
+
+  /**
+   * The state, for the refusals of a provider not configured.
+   *
+   * @var \Drupal\Core\State\StateInterface
+   */
+  protected $state;
+
+  /**
+   * The logger factory.
+   *
+   * @var \Drupal\Core\Logger\LoggerChannelFactoryInterface
+   */
+  protected $loggerFactory;
 
   /**
    * The Social Auth user manager.
@@ -36,6 +62,19 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * @var \Drupal\Core\Extension\ModuleHandlerInterface
    */
   protected $moduleHandler;
+
+  /**
+   * Sets the services of the Google and Facebook refusals.
+   *
+   * Called by the service definition (VactoryDecoupledServiceProvider): the
+   * constructor is simple_oauth's.
+   *
+   * @internal
+   */
+  public function setSocialServices(StateInterface $state, LoggerChannelFactoryInterface $logger_factory): void {
+    $this->state = $state;
+    $this->loggerFactory = $logger_factory;
+  }
 
   /**
    * {@inheritdoc}
@@ -73,22 +112,24 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    *
    * The access token is sent to Google's userinfo endpoint. An existing
    * account is linked only by an email Google verified (Redmine #71366).
-   * Optional setting:
+   * Required setting (Redmine #71742):
    * - GOOGLE_CLIENT_ID: client id (string or list) the token must be issued
-   *   for, checked with Google's tokeninfo endpoint.
+   *   for, checked with Google's tokeninfo endpoint. Without it, every Google
+   *   token is refused (401).
    */
   private function authenticateGoogle(string $jwt) {
     $realm = 'Bearer realm="google"';
-    $payload = $this->socialPayload('google:' . hash('sha256', $jwt), $realm, function () use ($jwt) {
-      $client_ids = array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []));
-      if ($client_ids) {
-        $info = $this->fetchJson('https://oauth2.googleapis.com/tokeninfo', [
-          'query' => ['access_token' => $jwt],
-        ]);
-        $audiences = array_filter([$info['aud'] ?? NULL, $info['azp'] ?? NULL]);
-        if (!array_intersect($audiences, $client_ids)) {
-          return NULL;
-        }
+    $client_ids = array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []));
+    if (!$client_ids) {
+      $this->refuseSocialNotConfigured('google', $realm);
+    }
+    $payload = $this->socialPayload('google:' . hash('sha256', $jwt), $realm, function () use ($jwt, $client_ids) {
+      $info = $this->fetchJson('https://oauth2.googleapis.com/tokeninfo', [
+        'query' => ['access_token' => $jwt],
+      ]);
+      $audiences = array_filter([$info['aud'] ?? NULL, $info['azp'] ?? NULL]);
+      if (!array_intersect($audiences, $client_ids)) {
+        return NULL;
       }
       return $this->fetchJson('https://openidconnect.googleapis.com/v1/userinfo', [
         'headers' => ['Authorization' => 'Bearer ' . $jwt],
@@ -108,25 +149,27 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * Authenticate facebook.
    *
    * The access token is sent to the Graph API (/me). Facebook only returns a
-   * confirmed email. Optional settings:
+   * confirmed email. Required settings (Redmine #71742):
    * - FACEBOOK_APP_ID and FACEBOOK_APP_SECRET: the token must be issued for
    *   this application, checked with the Graph API debug_token endpoint.
+   *   Without both, every Facebook token is refused (401).
    */
   private function authenticateFacebook(string $jwt) {
     $realm = 'Bearer realm="facebook"';
-    $payload = $this->socialPayload('facebook:' . hash('sha256', $jwt), $realm, function () use ($jwt) {
-      $app_id = (string) Settings::get('FACEBOOK_APP_ID', '');
-      $app_secret = (string) Settings::get('FACEBOOK_APP_SECRET', '');
-      if ($app_id !== '' && $app_secret !== '') {
-        $debug = $this->fetchJson('https://graph.facebook.com/debug_token', [
-          'query' => [
-            'input_token' => $jwt,
-            'access_token' => $app_id . '|' . $app_secret,
-          ],
-        ]);
-        if (empty($debug['data']['is_valid']) || (string) ($debug['data']['app_id'] ?? '') !== $app_id) {
-          return NULL;
-        }
+    $app_id = (string) Settings::get('FACEBOOK_APP_ID', '');
+    $app_secret = (string) Settings::get('FACEBOOK_APP_SECRET', '');
+    if ($app_id === '' || $app_secret === '') {
+      $this->refuseSocialNotConfigured('facebook', $realm);
+    }
+    $payload = $this->socialPayload('facebook:' . hash('sha256', $jwt), $realm, function () use ($jwt, $app_id, $app_secret) {
+      $debug = $this->fetchJson('https://graph.facebook.com/debug_token', [
+        'query' => [
+          'input_token' => $jwt,
+          'access_token' => $app_id . '|' . $app_secret,
+        ],
+      ]);
+      if (empty($debug['data']['is_valid']) || (string) ($debug['data']['app_id'] ?? '') !== $app_id) {
+        return NULL;
       }
       return $this->fetchJson('https://graph.facebook.com/me', [
         'query' => [
@@ -172,6 +215,39 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     }
     $this->cache->set($cache_key, $payload, $this->getRequestTime() + 600);
     return $payload;
+  }
+
+  /**
+   * Refuses a token of a provider whose application is not configured.
+   *
+   * Without the application, a token issued for any other application would
+   * be accepted (Redmine #71742). The refusal is logged at most once an hour
+   * per provider (no token data), and the time of the first one is kept in
+   * the state read by vactory_decoupled_requirements().
+   *
+   * @param string $provider
+   *   Provider name: google or facebook.
+   * @param string $realm
+   *   WWW-Authenticate value of the refusal.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+   */
+  private function refuseSocialNotConfigured(string $provider, string $realm): void {
+    $logged = 'social_audience_missing:' . $provider;
+    if (!$this->cache->get($logged)) {
+      $settings = $provider === 'google' ? 'GOOGLE_CLIENT_ID' : 'FACEBOOK_APP_ID and FACEBOOK_APP_SECRET';
+      $this->loggerFactory->get('vactory_decoupled')->warning('@provider token refused: @settings not set in settings.php.', [
+        '@provider' => ucfirst($provider),
+        '@settings' => $settings,
+      ]);
+      $this->cache->set($logged, TRUE, $this->getRequestTime() + 3600);
+    }
+    $refused = $this->state->get(self::SOCIAL_AUDIENCE_STATE, []);
+    if (!isset($refused[$provider])) {
+      $refused[$provider] = $this->getRequestTime();
+      $this->state->set(self::SOCIAL_AUDIENCE_STATE, $refused);
+    }
+    throw new UnauthorizedHttpException($realm, ucfirst($provider) . ' authentication is not configured');
   }
 
   /**
@@ -228,13 +304,7 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
    */
   private function assertSocialAccountAllowed($user, string $realm): void {
-    $role_storage = \Drupal::entityTypeManager()->getStorage('user_role');
-    $admin = FALSE;
-    foreach ($user->getRoles(TRUE) as $rid) {
-      $role = $role_storage->load($rid);
-      $admin = $admin || ($role && $role->isAdmin());
-    }
-    if ((int) $user->id() === 1 || $user->isBlocked() || $admin) {
+    if ((int) $user->id() === 1 || $user->isBlocked() || $this->hasAdminRole($user)) {
       throw new UnauthorizedHttpException($realm, 'Access denied');
     }
   }
@@ -394,25 +464,50 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
   }
 
   /**
-   * Loads, links (verified email only) or creates the Drupal user.
+   * Loads, links or creates the Drupal user of a Keycloak identity.
+   *
+   * The account is found by the Keycloak identifier ("sub") stored on it at
+   * its first login, never by a name a realm user could choose (Redmine
+   * #71357, #71367). Without that mark, an existing account is linked:
+   * - by the email, only when Keycloak verified it;
+   * - by the username, only for an account created by a login provider (no
+   *   password). Deprecated in 3.4.2, removed in 3.5.0: such an account is
+   *   marked at its first login after 3.4.2.
+   * The super admin and accounts with an admin role are never linked
+   * (Redmine #72183); once marked, the mark logs them in.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
-   *   When the token has no username.
+   *   When the token has no subject or username, or the account it would
+   *   link cannot be linked.
    */
   private function keycloakUser(array $claims) {
+    $sub = $claims['sub'] ?? NULL;
     $username = $claims['preferred_username'] ?? NULL;
-    if (!is_string($username) || $username === '') {
+    if (!is_string($sub) || $sub === '' || !is_string($username) || $username === '') {
       throw new UnauthorizedHttpException('Bearer realm="keycloak"', 'Access token could not be verified');
+    }
+    $user = $this->keycloakMarkedUser($sub);
+    if ($user) {
+      return $user;
     }
     $email_verified = !empty($claims['email_verified']);
     $mail = !empty($claims['email']) ? $claims['email'] : $username . "@keycloak.com";
-
-    $user = $this->loadUserBy('name', $username);
-    if (empty($user) && $email_verified && !empty($claims['email'])) {
+    if ($email_verified && !empty($claims['email'])) {
       // Only trust the email for account linking when Keycloak verified it.
       $user = $this->loadUserBy('mail', $mail);
     }
+    $by_name = FALSE;
     if (!$user) {
+      $user = $this->loadUserBy('name', $username);
+      $by_name = (bool) $user;
+    }
+    if ($user) {
+      $this->assertKeycloakLinkAllowed($user, $by_name);
+      if ($by_name) {
+        \Drupal::logger('vactory_decoupled')->warning('Keycloak: account @uid linked by its username (deprecated in 3.4.2, removed in 3.5.0).', ['@uid' => $user->id()]);
+      }
+    }
+    else {
       $user = User::create([
         'status' => 1,
         'name' => $username,
@@ -420,7 +515,59 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
       ]);
       $user->save();
     }
+    \Drupal::service('user.data')->set('vactory_decoupled', $user->id(), 'keycloak_identity', $sub);
     return $user;
+  }
+
+  /**
+   * The account marked with a Keycloak identifier, or NULL.
+   */
+  private function keycloakMarkedUser(string $sub) {
+    $uid = \Drupal::database()->select('users_data', 'd')
+      ->fields('d', ['uid'])
+      ->condition('module', 'vactory_decoupled')
+      ->condition('name', 'keycloak_identity')
+      ->condition('value', $sub)
+      ->range(0, 1)
+      ->execute()
+      ->fetchField();
+    return $uid ? User::load($uid) : NULL;
+  }
+
+  /**
+   * Refuses to link an account that is not this Keycloak identity's.
+   *
+   * Refused: the super admin, blocked accounts (never marked, so a later
+   * unblock does not log in an identity linked while blocked), accounts with
+   * an admin role, accounts marked with another identifier, and (by username)
+   * accounts with a password.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+   */
+  private function assertKeycloakLinkAllowed($user, bool $by_name): void {
+    $marked = \Drupal::service('user.data')->get('vactory_decoupled', $user->id(), 'keycloak_identity');
+    // A mark found here is another identifier's (the account of this one is
+    // found by its mark first): refused by email as by username.
+    $refused = (int) $user->id() === 1 || $user->isBlocked() || $this->hasAdminRole($user)
+      || $marked || ($by_name && !empty($user->getPassword()));
+    if ($refused) {
+      \Drupal::logger('vactory_decoupled')->warning('Keycloak: account @uid not linked to a new Keycloak identity.', ['@uid' => $user->id()]);
+      throw new UnauthorizedHttpException('Bearer realm="keycloak"', 'Access denied');
+    }
+  }
+
+  /**
+   * Whether the account has a role flagged as admin.
+   */
+  private function hasAdminRole($user): bool {
+    $role_storage = \Drupal::entityTypeManager()->getStorage('user_role');
+    foreach ($user->getRoles(TRUE) as $rid) {
+      $role = $role_storage->load($rid);
+      if ($role && $role->isAdmin()) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

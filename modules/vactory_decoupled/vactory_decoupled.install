@@ -8,11 +8,81 @@
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\Site\Settings;
 use Drupal\link\LinkItemInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
 use Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository;
+use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
+
+/**
+ * Implements hook_requirements().
+ */
+function vactory_decoupled_requirements($phase) {
+  $requirements = [];
+  if ($phase === 'runtime') {
+    $requirements += _vactory_decoupled_social_audience_requirements();
+    $requirements += _vactory_decoupled_keycloak_audience_requirements();
+  }
+  return $requirements;
+}
+
+/**
+ * Google and Facebook tokens refused for a missing application setting.
+ *
+ * Redmine #71742: without the application the token must be issued for, a
+ * token is refused (401). Reported once such a token was refused, or when
+ * only one of the two Facebook settings is set.
+ */
+function _vactory_decoupled_social_audience_requirements(): array {
+  $refused = \Drupal::state()->get(SimpleOauthAuthenticationProvider::SOCIAL_AUDIENCE_STATE, []);
+  $requirements = [];
+  if (isset($refused['google']) && !array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []))) {
+    $requirements['vactory_decoupled_google_audience'] = [
+      'title' => t('Google token: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>GOOGLE_CLIENT_ID</code> is empty: Google tokens of the front are refused (<code>X-Auth-Provider: google</code>, since @date). Set it in settings.php to the Google client id of the front.', [
+        '@date' => date('Y-m-d', $refused['google']),
+      ]),
+      'severity' => REQUIREMENT_ERROR,
+    ];
+  }
+  $facebook = array_filter([
+    (string) Settings::get('FACEBOOK_APP_ID', ''),
+    (string) Settings::get('FACEBOOK_APP_SECRET', ''),
+  ], 'strlen');
+  if (count($facebook) === 1 || (isset($refused['facebook']) && !$facebook)) {
+    $requirements['vactory_decoupled_facebook_audience'] = [
+      'title' => t('Facebook token: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>FACEBOOK_APP_ID</code> and <code>FACEBOOK_APP_SECRET</code> are not both set: Facebook tokens of the front are refused (<code>X-Auth-Provider: facebook</code>). Set both in settings.php, for the Facebook application of the front.'),
+      'severity' => REQUIREMENT_ERROR,
+    ];
+  }
+  return $requirements;
+}
+
+/**
+ * Keycloak tokens accepted without an audience.
+ *
+ * Redmine #71367: reported while KEYCLOAK_AUDIENCE is empty.
+ */
+function _vactory_decoupled_keycloak_audience_requirements(): array {
+  if (!Settings::get('KEYCLOAK_ISSUER') || Settings::get('KEYCLOAK_AUDIENCE')) {
+    return [];
+  }
+  // Redmine #71367: without an audience, a token issued for any client of
+  // the realm logs in. Required from 3.5.0.
+  return [
+    'vactory_decoupled_keycloak_audience' => [
+      'title' => t('Keycloak: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>KEYCLOAK_AUDIENCE</code> is empty: a Keycloak token issued for any client of the realm is accepted. Set it in settings.php to the client id of the front. It will be required in vactory_starter_kit 3.5.0.'),
+      'severity' => REQUIREMENT_WARNING,
+    ],
+  ];
+}
 
 /**
  * Add node_settings field.
