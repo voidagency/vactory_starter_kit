@@ -141,3 +141,73 @@ function vactory_quiz_certificat_mail($key, &$message, $params) {
       break;
   }
 }
+
+/**
+ * Implements hook_modules_installed().
+ *
+ * Adds the certificate fields to the displays of the quiz content type. Run
+ * here and not in hook_install(): installed together with vactory_quiz, the
+ * view displays of the quiz (config/optional of vactory_quiz) do not exist
+ * yet when hook_install() runs (Redmine #71392).
+ */
+function vactory_quiz_certificat_modules_installed($modules, $is_syncing) {
+  if ($is_syncing || !in_array('vactory_quiz_certificat', $modules, TRUE)) {
+    return;
+  }
+  // Update quiz content type view display.
+  $certificat_require = [
+    'type' => 'list_key',
+    'weight' => 3,
+    'region' => 'content',
+    'label' => 'visually_hidden',
+  ];
+  $enable_certificat = [
+    'type' => 'boolean',
+    'weight' => 4,
+    'region' => 'content',
+    'label' => 'visually_hidden',
+    'settings' => [
+      'format' => 'default',
+      'format_custom_false' => '',
+      'format_custom_true' => '',
+    ],
+  ];
+  _vactory_quiz_certificat_add_components('entity_view_display', ['node.vactory_quiz.default', 'node.vactory_quiz.card'], $enable_certificat, $certificat_require);
+
+  // Update quiz content type form display.
+  $certificat_require = [
+    'type' => 'options_select',
+    'weight' => 21,
+    'region' => 'content',
+  ];
+  $enable_certificat = [
+    'type' => 'boolean_checkbox',
+    'weight' => 20,
+    'region' => 'content',
+    'settings' => [
+      'display_label' => TRUE,
+    ],
+  ];
+  _vactory_quiz_certificat_add_components('entity_form_display', ['node.vactory_quiz.default'], $enable_certificat, $certificat_require);
+}
+
+/**
+ * Adds the certificate fields to displays of the quiz, when they exist.
+ *
+ * @param string $entity_type_id
+ *   The display entity type: entity_view_display or entity_form_display.
+ * @param string[] $ids
+ *   The display IDs.
+ * @param array $enable_certificat
+ *   The component of field_enable_certificat.
+ * @param array $certificat_require
+ *   The component of field_certificat_require.
+ */
+function _vactory_quiz_certificat_add_components(string $entity_type_id, array $ids, array $enable_certificat, array $certificat_require): void {
+  $storage = \Drupal::entityTypeManager()->getStorage($entity_type_id);
+  foreach ($storage->loadMultiple($ids) as $display) {
+    $display->setComponent('field_enable_certificat', $enable_certificat)
+      ->setComponent('field_certificat_require', $certificat_require)
+      ->save();
+  }
+}

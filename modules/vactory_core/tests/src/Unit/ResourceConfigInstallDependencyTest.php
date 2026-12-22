@@ -22,7 +22,11 @@ use Drupal\Tests\UnitTestCase;
  * once its dependencies are met.
  *
  * The config/install of the profile itself is checked against the modules the
- * profile installs.
+ * profile installs. A config/install file of a module cannot depend on a
+ * config shipped only by the config/install of the profile (view mode
+ * node.card, roles...): ship that config with a module the module requires,
+ * or move the file to config/optional (Redmine #73043). Nor on a theme, which
+ * a module cannot require (Redmine #71392).
  *
  * @group vactory_core
  */
@@ -50,6 +54,13 @@ class ResourceConfigInstallDependencyTest extends UnitTestCase {
   private array $optionalBy = [];
 
   /**
+   * Config names of the config/install of the profile, as keys.
+   *
+   * @var array<string, true>
+   */
+  private array $profileShipped = [];
+
+  /**
    * No config/install file of the profile needs a module not required.
    */
   public function testConfigInstallDependenciesAreRequired(): void {
@@ -58,6 +69,9 @@ class ResourceConfigInstallDependencyTest extends UnitTestCase {
       $this->scanModules($dir);
     }
     $this->assertArrayHasKey('captcha', $this->modules, 'Contrib modules not found under ' . $this->root . '/modules.');
+    foreach (glob($profile . '/config/install/*.yml') as $config) {
+      $this->profileShipped[basename($config, '.yml')] = TRUE;
+    }
     $always = array_keys(array_filter($this->modules, fn(array $module) => !empty($module['info']['required']) && str_starts_with($module['path'], $this->root . '/core/')));
 
     $found = [];
@@ -156,16 +170,25 @@ class ResourceConfigInstallDependencyTest extends UnitTestCase {
    * Returns the dependencies of a config file that are not available.
    *
    * @return string[]
-   *   Missing modules, "provider:<module>" for the module that provides the
-   *   config (first part of its name), and "config:<name> (<module>)" for a
-   *   config shipped by a module that is not available, or shipped only
-   *   in the config/optional of the module itself.
+   *   Missing modules, "theme:<theme>" for a theme, "provider:<module>" for
+   *   the module that provides the config (first part of its name), and
+   *   "config:<name> (<module>)" for a config shipped by a module that is not
+   *   available, shipped only by the config/install of the profile, or
+   *   shipped only in the config/optional of the module itself.
    */
   private function missingDependencies(string $module, string $name, array $config, array $available): array {
     $dependencies = $config['dependencies'] ?? [];
     $enforced = $dependencies['enforced'] ?? [];
     $modules = array_unique(array_merge($dependencies['module'] ?? [], $enforced['module'] ?? []));
     $missing = array_values(array_diff($modules, $available));
+    if ($module !== 'vactory_starter_kit') {
+      // A module cannot require a theme: config that depends on one (block
+      // placed in a theme, responsive image style on its breakpoints) waits
+      // in config/optional for the theme (Redmine #71392).
+      foreach (array_unique(array_merge($dependencies['theme'] ?? [], $enforced['theme'] ?? [])) as $theme) {
+        $missing[] = 'theme:' . $theme;
+      }
+    }
     $provider = explode('.', $name)[0];
     if (isset($this->modules[$provider]) && !in_array($provider, $available, TRUE) && !in_array($provider, $modules, TRUE)) {
       $missing[] = 'provider:' . $provider;
@@ -174,6 +197,12 @@ class ResourceConfigInstallDependencyTest extends UnitTestCase {
       $providers = $this->shippedBy[$dependency] ?? [];
       if ($providers && !array_intersect($providers, $available)) {
         $missing[] = 'config:' . $dependency . ' (' . implode('/', $providers) . ')';
+      }
+      elseif (!$providers && $module !== 'vactory_starter_kit' && isset($this->profileShipped[$dependency])) {
+        // Shipped by the profile only: missing where a project enables the
+        // module without that config, or in a site of another profile
+        // (Redmine #73043).
+        $missing[] = 'config:' . $dependency . ' (config/install of the profile)';
       }
       elseif (!$providers && ($this->optionalBy[$dependency] ?? []) === [$module]) {
         // The config/optional of a module is installed after its

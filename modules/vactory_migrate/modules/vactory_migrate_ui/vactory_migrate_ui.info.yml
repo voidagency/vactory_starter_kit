@@ -9,3 +9,4 @@ dependencies:
   - migrate_tools
   - views_data_export
   - ultimate_cron
+  - migrate_plus

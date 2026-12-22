@@ -3,3 +3,5 @@ description: Custom module to override views paths when applying filters
 core_version_requirement: ^10.3 || ^11
 type: module
 configure: vactory_views_pretty_path.views_pretty_path_admin_form
+dependencies:
+  - taxonomy

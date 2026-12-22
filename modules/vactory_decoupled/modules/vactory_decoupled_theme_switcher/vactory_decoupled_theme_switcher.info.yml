@@ -4,6 +4,5 @@ description: 'Theme Switcher Decoupled.'
 package: Vactory
 core_version_requirement: ^10.3 || ^11
 dependencies:
-  - vactory_decoupled
   - theme_switcher
 version: 8.x-1.0
