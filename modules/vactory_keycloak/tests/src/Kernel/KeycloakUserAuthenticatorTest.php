@@ -53,11 +53,12 @@ class KeycloakUserAuthenticatorTest extends KernelTestBase {
   protected function login(string $id, string $email, bool $verified, string $network = KeycloakUserAuthenticator::NETWORK): int {
     $authenticator = $this->container->get('social_auth.user_authenticator');
     $authenticator->setPluginId($network);
+    // As the network controller does before authenticating.
+    $this->container->get('social_auth.data_handler')->setSessionPrefix($network);
     $identity = new SocialAuthUser('kc-' . $id, $id, 'token', $email, NULL, [KeycloakUserAuthenticator::EMAIL_VERIFIED => $verified]);
     $authenticator->authenticateUser($identity);
     $uid = (int) $this->container->get('current_user')->id();
     // Next login starts anonymous.
-    $this->container->get('current_user')->setInitialAccountId(0);
     $this->container->get('current_user')->setAccount(User::getAnonymousUser());
     return $uid;
   }
