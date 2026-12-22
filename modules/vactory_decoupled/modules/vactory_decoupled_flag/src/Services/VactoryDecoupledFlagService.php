@@ -2,23 +2,14 @@
 
 namespace Drupal\vactory_decoupled_flag\Services;
 
-use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\Core\TypedData\TraversableTypedDataInterface;
-use Drupal\node\Entity\Node;
-use Drupal\vactory_decoupled\BlocksManager;
-use Drupal\user\Entity\User;
-use Drupal\user\EntityOwnerInterface;
-use Drupal\serialization\Normalizer\CacheableNormalizerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\EntityInterface;
 
 /**
  * Class.
  */
-class VactoryDecoupledFlagService
-{
+class VactoryDecoupledFlagService {
 
   /**
    * Entity type manager service.
@@ -35,18 +26,23 @@ class VactoryDecoupledFlagService
   protected $currentUser;
 
   /**
-   * @var Connection
+   * The database connection.
+   *
+   * @var \Drupal\Core\Database\Connection
    */
   protected $database;
 
   /**
-   * {@inheritDoc}
-   *  * @param \Drupal\Core\Session\AccountInterface $current_user
+   * Constructs the flag service.
+   *
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager.
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user.
+   * @param \Drupal\Core\Database\Connection $database
+   *   The database connection.
    */
-
-  public function __construct(EntityTypeManagerInterface $entityTypeManager, AccountInterface $currentUser, Connection $database)
-  {
+  public function __construct(EntityTypeManagerInterface $entityTypeManager, AccountInterface $currentUser, Connection $database) {
     $this->entityTypeManager = $entityTypeManager;
     $this->currentUser = $currentUser;
     $this->database = $database;
@@ -55,8 +51,7 @@ class VactoryDecoupledFlagService
   /**
    * Check whether the current user flagged nodes.
    */
-  public function isCurrentUserFlaggedNode($entity): bool
-  {
+  public function isCurrentUserFlaggedNode($entity): bool {
 
     $ids = $this->entityTypeManager->getStorage('flagging')->getQuery()
       ->condition('flag_id', 'default_flag')
@@ -71,16 +66,15 @@ class VactoryDecoupledFlagService
   /**
    * Get Flagged nodes.
    */
-  public function getFlaggedNodes($bundle)
-  {
+  public function getFlaggedNodes($bundle) {
     $args = [
       ':bundle' => $bundle,
       ':user' => $this->currentUser->id(),
       ':flag' => 'default_flag',
     ];
-    $sql = "SELECT entity_id AS id FROM flagging AS f ";
-    $sql .= "JOIN node_field_data AS n ON n.nid = f.entity_id ";
-    if ($bundle != 'all'){
+    $sql = "SELECT entity_id AS id FROM {flagging} AS f ";
+    $sql .= "JOIN {node_field_data} AS n ON n.nid = f.entity_id ";
+    if ($bundle != 'all') {
       $sql .= "WHERE n.type=:bundle ";
     }
     $sql .= "AND f.uid=:user ";

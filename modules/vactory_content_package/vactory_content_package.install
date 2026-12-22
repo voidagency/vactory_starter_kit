@@ -43,7 +43,7 @@ function vactory_content_package_install($is_syncing) {
   $database = \Drupal::service('database');
   $logger = \Drupal::logger('vactory_content_package');
   // Nodes.
-  $sql = "SELECT nid from node_field_data ";
+  $sql = "SELECT nid from {node_field_data} ";
   $sql .= "WHERE  node_id IS NULL";
 
   $query = $database->query($sql);
@@ -60,7 +60,7 @@ function vactory_content_package_install($is_syncing) {
   $logger->debug("Process finished: updating {$node_count} nodes.");
 
   // Terms.
-  $sql = "SELECT tid from taxonomy_term_field_data ";
+  $sql = "SELECT tid from {taxonomy_term_field_data} ";
   $sql .= "WHERE  term_id IS NULL";
 
   $query = $database->query($sql);

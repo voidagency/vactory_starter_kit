@@ -105,7 +105,7 @@ function vactory_quiz_views_query_alter(ViewExecutable $view, QueryPluginBase $q
   if ($view->id() === 'vactory_quiz' && $view->current_display === 'page_my_quiz') {
     if (Drupal::moduleHandler()->moduleExists('vactory_quiz_history')) {
       // Get current user passed quiz nids from quiz history.
-      $query_prim = "SELECT quiz_nid FROM vactory_quiz_history where uid = :uid";
+      $query_prim = "SELECT quiz_nid FROM {vactory_quiz_history} where uid = :uid";
       $results = Drupal::database()->query(
         $query_prim, [
           ':uid' => Drupal::currentUser()->id(),
