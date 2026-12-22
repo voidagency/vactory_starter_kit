@@ -6,6 +6,7 @@ use Drupal\Core\Authentication\AuthenticationProviderInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\vactory_api_key_auth\Entity\ApiKey;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -52,7 +53,7 @@ class ApiKeyAuth implements AuthenticationProviderInterface {
   public function __construct(
     ConfigFactoryInterface $config_factory,
     EntityTypeManagerInterface $entity_type_manager,
-    RouteMatchInterface $routeMatch
+    RouteMatchInterface $routeMatch,
   ) {
     $this->configFactory = $config_factory;
     $this->entityTypeManager = $entity_type_manager;
@@ -91,15 +92,8 @@ class ApiKeyAuth implements AuthenticationProviderInterface {
    *   The API key entity, or NULL.
    */
   public function findApiKey(string $key) {
-    if ($key === '') {
-      return NULL;
-    }
-    foreach ($this->entityTypeManager->getStorage('api_key')->loadMultiple() as $api_key) {
-      if (is_string($api_key->key) && $api_key->key !== '' && hash_equals($api_key->key, $key)) {
-        return $api_key;
-      }
-    }
-    return NULL;
+    $matches = ApiKey::loadMatching($key);
+    return $matches ? reset($matches) : NULL;
   }
 
   /**

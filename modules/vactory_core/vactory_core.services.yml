@@ -26,6 +26,12 @@ services:
       - '@typed_data_manager'
     tags:
       - { name: event_subscriber }
+  vactory_core.svg_sanitize_subscriber:
+    class: Drupal\vactory_core\EventSubscriber\SvgSanitizeSubscriber
+    arguments:
+      - '@logger.factory'
+    tags:
+      - { name: event_subscriber }
   vactory_core.remove_x_generator_response_header:
     class: Drupal\vactory_core\EventSubscriber\RemoveXGeneratorResponseHeader
     tags:
