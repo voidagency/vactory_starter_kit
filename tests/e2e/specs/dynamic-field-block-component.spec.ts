@@ -25,7 +25,8 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
 const BUNDLE = 'vactory_block_component';
 const FIELD = 'field_dynamic_block_components';
 const FIELD_CONFIG = `field.field.block_content.${BUNDLE}.${FIELD}`;
-const TEMPLATE_TAB = 'Content';
+// Nom exact de l'onglet : « Imported content » (vactory_page_import) contient aussi « Content ».
+const TEMPLATE_TAB = /^\s*Content(\s|$)/;
 const WIDGET_ID = 'vactory_default:47';
 
 function drush(args: string[]): string {
