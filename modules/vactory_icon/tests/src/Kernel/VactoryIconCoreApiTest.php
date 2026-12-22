@@ -38,10 +38,13 @@ class VactoryIconCoreApiTest extends KernelTestBase {
    * Without provider, the status report warns; with one, it does not.
    */
   public function testStatusReport(): void {
-    $this->assertTrue($this->container->get('module_handler')->hasImplementations('runtime_requirements', 'vactory_icon'));
-    $this->container->get('module_handler')->loadInclude('vactory_icon', 'install');
-    $legacy = new \ReflectionFunction('vactory_icon_requirements');
-    $this->assertNotEmpty($legacy->getAttributes(LegacyRequirementsHook::class));
+    // Drupal 11.3 and later run the OOP hook, not the marked legacy one.
+    if (version_compare(\Drupal::VERSION, '11.3', '>=')) {
+      $this->assertTrue($this->container->get('module_handler')->hasImplementations('runtime_requirements', 'vactory_icon'));
+      $this->container->get('module_handler')->loadInclude('vactory_icon', 'install');
+      $legacy = new \ReflectionFunction('vactory_icon_requirements');
+      $this->assertNotEmpty($legacy->getAttributes(LegacyRequirementsHook::class));
+    }
 
     $requirements = $this->container->get('system.manager')->listRequirements();
     $this->assertArrayHasKey('vactory_icon', $requirements);
