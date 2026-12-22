@@ -45,6 +45,13 @@ class DecoupledOauth2Token extends Oauth2Token {
   protected $moduleHandler;
 
   /**
+   * Password hashing service.
+   *
+   * @var \Drupal\Core\Password\PasswordInterface
+   */
+  protected $password;
+
+  /**
    * {@inheritdoc}
    *
    * The constructor of simple_oauth's controller (autowired) is kept; the
@@ -56,6 +63,7 @@ class DecoupledOauth2Token extends Oauth2Token {
     $instance->configFactory = $container->get('config.factory');
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->moduleHandler = $container->get('module_handler');
+    $instance->password = $container->get('password');
     return $instance;
   }
 
@@ -77,34 +85,47 @@ class DecoupledOauth2Token extends Oauth2Token {
   /**
    * Checks the account of a password login and records its result.
    *
+   * An unknown account, a blocked account and an active account get the same
+   * answer for a wrong password, and the same flood control (Redmine
+   * #71357). A blocked account is told so only with its right password.
+   *
    * @return \Symfony\Component\HttpFoundation\JsonResponse|null
    *   The refusal (blocked or flooded account), or NULL.
    */
   protected function checkLogin(array $body, ResponseInterface $response): ?JsonResponse {
-    $account = $this->loginAccount((string) $body['username']);
-    if (!$account) {
-      $this->logAuthFailure($body);
-      return NULL;
+    $username = (string) $body['username'];
+    $account = $this->loginAccount($username);
+    $identifier = $account ? (string) $account->id() : $this->unknownAccountIdentifier($username);
+    $refusal = $this->floodRefusal($identifier);
+    if ($refusal) {
+      return $refusal;
     }
-    $refusal = $this->accountRefusal($account);
-    if (!$refusal) {
-      $this->recordResult($body, $account, $response);
-    }
-    return $refusal;
-  }
-
-  /**
-   * Logs the result of a login and counts a failure for the flood control.
-   */
-  protected function recordResult(array $body, UserInterface $account, ResponseInterface $response): void {
     if ($response->getStatusCode() === 200) {
       $this->logAuthSuccess($body);
-      return;
+      return NULL;
+    }
+    if ($account && $account->isBlocked() && $this->password->check((string) $body['password'], (string) $account->getPassword())) {
+      return new JsonResponse([
+        'error' => 'account_blocked',
+        'message' => 'This account is blocked. Please contact the administrator.',
+      ], 403);
     }
     $this->logAuthFailure($body);
     $limits = $this->floodLimits();
-    $this->flood->register('user.failed_login_user', $limits['user_window'], $account->id());
+    $this->flood->register('user.failed_login_user', $limits['user_window'], $identifier);
     $this->flood->register('user.failed_login_ip', $limits['ip_window']);
+    return NULL;
+  }
+
+  /**
+   * Flood identifier of a login name that has no account.
+   *
+   * Failures on such a name are counted like those on an account, so that
+   * the flood answer does not tell which names have one. No "-" in the
+   * identifier: flood_control reads "<uid>-<ip>" as an account.
+   */
+  protected function unknownAccountIdentifier(string $username): string {
+    return 'name:' . hash('sha256', mb_strtolower(trim($username)));
   }
 
   /**
@@ -117,18 +138,15 @@ class DecoupledOauth2Token extends Oauth2Token {
   }
 
   /**
-   * Response refusing a blocked or flooded account, or NULL.
+   * Response refusing a flooded login, or NULL.
+   *
+   * @param string $identifier
+   *   Flood identifier: the uid, or that of an unknown name.
    */
-  protected function accountRefusal(UserInterface $account): ?JsonResponse {
-    if ($account->isBlocked()) {
-      return new JsonResponse([
-        'error' => 'account_blocked',
-        'message' => 'This account is blocked. Please contact the administrator.',
-      ], 403);
-    }
+  protected function floodRefusal(string $identifier): ?JsonResponse {
     $limits = $this->floodLimits();
     $allowed_ip = $this->flood->isAllowed('user.failed_login_ip', $limits['ip_limit'], $limits['ip_window']);
-    $allowed_user = $this->flood->isAllowed('user.failed_login_user', $limits['user_limit'], $limits['user_window'], $account->id());
+    $allowed_user = $this->flood->isAllowed('user.failed_login_user', $limits['user_limit'], $limits['user_window'], $identifier);
     if ($allowed_ip && $allowed_user) {
       return NULL;
     }
@@ -143,15 +161,15 @@ class DecoupledOauth2Token extends Oauth2Token {
   }
 
   /**
-   * Flood limits of user.flood (set only when flood_control is enabled).
+   * Flood limits of user.flood (core config, edited by flood_control).
+   *
+   * Read whether flood_control is enabled or not: without it, the limits
+   * were NULL and every password login was refused as flooded.
    *
    * @return array
    *   Keys user_limit, user_window, ip_limit, ip_window.
    */
   protected function floodLimits(): array {
-    if (!$this->moduleHandler->moduleExists('flood_control')) {
-      return ['user_limit' => NULL, 'user_window' => NULL, 'ip_limit' => NULL, 'ip_window' => NULL];
-    }
     $flood = $this->configFactory->get('user.flood');
     return [
       'user_limit' => $flood->get('user_limit') ?? 5,
