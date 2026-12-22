@@ -6,3 +6,4 @@ core_version_requirement: ^10.3 || ^11
 dependencies:
   - default_content:default_content
   - vactory_tender:vactory_tender
+  - pathauto:pathauto

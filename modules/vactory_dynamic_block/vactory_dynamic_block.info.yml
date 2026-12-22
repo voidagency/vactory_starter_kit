@@ -5,3 +5,4 @@ package: '@todo Add package'
 core_version_requirement: ^10.3 || ^11
 dependencies:
   - content_translation
+  - options
