@@ -950,35 +950,23 @@ function vactory_decoupled_jsonapi_resource_config_builder($entity_type, Jsonapi
   $config_resource->setThirdPartySetting('vactory_decoupled', 'individual_roles', $individual_roles);
 }
 
-/**
- * Implements hook_preprocess_HOOK().
- */
-function vactory_decoupled_preprocess_page(&$variables) {
-  $route_name = \Drupal::routeMatch()->getRouteName();
-  $current_domain = \Drupal::request()->getHttpHost();
-  if ($route_name === 'system.404') {
-    // Redirect backend not found pages to frontend.
-    redirectToFrontend(TRUE);
-  }
-  if ($base_media_url = Settings::get('BASE_MEDIA_URL', '')) {
-    $media_url_info = parse_url($base_media_url);
-    if (isset($media_url_info['host']) && $media_url_info['host'] === $current_domain) {
-      // Redirect none existant media to frontend.
-      redirectToFrontend();
-    }
-  }
-  if (str_starts_with($current_domain, 'api.')) {
-    // Redirect website html pages access via api domain to frontend.
-    redirectToFrontend();
-  }
-}
-
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Redirect to frontend url.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. The HTML pages of the back end are sent to the
+ *   front by the subscriber FrontendRedirectSubscriber. Sending a response
+ *   while a page renders leaves the page in the cache.
+ *
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
+ * @see \Drupal\vactory_decoupled\EventSubscriber\FrontendRedirectSubscriber
  */
 // phpcs:disable
 function redirectToFrontend($from_404 = FALSE) {
   // phpcs:enable
+  // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+  @trigger_error('redirectToFrontend() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. The HTML pages of the back end are sent to the front by \Drupal\vactory_decoupled\EventSubscriber\FrontendRedirectSubscriber. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
   if ($frontend_url = Settings::get('BASE_FRONTEND_URL', '')) {
     $requested_path = $from_404 ? \Drupal::request()->getPathInfo() : '/not-found';
     $response = new RedirectResponse("{$frontend_url}{$requested_path}");
