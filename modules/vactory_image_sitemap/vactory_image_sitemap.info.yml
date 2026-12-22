@@ -4,3 +4,5 @@ description: Generate media image sitemap xml file
 package: Vactory
 configure: vactory_image_sitemap.settings_form
 core_version_requirement: ^10.3 || ^11
+dependencies:
+  - ultimate_cron

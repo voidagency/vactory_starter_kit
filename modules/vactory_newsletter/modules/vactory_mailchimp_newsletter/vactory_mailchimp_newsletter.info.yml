@@ -11,3 +11,10 @@ dependencies:
   - vactory_newsletter
   - vactory_mailchimp
   - vactory_dynamic_field
+  - better_exposed_filters
+  - datetime
+  - menu_ui
+  - node
+  - scheduler
+  - vactory_field
+  - vactory_paragraphs

@@ -12,4 +12,4 @@ dependencies:
   - 'drupal:text'
   - 'drupal:user'
   - 'drupal:views'
-  - 'vactory_project_progress:vactory_project_progress'
+  - 'vactory_field:vactory_field'

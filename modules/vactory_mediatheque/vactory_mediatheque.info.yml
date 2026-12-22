@@ -8,4 +8,12 @@ dependencies:
   - vactory_views
   - scheduler
   - vactory_paragraphs_bg_wrapper
+  - jsonapi_extras
+  - language
+  - media_responsive_thumbnail
+  - menu_ui
+  - migrate_plus
+  - pathauto
+  - vactory_cross_content
+  - vactory_paragraphs
 package: Vactory

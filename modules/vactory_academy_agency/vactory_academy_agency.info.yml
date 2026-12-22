@@ -11,3 +11,6 @@ dependencies:
   - vactory_locator
   - vactory_user
   - vactory_academy
+  - jsonapi_extras
+  - menu_ui
+  - vactory_paragraphs

@@ -3,3 +3,6 @@ type: module
 description: Track users when add/edit/delete an entity
 package: Vactory
 core_version_requirement: ^10.3 || ^11
+dependencies:
+  - better_exposed_filters
+  - views

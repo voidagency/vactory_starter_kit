@@ -7,4 +7,6 @@ dependencies:
   - vactory_field
   - vactory_views
   - vactory_espace_prive
+  - menu_ui
+  - pathauto
 package: Vactory

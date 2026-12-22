@@ -7,4 +7,5 @@ dependencies:
   - vactory_views
   - vactory_core
   - webform
+  - entityqueue
 package: Vactory

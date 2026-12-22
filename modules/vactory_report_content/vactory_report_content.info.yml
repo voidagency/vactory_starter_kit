@@ -5,3 +5,6 @@ package: Vactory
 core_version_requirement: ^10.3 || ^11
 dependencies:
   - default_content
+  - better_exposed_filters
+  - taxonomy
+  - views

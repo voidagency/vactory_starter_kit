@@ -8,3 +8,4 @@ dependencies:
   - yaml_editor
   - migrate_tools
   - views_data_export
+  - ultimate_cron

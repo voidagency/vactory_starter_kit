@@ -5,7 +5,6 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
-use Drupal\Core\Entity\Entity\EntityViewMode;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
 
@@ -146,14 +145,9 @@ class SharedConfigGroupedInstallTest extends KernelTestBase {
       'menu_ui',
       'jsonapi_extras',
       'better_exposed_filters',
+      // Ships the node.masonry view mode (Redmine #72980).
       'vactory_views',
     ]);
-    // Shipped in config/install by the profile.
-    EntityViewMode::create([
-      'id' => 'node.masonry',
-      'targetEntityType' => 'node',
-      'label' => 'Masonry',
-    ])->save();
     $this->install(['vactory_field', 'vactory_ntcc', 'vactory_social_network']);
     $this->assertTrue($this->container->get('module_handler')->moduleExists('vactory_social_network'));
     // Kept by vactory_ntcc: the flag applies to every content type.
