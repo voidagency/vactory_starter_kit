@@ -1,0 +1,79 @@
+<?php
+
+namespace Drupal\vactory_keycloak\User;
+
+use Drupal\social_auth\User\UserAuthenticator;
+use Drupal\user\UserInterface;
+
+/**
+ * Social Auth authenticator: account linking by email for Keycloak.
+ *
+ * Replaces the class of the social_auth.user_authenticator service. For the
+ * vactory_keycloak network, a Keycloak identity is not linked by its email
+ * to an existing account when Keycloak did not verify that email, nor to the
+ * super admin or an account with an admin role (Redmine #71367, #72183). An
+ * identity already linked still logs in. Other networks are unchanged.
+ */
+class KeycloakUserAuthenticator extends UserAuthenticator {
+
+  /**
+   * Network plugin id of vactory_keycloak.
+   */
+  public const NETWORK = 'vactory_keycloak';
+
+  /**
+   * Key of the additional data that carries the email_verified claim.
+   */
+  public const EMAIL_VERIFIED = 'email_verified';
+
+  /**
+   * {@inheritdoc}
+   */
+  public function authenticateWithEmail(string $email, string $provider_user_id, string $token, ?array $data): bool {
+    if ($this->getPluginId() === self::NETWORK) {
+      $account = $this->userManager->loadUserByProperty('mail', $email);
+      if ($account instanceof UserInterface && !$this->keycloakLinkAllowed($account, $data)) {
+        $this->loggerFactory->get(self::NETWORK)
+          ->warning('Keycloak login refused: account @uid not linked by its email.', ['@uid' => $account->id()]);
+        $this->nullifySessionKeys();
+        $this->messenger->addError($this->t('You could not be authenticated, please contact the administrator.'));
+        $this->response = $this->getLoginFormRedirection();
+        return TRUE;
+      }
+    }
+    return parent::authenticateWithEmail($email, $provider_user_id, $token, $data);
+  }
+
+  /**
+   * Whether a Keycloak identity may be linked to an account by its email.
+   *
+   * @param \Drupal\user\UserInterface $account
+   *   The account with the same email.
+   * @param array|null $data
+   *   Additional data of the identity (KeycloakAuthManager::getUserInfo()).
+   */
+  protected function keycloakLinkAllowed(UserInterface $account, ?array $data): bool {
+    if (empty($data[self::EMAIL_VERIFIED]) || (int) $account->id() === 1) {
+      return FALSE;
+    }
+    $roles = $this->entityTypeManager()->getStorage('user_role')->loadMultiple($account->getRoles(TRUE));
+    foreach ($roles as $role) {
+      if ($role->isAdmin()) {
+        return FALSE;
+      }
+    }
+    return TRUE;
+  }
+
+  /**
+   * The entity type manager.
+   *
+   * @return \Drupal\Core\Entity\EntityTypeManagerInterface
+   *   The entity type manager.
+   */
+  protected function entityTypeManager() {
+    // phpcs:ignore DrupalPractice.Objects.GlobalDrupal.GlobalDrupal
+    return \Drupal::entityTypeManager();
+  }
+
+}

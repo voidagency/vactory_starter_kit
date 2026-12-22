@@ -127,13 +127,26 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Unverified email on Keycloak: an existing account with it.
+   * Unverified email on Keycloak: an existing account with it is not linked.
+   *
+   * Before 3.4.2 it was linked and logged in (Redmine #71367).
    */
   public function testUnverifiedEmailExistingAccount(): void {
     $existing = $this->createUser([], NULL, FALSE, ['mail' => $this->mail('unverified')]);
     $jar = new CookieJar();
     $login = $this->keycloakLogin('/user/login/keycloak', 'unverified', $jar);
-    $this->assertSame((int) $existing->id(), $this->currentUid($jar), implode("\n", $login['chain']));
+    $this->assertFalse($this->siteLoggedIn($jar), implode("\n", $login['chain']));
+    $this->assertSame([], $this->links((int) $existing->id()));
+    $created = \Drupal::entityQuery('user')->accessCheck(FALSE)->condition('uid', $existing->id(), '>')->execute();
+    $this->assertSame([], $created, 'No account created.');
+  }
+
+  /**
+   * Social Auth links of an account to the Keycloak network.
+   */
+  private function links(int $uid): array {
+    return \Drupal::entityTypeManager()->getStorage('social_auth')
+      ->loadByProperties(['user_id' => $uid, 'plugin_id' => 'vactory_keycloak']);
   }
 
   /**
@@ -147,10 +160,9 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
       $jar = new CookieJar();
       $this->keycloakLogin('/user/login/keycloak', 'verified', $jar);
       $this->assertFalse($this->siteLoggedIn($jar));
-      // The Keycloak identity is still linked to the super admin account.
-      $links = \Drupal::entityTypeManager()->getStorage('social_auth')
-        ->loadByProperties(['user_id' => 1, 'plugin_id' => 'vactory_keycloak']);
-      $this->assertCount(1, $links);
+      // The Keycloak identity is not linked to the super admin account
+      // (linked before 3.4.2, Redmine #72183).
+      $this->assertSame([], $this->links(1));
     }
     finally {
       User::load(1)->setEmail($mail)->save();
@@ -158,9 +170,9 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * An account with an admin role, found by a verified email.
+   * An account with an admin role, found by a verified email: not linked.
    *
-   * Characterization (Redmine #72183): linked and logged in.
+   * Before 3.4.2 it was linked and logged in (Redmine #72183).
    */
   public function testAdminRoleByEmail(): void {
     $role = Role::create(['id' => strtolower($this->randomMachineName()), 'label' => 'Admin 72183', 'is_admin' => TRUE]);
@@ -169,7 +181,27 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
     $admin = $this->createUser([], NULL, FALSE, ['mail' => $this->mail('verified'), 'roles' => [$role->id()]]);
     $jar = new CookieJar();
     $login = $this->keycloakLogin('/user/login/keycloak', 'verified', $jar);
-    $this->assertSame((int) $admin->id(), $this->currentUid($jar), implode("\n", $login['chain']));
+    $this->assertFalse($this->siteLoggedIn($jar), implode("\n", $login['chain']));
+    $this->assertSame([], $this->links((int) $admin->id()));
+  }
+
+  /**
+   * An admin role given to an account already linked: it still logs in.
+   */
+  public function testLinkedAccountWithAdminRole(): void {
+    $account = $this->createUser([], NULL, FALSE, ['mail' => $this->mail('verified')]);
+    $jar = new CookieJar();
+    $this->keycloakLogin('/user/login/keycloak', 'verified', $jar);
+    $this->assertSame((int) $account->id(), $this->currentUid($jar));
+    $this->assertCount(1, $this->links((int) $account->id()));
+
+    $role = Role::create(['id' => strtolower($this->randomMachineName()), 'label' => 'Admin 72183', 'is_admin' => TRUE]);
+    $role->save();
+    $this->markEntityForCleanup($role);
+    User::load($account->id())->addRole($role->id())->save();
+    $again = new CookieJar();
+    $this->keycloakLogin('/user/login/keycloak', 'verified', $again);
+    $this->assertSame((int) $account->id(), $this->currentUid($again));
   }
 
   /**
