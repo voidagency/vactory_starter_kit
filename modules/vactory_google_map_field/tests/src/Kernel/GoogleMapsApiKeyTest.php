@@ -33,6 +33,7 @@ class GoogleMapsApiKeyTest extends KernelTestBase {
    */
   protected static $modules = [
     'system',
+    'dblog',
     'user',
     'field',
     'entity_test',
@@ -67,6 +68,7 @@ class GoogleMapsApiKeyTest extends KernelTestBase {
     parent::setUp();
     $this->installEntitySchema('user');
     $this->installEntitySchema('entity_test');
+    $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['vactory_google_map_field']);
     $types = ['field_map' => 'vactory_google_map_field', 'field_position' => 'geofield'];
     $form_display = $this->container->get('entity_display.repository')->getFormDisplay('entity_test', 'entity_test');
@@ -224,6 +226,11 @@ class GoogleMapsApiKeyTest extends KernelTestBase {
     $this->assertStringNotContainsString('Google Maps API key', $html);
     $this->assertStringContainsString('field_map[0][lat]', $html);
     $this->assertStringContainsString('field_position[0][value][lat]', $html);
+    // Two map widgets on the form, one line in the log.
+    $logged = $this->container->get('database')->select('watchdog')
+      ->condition('type', 'vactory_google_map_field')
+      ->countQuery()->execute()->fetchField();
+    $this->assertEquals(1, $logged);
   }
 
   /**

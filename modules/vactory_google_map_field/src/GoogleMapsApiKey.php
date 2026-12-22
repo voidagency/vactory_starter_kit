@@ -31,6 +31,11 @@ class GoogleMapsApiKey {
    */
   public const LOCATOR_CONFIG = 'vactory_locator.settings';
 
+  /**
+   * Whether the missing key was logged during this request.
+   */
+  protected bool $missingKeyLogged = FALSE;
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected AccountInterface $currentUser,
@@ -68,13 +73,17 @@ class GoogleMapsApiKey {
    * Element shown in place of a map widget when the site has no key.
    *
    * Editors still enter the coordinates; administrators are told how to set
-   * the key. The missing key is logged.
+   * the key. The missing key is logged once per request, however many map
+   * widgets the form has.
    */
   public function missingKeyElement(): array {
-    $this->logger->warning('The map of the widget is not displayed: no Google Maps API key is set (@config:map_api_key or @locator:map_api_key).', [
-      '@config' => self::CONFIG,
-      '@locator' => self::LOCATOR_CONFIG,
-    ]);
+    if (!$this->missingKeyLogged) {
+      $this->missingKeyLogged = TRUE;
+      $this->logger->warning('The map of the widget is not displayed: no Google Maps API key is set (@config:map_api_key or @locator:map_api_key).', [
+        '@config' => self::CONFIG,
+        '@locator' => self::LOCATOR_CONFIG,
+      ]);
+    }
     $element = [
       '#cache' => [
         'contexts' => ['user.permissions'],
