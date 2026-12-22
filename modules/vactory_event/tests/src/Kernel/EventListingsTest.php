@@ -49,12 +49,10 @@ class EventListingsTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->setUpProfileSite();
-    // The lazy_image formatter of vactory_core, used by the displays of the
-    // module, loads responsive image styles; the profile installs the module.
-    $this->installWithDependencies(['responsive_image', 'node']);
-    // The views of the module list in view modes installed by the profile.
-    $this->installProfileConfig(['core.entity_view_mode.node.card']);
-    $this->installWithDependencies(['vactory_event']);
+    // The module declares what its views list with: responsive_image
+    // (lazy_image formatter, through vactory_core) and the card view mode
+    // (vactory_views).
+    $this->installWithDependencies(['node', 'vactory_event']);
   }
 
   /**
