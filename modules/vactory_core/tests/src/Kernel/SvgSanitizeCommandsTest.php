@@ -142,6 +142,30 @@ class SvgSanitizeCommandsTest extends KernelTestBase {
   }
 
   /**
+   * With --apply: a copy or a write that fails leaves the file as is.
+   */
+  public function testApplyErrorsLeaveTheFile(): void {
+    $fid = (string) $this->fids['trapped.svg'];
+    // The backup folder cannot be created: a file is in the way.
+    file_put_contents($this->siteDirectory . '/temp/blocked', '');
+    $blocked = $this->siteDirectory . '/temp/blocked/sub';
+    $rows = $this->runCommand(['fid' => $fid, 'apply' => TRUE, 'backup-dir' => $blocked]);
+    $this->assertSame(SvgSanitizeCommands::ERROR, $rows[0]['status']);
+    $this->assertSame(self::TRAPPED, file_get_contents('public://trapped.svg'), 'No copy: not rewritten.');
+
+    // The file cannot be written (except by root, which ignores the mode).
+    if (function_exists('posix_getuid') && posix_getuid() === 0) {
+      return;
+    }
+    chmod('public://trapped.svg', 0444);
+    $rows = $this->runCommand(['fid' => $fid, 'apply' => TRUE, 'backup-dir' => 'none']);
+    chmod('public://trapped.svg', 0644);
+    $this->assertSame(SvgSanitizeCommands::ERROR, $rows[0]['status']);
+    $this->assertSame(self::TRAPPED, file_get_contents('public://trapped.svg'));
+    $this->assertSame(strlen(self::TRAPPED), (int) File::load($this->fids['trapped.svg'])->getSize(), 'Size not changed.');
+  }
+
+  /**
    * The upload validation still sanitizes, through the shared service.
    */
   public function testUploadValidationUsesTheSameSanitizer(): void {
