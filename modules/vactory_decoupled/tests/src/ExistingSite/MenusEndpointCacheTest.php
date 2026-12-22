@@ -64,8 +64,22 @@ class MenusEndpointCacheTest extends ExistingSiteBase {
     $this->markEntityForCleanup($added);
     $this->assertSame(['Second title', 'Added link'], array_column($this->requestMenu($this->menuId)['items'], 'title'));
 
-    // Another depth is another answer.
-    $this->assertSame(['Second title', 'Added link'], array_column($this->requestMenu($this->menuId, ['max_depth' => 1])['items'], 'title'));
+    // A child link: the whole tree has it, the first level does not. The
+    // answer without depth is cached first, then each depth gets its own.
+    $child = MenuLinkContent::create([
+      'title' => 'Child link',
+      'link' => ['uri' => 'internal:/node'],
+      'menu_name' => $this->menuId,
+      'parent' => $link->getPluginId(),
+    ]);
+    $child->save();
+    $this->markEntityForCleanup($child);
+    $this->assertSame(['Child link'], array_column($this->requestMenu($this->menuId)['items'][0]['below'] ?? [], 'title'));
+    $this->requestMenu($this->menuId);
+    $this->assertSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'));
+    $first_level = $this->requestMenu($this->menuId, ['max_depth' => 1])['items'];
+    $this->assertSame(['Second title', 'Added link'], array_column($first_level, 'title'));
+    $this->assertEmpty($first_level[0]['below'] ?? [], 'No child link at the first level.');
   }
 
 }
