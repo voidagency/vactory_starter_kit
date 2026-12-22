@@ -41,8 +41,11 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
     $request = $event->getRequest();
     if ($frontend_url && $request->attributes->get(RouteObjectInterface::ROUTE_NAME) === 'system.404') {
       $response = new TrustedRedirectResponse($frontend_url . $request->getPathInfo());
-      // Cleared with the 404 pages, when content is saved.
-      $response->addCacheableDependency((new CacheableMetadata())->setCacheTags(['4xx-response']));
+      // Varies by the requested path; cleared with the 404 pages, when content
+      // is saved.
+      $response->addCacheableDependency((new CacheableMetadata())
+        ->setCacheContexts(['url.site', 'url.path'])
+        ->setCacheTags(['4xx-response']));
       $event->setResponse($response);
     }
   }
@@ -53,7 +56,11 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
   public function onFrontOnlyDomainPage(ResponseEvent $event): void {
     $frontend_url = $this->frontendUrl($event);
     if ($frontend_url && $event->isMainRequest() && $this->isFrontOnlyDomain($event->getRequest())) {
-      $event->setResponse(new TrustedRedirectResponse($frontend_url . '/not-found'));
+      $response = new TrustedRedirectResponse($frontend_url . '/not-found');
+      // Varies by the domain: the same route answers a page on the other
+      // domains, also in the dynamic page cache.
+      $response->addCacheableDependency((new CacheableMetadata())->setCacheContexts(['url.site']));
+      $event->setResponse($response);
     }
   }
 
@@ -85,8 +92,9 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
   public static function getSubscribedEvents(): array {
     return [
       KernelEvents::RESPONSE => [
-        // Before the HTML response is processed (attachments, placeholders).
-        ['onFrontOnlyDomainPage', 100],
+        // Before the HTML response is processed (attachments, placeholders)
+        // and before the dynamic page cache stores it (100).
+        ['onFrontOnlyDomainPage', 101],
         // After RedirectResponseSubscriber (0).
         ['onNotFoundPage', -10],
       ],

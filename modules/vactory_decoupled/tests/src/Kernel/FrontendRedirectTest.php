@@ -130,6 +130,7 @@ class FrontendRedirectTest extends KernelTestBase {
       $response = $this->request('/user/password', 'api.example.com');
       $this->assertSame(302, $response->getStatusCode(), "Request $attempt.");
       $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'), "Request $attempt.");
+      $this->assertContains('url.site', $response->getCacheableMetadata()->getCacheContexts());
     }
     // Another domain gets the page.
     $this->assertSame(200, $this->request('/user/password')->getStatusCode());
