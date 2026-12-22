@@ -10,8 +10,8 @@ use weitzman\DrupalTestTraits\ExistingSiteBase;
  *
  * The content of the answers is pinned by PathTranslatorTest and the other
  * tests of the router, unchanged by the cache. Here: the answer is served by
- * the page cache, and a page created, unpublished or moved is seen at the
- * next request of the same path.
+ * the page cache, and a page created, renamed, archived or given an alias is
+ * seen at the next request of the same path.
  *
  * @group vactory_decoupled_router
  */
@@ -32,7 +32,7 @@ class PathTranslatorCacheTest extends ExistingSiteBase {
   }
 
   /**
-   * A path that becomes a page, then is unpublished, then moved.
+   * A path that becomes a page, renamed, archived, then published again.
    */
   public function testPathFollowsTheContent(): void {
     $alias = '/pt-cache-' . strtolower($this->randomMachineName(10));
@@ -60,11 +60,13 @@ class PathTranslatorCacheTest extends ExistingSiteBase {
     $node->save();
     $this->assertSame(404, $this->translate($alias)['status']);
 
+    // Published again, with a second alias (the first one is kept).
+    $this->assertSame(404, $this->translate($alias . '-second')['status']);
     $node->set('moderation_state', 'published');
-    $node->set('path', ['alias' => $alias . '-moved', 'pathauto' => PathautoState::SKIP]);
+    $node->set('path', ['alias' => $alias . '-second', 'pathauto' => PathautoState::SKIP]);
     $node->save();
-    $this->assertSame(404, $this->translate($alias)['status']);
-    $this->assertSame($node->uuid(), $this->translate($alias . '-moved')['entity']['uuid'] ?? NULL);
+    $this->assertSame($node->uuid(), $this->translate($alias)['entity']['uuid'] ?? NULL);
+    $this->assertSame($node->uuid(), $this->translate($alias . '-second')['entity']['uuid'] ?? NULL);
   }
 
   /**

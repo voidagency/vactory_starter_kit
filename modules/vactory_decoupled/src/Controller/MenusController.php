@@ -236,6 +236,9 @@ class MenusController extends ControllerBase {
   protected function response(array $data): CacheableJsonResponse {
     if ($this->hasLegacyMenuApiAlter()) {
       $this->cacheability->setCacheMaxAge(0);
+      // The page cache ignores the max-age: only the kill switch keeps the
+      // answer out of it.
+      \Drupal::service('page_cache_kill_switch')->trigger();
     }
     $response = new CacheableJsonResponse($data);
     $response->addCacheableDependency($this->cacheability);

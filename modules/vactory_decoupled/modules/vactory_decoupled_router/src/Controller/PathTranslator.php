@@ -219,6 +219,9 @@ class PathTranslator extends ControllerBase {
       ]);
     if ($request->query->has('preview')) {
       $cacheability->setCacheMaxAge(0);
+      // The page cache ignores the max-age: only the kill switch keeps the
+      // answer out of it.
+      \Drupal::service('page_cache_kill_switch')->trigger();
     }
     return $cacheability;
   }
