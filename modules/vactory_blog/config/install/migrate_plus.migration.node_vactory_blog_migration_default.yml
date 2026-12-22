@@ -1,6 +1,10 @@
 id: node_vactory_blog_migration_default
 migration_group: default
 label: 'node vactory_blog migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_blog
 source:
   plugin: csv
   header_row_count: 1
