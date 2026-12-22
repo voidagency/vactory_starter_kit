@@ -96,17 +96,8 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     }
 
     foreach ($plugins as $platform_id => $platform) {
-      $widget_path = $platform->getWidgetsPath();
-      $finder = new Finder();
-
-      // Find settings.yml files.
-      $finder->depth('== 1')
-        ->files()
-        ->name('settings.yml')
-        ->in($widget_path);
-
       // Load settings.yml files.
-      foreach ($finder as $file) {
+      foreach ($this->widgetSettingsFiles($platform->getWidgetsPath()) as $file) {
         $data = $this->readWidgetSettings($file, $platform_id);
 
         // Keep only enabled widgets.
@@ -124,36 +115,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    */
   public function getModalWidgetsList($allowedProviders = []) {
     // @todo cache.
-    $widgets = [];
-    $plugins = $this->getPluginsList();
-
-    foreach ($plugins as $platform_id => $platform) {
-
-      // Add only widgets from allowed providers.
-      if (!empty($allowedProviders) && !array_key_exists($platform_id, $allowedProviders)) {
-        continue;
-      }
-
-      $widget_path = $platform->getWidgetsPath();
-      $finder = new Finder();
-
-      // Find settings.yml files.
-      $finder->depth('== 1')
-        ->files()
-        ->name('settings.yml')
-        ->in($widget_path);
-
-      // Load settings.yml files.
-      foreach ($finder as $file) {
-        $data = $this->readWidgetSettings($file, $platform_id);
-
-        // Keep only enabled widgets.
-        if (isset($data['enabled']) && $data['enabled'] === TRUE) {
-          $widgets[$data['category']][$data['uuid']] = $data;
-        }
-      }
-    }
-
+    $widgets = $this->enabledWidgetsByCategory($allowedProviders);
     $disabled_widgets = $this->getDisabledWidgets();
 
     $widgets_alter = $widgets;
@@ -162,21 +124,88 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     $widgets['Content'] = $widgets['Content'] ?? [];
     $widgets_alter['Content'] = isset($widgets['Froala']) && is_array($widgets['Froala']) ? array_merge($widgets['Content'], $widgets['Froala']) : $widgets['Content'];
 
-    foreach ($widgets_alter as $catgeory => &$items) {
-      $id = 1;
+    foreach ($widgets_alter as &$items) {
       if (is_array($items) || is_object($items)) {
-        foreach ($items as $key => &$item) {
-          $this->removeDisabledWidgetFromWidgetResults($items, $key, $disabled_widgets);
-          $old_name = $item['name'];
-          $new_name = preg_replace('/([0-9]+) - /', '', $old_name);
-
-          $item['name'] = $id . ' - ' . $new_name;
-          $id++;
-        }
+        $this->numberCategoryWidgets($items, $disabled_widgets);
       }
     }
 
     return $widgets_alter;
+  }
+
+  /**
+   * Returns the enabled widgets of the allowed platforms, by category.
+   *
+   * @param array $allowedProviders
+   *   The allowed platforms, keyed by id; empty allows them all.
+   *
+   * @return array
+   *   The settings of the widgets, keyed by category then uuid.
+   */
+  private function enabledWidgetsByCategory($allowedProviders): array {
+    $widgets = [];
+    foreach ($this->getPluginsList() as $platform_id => $platform) {
+      // Add only widgets from allowed providers.
+      if (!empty($allowedProviders) && !array_key_exists($platform_id, $allowedProviders)) {
+        continue;
+      }
+
+      // Load settings.yml files.
+      foreach ($this->widgetSettingsFiles($platform->getWidgetsPath()) as $file) {
+        $data = $this->readWidgetSettings($file, $platform_id);
+
+        // Keep only enabled widgets.
+        if (isset($data['enabled']) && $data['enabled'] === TRUE) {
+          $widgets[$data['category']][$data['uuid']] = $data;
+        }
+      }
+    }
+    return $widgets;
+  }
+
+  /**
+   * Removes the disabled widgets of a category and numbers the names.
+   *
+   * @param array|object $items
+   *   The widgets of the category, keyed by uuid.
+   * @param array $disabled_widgets
+   *   The disabled widgets, from getDisabledWidgets().
+   */
+  private function numberCategoryWidgets(&$items, $disabled_widgets): void {
+    $id = 1;
+    foreach ($items as $key => &$item) {
+      $this->removeDisabledWidgetFromWidgetResults($items, $key, $disabled_widgets);
+      $old_name = $item['name'];
+      $new_name = preg_replace('/([0-9]+) - /', '', $old_name);
+
+      $item['name'] = $id . ' - ' . $new_name;
+      $id++;
+    }
+  }
+
+  /**
+   * Finds the settings.yml of the widgets of a platform.
+   *
+   * A platform whose folder does not exist has no widget: the folder of the
+   * imported pages, for example, before any import. Symfony Finder throws
+   * on a missing folder, and the lists of widgets answered 500 (Redmine
+   * #73020).
+   *
+   * @param string|null $widget_path
+   *   The folder of the widgets of the platform.
+   *
+   * @return iterable<\Symfony\Component\Finder\SplFileInfo>
+   *   The settings.yml files, one folder deep.
+   */
+  protected function widgetSettingsFiles(?string $widget_path): iterable {
+    if ($widget_path === NULL || $widget_path === '' || !is_dir($widget_path)) {
+      return [];
+    }
+    return (new Finder())
+      ->depth('== 1')
+      ->files()
+      ->name('settings.yml')
+      ->in($widget_path);
   }
 
   /**

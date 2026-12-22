@@ -207,6 +207,16 @@ fichiers et réglages des icônes rétablis).
 4. Archive avec un chemin `../` : refusée avec un message, aucun fichier écrit,
    les icônes en place restent dans le sélecteur.
 
+`specs/dynamic-field-templates-missing-import-folder.spec.ts` : liste des
+templates sur un site sans `sites/default/private` (Redmine #73020).
+
+1. `vactory_page_import` activé s'il ne l'est pas (il reste actif) ;
+   `sites/default/private` mis de côté par drush le temps du test, remis en
+   place à la fin (ce que la liste a créé est retiré).
+2. Liste des templates (`/vactory/templates/list`) puis chaque onglet : 200, et
+   au moins un template listé. Avant #73020 : 500 (dossier des pages importées
+   absent).
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API

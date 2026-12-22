@@ -180,6 +180,32 @@ class DefaultPreviewTest extends KernelTestBase {
   }
 
   /**
+   * The modal list drops the excluded widgets and numbers the names.
+   *
+   * Characterization of getModalWidgetsList(), split in methods for the
+   * cognitive complexity (Sonar php:S3776, PR #1228). The number goes on
+   * after an excluded widget: it counts the widgets read, not those listed.
+   */
+  public function testModalListExcludesAndNumbers(): void {
+    $this->config('vactory_dynamic_field.settings')
+      ->set('excluded_widgets', self::PLATFORM . ":\n  settings:\n    widgets:\n      - blank\n")
+      ->save();
+    $manager = $this->container->get('vactory_dynamic_field.vactory_provider_manager');
+    $read = array_keys($manager->getWidgetsList()[self::PLATFORM]);
+    $content = $manager->getModalWidgetsList([self::PLATFORM => self::PLATFORM])['Content'];
+
+    $expected = [];
+    foreach ($read as $position => $uuid) {
+      if ($uuid !== self::PLATFORM . ':blank') {
+        $widget = substr($uuid, strlen(self::PLATFORM) + 1);
+        $expected[$uuid] = ($position + 1) . ' - Preview test ' . $widget;
+      }
+    }
+    $this->assertCount(3, $expected);
+    $this->assertSame($expected, array_map(fn(array $data) => $data['name'], $content));
+  }
+
+  /**
    * Renders the field of an entity holding the auto-populated widget.
    */
   protected function renderAutoPopulated(string $widget): string {
