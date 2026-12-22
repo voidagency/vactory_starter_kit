@@ -6,10 +6,20 @@
  */
 
 /**
+ * Default extensions of the webform file elements set by the profile.
+ *
+ * Images (svg included: sanitized on upload, Redmine #72254), documents,
+ * spreadsheets, presentations, audio and video. No archive, executable or
+ * markup (html, xml).
+ */
+const VACTORY_WEBFORM_CUSTOM_FILE_EXTENSIONS = 'gif jpg jpeg png webp svg pdf txt rtf odt ods odp doc docx xls xlsx ppt pptx csv mp3 mp4 mov';
+
+/**
  * Default extension lists of the webform file elements shipped by webform.
  *
- * Webform 6 (and the profile's optional webform.settings), then older webform
- * versions. A site still on one of them never chose its list.
+ * Webform 6 (and the profile's optional webform.settings until 3.4.2), older
+ * webform versions, and both without html (state left by an earlier version
+ * of this change). A site still on one of them never chose its list.
  *
  * @return string[]
  *   The lists.
@@ -18,28 +28,29 @@ function _vactory_webform_custom_shipped_file_extensions(): array {
   return [
     'gif jpg jpeg png bmp eps tif pict psd txt rtf html odf pdf doc docx ppt pptx xls xlsx xml avi mov mp3 mp4 ogg wav bz2 dmg gz jar rar sit svg tar zip',
     'gif jpg png bmp eps tif pict psd txt rtf html odf pdf doc docx ppt pptx xls xlsx xml avi mov mp3 ogg wav bz2 dmg gz jar rar sit svg tar zip',
+    'gif jpg jpeg png bmp eps tif pict psd txt rtf odf pdf doc docx ppt pptx xls xlsx xml avi mov mp3 mp4 ogg wav bz2 dmg gz jar rar sit svg tar zip',
+    'gif jpg png bmp eps tif pict psd txt rtf odf pdf doc docx ppt pptx xls xlsx xml avi mov mp3 ogg wav bz2 dmg gz jar rar sit svg tar zip',
   ];
 }
 
 /**
- * Removes html from webform's default extensions, if still as shipped.
+ * Sets the profile's default extensions, if the list is still webform's.
  *
  * @return string
- *   'removed', 'kept' (a list the site changed still allows html) or 'none'.
+ *   'replaced', 'none' (already the profile's list) or 'kept' (a list the
+ *   site changed).
  */
-function _vactory_webform_custom_remove_html_extension(): string {
+function _vactory_webform_custom_set_default_file_extensions(): string {
   $config = \Drupal::configFactory()->getEditable('webform.settings');
   $value = (string) $config->get('file.default_managed_file_extensions');
-  $extensions = preg_split('/[\s,]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
-  if (!in_array('html', $extensions, TRUE)) {
+  if ($value === VACTORY_WEBFORM_CUSTOM_FILE_EXTENSIONS) {
     return 'none';
   }
   if (!in_array($value, _vactory_webform_custom_shipped_file_extensions(), TRUE)) {
     return 'kept';
   }
-  $extensions = array_diff($extensions, ['html']);
-  $config->set('file.default_managed_file_extensions', implode(' ', $extensions))->save();
-  return 'removed';
+  $config->set('file.default_managed_file_extensions', VACTORY_WEBFORM_CUSTOM_FILE_EXTENSIONS)->save();
+  return 'replaced';
 }
 
 /**
@@ -47,24 +58,28 @@ function _vactory_webform_custom_remove_html_extension(): string {
  *
  * Webform's settings already exist when this module is installed (webform is
  * a dependency), so the module's optional webform.settings is not applied:
- * html is removed here.
+ * the default extensions are set here.
  */
 function vactory_webform_custom_install($is_syncing) {
   if (!$is_syncing) {
-    _vactory_webform_custom_remove_html_extension();
+    _vactory_webform_custom_set_default_file_extensions();
   }
 }
 
 /**
- * Webform: html removed from the default extensions of file elements.
+ * Webform: shorter default extensions of file elements (no archive, no html).
  *
  * Only a list still as shipped by webform changes; a list the site changed is
  * kept. Extensions set on an element (#file_extensions) are not touched.
  */
 function vactory_webform_custom_update_10401() {
-  return match (_vactory_webform_custom_remove_html_extension()) {
-    'removed' => t('webform.settings: html removed from the default extensions of file elements.'),
-    'kept' => t('webform.settings: the default extensions of file elements were changed on this site and still allow html; kept, to check.'),
+  return match (_vactory_webform_custom_set_default_file_extensions()) {
+    'replaced' => t('webform.settings: default extensions of file elements replaced by the profile list (@list).', [
+      '@list' => VACTORY_WEBFORM_CUSTOM_FILE_EXTENSIONS,
+    ]),
+    'kept' => t('webform.settings: default extensions of file elements changed on this site; kept, not replaced by the profile list (@list).', [
+      '@list' => VACTORY_WEBFORM_CUSTOM_FILE_EXTENSIONS,
+    ]),
     default => t('Nothing to do.'),
   };
 }
