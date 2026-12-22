@@ -78,7 +78,10 @@ class ApiKeyForm extends EntityForm {
     parent::validateForm($form, $form_state);
     // Only an unsalted fingerprint is stored, and it may end up in an export:
     // a short key could be found back from it (Redmine #71760).
+    // The key is saved as typed less surrounding spaces, which an HTTP header
+    // cannot carry.
     $key = trim((string) $form_state->getValue('key'));
+    $form_state->setValue('key', $key);
     if ($key !== '' && mb_strlen($key) < static::MIN_KEY_LENGTH) {
       $form_state->setErrorByName('key', $this->t('The API key must have at least @count characters.', ['@count' => static::MIN_KEY_LENGTH]));
     }

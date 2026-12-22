@@ -111,6 +111,22 @@ class ApiKeyStorageTest extends KernelTestBase {
     $this->assertTrue(ApiKey::load('edited')->matchesKey($new));
     $this->assertFalse(ApiKey::load('edited')->matchesKey($key));
 
+    // Surrounding spaces are not part of the key: a header cannot carry them.
+    $spaced = bin2hex(random_bytes(16));
+    $this->submitEditForm('edited', ['label' => 'Renamed', 'key' => "  $spaced \t"]);
+    $this->assertTrue(ApiKey::load('edited')->matchesKey($spaced));
+    $this->assertSame(ApiKey::hashKey($spaced), ApiKey::load('edited')->key);
+    // Spaces only: the key is kept, like an empty field.
+    $this->submitEditForm('edited', ['label' => 'Renamed', 'key' => '   ']);
+    $this->assertTrue(ApiKey::load('edited')->matchesKey($spaced));
+    $new = $spaced;
+
+    // A short key is refused, even padded: its fingerprint could be reversed.
+    $padded = str_pad('short-key', 40, ' ', STR_PAD_BOTH);
+    $form_state = $this->submitEditForm('edited', ['label' => 'Renamed', 'key' => $padded], FALSE);
+    $this->assertArrayHasKey('key', $form_state->getErrors());
+    $this->assertTrue(ApiKey::load('edited')->matchesKey($new), 'Key unchanged.');
+
     // A short key is refused: its fingerprint could be reversed.
     $form_state = $this->submitEditForm('edited', ['label' => 'Renamed', 'key' => 'short-key'], FALSE);
     $this->assertArrayHasKey('key', $form_state->getErrors());
