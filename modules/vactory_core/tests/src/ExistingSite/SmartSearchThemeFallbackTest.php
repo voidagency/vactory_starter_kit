@@ -2,7 +2,6 @@
 
 namespace Drupal\Tests\vactory_core\ExistingSite;
 
-use Drupal\taxonomy\Entity\Term;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 
 /**
@@ -175,17 +174,8 @@ class SmartSearchThemeFallbackTest extends VactoryExistingSiteBase {
    *   A word found in the title of each content only, keyed by content type.
    */
   private function createIndexedContent(): array {
-    $thematic = Term::create([
-      'vid' => 'vactory_ar_thematic',
-      'name' => 'Thematic ' . $this->randomMachineName(8),
-    ]);
-    $thematic->save();
-    $this->markEntityForCleanup($thematic);
-    $extra = [
-      // Read by the preprocess hooks of these modules.
-      'vactory_academy' => ['field_vactory_instructor' => $this->createUser()->id()],
-      'vactory_annual_report' => ['field_ar_thematic' => $thematic->id()],
-    ];
+    // Saved by code, the course has no instructor and the annual report
+    // element no thematic: the search still lists them (Redmine #72857).
     $words = [];
     $moduleHandler = \Drupal::moduleHandler();
     foreach (self::BUNDLES as $module => $bundle) {
@@ -199,7 +189,7 @@ class SmartSearchThemeFallbackTest extends VactoryExistingSiteBase {
         'status' => 1,
         'moderation_state' => 'published',
         'langcode' => \Drupal::languageManager()->getDefaultLanguage()->getId(),
-      ] + ($extra[$bundle] ?? []));
+      ]);
     }
     \Drupal::entityTypeManager()->getStorage('search_api_index')
       ->load('default_content_index')

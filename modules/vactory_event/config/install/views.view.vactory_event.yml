@@ -1128,9 +1128,9 @@ display:
           value:
             min: ''
             max: ''
-            value: '.*'
+            value: ''
             type: date
-          operator: regular_expression
+          operator: '='
         type:
           id: type
           table: node_field_data

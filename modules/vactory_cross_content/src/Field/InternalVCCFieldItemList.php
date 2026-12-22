@@ -10,7 +10,6 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\TypedData\ComputedItemListTrait;
 use Drupal\Core\TypedData\TraversableTypedDataInterface;
 use Drupal\node\Entity\NodeType;
-use Drupal\node\NodeInterface;
 use Drupal\vactory_decoupled\BlocksManager;
 
 /**
@@ -62,11 +61,11 @@ class InternalVCCFieldItemList extends FieldItemList {
   /**
    * {@inheritDoc}
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $instance = parent::createInstance($definition, $name, $parent);
     $instance->cacheMetadata = new CacheableMetadata();
     $container = \Drupal::getContainer();
-    // Check if the module vactory_decoupled is enabled before getting the service blocksManager.
+    // The blocksManager service exists only with vactory_decoupled enabled.
     $moduleHandler = $container->get('module_handler');
     if ($moduleHandler->moduleExists('vactory_decoupled')) {
       $instance->blockManager = $container->get('vactory_decoupled.blocksManager');
@@ -107,6 +106,8 @@ class InternalVCCFieldItemList extends FieldItemList {
       $blocks = $this->blockManager->getBlocksByNode($entity->id(), $banner_plugin_filter);
       // Blocks visibility may depend on the response status of the router.
       $this->cacheMetadata->addCacheContexts(['url.query_args:' . BlocksManager::RESPONSE_STATUS_QUERY_PARAMETER]);
+      // Visibility conditions of the blocks, a role included (Redmine #72850).
+      $this->cacheMetadata->addCacheableDependency($this->blockManager->getVisibilityCacheability());
       $block_info = reset($blocks);
       if (!empty($block_info)) {
         $block = Block::load($block_info['id']);
@@ -136,7 +137,7 @@ class InternalVCCFieldItemList extends FieldItemList {
             $nodes = $this->entityTypeManager->getStorage('node')
               ->loadMultiple($value['nodes']);
             $value['nodes'] = [];
-            /** @var NodeInterface $node */
+            /** @var \Drupal\node\NodeInterface $node */
             $cacheTags = [];
             $cacheContexts = [];
             foreach ($nodes as $node) {
@@ -172,7 +173,7 @@ class InternalVCCFieldItemList extends FieldItemList {
   /**
    * {@inheritDoc}
    */
-  public function access($operation = 'view', AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($operation = 'view', ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $access = parent::access($operation, $account, TRUE);
 
     if ($return_as_object) {
