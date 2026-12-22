@@ -264,7 +264,7 @@ class BlocksManager {
    */
   protected function currentUserContext(ConditionInterface $condition): Context {
     $context = new Context($condition->getContextDefinition('user'), $this->accountProxy->getAccount());
-    $context->addCacheContexts(['user']);
+    $context->addCacheableDependency((new CacheableMetadata())->setCacheContexts(['user']));
     return $context;
   }
 
