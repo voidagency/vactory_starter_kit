@@ -1,0 +1,12 @@
+services:
+  logger.channel.vactory_google_map_field:
+    parent: logger.channel_base
+    arguments: ['vactory_google_map_field']
+  vactory_google_map_field.api_key:
+    class: Drupal\vactory_google_map_field\GoogleMapsApiKey
+    arguments: ['@config.factory', '@current_user', '@logger.channel.vactory_google_map_field']
+  vactory_google_map_field.api_key_config_subscriber:
+    class: Drupal\vactory_google_map_field\EventSubscriber\ApiKeyConfigSubscriber
+    arguments: ['@cache_tags.invalidator']
+    tags:
+      - { name: event_subscriber }

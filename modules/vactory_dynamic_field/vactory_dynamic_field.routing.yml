@@ -4,7 +4,7 @@ vactory_dynamic_field.open_modal_form:
     _title: 'Modal Form'
     _controller: '\Drupal\vactory_dynamic_field\Controller\ModalFormController::openModalForm'
   requirements:
-    _access: 'TRUE'
+    _permission: 'view the administration theme'
   options:
     _admin_route: TRUE
 
