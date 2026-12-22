@@ -5,6 +5,8 @@ namespace Drupal\vactory_google_map_field\Plugin\Field\FieldWidget;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\vactory_google_map_field\GoogleMapsApiKey;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the 'vactory_google_map_field_default' widget.
@@ -20,6 +22,20 @@ use Drupal\Core\Form\FormStateInterface;
 class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
 
   /**
+   * Google Maps API key of the site.
+   */
+  protected GoogleMapsApiKey $mapsApiKey;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->mapsApiKey = $container->get('vactory_google_map_field.api_key');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state) {
@@ -28,8 +44,13 @@ class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
       '#type' => 'fieldset',
       '#title' => $this->t('Map'),
     ];
-    $element['#attached']['library'][] = 'vactory_google_map_field/google-map-field-widget-renderer';
-    $element['#attached']['library'][] = 'vactory_google_map_field/google-map-apis';
+    // Without a key of the site, no map: the coordinates are entered by hand
+    // (Redmine #73026).
+    $has_map = $this->mapsApiKey->get() !== '';
+    if ($has_map) {
+      $element['#attached']['library'][] = 'vactory_google_map_field/google-map-field-widget-renderer';
+      $element['#attached']['library'][] = 'vactory_google_map_field/google-map-apis';
+    }
 
     $element['preview'] = [
       '#type' => 'item',
@@ -45,21 +66,11 @@ class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
       '#prefix' => '<div class="google-map-field-widget left">',
     ];
 
-    /*$element['name'] = [
-      '#title' => $this->t('Map Name'),
-      '#size' => 32,
-      '#type' => 'textfield',
-      '#default_value' => isset($items[$delta]->name) ? $items[$delta]->name : NULL,
-      '#attributes' => [
-        'data-name-delta' => $instance_delta,
-      ],
-    ];*/
-
     $element['lat'] = [
       '#title' => $this->t('Latitude'),
       '#type' => 'textfield',
       '#size' => 18,
-      '#default_value' => isset($items[$delta]->lat) ? $items[$delta]->lat : NULL,
+      '#default_value' => $items[$delta]->lat ?? NULL,
       '#attributes' => [
         'data-lat-delta' => $instance_delta,
         'class' => [
@@ -72,7 +83,7 @@ class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
       '#title' => $this->t('Longitude'),
       '#type' => 'textfield',
       '#size' => 18,
-      '#default_value' => isset($items[$delta]->lon) ? $items[$delta]->lon : NULL,
+      '#default_value' => $items[$delta]->lon ?? NULL,
       '#attributes' => [
         'data-lon-delta' => $instance_delta,
         'class' => [
@@ -84,7 +95,7 @@ class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
 
     $element['zoom'] = [
       '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->zoom) ? $items[$delta]->zoom : 9,
+      '#default_value' => $items[$delta]->zoom ?? 9,
       '#attributes' => [
         'data-zoom-delta' => $instance_delta,
       ],
@@ -92,51 +103,11 @@ class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
 
     $element['type'] = [
       '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->type) ? $items[$delta]->type : 'roadmap',
+      '#default_value' => $items[$delta]->type ?? 'roadmap',
       '#attributes' => [
         'data-type-delta' => $instance_delta,
       ],
     ];
-
-    /*$element['width'] = [
-      '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->width) ? $items[$delta]->width : '100%',
-      '#attributes' => [
-        'data-width-delta' => $instance_delta,
-      ],
-    ];
-
-    $element['height'] = [
-      '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->height) ? $items[$delta]->height : '450px',
-      '#attributes' => [
-        'data-height-delta' => $instance_delta,
-      ],
-    ];
-
-    $element['marker'] = [
-      '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->marker) ? $items[$delta]->marker : "1",
-      '#attributes' => [
-        'data-marker-delta' => $instance_delta,
-      ],
-    ];
-
-    $element['controls'] = [
-      '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->controls) ? $items[$delta]->controls : "1",
-      '#attributes' => [
-        'data-controls-delta' => $instance_delta,
-      ],
-    ];
-
-    $element['infowindow'] = [
-      '#type' => 'hidden',
-      '#default_value' => isset($items[$delta]->infowindow) ? $items[$delta]->infowindow : "",
-      '#attributes' => [
-        'data-infowindow-delta' => $instance_delta,
-      ],
-    ];*/
 
     $element['actions'] = [
       '#type' => 'actions',
@@ -165,6 +136,11 @@ class VactoryGoogleMapFieldDefaultWidget extends WidgetBase {
         ],
       ],
     ];
+
+    if (!$has_map) {
+      unset($element['preview'], $element['actions']);
+      $element['intro'] = ['#prefix' => $element['intro']['#prefix']] + $this->mapsApiKey->missingKeyElement();
+    }
 
     return $element;
   }
