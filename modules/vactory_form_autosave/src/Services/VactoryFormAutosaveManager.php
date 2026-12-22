@@ -132,7 +132,8 @@ class VactoryFormAutosaveManager {
    * Whether the settings put a form and an account under autosave.
    */
   public function isConcerned(string $form_id, AccountInterface $account): bool {
-    if ($account->isAnonymous()) {
+    // A form id is a machine name that fits the storage column.
+    if ($account->isAnonymous() || !preg_match('/^[a-zA-Z0-9_-]{1,255}$/', $form_id)) {
       return FALSE;
     }
     $config = $this->configFactory->get('vactory_form_autosave.settings');
@@ -142,6 +143,17 @@ class VactoryFormAutosaveManager {
     $roles = array_filter($config->get('roles') ?? []);
     $is_user_concerned = $roles === [] || array_intersect($account->getRoles(), $roles) !== [];
     return $is_form_concerned && $is_user_concerned;
+  }
+
+  /**
+   * Number of drafts stored for an account.
+   */
+  public function countDrafts(AccountInterface $account): int {
+    return (int) $this->database->select('vactory_form_autosave_storage', 's')
+      ->condition('uid', $account->id())
+      ->countQuery()
+      ->execute()
+      ->fetchField();
   }
 
 }

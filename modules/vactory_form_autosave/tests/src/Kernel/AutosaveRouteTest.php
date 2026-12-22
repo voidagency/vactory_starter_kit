@@ -117,6 +117,30 @@ class AutosaveRouteTest extends KernelTestBase {
   }
 
   /**
+   * Under the policy "every form but the listed ones", form ids are bounded.
+   *
+   * A form id is a machine name that fits the storage, and an account keeps a
+   * bounded number of drafts.
+   */
+  public function testExcludePolicyBounded(): void {
+    $this->config('vactory_form_autosave.settings')->set('policy', '1')->set('form_ids', [])->save();
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertSame(403, $this->update(str_repeat('a', 256), '{}', $this->csrfToken())->getStatusCode());
+    $this->assertSame(403, $this->update('not a form id', '{}', $this->csrfToken())->getStatusCode());
+
+    $uid = (int) $this->container->get('current_user')->id();
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    for ($i = 1; $i < VactoryFormAutosaveController::MAX_DRAFTS; $i++) {
+      $this->insertDraft($uid, $now, "form_$i");
+    }
+    $this->assertSame(200, $this->update('form_last', '{}', $this->csrfToken())->getStatusCode());
+    $this->assertSame(429, $this->update('form_one_more', '{}', $this->csrfToken())->getStatusCode());
+    // A draft the account already has is still updated.
+    $this->assertSame(200, $this->update('form_1', '{"a":1}', $this->csrfToken())->getStatusCode());
+    $this->assertSame(VactoryFormAutosaveController::MAX_DRAFTS, $this->countDrafts());
+  }
+
+  /**
    * The cron deletes the drafts older than the lifetime of the settings.
    */
   public function testCronPurgesExpiredDrafts(): void {
@@ -161,10 +185,10 @@ class AutosaveRouteTest extends KernelTestBase {
   /**
    * Stores a draft.
    */
-  protected function insertDraft(int $uid, int $created): void {
+  protected function insertDraft(int $uid, int $created, string $form_id = 'contact_form'): void {
     $this->container->get('database')->insert('vactory_form_autosave_storage')->fields([
       'uid' => $uid,
-      'form_id' => 'contact_form',
+      'form_id' => $form_id,
       'session_id' => 'session-' . $uid . '-' . $created,
       'data' => '{}',
       'created' => $created,

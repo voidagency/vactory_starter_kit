@@ -17,6 +17,11 @@ class VactoryFormAutosaveController extends ControllerBase {
   const MAX_DATA_LENGTH = 131072;
 
   /**
+   * Most drafts kept for one account.
+   */
+  const MAX_DRAFTS = 50;
+
+  /**
    * Database connection service.
    *
    * @var \Drupal\Core\Database\Connection
@@ -60,6 +65,10 @@ class VactoryFormAutosaveController extends ControllerBase {
     $current_user = $this->currentUser();
     if (!$this->formAutosaveManager->isConcerned($form_id, $current_user)) {
       return new JsonResponse(['error' => 'No autosave for this form'], 403);
+    }
+    if ($this->formAutosaveManager->getFormDraft($form_id, $current_user, $session_id) === FALSE
+      && $this->formAutosaveManager->countDrafts($current_user) >= self::MAX_DRAFTS) {
+      return new JsonResponse(['error' => 'Too many drafts'], 429);
     }
     $code = $this->formAutosaveManager->updateFormDraft($data, $form_id, $current_user, $session_id);
     $messages = [
