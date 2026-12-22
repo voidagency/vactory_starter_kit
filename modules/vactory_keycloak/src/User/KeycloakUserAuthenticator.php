@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_keycloak\User;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\social_auth\User\UserAuthenticator;
 use Drupal\user\UserInterface;
 
@@ -56,7 +57,7 @@ class KeycloakUserAuthenticator extends UserAuthenticator {
     if (empty($data[self::EMAIL_VERIFIED]) || (int) $account->id() === 1) {
       return FALSE;
     }
-    $roles = $this->entityTypeManager()->getStorage('user_role')->loadMultiple($account->getRoles(TRUE));
+    $roles = $this->entityTypeManager->getStorage('user_role')->loadMultiple($account->getRoles(TRUE));
     foreach ($roles as $role) {
       if ($role->isAdmin()) {
         return FALSE;
@@ -66,14 +67,15 @@ class KeycloakUserAuthenticator extends UserAuthenticator {
   }
 
   /**
-   * The entity type manager.
+   * Sets the entity type manager (method call added by the service provider).
    *
-   * @return \Drupal\Core\Entity\EntityTypeManagerInterface
+   * The parent declares the property but its constructor does not set it.
+   *
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
    *   The entity type manager.
    */
-  protected function entityTypeManager() {
-    // phpcs:ignore DrupalPractice.Objects.GlobalDrupal.GlobalDrupal
-    return \Drupal::entityTypeManager();
+  public function setEntityTypeManager(EntityTypeManagerInterface $entity_type_manager): void {
+    $this->entityTypeManager = $entity_type_manager;
   }
 
 }
