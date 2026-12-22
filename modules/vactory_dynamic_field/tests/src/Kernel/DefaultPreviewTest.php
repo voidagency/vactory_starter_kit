@@ -9,6 +9,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_dynamic_field\Controller\StaticWidgetsListController;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Default preview of a widget without static.html.twig (Redmine #72725).
@@ -25,6 +26,7 @@ use Drupal\vactory_dynamic_field\Controller\StaticWidgetsListController;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class DefaultPreviewTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
