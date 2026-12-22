@@ -21,9 +21,10 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Restricted content through the real routes: JSON:API and the node page.
  *
- * In the "detail page" mode, the restriction was only applied when the theme
- * rendered the node, so JSON:API (and the Next front) returned restricted
- * nodes in full, with the fields that say who may read them (Redmine #71355).
+ * A restricted node is denied to whoever may not read it on every route that
+ * checks node access, the node page keeps its configured 404 or 403, the
+ * access fields are only readable by content access administrators, and the
+ * cached grants follow the user's groups (Redmine #71355).
  *
  * @group vactory_content_access
  */

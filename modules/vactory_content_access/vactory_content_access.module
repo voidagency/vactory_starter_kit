@@ -178,8 +178,8 @@ function vactory_content_access_preprocess_node(&$variables) {
  * Implements hook_node_access().
  *
  * In the "detail page" mode, the restriction applies to every view access
- * check (JSON:API, decoupled router, entity references), not only to the
- * node page rendered by the theme (Redmine #71355).
+ * check of the node: node page, JSON:API, decoupled router, entity
+ * references (Redmine #71355).
  */
 function vactory_content_access_node_access(NodeInterface $node, $op, AccountInterface $account) {
   $config = \Drupal::config('vactory_content_access.settings');
@@ -203,7 +203,7 @@ function vactory_content_access_node_access(NodeInterface $node, $op, AccountInt
  * Implements hook_entity_field_access().
  *
  * The fields that say who may read a node are only readable by the content
- * access administrators: JSON:API no longer exposes them (Redmine #71355).
+ * access administrators, in every response (Redmine #71355).
  */
 function vactory_content_access_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
   if ($operation !== 'view' || $field_definition->getTargetEntityTypeId() !== 'node' || !str_starts_with($field_definition->getName(), 'field_content_access_')) {
