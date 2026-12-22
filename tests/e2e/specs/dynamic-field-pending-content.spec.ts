@@ -12,7 +12,7 @@ import {
  * de réglages ; template « E2E all fields » (fixtures/dynamic-field-setup.php).
  * 1. Page créée par la popin (le contenu en attente demande une entité
  *    enregistrée : contexte de la popin).
- * 2. Réédition : case « en attente » du sous-titre cochée : champ rempli d'un
+ * 2. Réédition : case « en attente » du texte alternatif cochée : champ rempli d'un
  *    contenu par défaut ; page enregistrée.
  * 3. En base : ligne content_progress en attente, `pending_content` du champ ;
  *    tableau de bord /admin/content/pending : le champ et la page ; JSON:API :
@@ -74,7 +74,7 @@ test('contenu en attente : case de la popin, base, tableau de bord, JSON:API', a
     await chooseTemplate(page, 'E2E', /E2E all fields$/);
     const df = topDialog(page);
     // Pas encore d'entité : pas de case « en attente ».
-    await expect(df.locator('[name="components[0][dummy_subtitle]"]')).toHaveCount(0);
+    await expect(df.locator('[name="components[0][dummy_image_alt]"]')).toHaveCount(0);
     await df.locator('[name="components[0][title]"]').fill(`E2E titre ${RUN}`);
     await saveTemplate(page, widgetId);
     await savePage(page, pageTitle, 'created');
@@ -82,15 +82,15 @@ test('contenu en attente : case de la popin, base, tableau de bord, JSON:API', a
     createdNids.push(nid);
   });
 
-  await test.step('Réédition : sous-titre mis en attente, contenu par défaut, page enregistrée', async () => {
+  await test.step('Réédition : texte alternatif mis en attente, contenu par défaut, page enregistrée', async () => {
     await reopenTemplate(page, `/en/node/${nid}/edit`);
     const df = topDialog(page);
-    const box = df.locator('[name="components[0][dummy_subtitle]"]');
+    const box = df.locator('[name="components[0][dummy_image_alt]"]');
     await expect(box).toBeVisible();
     await expect(box).not.toBeChecked();
     await box.check();
     await waitAjax(page);
-    await expect(topDialog(page).locator('[name="components[0][subtitle]"]'), 'contenu par défaut posé').not.toHaveValue('');
+    await expect(topDialog(page).locator('[name="components[0][image_alt]"]'), 'contenu par défaut posé').not.toHaveValue('');
     await capture('popin-en-attente');
     await saveTemplate(page, widgetId);
     await savePage(page, pageTitle, 'updated');
@@ -98,11 +98,11 @@ test('contenu en attente : case de la popin, base, tableau de bord, JSON:API', a
 
   await test.step('Base, tableau de bord et JSON:API : le champ est en attente', async () => {
     const rows = progressRows(nid);
-    expect(rows.map((r) => [r.field_name, String(r.pending), r.widget_id])).toContainEqual(['components.0.subtitle', '1', widgetId]);
+    expect(rows.map((r) => [r.field_name, String(r.pending), r.widget_id])).toContainEqual(['components.0.image_alt', '1', widgetId]);
     const s = storedDf(nid);
-    expect(s.data.pending_content).toContain('0.subtitle');
+    expect(s.data.pending_content).toContain('0.image_alt');
     await page.goto('/en/admin/content/pending');
-    await expect(page.locator('main, body').first()).toContainText('E2E subtitle');
+    await expect(page.locator('main, body').first()).toContainText('E2E image alt');
     await expect(page.locator('main, body').first()).toContainText(pageTitle);
     await capture('tableau-de-bord');
     await w.noErrorOnScreen('tableau de bord');
@@ -112,7 +112,7 @@ test('contenu en attente : case de la popin, base, tableau de bord, JSON:API', a
       expect(res?.status()).toBe(200);
       const alias = new URL(page.url()).pathname.replace(/^\/en/, '') || `/node/${nid}`;
       const { data } = await frontDf(api, 'en', alias);
-      expect(data.pending_content).toContain('components.0.subtitle');
+      expect(data.pending_content).toContain('components.0.image_alt');
     } finally {
       await api.dispose();
     }
@@ -120,14 +120,14 @@ test('contenu en attente : case de la popin, base, tableau de bord, JSON:API', a
 
   await test.step('Case décochée : le champ n\'est plus en attente', async () => {
     await reopenTemplate(page, `/en/node/${nid}/edit`);
-    const box = topDialog(page).locator('[name="components[0][dummy_subtitle]"]');
+    const box = topDialog(page).locator('[name="components[0][dummy_image_alt]"]');
     await expect(box).toBeChecked();
     await box.uncheck();
     await waitAjax(page);
     await saveTemplate(page, widgetId);
     await savePage(page, pageTitle, 'updated');
-    const rows = progressRows(nid).filter((r) => r.field_name === 'components.0.subtitle');
+    const rows = progressRows(nid).filter((r) => r.field_name === 'components.0.image_alt');
     expect(rows.map((r) => String(r.pending))).toEqual(['0']);
-    expect(storedDf(nid).data.pending_content ?? []).not.toContain('0.subtitle');
+    expect(storedDf(nid).data.pending_content ?? []).not.toContain('0.image_alt');
   });
 });
