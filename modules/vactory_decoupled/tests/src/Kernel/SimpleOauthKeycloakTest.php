@@ -218,6 +218,7 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
       'exp' => $now + 300,
       'aud' => 'account',
       'azp' => 'frontend-client',
+      'sub' => 'sub-' . (is_string($claims['preferred_username'] ?? NULL) ? $claims['preferred_username'] : 'jdoe'),
       'preferred_username' => 'jdoe',
       'email' => 'jdoe@example.test',
       'email_verified' => TRUE,
@@ -525,9 +526,9 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
   /**
    * Account linking: admin role, password, Keycloak identifier.
    *
-   * Characterization (Redmine #71357, #71367, #72183): an account with an
-   * admin role is linked by a verified email; an account with a password,
-   * by its username; the "sub" claim is not used.
+   * Redmine #71357, #71367, #72183. Before 3.4.2, an account with an admin
+   * role was linked by a verified email, an account with a password by its
+   * username, and the "sub" claim was not used.
    *
    * @covers ::authenticate
    */
@@ -539,26 +540,73 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
     $boss->save();
     $editor = $this->createAccount('editor', 'editor@example.test');
     $editor->setPassword('secret')->save();
+    $count = $this->userCount();
 
-    // Admin role, by a verified email.
+    // Admin role, by a verified email: not linked.
     $by_mail = $this->tokenFor('someone', 'boss@example.test', ['sub' => 'sub-someone']);
-    $this->assertSame((int) $boss->id(), (int) $this->authenticate($by_mail)->id());
-    // Account with a password, by its username (email not verified).
+    $this->assertRefused($by_mail, 'Access denied');
+    // Account with a password, by its username: not linked.
     $by_name = $this->tokenFor('editor', 'x@example.test', ['sub' => 'sub-x', 'email_verified' => FALSE]);
-    $this->assertSame((int) $editor->id(), (int) $this->authenticate($by_name)->id());
+    $this->assertRefused($by_name, 'Access denied');
+    $this->assertSame($count, $this->userCount(), 'No account created.');
 
-    // A Keycloak account renamed in the realm: a new Drupal account.
+    // A Keycloak account renamed in the realm: the same Drupal account.
     $alice = $this->authenticate($this->tokenFor('alice', 'alice@example.test', ['sub' => 'sub-alice']));
     $renamed = $this->authenticate($this->tokenFor('alice2', 'alice@example.test', [
       'sub' => 'sub-alice',
       'email_verified' => FALSE,
     ]));
-    $this->assertNotSame((int) $alice->id(), (int) $renamed->id());
-    // Another identity with the same username: the same account.
+    $this->assertSame((int) $alice->id(), (int) $renamed->id());
+    // Another identity with the same username: refused.
     $other = $this->tokenFor('alice', 'other@example.test', ['sub' => 'sub-other', 'email_verified' => FALSE]);
-    $this->assertSame((int) $alice->id(), (int) $this->authenticate($other)->id());
-    // No "sub" claim: accepted.
-    $this->assertSame((int) $alice->id(), (int) $this->authenticate($this->tokenFor('alice', NULL))->id());
+    $this->assertRefused($other, 'Access denied');
+    // No "sub" claim: refused.
+    $this->assertRefused($this->tokenFor('alice', NULL, ['sub' => NULL]));
+    $this->assertRefused($this->tokenFor('alice', NULL, ['sub' => '']));
+
+    // An admin role given to an account of a Keycloak identity: its token
+    // still logs in.
+    User::load($alice->id())->addRole('boss')->save();
+    $this->assertSame((int) $alice->id(), (int) $this->authenticate($this->tokenFor('alice', NULL, ['sub' => 'sub-alice']))->id());
+    // A verified email does not move the identity to another admin account.
+    $this->assertRefused($this->tokenFor('bob', 'boss@example.test', ['sub' => 'sub-bob']), 'Access denied');
+  }
+
+  /**
+   * Account created by a login provider before 3.4.2: linked by username.
+   *
+   * Deprecated: such an account (no password, no admin role) is marked with
+   * the "sub" claim at its first login, then found by it only.
+   *
+   * @covers ::authenticate
+   */
+  public function testLegacyUsernameLink(): void {
+    $this->queueJwks([$this->main()]);
+    $legacy = $this->createAccount('carol', 'carol@keycloak.com');
+    $token = $this->tokenFor('carol', NULL, ['sub' => 'sub-carol']);
+    $this->assertSame((int) $legacy->id(), (int) $this->authenticate($token)->id());
+    $mark = $this->container->get('user.data')->get('vactory_decoupled', $legacy->id(), 'keycloak_identity');
+    $this->assertSame('sub-carol', $mark);
+    // Once marked, another identity with the name is refused.
+    $this->assertRefused($this->tokenFor('carol', NULL, ['sub' => 'sub-mallory']), 'Access denied');
+  }
+
+  /**
+   * Status report: warning when KEYCLOAK_AUDIENCE is empty (Redmine #71367).
+   */
+  public function testAudienceRequirement(): void {
+    $path = $this->container->get('extension.list.module')->getPath('vactory_decoupled');
+    require_once $this->root . '/' . $path . '/vactory_decoupled.install';
+    $requirement = vactory_decoupled_requirements('runtime')['vactory_decoupled_keycloak_audience'];
+    $this->assertSame(REQUIREMENT_WARNING, $requirement['severity']);
+    $this->assertStringContainsString('KEYCLOAK_AUDIENCE', (string) $requirement['description']);
+
+    $this->setSetting('KEYCLOAK_AUDIENCE', 'my-client');
+    $this->assertSame([], vactory_decoupled_requirements('runtime'));
+    $this->setSetting('KEYCLOAK_AUDIENCE', '');
+    $this->setSetting('KEYCLOAK_ISSUER', '');
+    $this->assertSame([], vactory_decoupled_requirements('runtime'), 'Keycloak not used.');
+    $this->assertSame([], vactory_decoupled_requirements('install'));
   }
 
   /**
@@ -612,6 +660,7 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
       'exp' => $now + 300,
       'aud' => 'account',
       'azp' => 'frontend-client',
+      'sub' => 'sub-jdoe',
       'preferred_username' => 'jdoe',
       'email' => 'jdoe@example.test',
       'email_verified' => TRUE,
