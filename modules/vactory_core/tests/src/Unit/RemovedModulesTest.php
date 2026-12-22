@@ -5,7 +5,7 @@ namespace Drupal\Tests\vactory_core\Unit;
 use Drupal\Tests\UnitTestCase;
 
 /**
- * The three removed modules are gone, views_json_source stays.
+ * The three removed modules are gone, and so is views_json_source.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
  * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342).
@@ -13,10 +13,10 @@ use Drupal\Tests\UnitTestCase;
  * and the cleanup of the sites that still list them lives in
  * RemovedModulesCleaner (see RemovedModulesUpdateTest).
  *
- * The package drupal/views_json_source, which vactory_wysiwyg_301to200
- * needed, stays required until the sites that enabled it are surveyed:
- * without its code, such a site would stop at the next update that installs
- * a module ("The module views_json_source does not exist").
+ * The package drupal/views_json_source, which only vactory_wysiwyg_301to200
+ * needed, is no longer required either (Redmine #72991): the survey of the
+ * sites found it enabled nowhere. Update 10006 of vactory_core uninstalls it
+ * where no view uses it (see ViewsJsonSourceRemoverTest).
  *
  * @group vactory_core
  */
@@ -32,9 +32,9 @@ class RemovedModulesTest extends UnitTestCase {
   ];
 
   /**
-   * Package kept in the profile until the sites are surveyed.
+   * Package that only vactory_wysiwyg_301to200 needed.
    */
-  private const KEPT_PACKAGE = 'drupal/views_json_source';
+  private const REMOVED_PACKAGE = 'drupal/views_json_source';
 
   /**
    * Files that name them on purpose: the cleanup of the sites.
@@ -85,18 +85,16 @@ class RemovedModulesTest extends UnitTestCase {
   }
 
   /**
-   * The package views_json_source is still required and locked.
-   *
-   * It may leave the profile in a later version, after a survey of the sites
-   * that enabled it: remove this test then, with the package.
+   * The package views_json_source is neither required nor locked.
    */
-  public function testViewsJsonSourceIsStillRequired(): void {
+  public function testViewsJsonSourceIsNotRequired(): void {
     $profile = dirname(__DIR__, 5);
     $composer = json_decode(file_get_contents($profile . '/composer.json'), TRUE);
-    $this->assertArrayHasKey(self::KEPT_PACKAGE, $composer['require']);
+    $this->assertArrayNotHasKey(self::REMOVED_PACKAGE, $composer['require']);
+    $this->assertArrayNotHasKey(self::REMOVED_PACKAGE, $composer['require-dev'] ?? []);
     $lock = json_decode(file_get_contents($profile . '/composer.lock'), TRUE);
-    $locked = array_column($lock['packages'], 'name');
-    $this->assertContains(self::KEPT_PACKAGE, $locked);
+    $locked = array_column([...$lock['packages'], ...($lock['packages-dev'] ?? [])], 'name');
+    $this->assertNotContains(self::REMOVED_PACKAGE, $locked);
   }
 
 }

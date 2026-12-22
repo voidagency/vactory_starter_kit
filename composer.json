@@ -130,7 +130,6 @@
     "phpoffice/phpspreadsheet": "^1.20 || ^2 || ^3",
     "mpdf/mpdf": "^8.0",
     "drupal/admin_feedback": "^2.2",
-    "drupal/views_json_source": "^2.0",
     "drupal/jsonapi_extras": "^3.20",
     "drupal/simple_oauth": "^6.1.5",
     "drupal/simple_oauth_password_grant": "^2.1",
@@ -218,7 +217,7 @@
         "Export config translation, language collections only (#2869336)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/8cc4aa581164d4fdc833a3957a242cdbec6acb7d/patches/contrib/features-2869336-export-config-translation.patch"
       },
       "voidagency/advagg": {
-        "Remove version comments from minified files.": "https://gist.githubusercontent.com/voidagency/136f41faf39bcff92e334f364a173afb/raw/421944a391d8ed071ec648cf3ca8311f912372fe/advagg-remove-version-comment-from-minified-js.patch"
+        "Remove the header comment of already minified JS files (Redmine #73056)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/627a94709e08477ac964aec86e7bd5af5258d239/patches/contrib/advagg-73056-minified-header-comment.patch"
       },
       "drupal/colorapi": {
         "Colorapi deprecation fixes" : "https://gist.githubusercontent.com/ismail-void/e4ba570057c58e33fb293de9d15ac5d8/raw/f59146223b1d42d34466314f77fb1fde17c3729f/colorapi-deprecation-fixes.patch",
@@ -244,6 +243,9 @@
       },
       "voidagency/search_api_ai": {
         "Seach ai pinecone free account issue": "https://gist.githubusercontent.com/khalidbouhouch77/097184b7b3e611ff5e052902486601f3/raw/d7255c4f884aeb39eb68830d8cd77821eeee3634/search-api-pineconebackend-namespace-lang.patch"
+      },
+      "drupal/votingapi": {
+        "Skip the vote cleanup for entities with a string ID (#3505963)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/47b2882bce318c4067284fd8f4cb7911f38ca1f0/patches/contrib/votingapi-3505963-skip-string-entity-ids.patch"
       },
       "drupal/search_api": {
         "Decode HTML in search API rendered items": "https://gist.githubusercontent.com/ismail-void/73938a4084d2981578ccef6ca4c563ff/raw/04336c5d33a885ac3937d8fbee46fa2c1756ac9f/search-api-rendered-item-decode-html.patch"

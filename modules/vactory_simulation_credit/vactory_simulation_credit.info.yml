@@ -9,7 +9,6 @@ dependencies:
   - content_translation
   - language
   - taxonomy
-  - vactory_simulation_credit
   - webform
 core_incompatible: false
 package: Vactory

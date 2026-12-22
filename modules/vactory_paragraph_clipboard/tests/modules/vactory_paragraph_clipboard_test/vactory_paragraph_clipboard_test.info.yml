@@ -1,0 +1,5 @@
+name: 'Vactory Paragraph Clipboard test'
+type: module
+description: 'Makes a node save fail, for the tests of vactory_paragraph_clipboard.'
+package: Testing
+core_version_requirement: ^10.3 || ^11

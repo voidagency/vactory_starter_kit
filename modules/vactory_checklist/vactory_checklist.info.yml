@@ -7,3 +7,4 @@ package: Vactory
 dependencies:
   - drupal:user
   - vactory_api_key_auth:vactory_api_key_auth
+  - vactory_dynamic_field

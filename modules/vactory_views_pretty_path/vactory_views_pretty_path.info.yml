@@ -5,3 +5,5 @@ type: module
 configure: vactory_views_pretty_path.views_pretty_path_admin_form
 dependencies:
   - taxonomy
+  - language
+  - views

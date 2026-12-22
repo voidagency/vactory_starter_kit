@@ -3,12 +3,15 @@
 namespace Drupal\vactory_icon\Plugin\VactoryIconProvider;
 
 use Drupal\Component\Serialization\Json;
-use Drupal\Core\Archiver\ArchiverException;
-use Drupal\Core\Archiver\Zip;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ImmutableConfig;
+use Drupal\Core\File\Exception\FileException;
+use Drupal\Core\File\FileExists;
+use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\file\Entity\File;
+use Drupal\vactory_icon\IcomoonArchive;
+use Drupal\vactory_icon\IcomoonArchiveException;
 use Drupal\vactory_icon\VactoryIconProviderBase;
 
 /**
@@ -20,6 +23,11 @@ use Drupal\vactory_icon\VactoryIconProviderBase;
  * )
  */
 class IcomoonIconProvider extends VactoryIconProviderBase {
+
+  /**
+   * Folder of the icon files.
+   */
+  private const DIRECTORY = 'public://vactory_icon';
 
   /**
    * {@inheritDoc}
@@ -57,44 +65,77 @@ class IcomoonIconProvider extends VactoryIconProviderBase {
     $values = $form_state->getValues();
     $fid = reset($values['selection']);
     if (!$fid) {
-      $config->set('fid', 0)
+      $config->set('icomoon_fid', 0)
         ->save();
+      return;
+    }
+
+    $file = File::load($fid);
+    $file_system = \Drupal::service('file_system');
+    // Only the files of an Icomoon font package are kept; an archive with an
+    // unsafe path or oversized files is refused and the icons in place stay.
+    try {
+      $archive = IcomoonArchive::read($file_system->realpath($file->getFileUri()));
+    }
+    catch (IcomoonArchiveException $exception) {
+      \Drupal::messenger()->addError($this->t('The icon archive was refused: @reason.', ['@reason' => $exception->getMessage()]));
+      return;
+    }
+
+    try {
+      $this->writeIcons($archive['files']);
+    }
+    catch (FileException $exception) {
+      \Drupal::messenger()->addError($this->t('The icons could not be written: @message', ['@message' => $exception->getMessage()]));
       return;
     }
 
     $config->set('icomoon_fid', $fid)
       ->save();
-    $file = File::load($fid);
-    $uri = $file->getFileUri();
     // Make sure that a used file is permanent.
     if (!$file->isPermanent()) {
       $file->setPermanent();
       $file->save();
     }
-    $absolute_path = \Drupal::service('file_system')->realpath($uri);
-    $absolute_path_parent = \Drupal::service('file_system')->realpath('public://vactory_icon');
 
-    try {
-
-      // Delete old files before unzip.
-      \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/style.css');
-      \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/selection.json');
-      \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/fonts');
-
-      // Extract files.
-      $zip = new Zip($absolute_path);
-      $zip->extract($absolute_path_parent);
-      $zip->getArchive()->close();
-
-      // Delete useless files and dirs.
-      \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/demo.html');
-      \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/Read Me.txt');
-      \Drupal::service('file_system')->deleteRecursive('public://vactory_icon/demo-files');
-
-      \Drupal::messenger()->addMessage('file uploaded');
+    if ($archive['skipped']) {
+      \Drupal::messenger()->addWarning($this->t('Files an Icomoon package does not need were ignored: @files.', [
+        '@files' => implode(', ', array_slice($archive['skipped'], 0, 10)) . (count($archive['skipped']) > 10 ? ', …' : ''),
+      ]));
     }
-    catch (ArchiverException $exception) {
-      \Drupal::messenger()->addMessage('cannot extract files from uploaded file', 'error');
+    \Drupal::messenger()->addMessage('file uploaded');
+  }
+
+  /**
+   * Writes the icon files, then removes the old ones the archive replaces.
+   *
+   * The new files are written over the old ones first: if a write fails, the
+   * icons in place are not removed.
+   *
+   * @param array<string, string> $files
+   *   File contents keyed by path relative to public://vactory_icon.
+   *
+   * @throws \Drupal\Core\File\Exception\FileException
+   *   When a file cannot be written.
+   */
+  protected function writeIcons(array $files): void {
+    $file_system = \Drupal::service('file_system');
+    foreach ($files as $name => $contents) {
+      $directory = dirname(self::DIRECTORY . '/' . $name);
+      $file_system->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+      $file_system->saveData($contents, self::DIRECTORY . '/' . $name, FileExists::Replace);
+    }
+    // Old fonts the new archive does not have, and files older versions of
+    // this provider extracted.
+    $fonts_directory = self::DIRECTORY . '/fonts';
+    $old_fonts = is_dir($fonts_directory) ? $file_system->scanDirectory($fonts_directory, '/.*/') : [];
+    foreach ($old_fonts as $font) {
+      if (!isset($files['fonts/' . $font->filename])) {
+        $file_system->delete($font->uri);
+      }
+    }
+    foreach (['demo.html', 'Read Me.txt', 'demo-files'] as $name) {
+      $file_system->deleteRecursive(self::DIRECTORY . '/' . $name);
     }
   }
 

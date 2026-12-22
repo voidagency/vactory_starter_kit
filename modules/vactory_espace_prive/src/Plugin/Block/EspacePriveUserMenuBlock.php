@@ -1,13 +1,13 @@
 <?php
 
-namespace Drupal\vactory_espace_prive\plugin\Block;
+namespace Drupal\vactory_espace_prive\Plugin\Block;
 
 use Drupal\Core\Block\BlockBase;
 
 /**
  * Class EspacePriveBlock.
  *
- * @package Drupal\vactory_espace_prive\plugin\Block
+ * @package Drupal\vactory_espace_prive\Plugin\Block
  * @Block(
  *   id = "vactory_espace_prive_user_menu",
  *   admin_label = @Translation("Vactory Espace Privé User Menu Block"),
