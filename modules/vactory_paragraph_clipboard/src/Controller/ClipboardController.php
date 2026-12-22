@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_paragraph_clipboard\Controller;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Utility\Error;
@@ -28,6 +29,25 @@ class ClipboardController extends ControllerBase {
   protected $entityTypeManager;
 
   /**
+   * The time service.
+   */
+  protected TimeInterface $time;
+
+  /**
+   * Moderation information, NULL without content moderation.
+   *
+   * @var \Drupal\content_moderation\ModerationInformationInterface|null
+   */
+  protected $moderationInformation = NULL;
+
+  /**
+   * Transition validation, NULL without content moderation.
+   *
+   * @var \Drupal\content_moderation\StateTransitionValidationInterface|null
+   */
+  protected $transitionValidation = NULL;
+
+  /**
    * Constructs a ClipboardController object.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
@@ -41,9 +61,16 @@ class ClipboardController extends ControllerBase {
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
-    return new static(
+    $instance = new static(
       $container->get('entity_type.manager')
     );
+    $instance->time = $container->get('datetime.time');
+    // Content moderation is optional.
+    if ($container->has('content_moderation.moderation_information')) {
+      $instance->moderationInformation = $container->get('content_moderation.moderation_information');
+      $instance->transitionValidation = $container->get('content_moderation.state_transition_validation');
+    }
+    return $instance;
   }
 
   /**
@@ -125,14 +152,9 @@ class ClipboardController extends ControllerBase {
   protected function prepareRevision(NodeInterface $node): bool {
     $node->setNewRevision(TRUE);
     $node->setRevisionUserId($this->currentUser()->id());
-    $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+    $node->setRevisionCreationTime($this->time->getRequestTime());
     $node->setRevisionLogMessage('Paragraph pasted from the clipboard.');
-    if (!$this->moduleHandler()->moduleExists('content_moderation')) {
-      return TRUE;
-    }
-    /** @var \Drupal\content_moderation\ModerationInformationInterface $moderation */
-    $moderation = \Drupal::service('content_moderation.moderation_information');
-    $workflow = $moderation->getWorkflowForEntity($node);
+    $workflow = $this->moderationInformation?->getWorkflowForEntity($node);
     if (!$workflow) {
       return TRUE;
     }
@@ -140,7 +162,7 @@ class ClipboardController extends ControllerBase {
     $from = $type->getState($node->get('moderation_state')->value ?: $type->getInitialState($node)->id());
     $to = $type->getState($type->getConfiguration()['default_moderation_state'] ?? 'draft');
     $node->set('moderation_state', $to->id());
-    return $from->canTransitionTo($to->id()) && \Drupal::service('content_moderation.state_transition_validation')
+    return $from->canTransitionTo($to->id()) && $this->transitionValidation
       ->isTransitionValid($workflow, $from, $to, $this->currentUser(), $node);
   }
 
