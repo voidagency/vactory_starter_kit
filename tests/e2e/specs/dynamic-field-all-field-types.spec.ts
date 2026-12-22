@@ -296,6 +296,7 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
       const api = await anonymousApi(baseURL);
       try {
         const { widgetId: wid, data } = await frontDf(api, 'en', alias);
+        testInfo.attachments.push({ name: `jsonapi-${label}`, contentType: 'application/json', body: Buffer.from(JSON.stringify(data, null, 2)) });
         expect(wid).toBe(widgetId);
         expect(data.template).toBe(widgetId);
         const c = data.components[0];
@@ -308,7 +309,8 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
         expect(c.link.title).toBe(v.linkTitle);
         const route = await api.get(`/en/api/router?path=${encodeURIComponent(c.link.url.replace(/^\/en/, '') || '/')}`);
         expect(route.status()).toBe(200);
-        expect((await route.json()).entity?.id, 'nœud cible du lien (routeur du front)').toBe(setup.node.id);
+        const routed = await route.json();
+        expect(routed.entity?.id, `nœud cible du lien ${c.link.url} (routeur du front, statut ${routed.status})`).toBe(setup.node.id);
         expect(String(c.node_ref)).toBe(setup.node.id);
         expect(c.document[0]._default, 'document : adresse absolue').toMatch(new RegExp(`${PREFIX}.*\\.txt$`));
         expect((await api.get(c.document[0]._default)).status(), 'document servi au front').toBe(200);
@@ -318,7 +320,6 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
         expect((await api.get(img._default)).status(), 'image servie au front').toBe(200);
         expect(data.extra_field.extra_title).toBe(v.extraTitle);
         expect(data.extra_field.group_extra.extra_link.url).toBe(v.extraLinkUrl);
-        testInfo.attachments.push({ name: `jsonapi-${label}`, contentType: 'application/json', body: Buffer.from(JSON.stringify(data, null, 2)) });
       } finally {
         await api.dispose();
       }
