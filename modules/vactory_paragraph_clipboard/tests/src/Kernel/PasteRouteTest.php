@@ -192,7 +192,16 @@ class PasteRouteTest extends KernelTestBase {
    * The permission is declared: an editor role can be given it.
    */
   public function testPermissionDeclared(): void {
-    $this->assertArrayHasKey('edit paragraph content', $this->container->get('user.permissions')->getPermissions());
+    $permissions = $this->container->get('user.permissions')->getPermissions();
+    $this->assertArrayHasKey('edit paragraph content', $permissions);
+    // The name some projects declared by a patch gives the same right.
+    $this->assertArrayHasKey('use paragraph clipboard', $permissions);
+    $this->setCurrentUser($this->createUser([
+      'access content',
+      'use paragraph clipboard',
+      'edit any page content',
+    ]));
+    $this->assertSame(200, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
   }
 
   /**

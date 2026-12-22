@@ -17,7 +17,7 @@ function vactory_paragraph_clipboard_field_widget_single_element_form_alter(&$el
   }
 
   // Vérifier si c'est un widget de paragraphe, et si le compte peut coller.
-  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs' || !\Drupal::currentUser()->hasPermission('edit paragraph content')) {
+  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs' || !_vactory_paragraph_clipboard_access()) {
     return;
   }
 
@@ -67,7 +67,7 @@ function vactory_paragraph_clipboard_field_widget_complete_form_alter(&$field_wi
   }
 
   // Vérifier si c'est un widget de paragraphe, et si le compte peut coller.
-  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs' || !\Drupal::currentUser()->hasPermission('edit paragraph content')) {
+  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs' || !_vactory_paragraph_clipboard_access()) {
     return;
   }
 
@@ -90,4 +90,15 @@ function vactory_paragraph_clipboard_field_widget_complete_form_alter(&$field_wi
     ],
   ];
 
+}
+
+/**
+ * Whether the current account may copy and paste paragraphs.
+ *
+ * "use paragraph clipboard" is the name some projects declared by a patch
+ * (Redmine #71359).
+ */
+function _vactory_paragraph_clipboard_access(): bool {
+  $account = \Drupal::currentUser();
+  return $account->hasPermission('edit paragraph content') || $account->hasPermission('use paragraph clipboard');
 }

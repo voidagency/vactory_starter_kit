@@ -2,3 +2,7 @@ edit paragraph content:
   title: 'Paste copied paragraphs'
   description: 'Paste a paragraph copied from a content into another content. The account must also be able to view the copied paragraph and to update the target content.'
   restrict access: true
+use paragraph clipboard:
+  title: 'Use paragraph clipboard'
+  description: 'Same right as "Paste copied paragraphs", under the name some projects declared by a patch.'
+  restrict access: true
