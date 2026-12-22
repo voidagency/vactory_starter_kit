@@ -171,9 +171,9 @@ class SsoCallbackMappingTest extends KernelTestBase {
   }
 
   /**
-   * An attribute absent from the userinfo response.
+   * An attribute absent from the userinfo response leaves the field as is.
    *
-   * Characterization: the mapped field is emptied at each login.
+   * Before #71226 the field was emptied at each login.
    */
   public function testAbsentAttribute(): void {
     $account = $this->createSsoUser();
@@ -183,14 +183,27 @@ class SsoCallbackMappingTest extends KernelTestBase {
     $this->ssoCallback($claims);
 
     $user = User::load($account->id());
-    $this->assertNull($user->getTimeZone());
+    $this->assertSame('Europe/Paris', $user->getTimeZone());
     $this->assertSame('jane@example.com', $user->getInitialEmail());
   }
 
   /**
-   * A mapping to a field the user entity does not have.
+   * An attribute sent empty still empties the field.
+   */
+  public function testEmptyAttribute(): void {
+    $account = $this->createSsoUser();
+    $claims = $this->claims();
+    $claims['attributes']['timezone'] = [];
+
+    $this->ssoCallback($claims);
+
+    $this->assertNull(User::load($account->id())->getTimeZone());
+  }
+
+  /**
+   * A mapping to a field the user entity does not have is skipped and logged.
    *
-   * Characterization: the whole login fails.
+   * Before #71226 the whole login failed.
    */
   public function testInvalidFieldName(): void {
     $this->config('vactory_sso.settings')
@@ -198,10 +211,19 @@ class SsoCallbackMappingTest extends KernelTestBase {
       ->set('vactory_sso_drupal_user_attr_3', 'field_does_not_exist')
       ->set('vactory_sso_keycloak_user_attr_3', 'given_name')
       ->save();
-    $this->createSsoUser();
+    $account = $this->createSsoUser();
 
-    $this->expectException(\InvalidArgumentException::class);
-    $this->ssoCallback($this->claims());
+    $response = $this->ssoCallback($this->claims());
+
+    $this->assertSame('/', $response->getTargetUrl());
+    $this->assertSame((int) $account->id(), (int) $this->session->get('uid'));
+    // The other mapped fields are still copied.
+    $user = User::load($account->id());
+    $this->assertSame('Africa/Casablanca', $user->getTimeZone());
+    $this->assertSame('jane@example.com', $user->getInitialEmail());
+    $this->assertSame([
+      'SSO attribute mapping 3 ignored: the user entity has no field field_does_not_exist.',
+    ], $this->loggedMessages());
   }
 
   /**
