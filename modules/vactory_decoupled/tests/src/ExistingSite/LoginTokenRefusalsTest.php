@@ -1,0 +1,166 @@
+<?php
+
+namespace Drupal\Tests\vactory_decoupled\ExistingSite;
+
+use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\Tests\vactory_decoupled\Traits\OauthHttpTrait;
+use Drupal\user\Entity\Role;
+use Drupal\user\UserInterface;
+
+/**
+ * Refusals of the front login (/oauth/login-token), over HTTP.
+ *
+ * Unknown account, wrong password, blocked account, flood control and roles
+ * excluded from the front login (Redmine #71357).
+ *
+ * @group vactory_decoupled
+ * @group vactory_auth_characterization
+ */
+class LoginTokenRefusalsTest extends VactoryExistingSiteBase {
+
+  use OauthHttpTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected array $modulesToInstall = [
+    'vactory_decoupled',
+    'simple_oauth',
+    'consumers',
+    'flood_control',
+  ];
+
+  /**
+   * Password of the test accounts.
+   */
+  private const PASSWORD = 'Test-Pass-71357!';
+
+  /**
+   * Flood events written by a login.
+   */
+  private const FLOOD_EVENTS = [
+    'user.failed_login_ip',
+    'user.failed_login_user',
+    'oauth2_password_grant.failed_login_ip',
+    'oauth2_password_grant.failed_login_user',
+  ];
+
+  /**
+   * An active account.
+   */
+  private UserInterface $active;
+
+  /**
+   * A blocked account.
+   */
+  private UserInterface $blocked;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    // No captcha in the test: the login route is taken off the routes
+    // protected by captcha.
+    $this->modifyConfigValue('vactory_decoupled.settings', 'routes', '');
+    $this->modifyConfigValue('user.flood', 'user_limit', 3);
+    $this->modifyConfigValue('user.flood', 'ip_limit', 100);
+    $this->setUpOauth();
+    $this->clearFlood();
+    $this->active = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
+    $this->blocked = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD, 'status' => 0]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    $this->clearFlood();
+    $this->tearDownOauth();
+    parent::tearDown();
+  }
+
+  /**
+   * Removes the flood events of logins.
+   */
+  private function clearFlood(): void {
+    $database = \Drupal::database();
+    // The table is created at the first flood event.
+    if ($database->schema()->tableExists('flood')) {
+      $database->delete('flood')->condition('event', self::FLOOD_EVENTS, 'IN')->execute();
+    }
+  }
+
+  /**
+   * Password login on /oauth/login-token.
+   */
+  private function login(string $name, string $password): array {
+    return $this->frontLogin([
+      'grant_type' => 'password',
+      'username' => $name,
+      'password' => $password,
+    ]);
+  }
+
+  /**
+   * Status and error code of a response.
+   */
+  private function refusal(array $response): array {
+    return [$response['status'], $response['body']['error'] ?? NULL];
+  }
+
+  /**
+   * Wrong password: unknown, active and blocked accounts.
+   */
+  public function testWrongPassword(): void {
+    $unknown = $this->login('unknown-' . $this->randomMachineName(), 'wrong');
+    $this->assertSame([400, 'invalid_grant'], $this->refusal($unknown), $unknown['raw']);
+    $active = $this->login($this->active->getAccountName(), 'wrong');
+    $this->assertSame([400, 'invalid_grant'], $this->refusal($active), $active['raw']);
+    $this->assertSame($unknown['body'], $active['body']);
+
+    $blocked = $this->login($this->blocked->getAccountName(), 'wrong');
+    $this->assertSame([403, 'account_blocked'], $this->refusal($blocked), $blocked['raw']);
+    $by_mail = $this->login($this->blocked->getEmail(), 'wrong');
+    $this->assertSame([403, 'account_blocked'], $this->refusal($by_mail), $by_mail['raw']);
+  }
+
+  /**
+   * Blocked account, right password.
+   */
+  public function testBlockedRightPassword(): void {
+    $blocked = $this->login($this->blocked->getAccountName(), self::PASSWORD);
+    $this->assertSame([403, 'account_blocked'], $this->refusal($blocked), $blocked['raw']);
+  }
+
+  /**
+   * Flood control: user limit (3 here).
+   */
+  public function testFlood(): void {
+    $unknown = 'unknown-' . $this->randomMachineName();
+    for ($i = 0; $i < 4; $i++) {
+      $active = $this->login($this->active->getAccountName(), 'wrong');
+      $missing = $this->login($unknown, 'wrong');
+    }
+    $this->assertSame([400, 'flood_control_error'], $this->refusal($active), $active['raw']);
+    $this->assertSame([400, 'invalid_grant'], $this->refusal($missing), $missing['raw']);
+  }
+
+  /**
+   * Account with a role excluded from the front login.
+   */
+  public function testExcludedRole(): void {
+    $role = Role::create(['id' => strtolower($this->randomMachineName()), 'label' => 'Excluded']);
+    $role->save();
+    $this->markEntityForCleanup($role);
+    $this->active->addRole($role->id());
+    $this->active->save();
+    $this->modifyConfigValue('vactory_decoupled.settings', 'auth_roles_excluded', [$role->id()]);
+
+    $wrong = $this->login($this->active->getAccountName(), 'wrong');
+    $this->assertSame([403, 'auth_access_limit'], $this->refusal($wrong), $wrong['raw']);
+    $right = $this->login($this->active->getAccountName(), self::PASSWORD);
+    $this->assertSame([403, 'auth_access_limit'], $this->refusal($right), $right['raw']);
+  }
+
+}
