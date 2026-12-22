@@ -113,7 +113,9 @@ function hook_dynamic_api_fetch_result_alter($result, $info) {
  *
  * The answer of the menus endpoint is cached (Redmine #72868). Data that does
  * not come from the menu link itself (a processed dynamic field, a node, a
- * config) adds its cacheability to $cacheability. While an implementation
+ * config) adds its cacheability to $cacheability; a dynamic field template is
+ * processed with a CacheableMetadata as second argument of
+ * DynamicFieldManager::process(), then added. While an implementation
  * has no $cacheability parameter, the answer stays uncacheable (deprecated
  * in vactory_starter_kit:3.4.2, cached anyway in vactory_starter_kit:4.0.0).
  *
@@ -127,8 +129,9 @@ function hook_dynamic_api_fetch_result_alter($result, $info) {
  *   The cacheability of the answer.
  */
 function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadata $cacheability = NULL) {
-  if ($menu_name == 'main') {
-    $node = \Drupal::entityTypeManager()->getStorage('node')->load(1);
+  $nid = $link->getRouteParameters()['node'] ?? NULL;
+  if ($menu_name == 'main' && $nid) {
+    $node = \Drupal::entityTypeManager()->getStorage('node')->load($nid);
     $returnArray['highlight'] = $node?->label();
     $cacheability?->addCacheableDependency($node);
   }

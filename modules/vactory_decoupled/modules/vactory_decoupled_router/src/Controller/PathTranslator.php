@@ -439,13 +439,12 @@ class PathTranslator extends ControllerBase {
    *   FALSE when the account_login system route is missing.
    */
   private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): bool {
-    if (!$entity->getEntityType() instanceof ContentEntityType) {
-      return TRUE;
+    $access = $entity->getEntityType() instanceof ContentEntityType ? $entity->access('view', NULL, TRUE) : NULL;
+    if ($access) {
+      // The answer depends on the view access of the entity.
+      $this->response->addCacheableDependency($access);
     }
-    $access = $entity->access('view', NULL, TRUE);
-    // The answer depends on the view access of the entity.
-    $this->response->addCacheableDependency($access);
-    if ($access->isAllowed()) {
+    if (!$access || $access->isAllowed()) {
       return TRUE;
     }
     if (!$this->currentUser()->isAnonymous()) {
