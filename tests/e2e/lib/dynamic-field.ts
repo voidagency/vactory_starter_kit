@@ -159,13 +159,19 @@ export function watch(page: Page): Watcher {
     },
     judge: (testInfo) => {
       if (hasDrush()) {
-        const rows = phpJson<{ type: string; message: string }[]>(
-          `$q = \\Drupal::database()->select('watchdog', 'w')->fields('w', ['type', 'message', 'variables', 'severity'])`
+        const rows = phpJson<{ type: string; message: string }[] | { nolog: true }>(
+          `if (!\\Drupal::database()->schema()->tableExists('watchdog')) { echo json_encode(['nolog' => TRUE]); return; }`
+          + ` $q = \\Drupal::database()->select('watchdog', 'w')->fields('w', ['type', 'message', 'variables', 'severity'])`
           + `->condition('timestamp', ${w.since}, '>=')->condition('type', ['php', 'vactory_dynamic_field'], 'IN')->condition('severity', 4, '<=');`
           + ` $out = []; foreach ($q->execute() as $r) { $v = @unserialize($r->variables, ['allowed_classes' => FALSE]) ?: [];`
           + ` $out[] = ['type' => $r->type, 'message' => mb_substr(strip_tags((string) t($r->message, is_array($v) ? array_filter($v, 'is_scalar') : [])), 0, 400)]; } echo json_encode($out);`,
         );
-        for (const r of rows) w.php.push({ path: `journal ${r.type}`, message: r.message });
+        if (Array.isArray(rows)) {
+          for (const r of rows) w.php.push({ path: `journal ${r.type}`, message: r.message });
+        }
+        else {
+          testInfo.annotations.push({ type: 'journal non lu', description: 'dblog inactif : pas de table watchdog' });
+        }
       }
       const unknownJs: Watcher['js'] = [];
       for (const e of w.js) {

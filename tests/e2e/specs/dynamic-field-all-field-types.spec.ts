@@ -16,8 +16,9 @@ import {
  *   textfield, textarea, text_format (CKEditor 5), number, select, radios,
  *   checkbox et champ conditionnel (#states), date, datetime,
  *   jquery_colorpicker, url_extended, entity_autocomplete (nœud, terme),
- *   groupe (fichier par la médiathèque, texte), image (médiathèque), champs
+ *   fichier (médiathèque), groupe (image par la médiathèque, texte), champs
  *   communs (extra_fields) avec un groupe (lien, case) ;
+ * - « E2E group file » : un fichier dans un groupe, suivi d'un champ ;
  * - « E2E listing fields » : json_api_collection, decoupled_entity_reference.
  *
  * Pour chacun : popin, validation d'un champ requis vide, enregistrement de la
@@ -179,14 +180,14 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
     await expect(field(df, 'components[0][term_ref]')).toHaveValue(`${setup.term.name} (${setup.term.id})`);
   });
 
-  await test.step('Groupe : document par la médiathèque, légende ; image ; texte après le groupe', async () => {
+  await test.step('Document par la médiathèque ; groupe : image par la médiathèque, légende ; texte après le groupe', async () => {
     let df = topDialog(page);
+    await addMedia(page, itemByLabel(df, 'E2E document'), doc);
+    df = topDialog(page);
     const group = await openGroup(df, 'E2E media group');
-    await addMedia(page, group, doc);
+    await addMedia(page, itemByLabel(group, 'E2E image'), image, v.imageAlt);
     df = topDialog(page);
     await (await openGroup(df, 'E2E media group')).locator('input[name="components[0][group_media][group_caption]"]').fill(v.caption);
-    await addMedia(page, itemByLabel(df, 'E2E image'), image, v.imageAlt);
-    df = topDialog(page);
     await field(df, 'components[0][image_alt]').fill(v.imageAlt);
     await field(df, 'components[0][after_group]').fill(v.after);
   });
@@ -233,9 +234,9 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
       expect(c.link.url).toBe(`/node/${setup.node.id}`);
       expect(String(c.node_ref)).toBe(setup.node.id);
       expect(String(c.term_ref)).toBe(setup.term.id);
-      expect(JSON.stringify(c.group_media.group_file), 'document du groupe : média référencé').toMatch(/"target_id":"?\d+/);
+      expect(JSON.stringify(c.document), 'document : média référencé').toMatch(/"target_id":"?\d+/);
       expect(c.group_media.group_caption).toBe(v.caption);
-      expect(JSON.stringify(c.image), 'image : média référencé').toMatch(/"target_id":"?\d+/);
+      expect(JSON.stringify(c.group_media.group_image), 'image du groupe : média référencé').toMatch(/"target_id":"?\d+/);
       expect(c.image_alt).toBe(v.imageAlt);
       expect(c.after_group).toBe(v.after);
       const x = s.data.extra_field;
@@ -271,7 +272,7 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
       expect(await target.text()).toContain(setup.node.title);
       await expect(e('node_ref')).toHaveText(setup.node.id);
       await expect(e('term_ref')).toHaveText(setup.term.id);
-      const fileHref = await e('group_file').getAttribute('href');
+      const fileHref = await e('document').getAttribute('href');
       expect(fileHref, 'adresse du document').toContain(PREFIX);
       const fileRes = await page.request.get(new URL(fileHref!, baseURL).toString());
       expect(fileRes.status(), 'document servi').toBe(200);
@@ -305,11 +306,12 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
         expect(route.status()).toBe(200);
         expect((await route.json()).entity?.id, 'nœud cible du lien (routeur du front)').toBe(setup.node.id);
         expect(String(c.node_ref)).toBe(setup.node.id);
-        expect(c.group_media.group_file[0]._default, 'document : adresse absolue').toMatch(new RegExp(`${PREFIX}.*\\.txt$`));
-        expect((await api.get(c.group_media.group_file[0]._default)).status(), 'document servi au front').toBe(200);
-        expect(c.image[0]._default).toContain(PREFIX);
-        expect(c.image[0].meta.alt).toBe(v.imageAlt);
-        expect((await api.get(c.image[0]._default)).status(), 'image servie au front').toBe(200);
+        expect(c.document[0]._default, 'document : adresse absolue').toMatch(new RegExp(`${PREFIX}.*\\.txt$`));
+        expect((await api.get(c.document[0]._default)).status(), 'document servi au front').toBe(200);
+        const img = c.group_media.group_image[0];
+        expect(img._default).toContain(PREFIX);
+        expect(img.meta.alt).toBe(v.imageAlt);
+        expect((await api.get(img._default)).status(), 'image servie au front').toBe(200);
         expect(data.extra_field.extra_title).toBe(v.extraTitle);
         expect(data.extra_field.group_extra.extra_link.url).toBe(v.extraLinkUrl);
         testInfo.attachments.push({ name: `jsonapi-${label}`, contentType: 'application/json', body: Buffer.from(JSON.stringify(data, null, 2)) });
@@ -338,9 +340,9 @@ test('popin : chaque type de champ, enregistré, rendu, lu par le front, réédi
     await expect(field(df, 'components[0][link][url]')).toHaveValue(`/node/${setup.node.id}`);
     await expect(field(df, 'components[0][node_ref]')).toHaveValue(`${setup.node.title} (${setup.node.id})`);
     await expect(field(df, 'components[0][term_ref]')).toHaveValue(`${setup.term.name} (${setup.term.id})`);
+    await expect(itemByLabel(df, 'E2E document').locator('.media-library-item, .js-media-library-item').first(), 'document repris').toBeVisible();
     const group = await openGroup(df, 'E2E media group');
-    await expect(group.locator('.media-library-item, .js-media-library-item').first(), 'document repris').toBeVisible();
-    await expect(itemByLabel(df, 'E2E image').locator('.media-library-item, .js-media-library-item').first(), 'image reprise').toBeVisible();
+    await expect(group.locator('.media-library-item, .js-media-library-item').first(), 'image reprise').toBeVisible();
     await expect(field(df, 'components[extra_field][extra_title]')).toHaveValue(v.extraTitle);
     await capture('popin-reedition');
     await field(df, 'components[0][title]').fill(titleV2);
@@ -432,4 +434,35 @@ test('popin : collection JSON:API et référence d\'entités, lues par le front'
       await api.dispose();
     }
   });
+});
+
+test('popin : fichier dans un groupe, suivi d\'un champ hors groupe', async ({ page }, testInfo) => {
+  const widgetId = setup.widgets.e2e_group_file;
+  const capture = capturer(page, testInfo);
+  const pageTitle = `E2E DF groupe fichier ${RUN}`;
+  const after = `E2E après ${RUN}`;
+  const doc = textFile(testInfo, `${PREFIX}-groupe.txt`, `E2E document groupe ${RUN}\n`);
+
+  await newPage(page, pageTitle, `E2E paragraphe groupe ${RUN}`);
+  await chooseTemplate(page, TAB, /E2E group file$/);
+  const df = topDialog(page);
+  // Les champs hors groupe gardent leur nom (components[0][after]) : le
+  // fichier du groupe ne doit pas changer les parents des champs suivants.
+  await expect(field(df, 'components[0][after]'), 'nom du champ qui suit le groupe').toHaveCount(1);
+  await expect(df.locator('[name*="[group_file][components]"]'), 'aucun champ rangé sous le fichier du groupe').toHaveCount(0);
+  const group = await openGroup(df, 'E2E documents group');
+  await addMedia(page, group, doc);
+  await field(topDialog(page), 'components[0][after]').fill(after);
+  await capture('popin-groupe-fichier');
+  await saveTemplate(page, widgetId);
+  await savePage(page, pageTitle, 'created');
+  const nid = nidByTitle(pageTitle);
+  createdNids.push(nid);
+  const c = storedDf(nid).data['0'];
+  expect(c.after).toBe(after);
+  expect(JSON.stringify(c.group_docs?.group_file ?? null), 'document du groupe : média référencé').toMatch(/"target_id":"?\d+/);
+  const res = await page.goto(`/en/node/${nid}`);
+  expect(res?.status()).toBe(200);
+  await expect(page.locator('.e2e-group-file [data-e2e="after"]')).toHaveText(after);
+  expect(await page.locator('.e2e-group-file [data-e2e="group_file"]').getAttribute('href')).toContain(PREFIX);
 });

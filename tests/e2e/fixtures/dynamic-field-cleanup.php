@@ -28,7 +28,7 @@ if (!empty($saved['entities']['term']) && ($term = Term::load($saved['entities']
 }
 
 $file_system = \Drupal::service('file_system');
-foreach (['e2e_all_fields', 'e2e_listing_fields'] as $name) {
+foreach (['e2e_all_fields', 'e2e_listing_fields', 'e2e_group_file'] as $name) {
   $file_system->deleteRecursive('private://volatile-df/' . $name);
 }
 

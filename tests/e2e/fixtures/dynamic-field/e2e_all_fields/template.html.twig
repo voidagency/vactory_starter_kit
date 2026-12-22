@@ -4,7 +4,7 @@
 #}
 <div class="e2e-all-fields">
   {% for item in content %}
-    {% set image_uri = (item.image.0 is defined) ? get_image(item.image.0) : '' %}
+    {% set image_uri = (item.group_media.group_image.0 is defined) ? get_image(item.group_media.group_image.0) : '' %}
     <p data-e2e="title">{{ item.title }}</p>
     <p data-e2e="subtitle">{{ item.subtitle }}</p>
     <p data-e2e="summary">{{ item.summary }}</p>
@@ -20,7 +20,7 @@
     <a data-e2e="link" href="{{ item.link.url }}">{{ item.link.title }}</a>
     <p data-e2e="node_ref">{{ item.node_ref }}</p>
     <p data-e2e="term_ref">{{ item.term_ref }}</p>
-    <a data-e2e="group_file" href="{{ item.group_media.group_file }}">document</a>
+    <a data-e2e="document" href="{{ item.document }}">document</a>
     <p data-e2e="group_caption">{{ item.group_media.group_caption }}</p>
     <img data-e2e="image" src="{{ image_uri ? file_url(image_uri) : '' }}" alt="{{ item.image_alt }}"/>
     <p data-e2e="after_group">{{ item.after_group }}</p>

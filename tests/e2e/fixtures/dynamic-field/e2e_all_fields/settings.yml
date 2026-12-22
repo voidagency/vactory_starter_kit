@@ -81,17 +81,17 @@ fields:
       '#selection_settings':
         target_bundles:
           - tags
+  document:
+    type: file
+    label: 'E2E document'
   group_media:
     g_title: 'E2E media group'
-    group_file:
-      type: file
-      label: 'E2E document'
+    group_image:
+      type: image
+      label: 'E2E image'
     group_caption:
       type: text
       label: 'E2E caption'
-  image:
-    type: image
-    label: 'E2E image'
   image_alt:
     type: text
     label: 'E2E image alt'

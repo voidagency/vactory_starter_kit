@@ -6,6 +6,7 @@
  *
  * Run by `drush php:script` before the specs that use the test templates.
  * Keeps what dynamic-field-cleanup.php needs to put the site back, then:
+ * - enables dblog (the specs read the PHP entries of the log), and
  * - enables vactory_dynamic_field_volatile (its platform reads the widgets of
  *   private://volatile-df) and vactory_dynamic_field_default;
  * - copies the test templates of fixtures/dynamic-field into it; a field whose
@@ -29,7 +30,7 @@ $module_handler = \Drupal::moduleHandler();
 if ($saved === NULL) {
   $saved = [
     'modules' => array_values(array_filter(
-      ['vactory_dynamic_field_volatile', 'vactory_dynamic_field_default'],
+      ['vactory_dynamic_field_volatile', 'vactory_dynamic_field_default', 'dblog'],
       fn($m) => !$module_handler->moduleExists($m),
     )),
     'settings' => \Drupal::config('vactory_dynamic_field.settings')->getRawData(),
@@ -46,7 +47,7 @@ $source = dirname(__FILE__) . '/dynamic-field';
 $target = VactoryDynamicFieldVolatile::widgetsDirectory($file_system);
 $widgets = [];
 $removed = [];
-foreach (['e2e_all_fields', 'e2e_listing_fields'] as $name) {
+foreach (['e2e_all_fields', 'e2e_listing_fields', 'e2e_group_file'] as $name) {
   $settings = Yaml::decode(file_get_contents("$source/$name/settings.yml"));
   foreach (['fields', 'extra_fields'] as $section) {
     foreach ($settings[$section] ?? [] as $key => $field) {
