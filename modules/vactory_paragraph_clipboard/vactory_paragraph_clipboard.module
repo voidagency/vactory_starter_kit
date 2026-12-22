@@ -16,8 +16,8 @@ function vactory_paragraph_clipboard_field_widget_single_element_form_alter(&$el
     return;
   }
 
-  // Vérifier si c'est un widget de paragraphe.
-  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs') {
+  // Vérifier si c'est un widget de paragraphe, et si le compte peut coller.
+  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs' || !\Drupal::currentUser()->hasPermission('edit paragraph content')) {
     return;
   }
 
@@ -66,8 +66,8 @@ function vactory_paragraph_clipboard_field_widget_complete_form_alter(&$field_wi
     return;
   }
 
-  // Vérifier si c'est un widget de paragraphe.
-  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs') {
+  // Vérifier si c'est un widget de paragraphe, et si le compte peut coller.
+  if ($context['widget']->getPluginId() !== 'entity_reference_paragraphs' || !\Drupal::currentUser()->hasPermission('edit paragraph content')) {
     return;
   }
 
@@ -75,6 +75,10 @@ function vactory_paragraph_clipboard_field_widget_complete_form_alter(&$field_wi
   $field_widget_complete_form['#attached']['library'][] = 'vactory_paragraph_clipboard/clipboard';
 
   $node_id = $context['items']->getParent()->getEntity()->id();
+  // Un contenu pas encore enregistré ne reçoit pas de collage.
+  if ($node_id === NULL) {
+    return;
+  }
   // Ajouter les boutons coller.
   $field_widget_complete_form['paste'] = [
     '#type' => 'button',

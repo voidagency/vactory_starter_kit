@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_paragraph_clipboard\Kernel;
 
+use Drupal\Core\Access\CsrfRequestHeaderAccessCheck;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -10,6 +11,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\Entity\ParagraphsType;
+use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PasteRouteTest extends KernelTestBase {
 
+  use ContentModerationTestTrait;
   use UserCreationTrait;
 
   /**
@@ -39,6 +42,8 @@ class PasteRouteTest extends KernelTestBase {
     'node',
     'entity_reference_revisions',
     'paragraphs',
+    'workflows',
+    'content_moderation',
     'vactory_paragraph_clipboard',
   ];
 
@@ -60,8 +65,9 @@ class PasteRouteTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installEntitySchema('node');
     $this->installEntitySchema('paragraph');
+    $this->installEntitySchema('content_moderation_state');
     $this->installSchema('node', ['node_access']);
-    $this->installConfig(['system', 'user', 'node', 'filter']);
+    $this->installConfig(['system', 'user', 'node', 'filter', 'content_moderation']);
     $this->container->get('node.grant_storage')->writeDefault();
 
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
@@ -136,21 +142,125 @@ class PasteRouteTest extends KernelTestBase {
   }
 
   /**
-   * An administrator pastes without CSRF header, into the default revision.
+   * The CSRF token of the session, as /session/token gives it.
    *
-   * Behaviour before #71359: no CSRF token, no new revision.
+   * Taken before each request: the test session is not the one of the cookie,
+   * so each request starts a new one, with a new token seed.
    */
-  public function testAdministratorPastesWithoutCsrfHeader(): void {
+  protected function csrfToken(): string {
+    return $this->container->get('csrf_token')->get(CsrfRequestHeaderAccessCheck::TOKEN_KEY);
+  }
+
+  /**
+   * The id of the copied paragraph.
+   */
+  protected function copied(): string {
+    return $this->source->get('field_vactory_paragraphs')->target_id;
+  }
+
+  /**
+   * An editor: may paste, read the site and edit pages.
+   */
+  protected function editor(array $more = []): void {
+    $this->setCurrentUser($this->createUser(array_merge([
+      'access content',
+      'edit paragraph content',
+      'edit any page content',
+    ], $more)));
+  }
+
+  /**
+   * The CSRF header of the session is required; the paste makes a revision.
+   */
+  public function testCsrfHeaderRequired(): void {
     $this->setCurrentUser($this->createUser([], NULL, TRUE));
     $revision = $this->target->getRevisionId();
-    $paragraph = $this->source->get('field_vactory_paragraphs')->target_id;
 
-    $response = $this->paste($paragraph, $this->target->id());
+    $this->assertSame(403, $this->paste($this->copied(), $this->target->id())->getStatusCode());
+    $this->assertSame(403, $this->paste($this->copied(), $this->target->id(), 'not-the-session-token')->getStatusCode());
+    $this->assertCount(0, $this->reloadTarget()->get('field_vactory_paragraphs'));
 
+    $response = $this->paste($this->copied(), $this->target->id(), $this->csrfToken());
     $this->assertSame(200, $response->getStatusCode());
     $target = $this->reloadTarget();
     $this->assertCount(1, $target->get('field_vactory_paragraphs'));
-    $this->assertSame($revision, $target->getRevisionId());
+    $this->assertNotSame($revision, $target->getRevisionId());
+    $this->assertSame('Paragraph pasted from the clipboard.', $target->getRevisionLogMessage());
+  }
+
+  /**
+   * The permission is declared: an editor role can be given it.
+   */
+  public function testPermissionDeclared(): void {
+    $this->assertArrayHasKey('edit paragraph content', $this->container->get('user.permissions')->getPermissions());
+  }
+
+  /**
+   * Pasting asks for the right to update the target node.
+   */
+  public function testTargetUpdateAccess(): void {
+    $this->setCurrentUser($this->createUser(['access content', 'edit paragraph content']));
+    $this->assertSame(403, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+    $this->assertCount(0, $this->reloadTarget()->get('field_vactory_paragraphs'));
+
+    $this->editor();
+    $this->assertSame(200, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+    $this->assertCount(1, $this->reloadTarget()->get('field_vactory_paragraphs'));
+  }
+
+  /**
+   * Pasting asks for the right to view the copied paragraph.
+   */
+  public function testSourceViewAccess(): void {
+    $this->source->setUnpublished()->save();
+    $this->editor();
+    $this->assertSame(403, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+    $this->assertCount(0, $this->reloadTarget()->get('field_vactory_paragraphs'));
+
+    $this->editor(['bypass node access']);
+    $this->assertSame(200, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+  }
+
+  /**
+   * Under content moderation, the paste is a new draft.
+   *
+   * The published version stays as it is; an account that may not create a
+   * draft cannot paste.
+   */
+  public function testModeratedNodeGetsDraft(): void {
+    $workflow = $this->createEditorialWorkflow();
+    $workflow->getTypePlugin()->addEntityTypeAndBundle('node', 'page');
+    $workflow->save();
+
+    $this->editor();
+    $this->assertSame(403, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+
+    $this->editor(['use editorial transition create_new_draft']);
+    $this->assertSame(200, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+
+    $default = $this->reloadTarget();
+    $this->assertTrue($default->isPublished());
+    $this->assertCount(0, $default->get('field_vactory_paragraphs'));
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $latest = $storage->loadRevision($storage->getLatestRevisionId($this->target->id()));
+    $this->assertSame('draft', $latest->get('moderation_state')->value);
+    $this->assertCount(1, $latest->get('field_vactory_paragraphs'));
+
+    // A second paste goes into the same draft line.
+    $this->assertSame(200, $this->paste($this->copied(), $this->target->id(), $this->csrfToken())->getStatusCode());
+    $latest = $storage->loadRevision($storage->getLatestRevisionId($this->target->id()));
+    $this->assertCount(2, $latest->get('field_vactory_paragraphs'));
+    $this->assertCount(0, $this->reloadTarget()->get('field_vactory_paragraphs'));
+  }
+
+  /**
+   * Missing or malformed data.
+   */
+  public function testBadRequests(): void {
+    $this->editor();
+    $this->assertSame(404, $this->paste(4242, $this->target->id(), $this->csrfToken())->getStatusCode());
+    $this->assertSame(404, $this->paste($this->copied(), 4242, $this->csrfToken())->getStatusCode());
+    $this->assertSame(400, $this->paste('', $this->target->id(), $this->csrfToken())->getStatusCode());
   }
 
 }

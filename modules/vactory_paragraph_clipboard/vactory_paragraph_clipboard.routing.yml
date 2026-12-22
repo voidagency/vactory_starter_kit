@@ -2,7 +2,9 @@ vactory_paragraph_clipboard.paste:
   path: '/ajax/paragraph-clipboard/paste'
   defaults:
     _controller: '\Drupal\vactory_paragraph_clipboard\Controller\ClipboardController::paste'
+  methods: [POST]
   requirements:
     _permission: 'edit paragraph content'
+    _csrf_request_header_token: 'TRUE'
   options:
-    _theme: ajax_base_page 
+    _theme: ajax_base_page

@@ -48,23 +48,24 @@
         const nodeId = $(this).attr('data-node-id');
         const paragraphToCopy = localStorage.getItem('paragraphToCopy');
 
-        // Appel Ajax pour coller le paragraphe
-        $.ajax({
-          url: '/ajax/paragraph-clipboard/paste',
-          method: 'POST',
-          data: JSON.stringify({
-            paragraph_id: paragraphToCopy,
-            node_id: nodeId
-          }),
-          contentType: 'application/json',
-          success: function(response) {
-            localStorage.removeItem('paragraphToCopy')
-            $(this).hide()
-            window.location.reload();
-          },
-          error: function(xhr) {
-            console.error('Error pasting paragraph:', xhr.responseText);
-          }
+        // Appel Ajax pour coller le paragraphe, avec le jeton CSRF de la
+        // session (Redmine #71359).
+        $.get(Drupal.url('session/token')).then(function (token) {
+          return $.ajax({
+            url: Drupal.url('ajax/paragraph-clipboard/paste'),
+            method: 'POST',
+            headers: {'X-CSRF-Token': token},
+            data: JSON.stringify({
+              paragraph_id: paragraphToCopy,
+              node_id: nodeId
+            }),
+            contentType: 'application/json'
+          });
+        }).then(function () {
+          localStorage.removeItem('paragraphToCopy');
+          window.location.reload();
+        }, function (xhr) {
+          console.error('Error pasting paragraph:', xhr.responseText);
         });
       });
     }

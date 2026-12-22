@@ -1,0 +1,4 @@
+edit paragraph content:
+  title: 'Paste copied paragraphs'
+  description: 'Paste a paragraph copied from a content into another content. The account must also be able to view the copied paragraph and to update the target content.'
+  restrict access: true
