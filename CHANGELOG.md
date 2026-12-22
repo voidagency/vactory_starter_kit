@@ -146,6 +146,7 @@ drush cr                                                          # 5.
 - `vactory_decoupled` : sans le module `flood_control`, toute connexion du front par mot de passe était refusée (400 `flood_control_error`, même avec le bon mot de passe) ; les limites du cœur (`user.flood`) s'appliquent maintenant, avec ou sans le module (Redmine #71357).
 - Modules `vactory_academy`, `vactory_blog`, `vactory_event`, `vactory_faq`, `vactory_glossary`, `vactory_job_ads`, `vactory_mediatheque`, `vactory_publication` et `vactory_news_migrate` : leur migration CSV par défaut (`migrate_plus.migration.*`), et les files `entityqueue` de `vactory_academy` et `vactory_tender`, restaient après la désinstallation du module, et le réactiver échouait (`PreExistingConfigException`). Ces configs ont maintenant leur module comme dépendance imposée et partent avec lui. Sites existants : `drush updb` (update `vactory_core_update_10005`) ajoute la dépendance aux configs présentes dont le module est activé (Redmine #72858).
 - `drupal/votingapi` (patch du profil, drupal.org #3505963) : la suppression d'une entité à identifiant texte, comme une sous-file `entityqueue`, ne cherche plus de votes. Sous MySQL, avec `votingapi` installé (`vactory_rate`, `vactory_academy`), elle échouait (« Truncated incorrect DOUBLE value ») : suppression d'une file, désinstallation d'un module qui en livre (Redmine #72858).
+- `voidagency/advagg` (patch du profil) : JS agrégé vide ou cassé quand un fichier déjà minifié contient `/*` dans une chaîne ou une regex, par exemple `"image/*"` dans `jquery-validation/additional-methods.min.js` (« Unexpected token », ou fichier vide dans l'agrégat quand PCRE JIT échoue, avec tout minificateur sauf « aucun »). Le patch ne retire plus que le commentaire d'en-tête du fichier (nom, version, licence), même sur plusieurs lignes ; les autres commentaires restent, et le fichier reste tel quel si l'expression échoue (Redmine #73056).
 
 ### Dépréciations
 - `vactory_core` : la librairie `vactory_core/ckeditor_config` est dépréciée et sera retirée en 3.6.0. Son script configurait CKEditor 4, que Drupal 10+ ne charge pas : il ne faisait rien. Elle reste déclarée, sans script, et signale son usage (avertissement de dépréciation) ; le profil ne l'attache plus aux pages d'administration. Pas de remplacement : retirer l'attachement ou l'extension (`libraries-extend`) qui la vise (#1194, Redmine #72975).
@@ -157,6 +158,7 @@ drush cr                                                          # 5.
 ### Dépendances
 - `enshrined/svg-sanitize` `^1.1` ajouté, pour le nettoyage des SVG téléversés (Redmine #72254).
 - `voidagency/cloudinary` exigé en `^4.0.3` (Redmine #71227).
+- `voidagency/advagg` : le patch des commentaires d'en-tête du JS minifié est versionné dans le profil (`patches/contrib/advagg-73056-minified-header-comment.patch`) au lieu d'un gist (Redmine #73056).
 
 ### Interne
 - Sonar : les aperçus de widgets (`widgets/*/static.html.twig`) sont exclus de la détection de duplication : chaque aperçu est une copie autonome par conception (Redmine #72981).
