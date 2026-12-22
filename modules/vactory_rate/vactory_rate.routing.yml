@@ -5,6 +5,7 @@ vactory_rate.vote:
   methods: [POST]
   requirements:
     _permission: 'can vote entity'
+    _custom_access: '\Drupal\vactory_rate\Controller\VoteController::access'
     _csrf_request_header_token: 'TRUE'
 vactory_rate.undo_vote:
   path: '/api/rate/undo/{entity_type_id}/{entity_id}'
@@ -13,6 +14,7 @@ vactory_rate.undo_vote:
   methods: [POST]
   requirements:
     _permission: 'Undo entity vote'
+    _custom_access: '\Drupal\vactory_rate\Controller\VoteController::access'
     _csrf_request_header_token: 'TRUE'
 vactory_rate.results:
   path: '/api/rate/results/{entity_type_id}/{entity_id}'
@@ -20,6 +22,7 @@ vactory_rate.results:
     _controller: 'Drupal\vactory_rate\Controller\VoteController::results'
   requirements:
     _permission: 'access content'
+    _custom_access: '\Drupal\vactory_rate\Controller\VoteController::access'
 vactory_rate.entity:
   path: '/admin/config/rate/add-entity'
   defaults:

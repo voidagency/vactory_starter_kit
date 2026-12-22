@@ -8,6 +8,34 @@ namespace Drupal\vactory_sso;
 final class NestedAttribute {
 
   /**
+   * Whether the resource owner has an attribute, given as a dotted path.
+   *
+   * An attribute sent with an empty value (NULL, empty list) exists; an
+   * attribute the identity provider did not send does not.
+   *
+   * @param array $resource
+   *   Resource owner data.
+   * @param string $path
+   *   Attribute path, e.g. "email" or "address.locality".
+   *
+   * @return bool
+   *   TRUE when every key of the path is present.
+   */
+  public static function exists(array $resource, string $path): bool {
+    if ($path === '') {
+      return FALSE;
+    }
+    $value = $resource;
+    foreach (explode('.', $path) as $key) {
+      if (!is_array($value) || !array_key_exists($key, $value)) {
+        return FALSE;
+      }
+      $value = $value[$key];
+    }
+    return TRUE;
+  }
+
+  /**
    * Returns the value of an attribute, given as a dotted path.
    *
    * Close to the miniOrange getnestedattribute(): "a.b.c" walks nested

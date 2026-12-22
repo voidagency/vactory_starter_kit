@@ -35,6 +35,18 @@ The provider is not global: it authenticates only on routes that list
 A key linked to a blocked account is refused. Link keys to technical accounts
 with the permissions they need, never to an administrator.
 
+## Stored fingerprint
+
+Only a fingerprint of each key is stored (`sha256:` and the SHA-256 of the
+key), so a configuration export (`drush cex`, Features) carries no usable key.
+The key is shown once, in the creation form: copy it then. To change it, type
+a new key in the edit form. Clients keep sending the key itself.
+
+Code that looks a key up uses `ApiKey::loadMatching($key)` or
+`$api_key->matchesKey($key)`, never the `key` property: it holds the
+fingerprint. A key still stored in clear (before `drush updb`) is accepted and
+logged; it is refused from vactory_starter_kit 3.6.0.
+
 ## API Key using route access checking
 
 The trick here is to add as a requirement.
