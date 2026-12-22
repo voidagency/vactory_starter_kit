@@ -137,7 +137,11 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
     $login = $this->keycloakLogin('/user/login/keycloak', 'unverified', $jar);
     $this->assertFalse($this->siteLoggedIn($jar), implode("\n", $login['chain']));
     // The login form says why (Redmine #72183), in English or in French.
-    $this->assertMatchesRegularExpression('/not verified in Keycloak|n(&#039;|\'|\\u0027)est pas v(é|\\u00e9)rifi(é|\\u00e9)e dans Keycloak/', $login['body'], implode("\n", $login['chain']));
+    $body = html_entity_decode($login['body'], ENT_QUOTES);
+    $shown = str_contains($body, 'not verified in Keycloak')
+      || str_contains($body, 'vérifiée dans Keycloak')
+      || str_contains($body, 'v\u00e9rifi\u00e9e dans Keycloak');
+    $this->assertTrue($shown, "Message on the login form:\n" . implode("\n", $login['chain']));
     $this->assertSame([], $this->links((int) $existing->id()));
     $created = \Drupal::entityQuery('user')->accessCheck(FALSE)->condition('uid', $existing->id(), '>')->execute();
     $this->assertSame([], $created, 'No account created.');
