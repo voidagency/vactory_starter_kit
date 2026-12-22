@@ -33,7 +33,9 @@ tests/e2e/run.sh e2e --headed         # options passées à « playwright test �
 
 Résultats : `test-results/` (captures nommées des étapes, vidéo, trace),
 `playwright-report/` (`npx playwright show-report`). `E2E_OUTPUT_DIR` et
-`E2E_REPORT_DIR` changent ces dossiers. Les traces contiennent le cookie de
+`E2E_REPORT_DIR` changent ces dossiers. `E2E_USER=<compte>` connecte un
+autre compte que `stack_editor` (administrateur), par exemple un compte au seul
+rôle `webmaster` pour vérifier les droits d'un éditeur. Les traces contiennent le cookie de
 session de l'instance : ne pas les publier ailleurs.
 
 Hors `stack`, sur un autre site local : `E2E_BASE_URL`, `E2E_LOGIN_URL`
