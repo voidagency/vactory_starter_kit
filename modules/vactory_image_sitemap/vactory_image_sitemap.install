@@ -6,21 +6,23 @@
  */
 
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\vactory_image_sitemap\Services\ImageSitemapGenerator;
 
 /**
  * Implements hook_install().
  */
 function vactory_image_sitemap_install($is_syncing) {
   $languages = Drupal::languageManager()->getLanguages();
-  $path = \Drupal::service('file_url_generator')->generateAbsoluteString(\Drupal::service('file_system')->realpath("public://image_sitemap"));
+  // Written where the generator writes and the controller reads. The URL of
+  // the real path, used before, is not a directory: without the directory,
+  // the install failed (InvalidStreamWrapperException, Redmine #71392).
+  $path = ImageSitemapGenerator::DIRECTORY;
   // Sitemap xml output.
   $output = '<?xml version="1.0" encoding="UTF-8"?>';
   $output .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
           xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">';
   $output .= '</urlset>';
-  if (!is_dir($path)) {
-    \Drupal::service('file_system')->mkdir($path);
-  }
+  \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
   foreach ($languages as $langcode => $language) {
     $filename = $langcode . '_image_sitemap.xml';
     $file = \Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileSystemInterface::EXISTS_REPLACE);

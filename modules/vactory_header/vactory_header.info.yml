@@ -11,3 +11,4 @@ dependencies:
   - menu_link_content
   - simplify_menu
   - vactory_core
+  - block_content

@@ -3,3 +3,5 @@ description: Customize drupal default Metatags and SEO infos
 type: module
 core_version_requirement: ^10.3 || ^11
 configure: vactory_extended_seo_import.settings
+dependencies:
+  - node

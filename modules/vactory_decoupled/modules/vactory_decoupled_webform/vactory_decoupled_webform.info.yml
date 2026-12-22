@@ -8,6 +8,7 @@ dependencies:
   - jsonapi_extras
   - rest
   - vactory_private_files_decoupled
+  - locale
 version: 8.x-1.0
 package: Vactory
 core_incompatible: false
