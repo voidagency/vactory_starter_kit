@@ -2,6 +2,8 @@
 
 namespace Drupal\vactory_decoupled;
 
+use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\Core\State\StateInterface;
 use Drupal\simple_oauth\Authentication\Provider\SimpleOauthAuthenticationProvider as BaseSimpleOauthAuthenticationProvider;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
@@ -15,6 +17,30 @@ use Drupal\Core\Site\Settings;
  * Simple oauth authentication provider class.
  */
 class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationProvider {
+
+  /**
+   * State: providers whose tokens were refused for a missing audience setting.
+   *
+   * Provider name (google, facebook) => time of the first such refusal, read
+   * by vactory_decoupled_requirements().
+   *
+   * @internal
+   */
+  const SOCIAL_AUDIENCE_STATE = 'vactory_decoupled.social_audience_missing';
+
+  /**
+   * The state, for the refusals of a provider not configured.
+   *
+   * @var \Drupal\Core\State\StateInterface
+   */
+  protected $state;
+
+  /**
+   * The logger factory.
+   *
+   * @var \Drupal\Core\Logger\LoggerChannelFactoryInterface
+   */
+  protected $loggerFactory;
 
   /**
    * The Social Auth user manager.
@@ -36,6 +62,19 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * @var \Drupal\Core\Extension\ModuleHandlerInterface
    */
   protected $moduleHandler;
+
+  /**
+   * Sets the services of the Google and Facebook refusals.
+   *
+   * Called by the service definition (VactoryDecoupledServiceProvider): the
+   * constructor is simple_oauth's.
+   *
+   * @internal
+   */
+  public function setSocialServices(StateInterface $state, LoggerChannelFactoryInterface $logger_factory): void {
+    $this->state = $state;
+    $this->loggerFactory = $logger_factory;
+  }
 
   /**
    * {@inheritdoc}
@@ -73,22 +112,24 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    *
    * The access token is sent to Google's userinfo endpoint. An existing
    * account is linked only by an email Google verified (Redmine #71366).
-   * Optional setting:
+   * Required setting (Redmine #71742):
    * - GOOGLE_CLIENT_ID: client id (string or list) the token must be issued
-   *   for, checked with Google's tokeninfo endpoint.
+   *   for, checked with Google's tokeninfo endpoint. Without it, every Google
+   *   token is refused (401).
    */
   private function authenticateGoogle(string $jwt) {
     $realm = 'Bearer realm="google"';
-    $payload = $this->socialPayload('google:' . hash('sha256', $jwt), $realm, function () use ($jwt) {
-      $client_ids = array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []));
-      if ($client_ids) {
-        $info = $this->fetchJson('https://oauth2.googleapis.com/tokeninfo', [
-          'query' => ['access_token' => $jwt],
-        ]);
-        $audiences = array_filter([$info['aud'] ?? NULL, $info['azp'] ?? NULL]);
-        if (!array_intersect($audiences, $client_ids)) {
-          return NULL;
-        }
+    $client_ids = array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []));
+    if (!$client_ids) {
+      $this->refuseSocialNotConfigured('google', $realm);
+    }
+    $payload = $this->socialPayload('google:' . hash('sha256', $jwt), $realm, function () use ($jwt, $client_ids) {
+      $info = $this->fetchJson('https://oauth2.googleapis.com/tokeninfo', [
+        'query' => ['access_token' => $jwt],
+      ]);
+      $audiences = array_filter([$info['aud'] ?? NULL, $info['azp'] ?? NULL]);
+      if (!array_intersect($audiences, $client_ids)) {
+        return NULL;
       }
       return $this->fetchJson('https://openidconnect.googleapis.com/v1/userinfo', [
         'headers' => ['Authorization' => 'Bearer ' . $jwt],
@@ -108,25 +149,27 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * Authenticate facebook.
    *
    * The access token is sent to the Graph API (/me). Facebook only returns a
-   * confirmed email. Optional settings:
+   * confirmed email. Required settings (Redmine #71742):
    * - FACEBOOK_APP_ID and FACEBOOK_APP_SECRET: the token must be issued for
    *   this application, checked with the Graph API debug_token endpoint.
+   *   Without both, every Facebook token is refused (401).
    */
   private function authenticateFacebook(string $jwt) {
     $realm = 'Bearer realm="facebook"';
-    $payload = $this->socialPayload('facebook:' . hash('sha256', $jwt), $realm, function () use ($jwt) {
-      $app_id = (string) Settings::get('FACEBOOK_APP_ID', '');
-      $app_secret = (string) Settings::get('FACEBOOK_APP_SECRET', '');
-      if ($app_id !== '' && $app_secret !== '') {
-        $debug = $this->fetchJson('https://graph.facebook.com/debug_token', [
-          'query' => [
-            'input_token' => $jwt,
-            'access_token' => $app_id . '|' . $app_secret,
-          ],
-        ]);
-        if (empty($debug['data']['is_valid']) || (string) ($debug['data']['app_id'] ?? '') !== $app_id) {
-          return NULL;
-        }
+    $app_id = (string) Settings::get('FACEBOOK_APP_ID', '');
+    $app_secret = (string) Settings::get('FACEBOOK_APP_SECRET', '');
+    if ($app_id === '' || $app_secret === '') {
+      $this->refuseSocialNotConfigured('facebook', $realm);
+    }
+    $payload = $this->socialPayload('facebook:' . hash('sha256', $jwt), $realm, function () use ($jwt, $app_id, $app_secret) {
+      $debug = $this->fetchJson('https://graph.facebook.com/debug_token', [
+        'query' => [
+          'input_token' => $jwt,
+          'access_token' => $app_id . '|' . $app_secret,
+        ],
+      ]);
+      if (empty($debug['data']['is_valid']) || (string) ($debug['data']['app_id'] ?? '') !== $app_id) {
+        return NULL;
       }
       return $this->fetchJson('https://graph.facebook.com/me', [
         'query' => [
@@ -172,6 +215,39 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     }
     $this->cache->set($cache_key, $payload, $this->getRequestTime() + 600);
     return $payload;
+  }
+
+  /**
+   * Refuses a token of a provider whose application is not configured.
+   *
+   * Without the application, a token issued for any other application would
+   * be accepted (Redmine #71742). The refusal is logged at most once an hour
+   * per provider (no token data), and the time of the first one is kept in
+   * the state read by vactory_decoupled_requirements().
+   *
+   * @param string $provider
+   *   Provider name: google or facebook.
+   * @param string $realm
+   *   WWW-Authenticate value of the refusal.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+   */
+  private function refuseSocialNotConfigured(string $provider, string $realm): void {
+    $logged = 'social_audience_missing:' . $provider;
+    if (!$this->cache->get($logged)) {
+      $settings = $provider === 'google' ? 'GOOGLE_CLIENT_ID' : 'FACEBOOK_APP_ID and FACEBOOK_APP_SECRET';
+      $this->loggerFactory->get('vactory_decoupled')->warning('@provider token refused: @settings not set in settings.php.', [
+        '@provider' => ucfirst($provider),
+        '@settings' => $settings,
+      ]);
+      $this->cache->set($logged, TRUE, $this->getRequestTime() + 3600);
+    }
+    $refused = $this->state->get(self::SOCIAL_AUDIENCE_STATE, []);
+    if (!isset($refused[$provider])) {
+      $refused[$provider] = $this->getRequestTime();
+      $this->state->set(self::SOCIAL_AUDIENCE_STATE, $refused);
+    }
+    throw new UnauthorizedHttpException($realm, ucfirst($provider) . ' authentication is not configured');
   }
 
   /**
