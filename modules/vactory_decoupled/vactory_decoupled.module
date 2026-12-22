@@ -23,6 +23,7 @@ use Drupal\symfony_mailer\EmailInterface;
 use Drupal\system\Entity\Menu;
 use Drupal\user\UserInterface;
 use Drupal\vactory_core\CoreCompat;
+use Drupal\vactory_decoupled\JsonApiCollectionLock;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Drupal\simple_oauth\Entities\AccessTokenEntity;
 use Drupal\user\Entity\User;
@@ -1169,4 +1170,18 @@ function vactory_decoupled_page_attachments_alter(array &$attachments) {
     ],
     'robots_noindex',
   ];
+}
+
+/**
+ * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
+ *
+ * The settings of a JSON:API collection that the account may not change are
+ * taken from the saved value or the template (Redmine #73134).
+ */
+function vactory_decoupled_field_widget_single_element_field_wysiwyg_dynamic_widget_form_alter(array &$element, FormStateInterface $form_state, array $context) {
+  if (JsonApiCollectionLock::lockedSettings(\Drupal::currentUser()) === []) {
+    return;
+  }
+  $element['#json_api_collection_saved'] = JsonApiCollectionLock::savedValue($context['items'], $context['delta']);
+  $element['#element_validate'][] = [JsonApiCollectionLock::class, 'validateWidget'];
 }

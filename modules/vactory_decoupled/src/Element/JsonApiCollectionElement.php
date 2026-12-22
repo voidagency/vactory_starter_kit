@@ -17,19 +17,6 @@ class JsonApiCollectionElement extends FormElement {
   const DELIMITER = ',';
 
   /**
-   * Settings that decide the query, for administrators of these settings.
-   */
-  const LOCKED_SETTINGS = [
-    'resource',
-    'filters',
-    'entity_queue_field_id',
-    'vocabularies',
-    'id',
-    'cache_tags',
-    'cache_contexts',
-  ];
-
-  /**
    * {@inheritDoc}
    */
   public function getInfo() {
@@ -54,6 +41,9 @@ class JsonApiCollectionElement extends FormElement {
   public static function processElement(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $element['#tree'] = TRUE;
 
+    // The settings hidden from an account are also disabled; their value is
+    // controlled when the dynamic field is saved, by
+    // \Drupal\vactory_decoupled\JsonApiCollectionLock (Redmine #73134).
     $has_access = \Drupal::currentUser()
       ->hasPermission('administer field views dynamic field settings');
     $has_access_administer_entityqueue = \Drupal::currentUser()
@@ -220,41 +210,7 @@ class JsonApiCollectionElement extends FormElement {
     if ($input !== FALSE && $input !== NULL && isset($input['filters']) && !empty($input['filters'])) {
       $input['filters'] = array_map('trim', explode("\n", $input['filters']));
     }
-    return is_array($input) ? self::keepLockedSettings($input, $element['#default_value'] ?? []) : $element['#default_value'];
-  }
-
-  /**
-   * Keeps the settings that the account may not change (Redmine #73134).
-   *
-   * The settings that decide the query are hidden from an account without
-   * "administer field views dynamic field settings" (the entity queue without
-   * "administer entityqueue"): a value sent for them is ignored, the value of
-   * the field (or of the template) is kept. Their form elements are disabled
-   * for the same reason.
-   *
-   * @param array $input
-   *   The values sent.
-   * @param array $default
-   *   The value of the field, completed by the settings of the template.
-   *
-   * @return array
-   *   The values sent, with the locked settings of the default value.
-   */
-  protected static function keepLockedSettings(array $input, array $default): array {
-    $account = \Drupal::currentUser();
-    $locked = $account->hasPermission('administer field views dynamic field settings') ? [] : self::LOCKED_SETTINGS;
-    if (!$account->hasPermission('administer entityqueue')) {
-      $locked[] = 'entity_queue';
-    }
-    foreach ($locked as $key) {
-      if (array_key_exists($key, $default)) {
-        $input[$key] = $default[$key];
-      }
-      else {
-        unset($input[$key]);
-      }
-    }
-    return $input;
+    return is_array($input) ? $input : $element['#default_value'];
   }
 
   /**
