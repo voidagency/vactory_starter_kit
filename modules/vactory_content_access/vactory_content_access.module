@@ -5,9 +5,13 @@
  * Contain related hooks.
  */
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
@@ -171,6 +175,45 @@ function vactory_content_access_preprocess_node(&$variables) {
 }
 
 /**
+ * Implements hook_node_access().
+ *
+ * In the "detail page" mode, the restriction applies to every view access
+ * check of the node: node page, JSON:API, decoupled router, entity
+ * references (Redmine #71355).
+ */
+function vactory_content_access_node_access(NodeInterface $node, $op, AccountInterface $account) {
+  $config = \Drupal::config('vactory_content_access.settings');
+  if ($op !== 'view' || (int) $config->get($node->bundle() . '_content_type') !== 1) {
+    return AccessResult::neutral()->addCacheableDependency($config);
+  }
+  $user = \Drupal::entityTypeManager()->getStorage('user')->load($account->id());
+  $is_accessible = $user && \Drupal::service('vactory_content_access.access_manager')
+    ->isAccessible($node, [$node->bundle()], 'field_content_access_groups', 'field_content_access_users', 'field_content_access_roles', $user);
+  $result = $is_accessible ? AccessResult::neutral() : AccessResult::forbidden('Restricted by vactory_content_access.');
+  $result->addCacheableDependency($config)
+    ->addCacheableDependency($node)
+    ->cachePerUser();
+  if ($user) {
+    $result->addCacheableDependency($user);
+  }
+  return $result;
+}
+
+/**
+ * Implements hook_entity_field_access().
+ *
+ * The fields that say who may read a node are only readable by the content
+ * access administrators, in every response (Redmine #71355).
+ */
+function vactory_content_access_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  if ($operation !== 'view' || $field_definition->getTargetEntityTypeId() !== 'node' || !str_starts_with($field_definition->getName(), 'field_content_access_')) {
+    return AccessResult::neutral();
+  }
+  return AccessResult::forbiddenIf(!$account->hasPermission('administer content access'))
+    ->cachePerPermissions();
+}
+
+/**
  * Implements hook_node_access_records().
  */
 function vactory_content_access_node_access_records(NodeInterface $node) {
@@ -199,6 +242,8 @@ function vactory_content_access_node_access_records(NodeInterface $node) {
 
   return $grants;
 }
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonctions publiques anciennes (is_private_node, get_user_grants, flush_user_access_cache) : les renommer changerait l'API (Redmine #71355).
 
 /**
  * Check if node is private.
@@ -277,7 +322,12 @@ function get_user_grants($user, $types) {
           $user_grants[] = $node->id();
         }
       }
-      Drupal::cache()->set($cid, $user_grants);
+      // Invalidated when the user is saved (groups, roles) and when a node of
+      // a "detail and listing" type is saved.
+      Drupal::cache()->set($cid, $user_grants, Cache::PERMANENT, [
+        'vactory_content_access_grants',
+        'user:' . $user->id(),
+      ]);
     }
   }
 
@@ -298,10 +348,12 @@ function vactory_content_access_node_presave(EntityInterface $entity) {
 
 /**
  * Flush vactory content access users grants cache.
+ *
+ * Invalidates a cache tag: works with every cache backend (database,
+ * memcache, redis), unlike a DELETE on the cache_default table.
  */
 function flush_user_access_cache() {
-  Drupal::database()->query("DELETE FROM cache_default WHERE cid LIKE 'vactory_users_grants%'")
-    ->execute();
+  Cache::invalidateTags(['vactory_content_access_grants']);
 }
 
 /**
