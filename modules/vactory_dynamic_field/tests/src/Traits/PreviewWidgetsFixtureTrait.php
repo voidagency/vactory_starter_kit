@@ -97,7 +97,9 @@ trait PreviewWidgetsFixtureTrait {
    * Relative path of a file of a copied widget, as the platform sees it.
    */
   protected static function volatilePath(string $name, string $file): string {
-    return "sites/default/private/volatile-df/$name/$file";
+    $directory = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')
+      ->getWidgetsPath("vactory_dynamic_field_volatile:$name");
+    return "$directory/$name/$file";
   }
 
 }
