@@ -153,7 +153,7 @@ final class IcomoonArchive {
     $loaded = $document->loadXML($contents, LIBXML_NONET);
     libxml_clear_errors();
     libxml_use_internal_errors($previous);
-    if (!$loaded || $document->documentElement?->localName !== 'svg' || ($document->doctype && ($document->doctype->internalSubset || $document->doctype->entities->length))) {
+    if (!$loaded || $document->documentElement?->localName !== 'svg' || self::declaresEntities($document)) {
       return FALSE;
     }
     foreach ($document->getElementsByTagName('*') as $element) {
@@ -168,6 +168,14 @@ final class IcomoonArchive {
       }
     }
     return TRUE;
+  }
+
+  /**
+   * Whether the document type of a document has its own declarations.
+   */
+  private static function declaresEntities(\DOMDocument $document): bool {
+    $doctype = $document->doctype;
+    return $doctype && ($doctype->internalSubset || $doctype->entities->length);
   }
 
   /**
