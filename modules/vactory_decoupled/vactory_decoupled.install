@@ -63,6 +63,25 @@ function _vactory_decoupled_social_audience_requirements(): array {
 }
 
 /**
+ * Implements hook_requirements().
+ */
+function vactory_decoupled_requirements($phase) {
+  if ($phase !== 'runtime' || !Settings::get('KEYCLOAK_ISSUER') || Settings::get('KEYCLOAK_AUDIENCE')) {
+    return [];
+  }
+  // Redmine #71367: without an audience, a token issued for any client of
+  // the realm logs in. Required from 3.5.0.
+  return [
+    'vactory_decoupled_keycloak_audience' => [
+      'title' => t('Keycloak: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>KEYCLOAK_AUDIENCE</code> is empty: a Keycloak token issued for any client of the realm is accepted. Set it in settings.php to the client id of the front. It will be required in vactory_starter_kit 3.5.0.'),
+      'severity' => REQUIREMENT_WARNING,
+    ],
+  ];
+}
+
+/**
  * Add node_settings field.
  */
 function vactory_decoupled_update_9001() {

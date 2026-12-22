@@ -20,6 +20,8 @@ use Drupal\media\Entity\Media;
  */
 class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
 
+  use MapKeyTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -263,40 +265,36 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
   /**
    * {@inheritdoc}
    */
-  public function build() {
+  protected function buildMap(string $map_key): array {
     $config = $this->getConfiguration();
     $locator_settings = \Drupal::config('vactory_locator.settings');
+    $settings = $locator_settings->get();
 
-    $category = (isset($config['locator_category']) && !empty($config['locator_category'])) ? $config['locator_category'] : ['all'];
-    $marker = (isset($config['locator_marker_url']) && !empty($config['locator_marker_url'])) ? $config['locator_marker_url'] : $locator_settings->get('locator_default_marker_url');
-    $marker_height = (isset($config['locator_marker_height']) && !empty($config['locator_marker_height'])) ? $config['locator_marker_height'] : FALSE;
-    $marker_width = (isset($config['locator_marker_width']) && !empty($config['locator_marker_width'])) ? $config['locator_marker_width'] : FALSE;
-    $cluster = (isset($config['locator_cluster_url']) && !empty($config['locator_cluster_url'])) ? $config['locator_cluster_url'] : '';
-    $cluster_height = (isset($config['locator_cluster_height']) && !empty($config['locator_cluster_height'])) ? $config['locator_cluster_height'] : FALSE;
-    $cluster_width = (isset($config['locator_cluster_width']) && !empty($config['locator_cluster_width'])) ? $config['locator_cluster_width'] : FALSE;
-    $activate_overlay = (isset($config['activate_overlay']) && !empty($config['activate_overlay'])) ? $config['activate_overlay'] : 0;
-    $google_places = (isset($config['google_places']) && !empty($config['google_places'])) ? $config['google_places'] : 0;
-    $google_places_mixte = (isset($config['google_places_mixte']) && !empty($config['google_places_mixte'])) ? $config['google_places_mixte'] : 0;
-    $picture_overlay = (isset($config['picture_overlay_url']) && !empty($config['picture_overlay_url'])) ? $config['picture_overlay_url'] : '';
-    $picture_overlay_mobile = (isset($config['picture_overlay_mobile_url']) && !empty($config['picture_overlay_mobile_url'])) ? $config['picture_overlay_mobile_url'] : '';
-    $btn_overlay = (isset($config['btn_overlay']) && !empty($config['btn_overlay'])) ? $config['btn_overlay'] : '';
-    $map_key = (!empty($locator_settings->get('map_api_key'))) ? $locator_settings->get('map_api_key') : 'AIzaSyDFP5cawOX1Z3qvtMz2mb5MwRWHSBV0EDc';
-    $use_geolocation = !empty($locator_settings->get('use_geolocation')) ? $locator_settings->get('use_geolocation') : FALSE;
-    $url_geolocation_marker = isset($use_geolocation) && !empty($locator_settings->get('url_geolocation_marker')) ? $locator_settings->get('url_geolocation_marker') : NULL;
-    $map_style = (!empty($locator_settings->get('map_style'))) ? $locator_settings->get('map_style') : '';
-    $enable_filter = !empty($locator_settings->get('enable_filter')) ? $locator_settings->get('enable_filter') : FALSE;
-    $lon = (!empty($locator_settings->get('lon'))) ? $locator_settings->get('lon') : '';
-    $lat = (!empty($locator_settings->get('lat'))) ? $locator_settings->get('lat') : '';
-    $zoom = (!empty($locator_settings->get('zoom'))) ? $locator_settings->get('zoom') : '';
+    $category = $this->valueOr($config, 'locator_category', ['all']);
+    $marker = $this->valueOr($config, 'locator_marker_url', $locator_settings->get('locator_default_marker_url'));
+    $marker_height = $this->valueOr($config, 'locator_marker_height', FALSE);
+    $marker_width = $this->valueOr($config, 'locator_marker_width', FALSE);
+    $cluster = $this->valueOr($config, 'locator_cluster_url', '');
+    $cluster_height = $this->valueOr($config, 'locator_cluster_height', FALSE);
+    $cluster_width = $this->valueOr($config, 'locator_cluster_width', FALSE);
+    $activate_overlay = $this->valueOr($config, 'activate_overlay', 0);
+    $google_places = $this->valueOr($config, 'google_places', 0);
+    $google_places_mixte = $this->valueOr($config, 'google_places_mixte', 0);
+    $picture_overlay = $this->valueOr($config, 'picture_overlay_url', '');
+    $picture_overlay_mobile = $this->valueOr($config, 'picture_overlay_mobile_url', '');
+    $btn_overlay = $this->valueOr($config, 'btn_overlay', '');
+    $use_geolocation = $this->valueOr($settings, 'use_geolocation', FALSE);
+    $url_geolocation_marker = $this->valueOr($settings, 'url_geolocation_marker', NULL);
+    $map_style = $this->valueOr($settings, 'map_style', '');
+    $enable_filter = $this->valueOr($settings, 'enable_filter', FALSE);
+    $lon = $this->valueOr($settings, 'lon', '');
+    $lat = $this->valueOr($settings, 'lat', '');
+    $zoom = $this->valueOr($settings, 'zoom', '');
     // Vactory locator view url.
     $view_url = '/vactory/locator/list/%';
     $path = str_replace('%', implode(",", $category), $view_url);
     $url = Url::fromUserInput($path, ['absolute' => TRUE, 'https' => TRUE])->toString();
-    $countries = NULL;
-    if (\Drupal::moduleHandler()->moduleExists('vactory_google_places')) {
-      $countries = \Drupal::config('vactory_google_places.settings')->get('countries');
-      $countries = array_values(array_map('strtolower', $countries ?? []));
-    }
+    $countries = $this->googlePlacesCountries();
     return [
       '#url' => $url,
       '#enable_filter' => $enable_filter,
@@ -336,11 +334,22 @@ class VactoryLocatorBlock extends BlockBase implements BlockPluginInterface {
             'isGooglePlacesMixte' => $google_places_mixte,
           ],
           'google_places' => [
-            'enabled_countries' => $countries ?? [],
+            'enabled_countries' => $countries,
           ],
         ],
       ],
     ];
+  }
+
+  /**
+   * Returns the countries of the Google Places search, in lower case.
+   */
+  private function googlePlacesCountries(): array {
+    if (!\Drupal::moduleHandler()->moduleExists('vactory_google_places')) {
+      return [];
+    }
+    $countries = \Drupal::config('vactory_google_places.settings')->get('countries');
+    return array_values(array_map('strtolower', $countries ?? []));
   }
 
   /**

@@ -7,6 +7,7 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\social_auth\AuthManager\OAuth2Manager;
 use Drupal\social_auth\User\SocialAuthUser;
 use Drupal\social_auth\User\SocialAuthUserInterface;
+use Drupal\vactory_keycloak\User\KeycloakUserAuthenticator;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -56,13 +57,17 @@ class KeycloakAuthManager extends OAuth2Manager {
     if (!$this->user && $access_token) {
       /** @var \Stevenmaguire\OAuth2\Client\Provider\KeycloakResourceOwner $owner */
       $owner = $this->client->getResourceOwner($access_token);
+      // The email links an existing account only when Keycloak verified it
+      // (KeycloakUserAuthenticator, Redmine #71367).
+      $data = (array) $this->getExtraDetails();
+      $data[KeycloakUserAuthenticator::EMAIL_VERIFIED] = ($owner->toArray()['email_verified'] ?? FALSE) === TRUE;
       $this->user = new SocialAuthUser(
         (string) ($owner->getName() ?: $owner->getUsername()),
         (string) $owner->getId(),
         (string) $access_token,
         $owner->getEmail(),
         NULL,
-        $this->getExtraDetails()
+        $data
       );
       $this->user->setFirstName($owner->getFirstName());
       $this->user->setLastName($owner->getLastName());

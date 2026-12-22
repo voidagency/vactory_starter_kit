@@ -6,6 +6,7 @@ use Drupal\Core\Cache\MemoryBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
 use Firebase\JWT\JWT;
@@ -217,6 +218,7 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
       'exp' => $now + 300,
       'aud' => 'account',
       'azp' => 'frontend-client',
+      'sub' => 'sub-' . (is_string($claims['preferred_username'] ?? NULL) ? $claims['preferred_username'] : 'jdoe'),
       'preferred_username' => 'jdoe',
       'email' => 'jdoe@example.test',
       'email_verified' => TRUE,
@@ -502,6 +504,9 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
   /**
    * The super admin (uid 1) and blocked users are refused.
    *
+   * A blocked account is not marked with the Keycloak identifier either: once
+   * unblocked, it is not logged in by an identity that tried while blocked.
+   *
    * @covers ::authenticate
    */
   public function testRefusedAccounts(): void {
@@ -513,12 +518,134 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
     $this->assertRefused($admin_mail, 'Access denied');
     $this->assertSame(1, $this->userCount());
 
-    $this->createAccount('blocked', 'blocked@example.test', 0);
+    $blocked = $this->createAccount('blocked', 'blocked@example.test', 0);
     $by_name = $this->tokenFor('blocked', 'blocked@example.test');
     $this->assertRefused($by_name, 'Access denied');
     $by_mail = $this->tokenFor('other', 'blocked@example.test');
     $this->assertRefused($by_mail, 'Access denied');
     $this->assertSame(2, $this->userCount());
+    $user_data = $this->container->get('user.data');
+    $this->assertNull($user_data->get('vactory_decoupled', $blocked->id(), 'keycloak_identity'), 'A blocked account is not marked.');
+
+    // Unblocked: an identity that tried while it was blocked does not log in
+    // to it through a mark (without its verified email, it gets its own
+    // account, as at any first login).
+    $blocked->activate()->save();
+    $other = $this->authenticate($this->tokenFor('other', 'other@example.test', [
+      'sub' => 'sub-other',
+      'email_verified' => FALSE,
+    ]));
+    $this->assertNotSame((int) $blocked->id(), (int) $other->id());
+  }
+
+  /**
+   * Account linking: admin role, password, Keycloak identifier.
+   *
+   * Redmine #71357, #71367, #72183. Before 3.4.2, an account with an admin
+   * role was linked by a verified email, an account with a password by its
+   * username, and the "sub" claim was not used.
+   *
+   * @covers ::authenticate
+   */
+  public function testAccountLinking(): void {
+    $this->queueJwks([$this->main()]);
+    Role::create(['id' => 'boss', 'label' => 'Boss', 'is_admin' => TRUE])->save();
+    $boss = $this->createAccount('boss', 'boss@example.test');
+    $boss->addRole('boss');
+    $boss->save();
+    $editor = $this->createAccount('editor', 'editor@example.test');
+    $editor->setPassword('secret')->save();
+    $count = $this->userCount();
+
+    // Admin role, by a verified email: not linked.
+    $by_mail = $this->tokenFor('someone', 'boss@example.test', ['sub' => 'sub-someone']);
+    $this->assertRefused($by_mail, 'Access denied');
+    // Account with a password, by its username: not linked.
+    $by_name = $this->tokenFor('editor', 'x@example.test', ['sub' => 'sub-x', 'email_verified' => FALSE]);
+    $this->assertRefused($by_name, 'Access denied');
+    $this->assertSame($count, $this->userCount(), 'No account created.');
+
+    // A Keycloak account renamed in the realm: the same Drupal account.
+    $alice = $this->authenticate($this->tokenFor('alice', 'alice@example.test', ['sub' => 'sub-alice']));
+    $renamed = $this->authenticate($this->tokenFor('alice2', 'alice@example.test', [
+      'sub' => 'sub-alice',
+      'email_verified' => FALSE,
+    ]));
+    $this->assertSame((int) $alice->id(), (int) $renamed->id());
+    // Another identity with the same username: refused.
+    $other = $this->tokenFor('alice', 'other@example.test', ['sub' => 'sub-other', 'email_verified' => FALSE]);
+    $this->assertRefused($other, 'Access denied');
+    // No "sub" claim: refused.
+    $this->assertRefused($this->tokenFor('alice', NULL, ['sub' => NULL]));
+    $this->assertRefused($this->tokenFor('alice', NULL, ['sub' => '']));
+
+    // An admin role given to an account of a Keycloak identity: its token
+    // still logs in.
+    User::load($alice->id())->addRole('boss')->save();
+    $this->assertSame((int) $alice->id(), (int) $this->authenticate($this->tokenFor('alice', NULL, ['sub' => 'sub-alice']))->id());
+    // A verified email does not move the identity to another admin account.
+    $this->assertRefused($this->tokenFor('bob', 'boss@example.test', ['sub' => 'sub-bob']), 'Access denied');
+  }
+
+  /**
+   * An account marked with an identifier is not linked to another by email.
+   *
+   * Without this, a verified email moves the account to the new identity and
+   * the identity it belonged to loses it.
+   *
+   * @covers ::authenticate
+   */
+  public function testMarkedAccountNotRelinkedByEmail(): void {
+    $this->queueJwks([$this->main()]);
+    $dave = $this->createAccount('dave', 'dave@example.test');
+    $first = $this->authenticate($this->tokenFor('dave', 'dave@example.test', ['sub' => 'sub-dave']));
+    $this->assertSame((int) $dave->id(), (int) $first->id());
+    $count = $this->userCount();
+
+    $this->assertRefused($this->tokenFor('eve', 'dave@example.test', ['sub' => 'sub-eve']), 'Access denied');
+    $mark = $this->container->get('user.data')->get('vactory_decoupled', $dave->id(), 'keycloak_identity');
+    $this->assertSame('sub-dave', $mark, 'The mark is kept.');
+    $this->assertSame($count, $this->userCount(), 'No account created.');
+    // The identity the account belongs to still logs in.
+    $again = $this->authenticate($this->tokenFor('dave', 'dave@example.test', ['sub' => 'sub-dave']));
+    $this->assertSame((int) $dave->id(), (int) $again->id());
+  }
+
+  /**
+   * Account created by a login provider before 3.4.2: linked by username.
+   *
+   * Deprecated: such an account (no password, no admin role) is marked with
+   * the "sub" claim at its first login, then found by it only.
+   *
+   * @covers ::authenticate
+   */
+  public function testLegacyUsernameLink(): void {
+    $this->queueJwks([$this->main()]);
+    $legacy = $this->createAccount('carol', 'carol@keycloak.com');
+    $token = $this->tokenFor('carol', NULL, ['sub' => 'sub-carol']);
+    $this->assertSame((int) $legacy->id(), (int) $this->authenticate($token)->id());
+    $mark = $this->container->get('user.data')->get('vactory_decoupled', $legacy->id(), 'keycloak_identity');
+    $this->assertSame('sub-carol', $mark);
+    // Once marked, another identity with the name is refused.
+    $this->assertRefused($this->tokenFor('carol', NULL, ['sub' => 'sub-mallory']), 'Access denied');
+  }
+
+  /**
+   * Status report: warning when KEYCLOAK_AUDIENCE is empty (Redmine #71367).
+   */
+  public function testAudienceRequirement(): void {
+    $path = $this->container->get('extension.list.module')->getPath('vactory_decoupled');
+    require_once $this->root . '/' . $path . '/vactory_decoupled.install';
+    $requirement = vactory_decoupled_requirements('runtime')['vactory_decoupled_keycloak_audience'];
+    $this->assertSame(REQUIREMENT_WARNING, $requirement['severity']);
+    $this->assertStringContainsString('KEYCLOAK_AUDIENCE', (string) $requirement['description']);
+
+    $this->setSetting('KEYCLOAK_AUDIENCE', 'my-client');
+    $this->assertSame([], vactory_decoupled_requirements('runtime'));
+    $this->setSetting('KEYCLOAK_AUDIENCE', '');
+    $this->setSetting('KEYCLOAK_ISSUER', '');
+    $this->assertSame([], vactory_decoupled_requirements('runtime'), 'Keycloak not used.');
+    $this->assertSame([], vactory_decoupled_requirements('install'));
   }
 
   /**
@@ -572,6 +699,7 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
       'exp' => $now + 300,
       'aud' => 'account',
       'azp' => 'frontend-client',
+      'sub' => 'sub-jdoe',
       'preferred_username' => 'jdoe',
       'email' => 'jdoe@example.test',
       'email_verified' => TRUE,
