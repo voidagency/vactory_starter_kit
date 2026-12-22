@@ -122,9 +122,12 @@ class JsonApiCollectionLock {
       foreach ($keys as $prefix) {
         $parents = array_merge($prefix, $path);
         $value = self::get($data, $parents);
-        if (!is_array($value)) {
+        if ($value === NULL) {
+          // No collection sent: nothing is queried.
           continue;
         }
+        // Not a collection value: only the locked settings are kept.
+        $value = is_array($value) ? $value : [];
         $previous = self::get($saved, $parents);
         $reference = is_array($previous) ? $previous + $template : $template;
         foreach ($locked as $key) {

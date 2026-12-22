@@ -115,6 +115,8 @@ class JsonApiCollectionLockedSettingsTest extends KernelTestBase {
       0 => ['title' => 'First, edited', '_weight' => 1, 'list' => $tampered],
       // A component added in the modal.
       1 => ['title' => 'Second', '_weight' => 2, 'list' => $tampered],
+      // Not a collection value.
+      2 => ['title' => 'Third', '_weight' => 3, 'list' => 'user--user'],
     ];
   }
 
@@ -140,6 +142,11 @@ class JsonApiCollectionLockedSettingsTest extends KernelTestBase {
       'optional_filters_data' => ['taxonomy_term' => ['tags' => '3']],
       'resource' => 'node--page',
     ], $this->sorted($data[1]['list']));
+    $this->assertSame([
+      'filters' => ['fields[node--page]=title', 'page[limit]=3'],
+      'id' => 'template_list',
+      'resource' => 'node--page',
+    ], $this->sorted($data[2]['list']));
     $this->assertSame([
       'filters' => ['fields[node--article]=title'],
       'optional_filters_data' => ['taxonomy_term' => ['tags' => '3']],
