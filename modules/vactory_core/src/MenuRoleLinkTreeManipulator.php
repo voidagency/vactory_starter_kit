@@ -51,9 +51,13 @@ class MenuRoleLinkTreeManipulator extends DefaultMenuLinkTreeManipulators {
         $show_role = array_column($show_role, 'target_id');
 
         // Check whether this role has visibility access (must be present).
-        if ($show_role && count(array_intersect($show_role, $this->account->getRoles())) == 0 && !$this->adminContext->isAdminRoute()) {
-          $result = $result->andIf(AccessResult::forbidden()
-            ->addCacheContexts(['user.roles']));
+        // Allowed or not, the result varies by role: a menu cached for a
+        // role must not reach the other roles (Redmine #71389).
+        if ($show_role && !$this->adminContext->isAdminRoute()) {
+          $role_access = count(array_intersect($show_role, $this->account->getRoles())) == 0
+            ? AccessResult::forbidden()
+            : AccessResult::allowed();
+          $result = $result->andIf($role_access->addCacheContexts(['user.roles']));
         }
       }
 
