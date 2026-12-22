@@ -23,6 +23,7 @@ function vactory_decoupled_requirements($phase) {
   $requirements = [];
   if ($phase === 'runtime') {
     $requirements += _vactory_decoupled_social_audience_requirements();
+    $requirements += _vactory_decoupled_keycloak_audience_requirements();
   }
   return $requirements;
 }
@@ -63,10 +64,12 @@ function _vactory_decoupled_social_audience_requirements(): array {
 }
 
 /**
- * Implements hook_requirements().
+ * Keycloak tokens accepted without an audience.
+ *
+ * Redmine #71367: reported while KEYCLOAK_AUDIENCE is empty.
  */
-function vactory_decoupled_requirements($phase) {
-  if ($phase !== 'runtime' || !Settings::get('KEYCLOAK_ISSUER') || Settings::get('KEYCLOAK_AUDIENCE')) {
+function _vactory_decoupled_keycloak_audience_requirements(): array {
+  if (!Settings::get('KEYCLOAK_ISSUER') || Settings::get('KEYCLOAK_AUDIENCE')) {
     return [];
   }
   // Redmine #71367: without an audience, a token issued for any client of
