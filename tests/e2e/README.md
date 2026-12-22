@@ -91,8 +91,9 @@ alternatif, description, lien par élément ; « Cards » n'a pas de gabarit ren
 
 1. Back-office Drupal : popin, templates de plusieurs plateformes et aperçus de
    l'onglet chargés ; trois éléments (image envoyée dans la médiathèque, texte
-   alternatif, description, lien) ; « Remove » du premier, valeurs des autres
-   gardées ; ordre inversé par les poids ; page enregistrée publiée.
+   alternatif, description, lien) ; ordre changé par les poids, puis
+   « Remove » du premier : valeurs et ordre choisi gardés (Redmine #73136) ;
+   page enregistrée publiée.
 2. En base : deux éléments dans l'ordre des poids, image, texte, lien.
 3. Page rendue : éléments dans l'ordre, image et lien ; élément retiré absent.
 4. Réédition : ordre et valeurs repris dans la popin ; un élément modifié,
