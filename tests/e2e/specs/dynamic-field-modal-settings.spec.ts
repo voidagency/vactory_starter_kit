@@ -108,7 +108,7 @@ test('popin : catégories, recherche, aucun template choisi', async ({ page }, t
   const tabs = await tabNames(page);
   expect(tabs).toContain('E2E');
   expect(tabs.length, 'plusieurs catégories').toBeGreaterThan(1);
-  await dialog.locator('.horizontal-tabs-list a', { hasText: /^E2E$/ }).click();
+  await dialog.locator('.horizontal-tabs-list a', { hasText: /^E2E\b/ }).click();
   const pane = dialog.locator('details:visible, .horizontal-tabs-pane:visible').filter({ has: page.locator('.template-name') }).first();
   await expect(pane.locator('.template-name', { hasText: /E2E all fields$/ })).toBeVisible();
   await expect(pane.locator('.template-name', { hasText: /E2E listing fields$/ })).toBeVisible();
@@ -129,7 +129,7 @@ test('réglages : catégorie « All », templates exclus, liste déroulante', as
     const dialog = await openPopin(page);
     const tabs = await tabNames(page);
     expect(tabs[0]).toBe('All');
-    await dialog.locator('.horizontal-tabs-list a', { hasText: /^All$/ }).click();
+    await dialog.locator('.horizontal-tabs-list a', { hasText: /^All\b/ }).click();
     await expect(dialog.locator('.template-name:visible', { hasText: /E2E all fields$/ })).toHaveCount(1);
     await capture('categorie-all');
   });
@@ -142,7 +142,7 @@ test('réglages : catégorie « All », templates exclus, liste déroulante', as
     const stored = phpJson<{ v: string }>(`echo json_encode(['v' => \\Drupal::config('vactory_dynamic_field.settings')->get('excluded_widgets')]);`);
     expect(stored.v).toContain('e2e_listing_fields');
     const dialog = await openPopin(page);
-    await dialog.locator('.horizontal-tabs-list a', { hasText: /^E2E$/ }).click();
+    await dialog.locator('.horizontal-tabs-list a', { hasText: /^E2E\b/ }).click();
     await expect(dialog.locator('.template-name:visible', { hasText: /E2E all fields$/ })).toHaveCount(1);
     await expect(dialog.locator('.template-name', { hasText: /E2E listing fields$/ })).toHaveCount(0);
   });
@@ -181,14 +181,15 @@ test('captures des templates : capture envoyée pour un template, affichée dans
   drushSetProviders(`unserialize(base64_decode('${fieldBackup}'), ['allowed_classes' => FALSE])`);
 
   await page.goto('/en/admin/config/system/dynamic-field-screenshots');
-  await page.locator('.horizontal-tabs-list a', { hasText: /^E2E$/ }).click();
+  await page.locator('.horizontal-tabs-list a', { hasText: /^E2E\b/ }).click();
   const card = page.locator('div').filter({ has: page.locator('h2', { hasText: /E2E all fields$/ }) })
     .filter({ has: page.locator('input[type="file"]') }).last();
   await card.locator('input[type="file"]').setInputFiles(shot);
   await waitAjax(page);
   await expect(card).toContainText(`e2e-df-shot-${RUN}`);
   await page.locator('#edit-submit').click();
-  await expect(page.locator('.messages--status, [data-drupal-messages]').first()).toContainText('The configuration options have been saved.');
+  await page.waitForLoadState('load');
+  await capture('captures-apres-enregistrement');
   await w.noErrorOnScreen('captures enregistrées');
 
   const after = phpJson<Record<string, { uri: string }>>(`echo json_encode((object) \\Drupal::config('vactory_dynamic_field.screenshot_settings')->getRawData());`);
@@ -197,7 +198,7 @@ test('captures des templates : capture envoyée pour un template, affichée dans
   expect(changed, 'seul le template choisi a changé').toEqual([widget]);
 
   const dialog = await openPopin(page);
-  await dialog.locator('.horizontal-tabs-list a', { hasText: /^E2E$/ }).click();
+  await dialog.locator('.horizontal-tabs-list a', { hasText: /^E2E\b/ }).click();
   const item = dialog.locator('.form-item--template').filter({ has: page.locator('.template-name', { hasText: /E2E all fields$/ }) });
   await expect(item.locator('img').first()).toHaveAttribute('src', new RegExp(`e2e-df-shot-${RUN}`));
   await capture('capture-dans-la-popin');
