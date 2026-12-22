@@ -17,6 +17,15 @@ use Drupal\Core\Site\Settings;
 class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationProvider {
 
   /**
+   * State: providers whose tokens were accepted without an audience check.
+   *
+   * Provider name (google, facebook) => time of the first such token.
+   *
+   * @internal
+   */
+  const SOCIAL_AUDIENCE_STATE = 'vactory_decoupled.social_audience_not_checked';
+
+  /**
    * The Social Auth user manager.
    *
    * @var \Drupal\social_auth\User\UserManager
@@ -73,9 +82,11 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    *
    * The access token is sent to Google's userinfo endpoint. An existing
    * account is linked only by an email Google verified (Redmine #71366).
-   * Optional setting:
+   * Setting, required from 3.5.0 (Redmine #71742):
    * - GOOGLE_CLIENT_ID: client id (string or list) the token must be issued
-   *   for, checked with Google's tokeninfo endpoint.
+   *   for, checked with Google's tokeninfo endpoint. Without it, the token is
+   *   still accepted (deprecated in 3.4.2): logged, and reported on the
+   *   status report.
    */
   private function authenticateGoogle(string $jwt) {
     $realm = 'Bearer realm="google"';
@@ -90,9 +101,13 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
           return NULL;
         }
       }
-      return $this->fetchJson('https://openidconnect.googleapis.com/v1/userinfo', [
+      $userinfo = $this->fetchJson('https://openidconnect.googleapis.com/v1/userinfo', [
         'headers' => ['Authorization' => 'Bearer ' . $jwt],
       ]);
+      if (!$client_ids && $userinfo) {
+        $this->socialAudienceNotChecked('google');
+      }
+      return $userinfo;
     });
 
     $id = (string) ($payload['sub'] ?? '');
@@ -108,9 +123,11 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    * Authenticate facebook.
    *
    * The access token is sent to the Graph API (/me). Facebook only returns a
-   * confirmed email. Optional settings:
+   * confirmed email. Settings, required from 3.5.0 (Redmine #71742):
    * - FACEBOOK_APP_ID and FACEBOOK_APP_SECRET: the token must be issued for
    *   this application, checked with the Graph API debug_token endpoint.
+   *   Without both, the token is still accepted (deprecated in 3.4.2):
+   *   logged, and reported on the status report.
    */
   private function authenticateFacebook(string $jwt) {
     $realm = 'Bearer realm="facebook"';
@@ -128,12 +145,16 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
           return NULL;
         }
       }
-      return $this->fetchJson('https://graph.facebook.com/me', [
+      $me = $this->fetchJson('https://graph.facebook.com/me', [
         'query' => [
           'access_token' => $jwt,
           'fields' => 'id,name,email,picture',
         ],
       ]);
+      if (($app_id === '' || $app_secret === '') && $me) {
+        $this->socialAudienceNotChecked('facebook');
+      }
+      return $me;
     });
 
     $id = (string) ($payload['id'] ?? '');
@@ -172,6 +193,34 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
     }
     $this->cache->set($cache_key, $payload, $this->getRequestTime() + 600);
     return $payload;
+  }
+
+  /**
+   * Signals a token accepted without checking the application it is for.
+   *
+   * Deprecated in 3.4.2, refused from 3.5.0 (Redmine #71742). Logged at most
+   * once an hour per provider; the time of the first one is kept in the state
+   * read by vactory_decoupled_requirements().
+   *
+   * @param string $provider
+   *   Provider name: google or facebook.
+   */
+  private function socialAudienceNotChecked(string $provider): void {
+    $logged = 'social_audience_not_checked:' . $provider;
+    if (!$this->cache->get($logged)) {
+      $settings = $provider === 'google' ? 'GOOGLE_CLIENT_ID' : 'FACEBOOK_APP_ID and FACEBOOK_APP_SECRET';
+      \Drupal::logger('vactory_decoupled')->warning('@provider token accepted without checking the application it was issued for: set @settings (deprecated in 3.4.2, required in 3.5.0).', [
+        '@provider' => ucfirst($provider),
+        '@settings' => $settings,
+      ]);
+      $this->cache->set($logged, TRUE, $this->getRequestTime() + 3600);
+    }
+    $state = \Drupal::state();
+    $seen = $state->get(self::SOCIAL_AUDIENCE_STATE, []);
+    if (!isset($seen[$provider])) {
+      $seen[$provider] = $this->getRequestTime();
+      $state->set(self::SOCIAL_AUDIENCE_STATE, $seen);
+    }
   }
 
   /**

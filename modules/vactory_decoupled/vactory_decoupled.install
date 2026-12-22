@@ -8,11 +8,59 @@
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\Site\Settings;
 use Drupal\link\LinkItemInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
 use Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository;
+use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
+
+/**
+ * Implements hook_requirements().
+ */
+function vactory_decoupled_requirements($phase) {
+  $requirements = [];
+  if ($phase === 'runtime') {
+    $requirements += _vactory_decoupled_social_audience_requirements();
+  }
+  return $requirements;
+}
+
+/**
+ * Google and Facebook tokens accepted without an audience check.
+ *
+ * Redmine #71742: a token issued for any application is accepted when the
+ * setting is empty. Warned once such a token was accepted, or when only one
+ * of the two Facebook settings is set. Required from 3.5.0.
+ */
+function _vactory_decoupled_social_audience_requirements(): array {
+  $seen = \Drupal::state()->get(SimpleOauthAuthenticationProvider::SOCIAL_AUDIENCE_STATE, []);
+  $requirements = [];
+  if (isset($seen['google']) && !array_filter((array) Settings::get('GOOGLE_CLIENT_ID', []))) {
+    $requirements['vactory_decoupled_google_audience'] = [
+      'title' => t('Google token: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>GOOGLE_CLIENT_ID</code> is empty: a Google token issued for any application is accepted (<code>X-Auth-Provider: google</code>, since @date). Set it in settings.php to the client id of the front. It will be required in vactory_starter_kit 3.5.0.', [
+        '@date' => date('Y-m-d', $seen['google']),
+      ]),
+      'severity' => REQUIREMENT_WARNING,
+    ];
+  }
+  $facebook = array_filter([
+    (string) Settings::get('FACEBOOK_APP_ID', ''),
+    (string) Settings::get('FACEBOOK_APP_SECRET', ''),
+  ], 'strlen');
+  if (count($facebook) === 1 || (isset($seen['facebook']) && !$facebook)) {
+    $requirements['vactory_decoupled_facebook_audience'] = [
+      'title' => t('Facebook token: audience'),
+      'value' => t('Not set'),
+      'description' => t('<code>FACEBOOK_APP_ID</code> and <code>FACEBOOK_APP_SECRET</code> are not both set: a Facebook token issued for any application is accepted (<code>X-Auth-Provider: facebook</code>). Set both in settings.php, for the application of the front. They will be required in vactory_starter_kit 3.5.0.'),
+      'severity' => REQUIREMENT_WARNING,
+    ];
+  }
+  return $requirements;
+}
 
 /**
  * Add node_settings field.

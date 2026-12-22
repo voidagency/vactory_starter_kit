@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\Core\Cache\MemoryBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
@@ -13,6 +14,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Psr\Log\AbstractLogger;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -22,8 +24,9 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  *
  * An existing account is linked only by a verified email, never by its
  * name; the super admin, blocked accounts and admin roles are refused; the
- * audience is checked when it is configured. The providers are a mocked
- * HTTP client.
+ * audience is checked when it is configured, and a token accepted without
+ * that check is logged and reported on the status report (Redmine #71742).
+ * The providers are a mocked HTTP client.
  *
  * @coversDefaultClass \Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider
  * @group vactory_decoupled
@@ -338,6 +341,114 @@ class SimpleOauthSocialTest extends KernelTestBase {
     $this->queue($this->debugToken(TRUE, '1234'), $this->facebook('f1', 'bob@example.test'));
     $this->assertSame($bob->id(), $this->authenticate('facebook', 'tok-ok')->id());
     $this->assertStringContainsString('debug_token', (string) $this->history[2]['request']->getUri());
+  }
+
+  /**
+   * Without the audience settings, a token is accepted and signalled.
+   *
+   * Redmine #71742: deprecated in 3.4.2 (warning in the vactory_decoupled log,
+   * at most once an hour per provider, and on the status report), required
+   * in 3.5.0. Before 3.4.2, such a token was accepted silently.
+   */
+  public function testAudienceNotCheckedSignalled(): void {
+    $logs = $this->captureLogs();
+    $this->assertSame([], $this->audienceRequirements(), 'Nothing reported before a token.');
+
+    // Google, without GOOGLE_CLIENT_ID: still accepted, no tokeninfo call.
+    $bob = $this->createAccount('bob', 'bob@example.test');
+    $this->queue($this->google('g1', 'bob@example.test'), $this->google('g1', 'bob@example.test'));
+    $this->assertSame($bob->id(), $this->authenticate('google', 'tok-1')->id());
+    $this->assertSame($bob->id(), $this->authenticate('google', 'tok-2')->id());
+    $this->assertCount(2, $this->history);
+    $this->assertCount(1, $logs->records, 'Logged once an hour.');
+    $this->assertSame(RfcLogLevel::WARNING, $logs->records[0][0]);
+    $this->assertStringContainsString('GOOGLE_CLIENT_ID', $logs->records[0][1]);
+    $this->assertStringContainsString('3.5.0', $logs->records[0][1]);
+    $this->assertSame(['vactory_decoupled_google_audience'], array_keys($this->audienceRequirements()));
+    $requirement = $this->audienceRequirements()['vactory_decoupled_google_audience'];
+    $this->assertSame(REQUIREMENT_WARNING, $requirement['severity']);
+    $this->assertStringContainsString('GOOGLE_CLIENT_ID', (string) $requirement['description']);
+
+    // A token the provider refuses is not signalled.
+    $this->mockHandler->append(new Response(401, [], '{"error":"invalid_token"}'));
+    $this->assertRefused('facebook', 'tok-bad', 'Access token could not be verified');
+    $this->assertArrayNotHasKey('vactory_decoupled_facebook_audience', $this->audienceRequirements());
+
+    // Facebook, without FACEBOOK_APP_ID and FACEBOOK_APP_SECRET.
+    $this->queue($this->facebook('f1', 'bob@example.test'));
+    $this->assertSame($bob->id(), $this->authenticate('facebook', 'tok-3')->id());
+    $this->assertCount(2, $logs->records);
+    $this->assertStringContainsString('FACEBOOK_APP_SECRET', $logs->records[1][1]);
+    $this->assertArrayHasKey('vactory_decoupled_facebook_audience', $this->audienceRequirements());
+
+    // Configured: nothing reported, nothing logged.
+    $this->setSetting('GOOGLE_CLIENT_ID', 'client-a');
+    $this->setSetting('FACEBOOK_APP_ID', '1234');
+    $this->setSetting('FACEBOOK_APP_SECRET', 'app-secret');
+    $this->assertSame([], $this->audienceRequirements());
+    $this->queue(['aud' => 'client-a'], $this->google('g1', 'bob@example.test'));
+    $this->queue($this->debugToken(TRUE, '1234'), $this->facebook('f1', 'bob@example.test'));
+    $this->authenticate('google', 'tok-4');
+    $this->authenticate('facebook', 'tok-5');
+    $this->assertCount(2, $logs->records);
+    $this->assertSame([], $this->audienceRequirements('install'));
+  }
+
+  /**
+   * Only one of the two Facebook settings: reported, even before a token.
+   *
+   * The application is not checked without both (Redmine #71742).
+   */
+  public function testFacebookIncompleteSettings(): void {
+    $logs = $this->captureLogs();
+    $this->setSetting('FACEBOOK_APP_ID', '1234');
+    $this->assertArrayHasKey('vactory_decoupled_facebook_audience', $this->audienceRequirements());
+
+    $bob = $this->createAccount('bob', 'bob@example.test');
+    $this->queue($this->facebook('f1', 'bob@example.test'));
+    $this->assertSame($bob->id(), $this->authenticate('facebook', 'tok-1')->id());
+    $this->assertCount(1, $this->history, 'No debug_token call without the secret.');
+    $this->assertCount(1, $logs->records);
+  }
+
+  /**
+   * Status report entries of the audience settings.
+   */
+  protected function audienceRequirements(string $phase = 'runtime'): array {
+    $path = $this->container->get('extension.list.module')->getPath('vactory_decoupled');
+    require_once $this->root . '/' . $path . '/vactory_decoupled.install';
+    return array_intersect_key(vactory_decoupled_requirements($phase), array_flip([
+      'vactory_decoupled_google_audience',
+      'vactory_decoupled_facebook_audience',
+    ]));
+  }
+
+  /**
+   * Captures the messages of the vactory_decoupled log channel.
+   */
+  protected function captureLogs(): object {
+    $logger = new class() extends AbstractLogger {
+
+      /**
+       * Level and message of each record.
+       *
+       * @var array
+       */
+      public array $records = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, $message, array $context = []): void {
+        if (($context['channel'] ?? '') === 'vactory_decoupled') {
+          $placeholders = array_filter($context, fn ($key) => str_starts_with((string) $key, '@'), ARRAY_FILTER_USE_KEY);
+          $this->records[] = [$level, strtr((string) $message, $placeholders)];
+        }
+      }
+
+    };
+    $this->container->get('logger.factory')->addLogger($logger);
+    return $logger;
   }
 
   /**
