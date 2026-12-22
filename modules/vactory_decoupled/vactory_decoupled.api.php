@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Entity\EntityInterface;
 
 /**
  * Alter the internal block classification.
@@ -134,5 +135,35 @@ function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadat
     $node = \Drupal::entityTypeManager()->getStorage('node')->load($nid);
     $returnArray['highlight'] = $node?->label();
     $cacheability?->addCacheableDependency($node);
+  }
+}
+
+/**
+ * Acts after a purge of the cache of the Next front.
+ *
+ * Invoked by clear_next_cache() after each request to the front: on save of
+ * a node (its "node" entry, then its path, "router"), on deletion of a node
+ * ("node"), on save of a menu or of its links, on import of translations, on
+ * a cache rebuild of Drupal (whole cache), and on any call of a module. Not
+ * invoked when APP_SKIP_ON_UPDATE_CACHE_CLEAR is "true". Use it to purge
+ * another cache, a CDN for instance, without patching the profile.
+ *
+ * @param array $query
+ *   What was cleared: empty for the whole cache; else "invalidate" ("node",
+ *   "router", "menu", "translation"...) and its keys: "id" and "langcode" of
+ *   a node, "slug" of a path (alias without leading slash), "menu".
+ * @param bool $cleared
+ *   Whether the front cleared its cache (FALSE: front not configured, or it
+ *   did not answer 200).
+ * @param \Drupal\Core\Entity\EntityInterface|null $entity
+ *   The node saved or deleted, if the purge comes from one; NULL otherwise.
+ */
+function hook_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $entity) {
+  if (($query['invalidate'] ?? NULL) === 'router' && $entity) {
+    // The slug has no language prefix: the language is the node's.
+    \Drupal::service('mymodule.cdn')->purge('/' . $entity->language()->getId() . '/' . $query['slug']);
+  }
+  elseif ($query === []) {
+    \Drupal::service('mymodule.cdn')->purgeAll();
   }
 }
