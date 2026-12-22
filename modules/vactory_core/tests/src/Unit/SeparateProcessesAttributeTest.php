@@ -11,7 +11,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * Drupal 11.3 deprecates a Kernel, Functional or FunctionalJavascript test
  * class without the #[RunTestsInSeparateProcesses] attribute; Drupal 12
  * throws an exception (Redmine #73040). The check reads the test classes of
- * the folders Drupal runs as such suites.
+ * the folders Drupal runs as such suites, and the test classes elsewhere that
+ * extend a Kernel or browser test base class of the core.
  *
  * @group vactory_core
  */
@@ -24,13 +25,17 @@ class SeparateProcessesAttributeTest extends UnitTestCase {
     $profile = dirname(__DIR__, 5);
     $files = new \RegexIterator(
       new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($profile . '/modules', \FilesystemIterator::SKIP_DOTS)),
-      '#/tests/src/(Kernel|Functional|FunctionalJavascript)/.*Test\.php$#'
+      '#/tests/.*Test\.php$#'
     );
     $missing = [];
     $checked = 0;
     foreach ($files as $file) {
+      $source = file_get_contents($file->getPathname());
+      if (!self::isCoreSuiteTest($file->getPathname(), $source)) {
+        continue;
+      }
       $checked++;
-      if (!self::hasAttribute(file_get_contents($file->getPathname()))) {
+      if (!self::hasAttribute($source)) {
         $missing[] = substr($file->getPathname(), strlen($profile) + 1);
       }
     }
@@ -64,6 +69,17 @@ class SeparateProcessesAttributeTest extends UnitTestCase {
       ],
       'abstract base' => ["<?php\nabstract class ABase extends KernelTestBase {}", TRUE],
     ];
+  }
+
+  /**
+   * Whether a test runs as a Kernel, Functional or FunctionalJavascript test.
+   *
+   * By its folder, or, elsewhere (tests/Functional holds ExistingSite tests),
+   * by the base class of the core it extends.
+   */
+  private static function isCoreSuiteTest(string $path, string $source): bool {
+    return preg_match('#/tests/src/(Kernel|Functional|FunctionalJavascript)/#', $path)
+      || preg_match('/^(final )?class \w+ extends [\w\\\\]*?\b(\w*KernelTestBase|BrowserTestBase|WebDriverTestBase)\b/m', $source);
   }
 
   /**
