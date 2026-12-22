@@ -14,4 +14,5 @@ dependencies:
   - pathauto
   - toolbar
   - vactory_paragraphs
+  - vactory_user
 package: Vactory
