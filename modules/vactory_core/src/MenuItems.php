@@ -295,8 +295,9 @@ class MenuItems extends MenuItemsBase {
     if (!is_string($url) || $url === '') {
       return FALSE;
     }
-    $request_path = preg_split('/[?#]/', \Drupal::request()->getRequestUri(), 2)[0];
-    return $request_path === preg_split('/[?#]/', $url, 2)[0];
+    $request_uri = \Drupal::request()->getRequestUri();
+    $request_path = substr($request_uri, 0, strcspn($request_uri, '?#'));
+    return $request_path === substr($url, 0, strcspn($url, '?#'));
   }
 
   /**
