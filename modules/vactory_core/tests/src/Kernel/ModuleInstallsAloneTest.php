@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Component\Serialization\Yaml;
+use Drupal\views\FieldAPIHandlerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -112,7 +113,9 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
    * Creates each plugin the module provides.
    *
    * Field types, widgets, formatters and migrate plugins are built for a
-   * field or a migration, not alone: left out.
+   * field or a migration, not alone: left out. So are the views handlers of a
+   * field of the Field API: their constructor reads the entity type and the
+   * field from the views data of a view (Redmine #72857).
    */
   protected function buildPlugins(string $module): void {
     foreach ($this->container->getServiceIds() as $id) {
@@ -128,11 +131,27 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
       }
       foreach ($definitions as $plugin_id => $definition) {
         $provider = is_array($definition) ? $definition['provider'] ?? NULL : $definition->getProvider();
-        if ($provider === $module) {
+        if ($provider === $module && !$this->isFieldApiViewsHandler($definition)) {
           $this->build('plugin ' . $id . ':' . $plugin_id, fn() => $manager->createInstance($plugin_id, []));
         }
       }
     }
+  }
+
+  /**
+   * Whether the plugin is a views handler of a field of the Field API.
+   */
+  protected function isFieldApiViewsHandler(mixed $definition): bool {
+    $class = is_array($definition) ? $definition['class'] ?? '' : $definition->getClass();
+    if (!is_string($class) || !class_exists($class)) {
+      return FALSE;
+    }
+    foreach ([$class, ...array_values(class_parents($class))] as $ancestor) {
+      if (in_array(FieldAPIHandlerTrait::class, class_uses($ancestor), TRUE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

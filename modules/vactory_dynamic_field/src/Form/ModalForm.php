@@ -1139,11 +1139,7 @@ class ModalForm extends FormBase {
     array_pop($parents);
     $index = end($parents);
     unset($components[$index]);
-    $components = array_values($components);
-    $components = array_map(function ($key, $component) {
-      $component['_weight'] = $key + 1;
-      return $component;
-    }, array_keys($components), $components);
+    $components = $this->renumberWeights(array_values($components));
     if (!empty($extra_fields)) {
       $components = array_merge(['extra_field' => $extra_fields], $components);
     }
@@ -1153,6 +1149,32 @@ class ModalForm extends FormBase {
     $form_state->set('num_widgets', $current);
     $form_state->setUserInput($user_input);
     $form_state->setRebuild();
+  }
+
+  /**
+   * Renumbers the weights of the components 1, 2, 3…, in their order.
+   *
+   * The order is the one of the weights submitted (typed or set by drag and
+   * drop), then of the positions for equal weights: the order chosen in the
+   * modal is kept (Redmine #73136).
+   *
+   * @param array $components
+   *   The submitted components, keyed by position.
+   *
+   * @return array
+   *   The components, at the same positions, with their new weights.
+   */
+  protected function renumberWeights(array $components): array {
+    $order = [];
+    foreach ($components as $position => $component) {
+      $order[$position] = [(int) ($component['_weight'] ?? $position + 1), $position];
+    }
+    asort($order);
+    $weight = 1;
+    foreach (array_keys($order) as $position) {
+      $components[$position]['_weight'] = $weight++;
+    }
+    return $components;
   }
 
   /**
