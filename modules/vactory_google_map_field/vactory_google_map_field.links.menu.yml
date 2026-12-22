@@ -1,0 +1,5 @@
+vactory_google_map_field.settings_form:
+  title: 'Google Map Field'
+  description: 'Google Maps API key of the map widgets.'
+  parent: system.admin_config_system
+  route_name: vactory_google_map_field.settings_form

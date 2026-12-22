@@ -1,6 +1,10 @@
 id: node_vactory_publication_migration_default
 migration_group: default
 label: 'node vactory_publication migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_publication
 source:
   plugin: csv
   header_row_count: 1

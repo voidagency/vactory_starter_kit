@@ -42,15 +42,10 @@ class AcademyNodeRenderTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->setUpProfileSite();
-    // The lazy_image formatter of vactory_core, used by the displays of the
-    // module, loads responsive image styles; the profile installs the module.
-    $this->installWithDependencies(['responsive_image', 'node']);
-    // The view of the module lists in the card view mode, installed by the
-    // profile.
-    $this->installProfileConfig(['core.entity_view_mode.node.card']);
-    // The names of the instructor are fields of vactory_user, installed by the
-    // profile.
-    $this->installWithDependencies(['vactory_user', 'vactory_academy']);
+    // The module declares what it renders with: responsive_image (lazy_image
+    // formatter, through vactory_core), the card view mode (vactory_views) and
+    // the names of the instructor, fields of vactory_user (Redmine #73043).
+    $this->installWithDependencies(['node', 'vactory_academy']);
     $this->container->get('theme_installer')->install(['stark']);
     $this->config('system.theme')->set('default', 'stark')->save();
   }

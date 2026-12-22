@@ -4,3 +4,4 @@ description: Next and previous links on detail page.
 core_version_requirement: ^10.3 || ^11
 dependencies:
   - drupal:node
+  - vactory_core

@@ -33,7 +33,9 @@ tests/e2e/run.sh e2e --headed         # options passées à « playwright test �
 
 Résultats : `test-results/` (captures nommées des étapes, vidéo, trace),
 `playwright-report/` (`npx playwright show-report`). `E2E_OUTPUT_DIR` et
-`E2E_REPORT_DIR` changent ces dossiers. Les traces contiennent le cookie de
+`E2E_REPORT_DIR` changent ces dossiers. `E2E_USER=<compte>` connecte un
+autre compte que `stack_editor` (administrateur), par exemple un compte au seul
+rôle `webmaster` pour vérifier les droits d'un éditeur. Les traces contiennent le cookie de
 session de l'instance : ne pas les publier ailleurs.
 
 Hors `stack`, sur un autre site local : `E2E_BASE_URL`, `E2E_LOGIN_URL`
@@ -188,6 +190,22 @@ templates du champ dynamique sans requête externe (Redmine #72981).
    test échoue s'il y en a une (liste dans la sortie : page, puis adresse), ou
    si une image de `vactory_placeholder_image()` (SVG en ligne de
    `vactory_core`) ne s'affiche pas, ou si aucune n'est trouvée.
+
+`specs/vactory-icon-icomoon.spec.ts` : icônes Icomoon de `vactory_icon`, de
+l'archive envoyée jusqu'à l'icône rendue (Redmine #73021). État préparé par
+`fixtures/vactory-icon-setup.php` (module activé, fournisseur Icomoon, deux
+archives faites du paquet livré par le module), remis comme avant par
+`fixtures/vactory-icon-cleanup.php` (pages et archives du parcours supprimées,
+fichiers et réglages des icônes rétablis).
+
+1. Réglages des icônes : envoi de l'archive : succès, fichiers inutiles
+   ignorés et nommés.
+2. Popin Dynamic Field « Toolbox with tooltip » (`vactory_default:36`) : le
+   sélecteur liste les 451 icônes, dessinées par la police envoyée.
+3. Icône choisie, page enregistrée : la page (visiteur) rend
+   `<i class="icon-pencil">`.
+4. Archive avec un chemin `../` : refusée avec un message, aucun fichier écrit,
+   les icônes en place restent dans le sélecteur.
 
 `specs/dynamic-field-templates-missing-import-folder.spec.ts` : liste des
 templates sur un site sans `sites/default/private` (Redmine #73020).

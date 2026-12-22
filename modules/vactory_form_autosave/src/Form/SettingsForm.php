@@ -44,7 +44,7 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'textarea',
       '#title' => $this->t('Form IDs'),
       '#default_value' => $config->get('form_ids_string'),
-      '#description' => $this->t('Enter one form id by line')
+      '#description' => $this->t('Enter one form id by line'),
     ];
     $form['access'] = [
       '#type' => 'details',
@@ -59,19 +59,18 @@ class SettingsForm extends ConfigFormBase {
       '#title' => $this->t('Roles'),
       '#options' => $roles,
       '#default_value' => $config->get('roles'),
-      '#description' => $this->t('Select concerned roles, or leave empty if all roles are concerned')
+      '#description' => $this->t('Select concerned roles, or leave empty if all roles are concerned'),
     ];
     $form['lifetime'] = [
       '#type' => 'number',
       '#title' => $this->t('Draft lifetime'),
       '#min' => 0,
-      '#default_value' => $config->get('clean_draft_frequence'),
-      '#description' => $this->t('Enter the lifetime of the draft in days, so the draft will be deleted after reaching the specified number of days since its creation, enter 0 for disabling draft deletion')
+      '#default_value' => $config->get('lifetime'),
+      '#description' => $this->t('Enter the lifetime of the draft in days, so the draft will be deleted after reaching the specified number of days since its creation, enter 0 for disabling draft deletion'),
     ];
 
     return $form;
   }
-
 
   /**
    * {@inheritdoc}
