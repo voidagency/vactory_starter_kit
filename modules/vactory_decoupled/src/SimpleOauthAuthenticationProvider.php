@@ -470,8 +470,10 @@ class SimpleOauthAuthenticationProvider extends BaseSimpleOauthAuthenticationPro
    */
   private function assertKeycloakLinkAllowed($user, bool $by_name): void {
     $marked = \Drupal::service('user.data')->get('vactory_decoupled', $user->id(), 'keycloak_identity');
+    // A mark found here is another identifier's (the account of this one is
+    // found by its mark first): refused by email as by username.
     $refused = (int) $user->id() === 1 || $user->isBlocked() || $this->hasAdminRole($user)
-      || ($by_name && ($marked || !empty($user->getPassword())));
+      || $marked || ($by_name && !empty($user->getPassword()));
     if ($refused) {
       \Drupal::logger('vactory_decoupled')->warning('Keycloak: account @uid not linked to a new Keycloak identity.', ['@uid' => $user->id()]);
       throw new UnauthorizedHttpException('Bearer realm="keycloak"', 'Access denied');

@@ -588,6 +588,30 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
   }
 
   /**
+   * An account marked with an identifier is not linked to another by email.
+   *
+   * Without this, a verified email moves the account to the new identity and
+   * the identity it belonged to loses it.
+   *
+   * @covers ::authenticate
+   */
+  public function testMarkedAccountNotRelinkedByEmail(): void {
+    $this->queueJwks([$this->main()]);
+    $dave = $this->createAccount('dave', 'dave@example.test');
+    $first = $this->authenticate($this->tokenFor('dave', 'dave@example.test', ['sub' => 'sub-dave']));
+    $this->assertSame((int) $dave->id(), (int) $first->id());
+    $count = $this->userCount();
+
+    $this->assertRefused($this->tokenFor('eve', 'dave@example.test', ['sub' => 'sub-eve']), 'Access denied');
+    $mark = $this->container->get('user.data')->get('vactory_decoupled', $dave->id(), 'keycloak_identity');
+    $this->assertSame('sub-dave', $mark, 'The mark is kept.');
+    $this->assertSame($count, $this->userCount(), 'No account created.');
+    // The identity the account belongs to still logs in.
+    $again = $this->authenticate($this->tokenFor('dave', 'dave@example.test', ['sub' => 'sub-dave']));
+    $this->assertSame((int) $dave->id(), (int) $again->id());
+  }
+
+  /**
    * Account created by a login provider before 3.4.2: linked by username.
    *
    * Deprecated: such an account (no password, no admin role) is marked with
