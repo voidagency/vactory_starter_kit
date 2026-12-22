@@ -22,4 +22,6 @@ dependencies:
   - user_registrationpassword
   - ultimate_cron
   - vactory_dynamic_field_dummy
+  - locale
+  - social_media_links
 version: 8.x-1.0

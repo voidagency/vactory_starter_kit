@@ -7,7 +7,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Language\LanguageManager;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Path\CurrentPathStack;
-use Drupal\Core\Path\PathMatcher;
+use Drupal\Core\Path\PathMatcherInterface;
 use Drupal\Core\Routing\CurrentRouteMatch;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
@@ -81,7 +81,7 @@ class FacebookValidation {
   /**
    * Path matcher.
    *
-   * @var \Drupal\Core\Path\PathMatcher
+   * @var \Drupal\Core\Path\PathMatcherInterface
    */
   protected $pathMatcher;
 
@@ -118,9 +118,9 @@ class FacebookValidation {
     LoggerChannelFactoryInterface $logger,
     CurrentPathStack $currentPath,
     AliasManager $aliasManager,
-    PathMatcher $pathMatcher,
+    PathMatcherInterface $pathMatcher,
     LanguageManager $languageManager,
-    CurrentRouteMatch $routeMatch
+    CurrentRouteMatch $routeMatch,
   ) {
     $this->configFactory = $configFactory;
     $this->config = $this->configFactory->get('vactory_facebook_pixel.settings');
@@ -147,7 +147,8 @@ class FacebookValidation {
     $facebook_pixel_id = $this->config->get('pixel_id');
     // Check if the configuration is empty.
     if (!empty($facebook_validation_endpoint) && !empty($facebook_key) && !empty($facebook_pixel_id)) {
-      if (isset($_COOKIE['_fbp'])) {
+      $fbp = $this->request?->cookies->get('_fbp');
+      if (isset($fbp)) {
         // Facebook validation Data.
         $data = [];
         $data['event_name'] = $event;
@@ -158,7 +159,7 @@ class FacebookValidation {
         $data['action_source'] = 'website';
         $data['user_data']['client_ip_address'] = $this->request->getClientIp();
         $data['user_data']['client_user_agent'] = $_SERVER['HTTP_USER_AGENT'];
-        $data['user_data']['fbp'] = $_COOKIE['_fbp'];
+        $data['user_data']['fbp'] = $fbp;
 
         if (!empty($user)) {
           $data['user_data']['em'] = !empty($user->mail->value) ? hash('sha256', $user->mail->value) : '';

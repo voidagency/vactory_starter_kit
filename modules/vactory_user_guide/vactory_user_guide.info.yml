@@ -13,4 +13,3 @@ dependencies:
   - 'drupal:taxonomy'
   - 'drupal:text'
   - 'vactory_dynamic_field:vactory_dynamic_field'
-  - 'vactory_user_guide:vactory_user_guide'

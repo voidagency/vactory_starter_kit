@@ -26,7 +26,7 @@ vactory_login_token.authentication_profile:
 vactory_login_token.settings:
   path: 'admin/people/tokenLogin/settings'
   defaults:
-    _controller: '\Drupal\vactory_login_token\Form\configTokenForm'
+    _form: '\Drupal\vactory_login_token\Form\ConfigForm'
     _title: 'settings Token login'
   requirements:
     _permission: 'Administrer Token Login'

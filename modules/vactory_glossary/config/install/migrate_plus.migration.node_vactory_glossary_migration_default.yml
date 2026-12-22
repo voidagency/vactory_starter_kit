@@ -1,6 +1,10 @@
 id: node_vactory_glossary_migration_default
 migration_group: default
 label: 'node vactory_glossary migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_glossary
 source:
   plugin: csv
   header_row_count: 1
