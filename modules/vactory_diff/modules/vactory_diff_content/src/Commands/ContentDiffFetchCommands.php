@@ -2,53 +2,29 @@
 
 namespace Drupal\vactory_diff_content\Commands;
 
+use Drupal\vactory_diff_content\Drush\Commands\ContentDiffFetchCommands as DrushContentDiffFetchCommands;
 use Drupal\vactory_diff_content\Service\ContentDiffService;
-use Drush\Commands\DrushCommands;
 
 /**
- * Drush commands for Vactory Content Diff module.
+ * Former location of the vactory_diff_content_fetch command.
+ *
+ * Kept until 3.5 for code that builds this class; the command itself is
+ * declared in the class of the same name under Drush\Commands.
+ *
+ * Deprecated in vactory_starter_kit 3.4.2, removed in 3.5.0: run
+ * "drush vactory_diff_content_fetch" instead.
  */
-class ContentDiffFetchCommands extends DrushCommands {
+class ContentDiffFetchCommands extends DrushContentDiffFetchCommands {
 
   /**
-   * Diff service.
-   *
-   * @var \Drupal\vactory_diff_content\Service\ContentDiffService
-   */
-  protected $diffService;
-
-  /**
-   * Constructs a new VactoryContentDiffFetchCommand object.
+   * Builds the command, with the same arguments as before 3.4.2.
    */
   public function __construct(ContentDiffService $diffService) {
-    parent::__construct();
-    $this->diffService = $diffService;
-  }
-
-  /**
-   * Fetch and compare content from remote Drupal instance.
-   *
-   * @command vactory_diff_content_fetch
-   * @aliases vcd-fetch
-   * @usage drush vactory_diff_content_fetch
-   */
-  public function fetch() {
-    $this->output()->writeln('Fetching content diff report...');
-
-    // Use the service method that orchestrates the entire process.
-    $result = $this->diffService->generateDiffReport();
-
-    if (!$result['success']) {
-      $this->logger()->error($result['message']);
-      return;
-    }
-
-    $this->output()->writeln('Remote URL: ' . $result['remote_url']);
-    $this->output()->writeln('');
-    $this->output()->writeln('Fetch complete!');
-    $this->output()->writeln('Total entities: ' . $result['total_entities']);
-    $this->output()->writeln('Results: ' . $result['results_count']);
-    $this->output()->writeln('CSV file: ' . $result['csv_path']);
+    // The profile version scheme does not follow drupal.org's: the sniff on
+    // the message layout does not apply.
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+    @trigger_error('Drupal\\vactory_diff_content\\Commands\\ContentDiffFetchCommands is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use Drupal\\vactory_diff_content\\Drush\\Commands\\ContentDiffFetchCommands instead. See https://github.com/voidagency/vactory_starter_kit/pull/PRNUM', E_USER_DEPRECATED);
+    parent::__construct($diffService);
   }
 
 }
