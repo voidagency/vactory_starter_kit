@@ -104,17 +104,27 @@ class DecoupledOauth2Token extends Oauth2Token {
       $this->logAuthSuccess($body);
       return NULL;
     }
-    if ($account && $account->isBlocked() && $this->password->check((string) $body['password'], (string) $account->getPassword())) {
-      return new JsonResponse([
-        'error' => 'account_blocked',
-        'message' => 'This account is blocked. Please contact the administrator.',
-      ], 403);
+    $refusal = $this->blockedRefusal($account, (string) $body['password']);
+    if (!$refusal) {
+      $this->logAuthFailure($body);
+      $limits = $this->floodLimits();
+      $this->flood->register('user.failed_login_user', $limits['user_window'], $identifier);
+      $this->flood->register('user.failed_login_ip', $limits['ip_window']);
     }
-    $this->logAuthFailure($body);
-    $limits = $this->floodLimits();
-    $this->flood->register('user.failed_login_user', $limits['user_window'], $identifier);
-    $this->flood->register('user.failed_login_ip', $limits['ip_window']);
-    return NULL;
+    return $refusal;
+  }
+
+  /**
+   * Response refusing a blocked account given its right password, or NULL.
+   */
+  protected function blockedRefusal(?UserInterface $account, string $password): ?JsonResponse {
+    if (!$account || !$account->isBlocked() || !$this->password->check($password, (string) $account->getPassword())) {
+      return NULL;
+    }
+    return new JsonResponse([
+      'error' => 'account_blocked',
+      'message' => 'This account is blocked. Please contact the administrator.',
+    ], 403);
   }
 
   /**
