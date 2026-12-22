@@ -28,6 +28,19 @@ class DevtoolsInstallTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    // The modules of the profile stay discovered once other modules are
+    // installed only when the profile is the install profile, as on the sites.
+    $this->setInstallProfile('vactory_starter_kit');
+    // The user module clears its data of the uninstalled modules.
+    $this->installEntitySchema('user');
+    $this->installSchema('user', ['users_data']);
+  }
+
+  /**
+   * {@inheritdoc}
    *
    * Uses the route provider of a site instead of the on-demand one of kernel
    * tests: the route subscriber of devel reads routes while the router is
@@ -78,6 +91,63 @@ class DevtoolsInstallTest extends KernelTestBase {
     if ($module_handler->moduleExists('devel')) {
       $this->assertSame('var_dumper', $this->config('devel.settings')->get('devel_dumper'));
     }
+  }
+
+  /**
+   * Uninstalling removes the modules it installed, not those already there.
+   *
+   * The site had views_ui and field_ui before vactory_devtools; the
+   * uninstallation removed them with their dependents when all the listed
+   * modules were present, and removed nothing when one was absent
+   * (Redmine #72862).
+   */
+  public function testUninstallRemovesOnlyWhatItInstalled(): void {
+    $listed = $this->listedModules();
+    $available = $this->container->get('extension.list.module')->getList();
+    $installed_here = array_values(array_diff(array_intersect($listed, array_keys($available)), ['views_ui', 'field_ui']));
+    $installer = $this->container->get('module_installer');
+    $this->container->get('router.builder')->rebuild();
+    $installer->install(['views_ui', 'field_ui']);
+    $this->assertNotEmpty($installed_here);
+
+    $installer->install(['vactory_devtools']);
+    $installer->uninstall(['vactory_devtools']);
+
+    // The installed modules as the next request reads them: the module list
+    // of the current container is rebuilt by the outer uninstallation, from
+    // the list it read before the hook.
+    $installed = $this->container->get('config.factory')->get('core.extension')->get('module');
+    $this->assertArrayHasKey('views_ui', $installed);
+    $this->assertArrayHasKey('field_ui', $installed);
+    $this->assertArrayNotHasKey('vactory_devtools', $installed);
+    foreach ($installed_here as $module) {
+      $this->assertArrayNotHasKey($module, $installed, "$module is uninstalled.");
+    }
+    $this->assertNull($this->container->get('state')->get('vactory_devtools.installed_modules'));
+  }
+
+  /**
+   * Installed before the change, nothing is uninstalled: listed, reported.
+   */
+  public function testUninstallWithoutRecordKeepsModules(): void {
+    $listed = $this->listedModules();
+    $installer = $this->container->get('module_installer');
+    $this->container->get('router.builder')->rebuild();
+    $installer->install(['vactory_devtools']);
+    $this->container->get('state')->delete('vactory_devtools.installed_modules');
+    $this->container->get('messenger')->deleteAll();
+    $installed = array_values(array_filter($listed, [$this->container->get('module_handler'), 'moduleExists']));
+    $this->assertNotEmpty($installed);
+
+    $installer->uninstall(['vactory_devtools']);
+
+    $still_installed = $this->container->get('config.factory')->get('core.extension')->get('module');
+    foreach ($installed as $module) {
+      $this->assertArrayHasKey($module, $still_installed, "$module is kept.");
+    }
+    $warnings = array_map('strval', $this->container->get('messenger')->messagesByType(MessengerInterface::TYPE_WARNING));
+    $this->assertCount(1, $warnings);
+    $this->assertStringContainsString($installed[0], $warnings[0]);
   }
 
   /**
