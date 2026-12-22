@@ -127,6 +127,35 @@ class DevtoolsInstallTest extends KernelTestBase {
   }
 
   /**
+   * A module that a module of the site needs is kept, the others go.
+   *
+   * The test module needs devel: devel stays, with a warning.
+   */
+  public function testUninstallKeepsModulesTheSiteNeeds(): void {
+    $available = $this->container->get('extension.list.module')->getList();
+    if (!isset($available['devel'])) {
+      $this->markTestSkipped('devel is not in the code base.');
+    }
+    $installer = $this->container->get('module_installer');
+    $this->container->get('router.builder')->rebuild();
+    $installer->install(['vactory_devtools']);
+    $installer->install(['vactory_devtools_test']);
+    $this->container->get('messenger')->deleteAll();
+
+    $installer->uninstall(['vactory_devtools']);
+
+    $installed = $this->container->get('config.factory')->get('core.extension')->get('module');
+    $this->assertArrayNotHasKey('vactory_devtools', $installed);
+    $this->assertArrayHasKey('devel', $installed);
+    if (isset($available['stage_file_proxy'])) {
+      $this->assertArrayNotHasKey('stage_file_proxy', $installed);
+    }
+    $warnings = array_map('strval', $this->container->get('messenger')->messagesByType(MessengerInterface::TYPE_WARNING));
+    $this->assertCount(1, $warnings);
+    $this->assertStringContainsString('devel (vactory_devtools_test)', $warnings[0]);
+  }
+
+  /**
    * Installed before the change, nothing is uninstalled: listed, reported.
    */
   public function testUninstallWithoutRecordKeepsModules(): void {

@@ -84,14 +84,22 @@ function vactory_devtools_uninstall() {
 
   $candidates = array_values(array_filter($recorded, [$module_handler, 'moduleExists']));
   $all = $module_list->getList();
+  // A candidate is kept while an installed module that is not uninstalled
+  // needs it; a kept candidate keeps the candidates it needs in turn.
   $kept = [];
-  foreach ($candidates as $module) {
-    $dependents = array_keys($all[$module]->required_by ?? []);
-    $needed_by = array_filter($dependents, static fn ($dependent) => $dependent !== 'vactory_devtools' && $module_handler->moduleExists($dependent) && !in_array($dependent, $candidates, TRUE));
-    if ($needed_by) {
-      $kept[$module] = $module . ' (' . implode(', ', $needed_by) . ')';
+  do {
+    $changed = FALSE;
+    foreach (array_diff($candidates, array_keys($kept)) as $module) {
+      $dependents = array_keys($all[$module]->required_by ?? []);
+      $needed_by = array_filter($dependents, static fn ($dependent) => $dependent !== 'vactory_devtools'
+        && $module_handler->moduleExists($dependent)
+        && (!in_array($dependent, $candidates, TRUE) || isset($kept[$dependent])));
+      if ($needed_by) {
+        $kept[$module] = $module . ' (' . implode(', ', $needed_by) . ')';
+        $changed = TRUE;
+      }
     }
-  }
+  } while ($changed);
   $to_uninstall = array_values(array_diff($candidates, array_keys($kept)));
   if ($to_uninstall) {
     \Drupal::service('module_installer')->uninstall($to_uninstall, FALSE);
