@@ -233,7 +233,7 @@
         "Guard the {user} route parameter in _social_auth_can_grant_permission() (#3406889)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/7e6424a1cbf4991da6d2b26ca0adafb5eb64d449/patches/contrib/social_auth-3406889-route-user-parameter-guard.patch"
       },
       "drupal/simple_oauth_password_grant": {
-        "Same per-user flood control for a name without an active account (Redmine #73030)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/544811c62041adab41dee3a9a4116dcd876321ae/patches/contrib/simple_oauth_password_grant-73030-flood-unknown-name.patch"
+        "Per-user flood control for any name (Redmine #73030)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/2441c65e4c0a78aafd025f79b1a311dc873db6ac/patches/contrib/simple_oauth_password_grant-73030-flood-unknown-name.patch"
       },
       "drupal/menu_manipulator": {
         "Pass the typed config manager to the settings form constructor (#3534366)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/76f505f09abbb5640b0cbd7164f0a4b92a59c0b4/patches/contrib/menu_manipulator-3534366-settings-form-typed-config.patch"
