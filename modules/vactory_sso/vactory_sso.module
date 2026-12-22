@@ -16,27 +16,52 @@ use Drupal\vactory_sso\NestedAttribute;
 function vactory_sso_user_login(UserInterface $account) {
   $route_name = Drupal::routeMatch()->getRouteName();
   // Check if it's a user from Keycloak IDP then update fields.
-  if (UserinfoCaptureMiddleware::isCallbackRoute($route_name)) {
-    $collector = Drupal::service('vactory_sso.userinfo_collector');
-    // Claims of the userinfo response, captured by
-    // UserinfoCaptureMiddleware during this SSO callback.
-    $resourceOwner = $collector->get();
-    $collector->reset();
-    if (!is_array($resourceOwner)) {
-      return;
-    }
-    $user = User::load($account->id());
-    $config = Drupal::config('vactory_sso.settings');
-    for ($i = 0; $i < $config->get('max_attr_count'); $i++) {
-      $user_field_name = $config->get('vactory_sso_drupal_user_attr_' . ($i + 1));
-      $keycloak_attr_name = $config->get('vactory_sso_keycloak_user_attr_' . ($i + 1));
-      // Only fields which are mapped in vactory_sso settings page
-      // will be updated.
-      if (!empty($user_field_name) && !empty($keycloak_attr_name)) {
-        $keycloak_attr_value = NestedAttribute::get($resourceOwner, $keycloak_attr_name);
-        $user->set($user_field_name, $keycloak_attr_value);
-      }
-    }
-    $user->save();
+  if (!UserinfoCaptureMiddleware::isCallbackRoute($route_name)) {
+    return;
   }
+  $collector = Drupal::service('vactory_sso.userinfo_collector');
+  // Claims of the userinfo response, captured by UserinfoCaptureMiddleware
+  // during this SSO callback, used once then forgotten.
+  $resourceOwner = $collector->get();
+  $collector->reset();
+  if (!is_array($resourceOwner)) {
+    return;
+  }
+  $user = User::load($account->id());
+  foreach (_vactory_sso_mapping() as $index => [$user_field_name, $keycloak_attr_name]) {
+    if (!$user->hasField($user_field_name)) {
+      // A wrong field name in the settings must not block the login.
+      Drupal::logger('vactory_sso')->warning('SSO attribute mapping @index ignored: the user entity has no field %field.', [
+        '@index' => $index,
+        '%field' => $user_field_name,
+      ]);
+      continue;
+    }
+    // An attribute the identity provider did not send leaves the field as
+    // it is; an attribute sent empty empties it.
+    if (NestedAttribute::exists($resourceOwner, $keycloak_attr_name)) {
+      $user->set($user_field_name, NestedAttribute::get($resourceOwner, $keycloak_attr_name));
+    }
+  }
+  $user->save();
+}
+
+/**
+ * Returns the attribute mapping of the vactory_sso settings.
+ *
+ * @return array
+ *   Pairs of [user field name, identity provider attribute path], keyed by
+ *   their number in the settings. Only complete pairs are returned.
+ */
+function _vactory_sso_mapping(): array {
+  $config = Drupal::config('vactory_sso.settings');
+  $mapping = [];
+  for ($index = 1; $index <= $config->get('max_attr_count'); $index++) {
+    $user_field_name = $config->get('vactory_sso_drupal_user_attr_' . $index);
+    $keycloak_attr_name = $config->get('vactory_sso_keycloak_user_attr_' . $index);
+    if (!empty($user_field_name) && !empty($keycloak_attr_name)) {
+      $mapping[$index] = [$user_field_name, $keycloak_attr_name];
+    }
+  }
+  return $mapping;
 }
