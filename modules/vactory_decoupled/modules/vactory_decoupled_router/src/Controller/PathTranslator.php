@@ -16,7 +16,6 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Url;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Route;
-use Drupal\Core\Entity\ContentEntityType;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Matcher\UrlMatcher;
 use Psr\Log\LoggerInterface;
@@ -515,19 +514,18 @@ class PathTranslator extends ControllerBase {
   }
 
   /**
-   * Applies the view access of a content entity to the output.
+   * Applies the view access of the entity to the output.
    *
    * An anonymous user is redirected to the login page; another user, or an
    * anonymous user without the account_login system route, gets the error
    * page with a 403.
    */
   private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): void {
-    $access = $entity->getEntityType() instanceof ContentEntityType ? $entity->access('view', NULL, TRUE) : NULL;
-    if ($access) {
-      // The answer depends on the view access of the entity.
-      $this->response->addCacheableDependency($access);
-    }
-    if (!$access || $access->isAllowed()) {
+    // Every entity, a config entity of the page entity types too.
+    $access = $entity->access('view', NULL, TRUE);
+    // The answer depends on the view access of the entity.
+    $this->response->addCacheableDependency($access);
+    if ($access->isAllowed()) {
       return;
     }
     $login_route = $this->systemRoutes['account_login'] ?? NULL;

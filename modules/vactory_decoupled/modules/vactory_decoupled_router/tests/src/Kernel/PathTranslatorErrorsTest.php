@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_decoupled_router\Kernel;
 
+use Drupal\contact\Entity\ContactForm;
 use Drupal\Core\Cache\Cache;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\entity_test\Entity\EntityTestRevPub;
@@ -43,6 +44,7 @@ class PathTranslatorErrorsTest extends KernelTestBase {
     'jsonapi',
     'jsonapi_test_resource_type_building',
     'entity_test',
+    'contact',
     'vactory_decoupled_router',
   ];
 
@@ -170,6 +172,38 @@ class PathTranslatorErrorsTest extends KernelTestBase {
     $this->assertSame(200, $data['status']);
     $this->assertSame($entity->uuid(), $data['entity']['uuid']);
     $this->assertSame('entity_test--entity_test', $data['jsonapi']['resourceName']);
+  }
+
+  /**
+   * A config entity of the page entity types: its status and view access.
+   *
+   * Before, its status was read as a field: always unpublished, never served.
+   */
+  public function testConfigEntityPage(): void {
+    $this->addPageEntityType('contact_form');
+    $form = ContactForm::create([
+      'id' => 'feedback',
+      'label' => 'Feedback',
+      'recipients' => ['site@example.com'],
+    ]);
+    $form->save();
+    $path = '/contact/feedback';
+
+    // Without the permission to see it: the anonymous user goes to the login.
+    $data = json_decode((string) $this->translate($path)->getContent(), TRUE);
+    $this->assertSame('/en/account/login', $data['redirect'][0]['to'] ?? NULL);
+
+    $anonymous = $this->container->get('entity_type.manager')->getStorage('user_role')->load('anonymous');
+    $anonymous->grantPermission('access site-wide contact form')->save();
+    $this->container->get('entity_type.manager')->getAccessControlHandler('contact_form')->resetCache();
+    $data = json_decode((string) $this->translate($path)->getContent(), TRUE);
+    $this->assertSame(200, $data['status']);
+    $this->assertSame($form->uuid(), $data['entity']['uuid']);
+    $this->assertArrayNotHasKey('redirect', $data);
+
+    // Disabled: no page.
+    $form->disable()->save();
+    $this->assertErrorPage($this->translate($path), 404);
   }
 
   /**
