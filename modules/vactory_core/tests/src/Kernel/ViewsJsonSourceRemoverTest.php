@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Extension\ModuleUninstallValidatorException;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 use Psr\Log\AbstractLogger;
@@ -16,10 +17,12 @@ use Psr\Log\AbstractLogger;
  * The state of a site is written as the module installer stored it
  * (core.extension, system.schema, settings, views), then the update runs.
  *
- * Whether the code of the module is there depends on the project (the package
- * left with the profile, unless the project requires it): the module list and
- * the module installer are replaced by stubs, so that both cases are run the
- * same way here and in the CI, where the package is no longer installed.
+ * Every case runs the update function, as drush updb does, with the services
+ * of the container. Whether the code of the module is there depends on the
+ * project (the package left with the profile, unless the project requires it):
+ * only the module list and the module installer services are replaced by
+ * stubs, so that both cases run the same way here and in the CI, where the
+ * package is no longer installed.
  *
  * @group vactory_core
  */
@@ -63,10 +66,13 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
        * {@inheritdoc}
        */
       public function log($level, string|\Stringable $message, array $context = []): void {
-        $this->records[] = ['level' => $level, 'message' => (string) $message];
+        if (($context['channel'] ?? NULL) === 'vactory_core') {
+          $this->records[] = ['level' => $level, 'message' => (string) $message];
+        }
       }
 
     };
+    $this->container->get('logger.factory')->addLogger($this->logger);
   }
 
   /**
@@ -100,9 +106,12 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
   }
 
   /**
-   * Returns the remover, with or without the code of the module.
+   * Runs update 10005, with or without the code of the module.
+   *
+   * @return string
+   *   The message of the update.
    */
-  private function remover(bool $has_code, ?\Exception $exception = NULL, bool $result = TRUE): ViewsJsonSourceRemover {
+  private function update(bool $has_code, ?\Exception $exception = NULL, bool $result = TRUE): string {
     $list = $this->createMock(ModuleExtensionList::class);
     $list->method('exists')->willReturnCallback(static fn (string $module) => $has_code && $module === ViewsJsonSourceRemover::MODULE);
     $installer = $this->createMock(ModuleInstallerInterface::class);
@@ -113,7 +122,9 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
       }
       return $result;
     });
-    return new ViewsJsonSourceRemover($this->container->get('config.factory'), $this->container->get('keyvalue'), $list, $installer, $this->logger);
+    $this->container->set('extension.list.module', $list);
+    $this->container->set('module_installer', $installer);
+    return (string) vactory_core_update_10005();
   }
 
   /**
@@ -136,7 +147,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
 
     $this->assertStringContainsString('nothing to do', $message);
     $this->assertSame($before, $this->config('core.extension')->get('module'));
-    $this->assertStringContainsString('nothing to do', $this->remover(TRUE)->remove());
+    $this->assertStringContainsString('nothing to do', $this->update(TRUE));
     $this->assertSame([], $this->uninstalled);
     $this->assertSame([], $this->logger->records);
   }
@@ -149,11 +160,11 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
   public function testUnusedModuleIsUninstalled(): void {
     $this->installViewsJsonSource();
 
-    $message = $this->remover(TRUE)->remove();
+    $message = $this->update(TRUE);
 
     $this->assertSame([[[ViewsJsonSourceRemover::MODULE], FALSE]], $this->uninstalled);
     $this->assertStringContainsString('uninstalled', $message);
-    $this->assertSame(['notice'], array_column($this->logger->records, 'level'));
+    $this->assertSame([RfcLogLevel::NOTICE], array_column($this->logger->records, 'level'));
   }
 
   /**
@@ -166,7 +177,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
   public function testUnusedModuleWithoutCodeIsForgotten(): void {
     $this->installViewsJsonSource();
 
-    $message = $this->remover(FALSE)->remove();
+    $message = $this->update(FALSE);
 
     $this->assertSame([], $this->uninstalled);
     $modules = $this->config('core.extension')->get('module');
@@ -178,8 +189,8 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     $this->assertTrue($this->config(ViewsJsonSourceRemover::SAMPLE_VIEW)->isNew());
     $this->assertFalse($this->config('views.view.content')->isNew());
     $this->assertStringContainsString('core.extension', $message);
-    $this->assertSame(['notice'], array_column($this->logger->records, 'level'));
-    $this->assertSame('views_json_source is not installed: nothing to do.', $this->remover(FALSE)->remove());
+    $this->assertSame([RfcLogLevel::NOTICE], array_column($this->logger->records, 'level'));
+    $this->assertSame('views_json_source is not installed: nothing to do.', $this->update(FALSE));
   }
 
   /**
@@ -190,7 +201,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
       $this->installViewsJsonSource();
       $this->writeView('agences', TRUE, ['views_json_source'], 'json');
 
-      $message = $this->remover($has_code)->remove();
+      $message = $this->update($has_code);
 
       $this->assertSame([], $this->uninstalled);
       $this->assertStillListed();
@@ -198,7 +209,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
       $this->assertStringContainsString('agences', $message);
       $this->assertStringContainsString('composer.json', $message);
       $this->assertSame(!$has_code, str_contains($message, 'missing'));
-      $this->assertSame('warning', end($this->logger->records)['level']);
+      $this->assertSame(RfcLogLevel::WARNING, end($this->logger->records)['level']);
     }
   }
 
@@ -209,7 +220,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     $this->installViewsJsonSource();
     $this->writeView('flux', TRUE, [], 'json');
 
-    $message = $this->remover(FALSE)->remove();
+    $message = $this->update(FALSE);
 
     $this->assertStillListed();
     $this->assertStringContainsString('flux', $message);
@@ -222,7 +233,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
     $this->installViewsJsonSource();
     $this->writeView('views_json_source', TRUE, ['views_json_source'], 'json');
 
-    $message = $this->remover(TRUE)->remove();
+    $message = $this->update(TRUE);
 
     $this->assertSame([], $this->uninstalled);
     $this->assertStillListed();
@@ -235,7 +246,7 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
   public function testModuleListedOnlyInSystemSchema(): void {
     $this->container->get('keyvalue')->get('system.schema')->set(ViewsJsonSourceRemover::MODULE, 8000);
 
-    $this->remover(FALSE)->remove();
+    $this->update(FALSE);
 
     $this->assertFalse($this->container->get('keyvalue')->get('system.schema')->has(ViewsJsonSourceRemover::MODULE));
   }
@@ -246,8 +257,8 @@ class ViewsJsonSourceRemoverTest extends KernelTestBase {
   public function testRefusedUninstallKeepsTheModule(): void {
     $this->installViewsJsonSource();
 
-    $refused = $this->remover(TRUE, NULL, FALSE)->remove();
-    $invalid = $this->remover(TRUE, new ModuleUninstallValidatorException('Fields pending deletion'))->remove();
+    $refused = $this->update(TRUE, NULL, FALSE);
+    $invalid = $this->update(TRUE, new ModuleUninstallValidatorException('Fields pending deletion'));
 
     $this->assertStillListed();
     $this->assertStringContainsString('other installed modules depend on it', $refused);

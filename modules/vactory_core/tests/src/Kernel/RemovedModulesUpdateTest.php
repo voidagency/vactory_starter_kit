@@ -6,7 +6,6 @@ use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
-use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 use Psr\Log\AbstractLogger;
 
 /**
@@ -269,7 +268,8 @@ class RemovedModulesUpdateTest extends KernelTestBase {
    * Updates 10004 then 10005, as drush updb runs them after composer install.
    *
    * The package views_json_source left with the profile, so its code is gone
-   * (stubbed module list). Once 10004 has deleted the view of
+   * (module list service replaced by a stub, the rest of the container is
+   * real). Once 10004 has deleted the view of
    * vactory_wysiwyg_301to200, no view uses views_json_source: 10005 removes
    * it. A view of the site built on it keeps it.
    */
@@ -290,7 +290,10 @@ class RemovedModulesUpdateTest extends KernelTestBase {
       $installer = $this->createMock(ModuleInstallerInterface::class);
       $installer->expects($this->never())->method('uninstall');
 
-      $message = (new ViewsJsonSourceRemover($this->container->get('config.factory'), $this->container->get('keyvalue'), $list, $installer, $this->logger))->remove();
+      $this->container->set('extension.list.module', $list);
+      $this->container->set('module_installer', $installer);
+
+      $message = (string) vactory_core_update_10005();
 
       $this->assertSame($site_view, array_key_exists(self::VIEWS_JSON_SOURCE, $this->config('core.extension')->get('module')), $case);
       $this->assertSame($site_view, $this->container->get('keyvalue')->get('system.schema')->has(self::VIEWS_JSON_SOURCE), $case);
