@@ -6,6 +6,7 @@ use Drupal\Core\Cache\MemoryBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
 use Firebase\JWT\JWT;
@@ -519,6 +520,45 @@ class SimpleOauthKeycloakTest extends KernelTestBase {
     $by_mail = $this->tokenFor('other', 'blocked@example.test');
     $this->assertRefused($by_mail, 'Access denied');
     $this->assertSame(2, $this->userCount());
+  }
+
+  /**
+   * Account linking: admin role, password, Keycloak identifier.
+   *
+   * Characterization (Redmine #71357, #71367, #72183): an account with an
+   * admin role is linked by a verified email; an account with a password,
+   * by its username; the "sub" claim is not used.
+   *
+   * @covers ::authenticate
+   */
+  public function testAccountLinking(): void {
+    $this->queueJwks([$this->main()]);
+    Role::create(['id' => 'boss', 'label' => 'Boss', 'is_admin' => TRUE])->save();
+    $boss = $this->createAccount('boss', 'boss@example.test');
+    $boss->addRole('boss');
+    $boss->save();
+    $editor = $this->createAccount('editor', 'editor@example.test');
+    $editor->setPassword('secret')->save();
+
+    // Admin role, by a verified email.
+    $by_mail = $this->tokenFor('someone', 'boss@example.test', ['sub' => 'sub-someone']);
+    $this->assertSame((int) $boss->id(), (int) $this->authenticate($by_mail)->id());
+    // Account with a password, by its username (email not verified).
+    $by_name = $this->tokenFor('editor', 'x@example.test', ['sub' => 'sub-x', 'email_verified' => FALSE]);
+    $this->assertSame((int) $editor->id(), (int) $this->authenticate($by_name)->id());
+
+    // A Keycloak account renamed in the realm: a new Drupal account.
+    $alice = $this->authenticate($this->tokenFor('alice', 'alice@example.test', ['sub' => 'sub-alice']));
+    $renamed = $this->authenticate($this->tokenFor('alice2', 'alice@example.test', [
+      'sub' => 'sub-alice',
+      'email_verified' => FALSE,
+    ]));
+    $this->assertNotSame((int) $alice->id(), (int) $renamed->id());
+    // Another identity with the same username: the same account.
+    $other = $this->tokenFor('alice', 'other@example.test', ['sub' => 'sub-other', 'email_verified' => FALSE]);
+    $this->assertSame((int) $alice->id(), (int) $this->authenticate($other)->id());
+    // No "sub" claim: accepted.
+    $this->assertSame((int) $alice->id(), (int) $this->authenticate($this->tokenFor('alice', NULL))->id());
   }
 
   /**
