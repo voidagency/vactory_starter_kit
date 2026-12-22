@@ -31,7 +31,7 @@ let screenshotBackup = '';
 const RUN = `${Date.now()}`;
 
 test.use({ storageState });
-test.describe.configure({ mode: 'serial' });
+
 
 test.beforeAll(() => {
   requireDrush();
@@ -81,7 +81,7 @@ async function openPopin(page: Page) {
 }
 
 async function tabNames(page: Page): Promise<string[]> {
-  return (await topDialog(page).locator('.horizontal-tabs-list a').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  return (await topDialog(page).locator('.horizontal-tabs-list a').allInnerTexts()).map((t) => t.replace(/\(active tab\)/, '').replace(/\s+/g, ' ').trim());
 }
 
 /** Formulaire de réglages : cases et texte, enregistré par son bouton. */
