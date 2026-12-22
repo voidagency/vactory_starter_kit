@@ -68,6 +68,11 @@ class VoteRouteTest extends KernelTestBase {
       'label' => 'Five star',
       'value_type' => 'points',
     ])->save();
+    $this->container->get('entity_type.manager')->getStorage('vote_type')->create([
+      'id' => 'updown',
+      'label' => 'Up/Down',
+      'value_type' => 'points',
+    ])->save();
     $this->container->get('node.grant_storage')->writeDefault();
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
     $this->published = Node::create(['type' => 'page', 'title' => 'Published', 'status' => 1]);
@@ -158,6 +163,27 @@ class VoteRouteTest extends KernelTestBase {
     foreach (['0.5', '1', '5'] as $value) {
       $this->assertSame(200, $this->request('POST', "/api/rate/node/$published/fivestar/$value")['status'], $value);
     }
+  }
+
+  /**
+   * Up/down votes: 1 or -1 only.
+   */
+  public function testUpDownValueChecked(): void {
+    $published = $this->published->id();
+
+    foreach (['0', '2', '0.5', '-0.5', '-2', 'abc'] as $value) {
+      $out = $this->request('POST', "/api/rate/node/$published/updown/$value");
+      $this->assertSame(400, $out['status'], $value);
+    }
+    $this->assertSame(0, $this->countVotes('node', $published));
+
+    $this->assertSame(200, $this->request('POST', "/api/rate/node/$published/updown/1")['status']);
+    $this->assertSame(1, $this->countVotes('node', $published));
+
+    // Another voter votes down.
+    $this->setCurrentUser($this->createUser(['access content', 'can vote entity']));
+    $this->assertSame(200, $this->request('POST', "/api/rate/node/$published/updown/-1")['status']);
+    $this->assertSame(2, $this->countVotes('node', $published));
   }
 
   /**
