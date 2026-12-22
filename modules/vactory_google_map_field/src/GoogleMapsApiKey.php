@@ -7,14 +7,16 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\Url;
 
 /**
  * Google Maps API key of the site, used by the map widgets of the back office.
  *
  * The profile ships no key (Redmine #73026): the key of the site is read from
- * vactory_google_map_field.settings:map_api_key (drush or settings.php), or,
- * when empty, from the locator settings (vactory_locator.settings:map_api_key,
- * entered in the back office), as the locator entity form uses the widget.
+ * vactory_google_map_field.settings:map_api_key (settings form, drush or
+ * settings.php), or, when empty, from the locator settings
+ * (vactory_locator.settings:map_api_key, entered in the back office), as the
+ * locator entity form uses the widget.
  * Without a key, the Google Maps script is not loaded.
  */
 class GoogleMapsApiKey {
@@ -91,7 +93,9 @@ class GoogleMapsApiKey {
       ],
     ];
     if ($this->currentUser->hasPermission('administer site configuration')) {
-      $element['#markup'] = $this->t('The map is not displayed: no Google Maps API key is set for the site. Set <code>map_api_key</code> in <code>@config</code> (<code>drush config:set @config map_api_key</code>, or in settings.php), or the key of the locator settings.', ['@config' => self::CONFIG]);
+      $element['#markup'] = $this->t('The map is not displayed: no Google Maps API key is set for the site. Set it in the <a href=":url">Google Map Field settings</a> (or in settings.php).', [
+        ':url' => Url::fromRoute('vactory_google_map_field.settings_form')->toString(),
+      ]);
     }
     return $element;
   }

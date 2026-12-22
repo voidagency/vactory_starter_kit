@@ -2,12 +2,14 @@
 
 namespace Drupal\Tests\vactory_google_map_field\Kernel;
 
+use Drupal\Core\Form\FormState;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\vactory_google_map_field\Form\SettingsForm;
 
 /**
  * The map widgets load Google Maps with the key of the site, and only that one.
@@ -241,7 +243,59 @@ class GoogleMapsApiKeyTest extends KernelTestBase {
     $this->setUpCurrentUser([], ['administer entity_test content', 'administer site configuration']);
     [$html] = $this->entityForm();
     $this->assertSame(2, substr_count($html, 'no Google Maps API key is set for the site'));
-    $this->assertStringContainsString('drush config:set vactory_google_map_field.settings map_api_key', $html);
+    $this->assertStringContainsString('/admin/config/system/vactory-google-map-field', $html);
+  }
+
+  /**
+   * Route of the settings form.
+   */
+  private const FORM_ROUTE = 'vactory_google_map_field.settings_form';
+
+  /**
+   * The key saved by the settings form is used by the library.
+   */
+  public function testSettingsFormSavesKey(): void {
+    $this->setUpCurrentUser([], ['administer site configuration']);
+    $form_state = (new FormState())->setValues(['map_api_key' => 'form-key']);
+    $this->container->get('form_builder')->submitForm(SettingsForm::class, $form_state);
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertSame('form-key', $this->config('vactory_google_map_field.settings')->get('map_api_key'));
+    $this->assertStringEndsWith('&key=form-key', $this->mapsLibrary()['js'][0]['data']);
+  }
+
+  /**
+   * A key set in settings.php wins over the saved one; the form says so.
+   */
+  public function testSettingsPhpOverride(): void {
+    $this->setKey('saved-key');
+    $GLOBALS['config']['vactory_google_map_field.settings']['map_api_key'] = 'settings-key';
+    $this->container->get('config.factory')->reset();
+    try {
+      $this->assertStringEndsWith('&key=settings-key', $this->mapsLibrary()['js'][0]['data']);
+
+      $this->setUpCurrentUser([], ['administer site configuration']);
+      $form = $this->container->get('form_builder')->getForm(SettingsForm::class);
+      $html = (string) $this->container->get('renderer')->renderInIsolation($form);
+      // The field shows the saved value, and says it is not the one in use.
+      $this->assertStringContainsString('value="saved-key"', $html);
+      $this->assertStringContainsString('set in settings.php and takes precedence', $html);
+      $this->assertStringContainsString('These values are overridden', $html);
+      $this->assertStringNotContainsString('settings-key', $html);
+    }
+    finally {
+      unset($GLOBALS['config']['vactory_google_map_field.settings']);
+    }
+  }
+
+  /**
+   * The settings form is for site administrators only.
+   */
+  public function testSettingsFormAccess(): void {
+    $access = $this->container->get('access_manager');
+    $editor = $this->createUser(['administer entity_test content']);
+    $this->assertFalse($access->checkNamedRoute(self::FORM_ROUTE, [], $editor));
+    $admin = $this->createUser(['administer site configuration']);
+    $this->assertTrue($access->checkNamedRoute(self::FORM_ROUTE, [], $admin));
   }
 
 }
