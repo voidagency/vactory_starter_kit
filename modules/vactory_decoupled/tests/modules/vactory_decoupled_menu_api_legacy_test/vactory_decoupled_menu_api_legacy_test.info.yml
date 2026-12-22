@@ -1,0 +1,6 @@
+name: 'Vactory Decoupled legacy hook_menu_api_alter() test'
+type: module
+description: 'Implements hook_menu_api_alter() without the $cacheability parameter, for the tests of vactory_decoupled.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11

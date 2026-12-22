@@ -7,6 +7,7 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\PageCache\ResponsePolicy\KillSwitch;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -101,6 +102,13 @@ class PathTranslator extends ControllerBase {
   protected $pageRules;
 
   /**
+   * The kill switch of the page cache.
+   *
+   * @var \Drupal\Core\PageCache\ResponsePolicy\KillSwitch|null
+   */
+  protected $pageCacheKillSwitch;
+
+  /**
    * EventInfoController constructor.
    */
   public function __construct(
@@ -111,6 +119,7 @@ class PathTranslator extends ControllerBase {
     EntityRepositoryInterface $entityRepository,
     RedirectRepository $redirectRepository,
     ?PageRules $pageRules = NULL,
+    ?KillSwitch $pageCacheKillSwitch = NULL,
   ) {
     $this->logger = $logger;
     $this->router = $router;
@@ -124,6 +133,7 @@ class PathTranslator extends ControllerBase {
     $this->entityRepository = $entityRepository;
     $this->redirectRepository = $redirectRepository;
     $this->pageRules = $pageRules;
+    $this->pageCacheKillSwitch = $pageCacheKillSwitch;
   }
 
   /**
@@ -138,6 +148,7 @@ class PathTranslator extends ControllerBase {
       $container->get('entity.repository'),
       $container->get('redirect.repository'),
       $container->get('vactory_decoupled_router.page_rules'),
+      $container->get('page_cache_kill_switch'),
     );
   }
 
@@ -221,7 +232,7 @@ class PathTranslator extends ControllerBase {
       $cacheability->setCacheMaxAge(0);
       // The page cache ignores the max-age: only the kill switch keeps the
       // answer out of it.
-      \Drupal::service('page_cache_kill_switch')->trigger();
+      $this->getPageCacheKillSwitch()->trigger();
     }
     return $cacheability;
   }
@@ -396,6 +407,18 @@ class PathTranslator extends ControllerBase {
       $this->pageRules = \Drupal::service('vactory_decoupled_router.page_rules');
     }
     return $this->pageRules;
+  }
+
+  /**
+   * The kill switch of the page cache.
+   *
+   * Taken from the container when a subclass does not pass it.
+   */
+  private function getPageCacheKillSwitch(): KillSwitch {
+    if (!$this->pageCacheKillSwitch) {
+      $this->pageCacheKillSwitch = \Drupal::service('page_cache_kill_switch');
+    }
+    return $this->pageCacheKillSwitch;
   }
 
   /**

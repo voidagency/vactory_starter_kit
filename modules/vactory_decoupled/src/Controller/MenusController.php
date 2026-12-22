@@ -11,6 +11,7 @@ use Drupal\Core\GeneratedUrl;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Menu\MenuLinkTreeInterface;
+use Drupal\Core\PageCache\ResponsePolicy\KillSwitch;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Url;
@@ -99,6 +100,13 @@ class MenusController extends ControllerBase {
   protected CacheableMetadata $cacheability;
 
   /**
+   * The kill switch of the page cache.
+   *
+   * @var \Drupal\Core\PageCache\ResponsePolicy\KillSwitch|null
+   */
+  protected ?KillSwitch $pageCacheKillSwitch;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(
@@ -108,6 +116,7 @@ class MenusController extends ControllerBase {
     EntityTypeManagerInterface $entityTypeManager,
     AliasManagerInterface $pathAlias,
     LanguageManagerInterface $languageManager,
+    ?KillSwitch $pageCacheKillSwitch = NULL,
   ) {
     $this->configFactory = $config_factory;
     $this->menuLinkTree = $menuLinkTree;
@@ -116,6 +125,7 @@ class MenusController extends ControllerBase {
     $this->pathAlias = $pathAlias;
     $this->languageManager = $languageManager;
     $this->cacheability = new CacheableMetadata();
+    $this->pageCacheKillSwitch = $pageCacheKillSwitch;
   }
 
   /**
@@ -128,7 +138,8 @@ class MenusController extends ControllerBase {
       $container->get('entity.repository'),
       $container->get('entity_type.manager'),
       $container->get('path_alias.manager'),
-      $container->get('language_manager')
+      $container->get('language_manager'),
+      $container->get('page_cache_kill_switch'),
     );
   }
 
@@ -238,7 +249,8 @@ class MenusController extends ControllerBase {
       $this->cacheability->setCacheMaxAge(0);
       // The page cache ignores the max-age: only the kill switch keeps the
       // answer out of it.
-      \Drupal::service('page_cache_kill_switch')->trigger();
+      // Taken from the container when a subclass does not pass it.
+      ($this->pageCacheKillSwitch ?? \Drupal::service('page_cache_kill_switch'))->trigger();
     }
     $response = new CacheableJsonResponse($data);
     $response->addCacheableDependency($this->cacheability);
