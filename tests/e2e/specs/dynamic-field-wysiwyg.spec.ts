@@ -22,7 +22,8 @@ import { test, expect, request, type Page, type Locator, type APIRequestContext 
  * l'instance comme les autres parcours.
  */
 
-const TEMPLATE_TAB = 'Content';
+// Nom exact de l'onglet : « Imported content » (vactory_page_import) contient aussi « Content ».
+const TEMPLATE_TAB = /^\s*Content(\s|$)/;
 const SINGLE_ID = 'vactory_default:28';
 const MULTIPLE_ID = 'vactory_default:29';
 const FREE_CONTENT_ID = 'vactory_default:17';

@@ -55,7 +55,8 @@ function sqlq(sql: string): string | null {
 // ---------------------------------------------------------------------------
 // Popin Dynamic Field.
 // ---------------------------------------------------------------------------
-const TEMPLATE_TAB = 'Content';
+// Nom exact de l'onglet : « Imported content » (vactory_page_import) contient aussi « Content ».
+const TEMPLATE_TAB = /^\s*Content(\s|$)/;
 const TEMPLATE_NAME = /DWidget Links$/;
 const WIDGET_ID = 'vactory_default:16';
 const LINK_TARGET_TITLE = 'Homepage';

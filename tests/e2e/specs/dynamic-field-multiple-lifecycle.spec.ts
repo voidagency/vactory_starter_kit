@@ -266,7 +266,7 @@ test('back-office : template multiple, enregistrement, réédition et rendu dans
       .filter({ has: page.locator(`input[type="radio"][value="${WIDGET_ID}"]`) });
     if (!(await tpl.count())) {
       // Onglet du template (« Content ») : nom exact, « Imported content » existe aussi.
-      await dialog.locator('.horizontal-tabs-list a', { hasText: /^\s*Content\s*(\(active tab\))?\s*$/ }).click();
+      await dialog.locator('.horizontal-tabs-list a', { hasText: /^\s*Content(\s|$)/ }).click();
     }
     await expect(tpl.locator('.template-name')).toHaveText(TEMPLATE_NAME);
     // Aperçus de l'onglet ouvert : chacun chargé.
