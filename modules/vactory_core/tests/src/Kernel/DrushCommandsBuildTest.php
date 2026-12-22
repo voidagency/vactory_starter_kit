@@ -11,7 +11,7 @@ use League\Container\Container as DrushContainer;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Drush builds the commands moved out of drush.services.yml (Redmine #71774).
@@ -51,6 +51,13 @@ class DrushCommandsBuildTest extends KernelTestBase {
   ];
 
   /**
+   * Command handlers built by Drush, by module.
+   *
+   * @var array
+   */
+  private array $handlers = [];
+
+  /**
    * Commands built by Drush, with their names and aliases, by module.
    */
   private const EXPECTED = [
@@ -84,7 +91,8 @@ class DrushCommandsBuildTest extends KernelTestBase {
     $drush->addShared('logger', new NullLogger());
     $drush->addShared('process.manager', new ProcessManager());
     $drush->addShared('input', new ArrayInput([]));
-    $drush->addShared('output', new NullOutput());
+    $output = new BufferedOutput();
+    $drush->addShared('output', $output);
     $factory = new AnnotatedCommandFactory();
     $extensions = $this->container->get('extension.list.module');
     foreach (self::EXPECTED as $module => $expected) {
@@ -95,6 +103,7 @@ class DrushCommandsBuildTest extends KernelTestBase {
       $this->assertCount(count($classes), $handlers, $module . ': Drush could not build a command class.');
 
       $commands = [];
+      $this->handlers[$module] = $handlers;
       foreach ($handlers as $handler) {
         foreach ($factory->getCommandInfoListFromClass($handler) as $info) {
           if ($info->getName()) {
@@ -104,6 +113,13 @@ class DrushCommandsBuildTest extends KernelTestBase {
       }
       $this->assertSame($expected, array_intersect_key($commands, $expected), $module);
     }
+
+    // The command built by Drush runs with its injected services.
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('notifications_entity');
+    $this->handlers['vactory_notifications'][0]->clearNotificationsData();
+    $this->assertStringContainsString('No expired notifications has been found', $output->fetch());
   }
 
   /**

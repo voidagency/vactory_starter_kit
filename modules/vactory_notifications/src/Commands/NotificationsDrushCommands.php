@@ -28,7 +28,7 @@ class NotificationsDrushCommands extends DrushNotificationsDrushCommands {
     // the message layout does not apply.
     // phpcs:ignore Drupal.Semantics.FunctionTriggerError
     @trigger_error('Drupal\\vactory_notifications\\Commands\\NotificationsDrushCommands is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use Drupal\\vactory_notifications\\Drush\\Commands\\NotificationsDrushCommands instead. See https://github.com/voidagency/vactory_starter_kit/pull/1253', E_USER_DEPRECATED);
-    parent::__construct($entityTypeManager, $loggerChannelFactory);
+    parent::__construct($entityTypeManager, $loggerChannelFactory, \Drupal::configFactory());
   }
 
 }

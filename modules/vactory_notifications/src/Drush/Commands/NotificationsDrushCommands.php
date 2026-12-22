@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_notifications\Drush\Commands;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
@@ -30,15 +31,24 @@ class NotificationsDrushCommands extends DrushCommands {
   protected $loggerChannelFactory;
 
   /**
+   * Config factory service.
+   *
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
+   */
+  protected $configFactory;
+
+  /**
    * Drush command service constructor.
    */
   public function __construct(
     EntityTypeManagerInterface $entityTypeManager,
     LoggerChannelFactoryInterface $loggerChannelFactory,
+    ConfigFactoryInterface $configFactory,
   ) {
     parent::__construct();
     $this->entityTypeManager = $entityTypeManager;
     $this->loggerChannelFactory = $loggerChannelFactory;
+    $this->configFactory = $configFactory;
   }
 
   /**
@@ -48,6 +58,7 @@ class NotificationsDrushCommands extends DrushCommands {
     return new static(
       $container->get('entity_type.manager'),
       $container->get('logger.factory'),
+      $container->get('config.factory'),
     );
   }
 
@@ -65,7 +76,7 @@ class NotificationsDrushCommands extends DrushCommands {
       ->info('Clearing expired notifications entities batch operations start');
     $this->output()->writeln('Clearing expired notifications entities batch operations start');
 
-    $config = \Drupal::configFactory()->get('vactory_notifications.settings');
+    $config = $this->configFactory->get('vactory_notifications.settings');
     $current_date = DrupalDateTime::createFromTimestamp(time(), new \DateTimeZone('UTC'));
     $diff_days = $config->get('notifications_lifetime') ?? 6;
     $current_date->modify("-{$diff_days} day");
