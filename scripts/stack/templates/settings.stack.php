@@ -93,28 +93,10 @@ if (!empty($stack_env['STACK_KC_CLIENT_SECRET']) && !empty($stack_env['STACK_KC_
       'unverified' => [$stack_env['STACK_KC_USER_UNVERIFIED'], $stack_env['STACK_KC_USER_UNVERIFIED_PASSWORD']],
     ],
   ];
-  // Connexion SSO (vactory_sso, oauth_login_oauth2), prise en compte dès
-  // que le module est actif. Surcharge : rien n'est écrit dans la base ; le
-  // formulaire du module montre les valeurs enregistrées, pas celles-ci.
-  $stack_kc_oidc = $stack_kc_internal . '/protocol/openid-connect';
-  $config['oauth_login_oauth2.settings'] = [
-    'miniorange_oauth_enable_login_with_oauth' => TRUE,
-    'miniorange_oauth_send_with_header_oauth' => FALSE,
-    'miniorange_oauth_send_with_body_oauth' => TRUE,
-    'miniorange_oauth_login_config_status' => 'review_config',
-    'miniorange_oauth_login_config_application' => 'Keycloak',
-    'miniorange_auth_client_app_name' => 'Keycloak',
-    'miniorange_auth_client_display_link' => 'Login with Keycloak',
-    'miniorange_auth_client_callback_uri' => $stack_env['STACK_KC_SITE_URL'] . '/mo_login',
-    'miniorange_auth_client_client_id' => $stack_env['STACK_KC_CLIENT_ID'],
-    'miniorange_auth_client_client_secret' => $stack_env['STACK_KC_CLIENT_SECRET'],
-    'miniorange_auth_client_scope' => 'openid email profile',
-    'miniorange_auth_client_authorize_endpoint' => $stack_kc_public . '/protocol/openid-connect/auth',
-    'miniorange_auth_client_access_token_ep' => $stack_kc_oidc . '/token',
-    'miniorange_auth_client_user_info_ep' => $stack_kc_oidc . '/userinfo',
-    'miniorange_oauth_client_email_attr_val' => 'email',
-  ] + ($config['oauth_login_oauth2.settings'] ?? []);
-  unset($stack_kc_public, $stack_kc_internal, $stack_kc_oidc);
+  // Client SSO de vactory_sso (oauth_login_oauth2) : écrit dans la config
+  // par « stack up » (setup.php, étape keycloak), son secret étant chiffré
+  // avec la clé privée du site.
+  unset($stack_kc_public, $stack_kc_internal);
 }
 unset($stack_secrets_file, $stack_line, $stack_key, $stack_value, $stack_env);
 

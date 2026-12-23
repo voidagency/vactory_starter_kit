@@ -108,16 +108,9 @@ class StackKeycloakTest extends UnitTestCase {
     $this->assertSame(['kc1-verified', 'pw-verified'], $test['users']['verified']);
     $this->assertSame(['kc1-unverified', 'pw-unverified'], $test['users']['unverified']);
 
-    // SSO client: browser goes to the public address, the site calls the
-    // container address.
-    $sso = $config['oauth_login_oauth2.settings'];
-    $this->assertSame('vsk-kc1', $sso['miniorange_auth_client_client_id']);
-    $this->assertSame('client-secret', $sso['miniorange_auth_client_client_secret']);
-    $this->assertSame('https://vsk-kc1.ddev.site/mo_login', $sso['miniorange_auth_client_callback_uri']);
-    $this->assertSame('http://localhost:8080/realms/vactory-test/protocol/openid-connect/auth', $sso['miniorange_auth_client_authorize_endpoint']);
-    $this->assertSame('http://host.docker.internal:8080/realms/vactory-test/protocol/openid-connect/token', $sso['miniorange_auth_client_access_token_ep']);
-    $this->assertSame('http://host.docker.internal:8080/realms/vactory-test/protocol/openid-connect/userinfo', $sso['miniorange_auth_client_user_info_ep']);
-    $this->assertSame('email', $sso['miniorange_oauth_client_email_attr_val']);
+    // SSO client of vactory_sso: written by setup.php (secret encrypted
+    // with the private key of the site), not overridden here.
+    $this->assertArrayNotHasKey('oauth_login_oauth2.settings', $config);
   }
 
   /**
@@ -161,6 +154,16 @@ class StackKeycloakTest extends UnitTestCase {
     $unregister = strpos($m[1], 'keycloak_unregister "$name"');
     $this->assertNotFalse($unregister, 'remove_instance calls keycloak_unregister.');
     $this->assertGreaterThan($unregister, strpos($m[1], 'rm -rf "${inst:?}"'));
+    // SSO client written by setup.php on "stack up" of a --keycloak instance:
+    // public address for the browser, container address for the site, secret
+    // encrypted as oauth_login_oauth2 reads it (Utilities::decrypt).
+    $this->assertStringContainsString('[ "$(meta_get "$1" KEYCLOAK)" != 1 ] || steps="$steps keycloak"', $script);
+    $setup = file_get_contents(self::STACK . '/lib/setup.php');
+    $this->assertStringContainsString("'keycloak' => stack_setup_keycloak(),", $setup);
+    $this->assertStringContainsString("\$utilities::encrypt(\$secrets['STACK_KC_CLIENT_SECRET'])", $setup);
+    $this->assertStringContainsString("'miniorange_auth_client_authorize_endpoint' => \$public . '/auth'", $setup);
+    $this->assertStringContainsString("'miniorange_auth_client_access_token_ep' => \$internal . '/token'", $setup);
+    $this->assertStringContainsString("'miniorange_auth_client_user_info_ep' => \$internal . '/userinfo'", $setup);
     // Secrets never printed: the helper prints names and counts only.
     $helper = file_get_contents(self::STACK . '/lib/keycloak.py');
     $this->assertDoesNotMatchRegularExpression("/print\\([^)]*(SECRET|PASSWORD|access_token)/", $helper);

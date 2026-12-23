@@ -1133,8 +1133,12 @@ wait_front() {
 }
 
 setup_steps() {
-  # Étapes de setup.php : les comptes de test toujours, OAuth sauf --no-oauth.
-  if [ "$(meta_get "$1" OAUTH)" = 1 ]; then echo "mail accounts oauth"; else echo "mail accounts"; fi
+  # Étapes de setup.php : les comptes de test toujours, OAuth sauf --no-oauth,
+  # client SSO de vactory_sso avec --keycloak.
+  local steps="mail accounts"
+  [ "$(meta_get "$1" OAUTH)" != 1 ] || steps="$steps oauth"
+  [ "$(meta_get "$1" KEYCLOAK)" != 1 ] || steps="$steps keycloak"
+  echo "$steps"
 }
 
 # Réglages de cache de l'instance (Redmine #72453) : par défaut ceux de la CI
