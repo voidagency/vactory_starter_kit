@@ -10,10 +10,17 @@ files=($(git diff --cached --name-status --diff-filter=ACM | grep -E "\.(php|mod
 # Set the PHPCS standards: Drupal (coder) and Slevomat, which the Drupal
 # standard of coder 8.3.31 references (Redmine #72714).
 output=`vendor/bin/phpcs --config-set installed_paths vendor/drupal/coder/coder_sniffer,vendor/slevomat/coding-standard`;
-# Apply phpcs to staged php files.
-# Validate translation interface t function context.
-echo ${yellow};
-vendor/squizlabs/php_codesniffer/bin/phpcs --standard=scripts/githooks/lint/InterfaceTranslationStandard --extensions=module,php,inc ${files[*]} && (echo ${reset}; exit 0) || (echo ${reset}; exit 1)
-# Validate Drupal coding standards.
+# What blocks the commit and what only warns (Redmine #73035):
+# - the "_FRONTEND context" rule (InterfaceTranslationStandard) only warns,
+#   on code that answers the fronts; it never blocks;
+# - phpcs with the Drupal standard blocks on errors and warnings, as the CI
+#   does (same script, scripts/githooks/phpCodeSniffer.php);
+# - the cache rule of blocks (lint/Blocks.php) blocks.
+if [ ${#files[@]} -gt 0 ]; then
+  echo ${yellow};
+  vendor/squizlabs/php_codesniffer/bin/phpcs --standard=scripts/githooks/lint/InterfaceTranslationStandard --extensions=module,php,inc -q ${files[*]};
+  echo ${reset};
+fi
+# Validate Drupal coding standards, then the cache of blocks.
 echo ${red};
 php scripts/githooks/phpCodeSniffer.php ${files[*]} && (echo ${yellow};php scripts/githooks/lint/Blocks.php ${files[*]} && (echo ${reset}; exit 0) || (echo ${reset}; exit 1)) || (echo ${reset}; exit 1)
