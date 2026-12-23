@@ -10,6 +10,7 @@ use Drupal\vactory_decoupled\JsonApiClient;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A JSON:API collection without route renders empty, without exception.
@@ -21,6 +22,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiClientMissingRouteTest extends KernelTestBase {
 
   /**

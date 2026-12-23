@@ -7,12 +7,14 @@ use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Default extensions of the webform file elements: the profile's short list.
  *
  * @group vactory_webform_custom
  */
+#[RunTestsInSeparateProcesses]
 class WebformDefaultFileExtensionsTest extends KernelTestBase {
 
   /**

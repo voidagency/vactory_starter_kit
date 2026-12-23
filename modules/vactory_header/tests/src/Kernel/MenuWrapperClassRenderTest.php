@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\system\Entity\Menu;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Renders the menus of vactory_header for real (Redmine #71776).
@@ -16,6 +17,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_header
  */
+#[RunTestsInSeparateProcesses]
 class MenuWrapperClassRenderTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

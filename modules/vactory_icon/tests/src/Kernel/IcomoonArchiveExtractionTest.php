@@ -7,6 +7,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\file\Entity\File;
 use Drupal\Core\Test\TestDatabase;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The Icomoon archive is checked before extraction (Redmine #73021).
@@ -19,6 +20,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_icon
  */
+#[RunTestsInSeparateProcesses]
 class IcomoonArchiveExtractionTest extends KernelTestBase {
 
   /**
