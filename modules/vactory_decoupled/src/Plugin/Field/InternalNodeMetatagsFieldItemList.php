@@ -142,10 +142,8 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
           $last_piece = array_pop($url_pieces) ?? '';
           $is_file = str_contains($last_piece, '.');
           $replacement = $is_file ? $media_url : $frontend_url;
+          $value = $this->stripFrontPath($value, $host, $front_page, $front_page_alias);
           $value = $key == 'canonical_url' ? $value : str_replace($host, $replacement, $value);
-          // Replace front page alias with empty string.
-          $value = str_replace($front_page, '', $value);
-          $value = str_replace($front_page_alias, '', $value);
         }
         if ($key == 'canonical_url' && !empty($query) && $attribute == 'href') {
           $value = $value . '?' . http_build_query($query);
@@ -160,6 +158,82 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
 
     $this->cacheMetadata->addCacheContexts(['url.query_args:q']);
     $this->list[0] = $this->createItem(0, $normalized_tags);
+  }
+
+  /**
+   * Maps the paths of the front page to what is left of them in metatags.
+   *
+   * The internal path of the front page and its alias, alone or after a
+   * language prefix of the URL negotiation, are reduced to that prefix (to
+   * nothing without one). Other paths are not listed.
+   *
+   * @param string|null $front_page
+   *   Internal path of the front page (system.site:page.front).
+   * @param string|null $front_page_alias
+   *   Alias of the front page.
+   *
+   * @return string[]
+   *   What is left of each path, keyed by path.
+   */
+  private function frontPaths(?string $front_page, ?string $front_page_alias): array {
+    $negotiation = $this->configFactory->get('language.negotiation');
+    // Without the language module, or with languages negotiated by domain,
+    // URLs have no language prefix.
+    $prefixes = ($negotiation->get('url.source') ?? 'path_prefix') === 'path_prefix'
+      ? array_filter($negotiation->get('url.prefixes') ?? [])
+      : [];
+    $front_paths = [];
+    foreach (array_unique([$front_page, $front_page_alias]) as $path) {
+      // A front page at "/" would match every URL.
+      if ($path === NULL || $path === '' || $path === '/') {
+        continue;
+      }
+      $front_paths[$path] = '';
+      foreach ($prefixes as $prefix) {
+        $front_paths['/' . $prefix . $path] = '/' . $prefix;
+      }
+    }
+    return $front_paths;
+  }
+
+  /**
+   * Reduces a URL of the front page to its language prefix.
+   *
+   * Only a URL whose whole path (after the base path, with an optional
+   * trailing slash) is a path of the front page changes; its query string and
+   * fragment are kept. Before Redmine #73011 the front page path and alias
+   * were removed anywhere in every URL: /fr/accueil-des-patients became
+   * /fr-des-patients when the front page alias was /accueil.
+   *
+   * @param string $value
+   *   Absolute URL starting with the backend host.
+   * @param string $host
+   *   Scheme and host of the backend.
+   * @param string|null $front_page
+   *   Internal path of the front page (system.site:page.front).
+   * @param string|null $front_page_alias
+   *   Alias of the front page.
+   *
+   * @return string
+   *   The URL, reduced when it is the front page.
+   */
+  private function stripFrontPath(string $value, string $host, ?string $front_page, ?string $front_page_alias): string {
+    $front_paths = $this->frontPaths($front_page, $front_page_alias);
+    $base = $host . $this->request->getBasePath();
+    if (!$front_paths || !str_starts_with($value, $base . '/')) {
+      return $value;
+    }
+    $rest = substr($value, strlen($base));
+    $path = preg_split('/[?#]/', $rest, 2)[0];
+    if (str_ends_with($path, '/')) {
+      $path = substr($path, 0, -1);
+    }
+    // Aliases are stored decoded, URLs are encoded.
+    $decoded = rawurldecode($path);
+    if (!isset($front_paths[$decoded])) {
+      return $value;
+    }
+    return $base . $front_paths[$decoded] . substr($rest, strlen($path));
   }
 
   /**
