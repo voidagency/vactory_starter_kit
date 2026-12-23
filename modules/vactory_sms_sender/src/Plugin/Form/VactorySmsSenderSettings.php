@@ -4,6 +4,7 @@ namespace Drupal\vactory_sms_sender\Plugin\Form;
 
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
  * VActory SMS Sender Module settings.
@@ -90,9 +91,7 @@ class VactorySmsSenderSettings extends ConfigFormBase {
         ],
       ],
     ];
-    $form['authorization_settings']['api_access_token'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('API Key / Token'),
+    $form['authorization_settings']['api_access_token'] = $this->secretElement('api_access_token', $this->t('API Key / Token')) + [
       '#states' => [
         'visible' => [
           '#edit-authorization' => [
@@ -101,7 +100,6 @@ class VactorySmsSenderSettings extends ConfigFormBase {
           ],
         ],
       ],
-      '#default_value' => $config->get('api_access_token'),
     ];
     $form['authorization_settings']['api_key_add_to'] = [
       '#type' => 'select',
@@ -151,15 +149,12 @@ class VactorySmsSenderSettings extends ConfigFormBase {
       ],
       '#default_value' => $config->get('basic_auth_username'),
     ];
-    $form['authorization_settings']['basic_auth_password'] = [
-      '#type' => 'password',
-      '#title' => $this->t('Password'),
+    $form['authorization_settings']['basic_auth_password'] = $this->secretElement('basic_auth_password', $this->t('Password')) + [
       '#states' => [
         'visible' => [
           '#edit-authorization' => ['value' => 'basic'],
         ],
       ],
-      '#default_value' => $config->get('basic_auth_password'),
     ];
 
     $form['api_content_type'] = [
@@ -194,6 +189,67 @@ class VactorySmsSenderSettings extends ConfigFormBase {
   }
 
   /**
+   * The element of a secret, never sent back to the browser.
+   *
+   * @param string $key
+   *   The setting: api_access_token or basic_auth_password.
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
+   *   The title of the element.
+   */
+  protected function secretElement(string $key, TranslatableMarkup $title): array {
+    if (vactory_sms_sender_secret_is_overridden($key)) {
+      return [
+        '#type' => 'item',
+        '#title' => $title,
+        '#markup' => $this->t('This secret is set in settings.php.'),
+      ];
+    }
+    $help = $this->t("Set it in settings.php rather than here, so that it is not exported with the config: \$config['vactory_sms_sender.settings']['@key'] = getenv('...'); A secret saved here is deprecated and will no longer be read in vactory_starter_kit 3.6.0.", ['@key' => $key]);
+    $stored = (string) $this->config('vactory_sms_sender.settings')->get($key);
+    return [
+      '#type' => 'password',
+      '#title' => $title,
+      '#description' => $stored !== '' ? $this->t('A value is set; keep the field blank to keep it.') . ' ' . $help : $help,
+    ];
+  }
+
+  /**
+   * The secret to save: settings.php wins, a blank field keeps the stored one.
+   *
+   * @param string $key
+   *   The setting: api_access_token or basic_auth_password.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The state of the form.
+   */
+  protected function secretToSave(string $key, FormStateInterface $form_state): string {
+    if (vactory_sms_sender_secret_is_overridden($key)) {
+      // The secret of settings.php is used: none is kept in the config.
+      return '';
+    }
+    $typed = trim((string) $form_state->getValue($key));
+    if ($typed === '') {
+      return (string) $this->config('vactory_sms_sender.settings')->get($key);
+    }
+    vactory_sms_sender_secret_deprecated($key);
+    $this->messenger()->addWarning($this->t('The secret @key is saved in the config, exported with it: set it in settings.php instead.', ['@key' => $key]));
+    return $typed;
+  }
+
+  /**
+   * Whether a secret is given: typed, stored or set in settings.php.
+   *
+   * @param string $key
+   *   The setting: api_access_token or basic_auth_password.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The state of the form.
+   */
+  protected function hasSecret(string $key, FormStateInterface $form_state): bool {
+    return vactory_sms_sender_secret_is_overridden($key)
+      || trim((string) $form_state->getValue($key)) !== ''
+      || (string) $this->config('vactory_sms_sender.settings')->get($key) !== '';
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
@@ -202,10 +258,9 @@ class VactorySmsSenderSettings extends ConfigFormBase {
     // API authorization type validation.
     $authorization_type = $form_state->getValue('authorization');
     if (in_array($authorization_type, ['api_key', 'bearer'])) {
-      $api_access_token = $form_state->getValue('api_access_token');
       $api_key_add_to = $form_state->getValue('api_key_add_to');
       $api_key_query_param_name = $form_state->getValue('api_key_query_param_name');
-      if (empty($api_access_token)) {
+      if (!$this->hasSecret('api_access_token', $form_state)) {
         $form_state->setErrorByName('api_access_token', $this->t('API Key / Token Field is required'));
       }
       if ($api_key_add_to === 'query' && empty($api_key_query_param_name)) {
@@ -214,11 +269,10 @@ class VactorySmsSenderSettings extends ConfigFormBase {
     }
     if ($authorization_type === 'basic') {
       $basic_auth_username = $form_state->getValue('basic_auth_username');
-      $basic_auth_password = $form_state->getValue('basic_auth_password');
       if (empty($basic_auth_username)) {
         $form_state->setErrorByName('basic_auth_username', $this->t('Basic Auth username field is required'));
       }
-      if (empty($basic_auth_password)) {
+      if (!$this->hasSecret('basic_auth_password', $form_state)) {
         $form_state->setErrorByName('basic_auth_password', $this->t('Basic Auth password field is required'));
       }
     }
@@ -248,12 +302,13 @@ class VactorySmsSenderSettings extends ConfigFormBase {
   public function submitForm(array &$form, FormStateInterface $form_state) {
     parent::submitForm($form, $form_state);
     $authorization = $form_state->getValue('authorization');
-    $api_access_token = $form_state->getValue('api_access_token');
     $api_key_add_to = $form_state->getValue('api_key_add_to');
     $api_key_query_param_name = $form_state->getValue('api_key_query_param_name');
     $api_key_header_prefix = $form_state->getValue('api_key_header_prefix');
     $basic_auth_username = $form_state->getValue('basic_auth_username');
-    $basic_auth_password = $form_state->getValue('basic_auth_password');
+    // The secrets are never sent to the browser: a blank field keeps them.
+    $api_access_token = in_array($authorization, ['api_key', 'bearer'], TRUE) ? $this->secretToSave('api_access_token', $form_state) : '';
+    $basic_auth_password = $authorization === 'basic' ? $this->secretToSave('basic_auth_password', $form_state) : '';
     $api_content_type = $form_state->getValue('api_content_type');
 
     // Clean unused config.
@@ -331,18 +386,17 @@ class VactorySmsSenderSettings extends ConfigFormBase {
    */
   public function autoConfigurateSubmit(array &$form, FormStateInterface $form_state) {
     $triggering_element = $form_state->getTriggeringElement();
-    $name = isset($triggering_element['#name']) ? $triggering_element['#name'] : '';
+    $name = $triggering_element['#name'] ?? '';
     if (!empty($name) && in_array($name, ['infobip', 'twilio'])) {
       if ($name === 'infobip') {
         // Infobip Settings example.
-        $endpoint = '6jj25r.api.infobip.com/sms/2/text/single';
+        // The base URL and the API key are those of the account of the site.
+        $endpoint = 'https://BASE_URL.api.infobip.com/sms/2/text/single';
         $authorization = 'api_key';
-        $api_access_token = '5bde32fffdcdd60d4b0cd1667f9fc137-68369714-1124-4bf7-b8a8-ba3fb0d48c6c';
         $api_key_add_to = 'header';
         $api_key_query_param_name = '';
         $api_key_header_prefix = 'App';
         $basic_auth_username = '';
-        $basic_auth_password = '';
         $api_content_type = 'json';
         $from = 'Vactory';
         $final_data_keys = [
@@ -353,14 +407,14 @@ class VactorySmsSenderSettings extends ConfigFormBase {
       }
       else {
         // Twilio Settings example.
-        $endpoint = 'https://api.twilio.com/2010-04-01/Accounts/ACac4507c5572532b223b585ca9e3e8d70/Messages.json';
+        // The account SID and the auth token are those of the account of the
+        // site.
+        $endpoint = 'https://api.twilio.com/2010-04-01/Accounts/ACCOUNT_SID/Messages.json';
         $authorization = 'basic';
-        $api_access_token = '';
         $api_key_add_to = '';
         $api_key_query_param_name = '';
         $api_key_header_prefix = '';
-        $basic_auth_username = 'ACac4507c5572532b223b585ca9e3e8d70';
-        $basic_auth_password = '37a6c8f5fc453758da6a3d0548db2da3';
+        $basic_auth_username = 'ACCOUNT_SID';
         $api_content_type = 'form_params';
         $from = 'Vactory';
         $final_data_keys = [
@@ -374,16 +428,18 @@ class VactorySmsSenderSettings extends ConfigFormBase {
       $config->set('endpoint', $endpoint)
         ->set('from', $from)
         ->set('authorization', $authorization)
-        ->set('api_access_token', $api_access_token)
+        // The preset writes no secret: the one of another provider is
+        // removed, the new one is typed or set in settings.php.
+        ->set('api_access_token', '')
         ->set('api_key_add_to', $api_key_add_to)
         ->set('api_key_query_param_name', $api_key_query_param_name)
         ->set('api_key_header_prefix', $api_key_header_prefix)
         ->set('basic_auth_username', $basic_auth_username)
-        ->set('basic_auth_password', $basic_auth_password)
+        ->set('basic_auth_password', '')
         ->set('api_content_type', $api_content_type)
         ->set('data_keys', $final_data_keys)
         ->save();
-
+      $this->messenger()->addStatus($this->t('Settings preset: complete the endpoint and the credentials of the account of the site.'));
     }
   }
 
