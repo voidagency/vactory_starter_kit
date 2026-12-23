@@ -103,6 +103,10 @@ class CertificatWithoutNameFieldsTest extends KernelTestBase {
     $this->setCurrentUser($user);
     $infos = $this->container->get('vactory_quiz_certificat.manager')->getCertificatInfos($this->quiz()->id());
     $this->assertMatchesRegularExpression('@^private://quiz_certificat/\d{4}-\d{2}/Certif-\d+-' . $user->id() . '-[0-9a-f]{16}\.pdf$@', $infos['output_file']);
+    // The shipped certificate names the user, without raw tokens.
+    $this->assertStringContainsString('<h2 class="name">jane </h2>', $infos['html_output']);
+    $this->assertStringNotContainsString('[current-user:', $infos['html_output']);
+    $this->assertStringNotContainsString('[quiz:', $infos['html_output']);
   }
 
   /**

@@ -258,13 +258,9 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
             $params = [
               'tokens' => [
                 'quiz_node_url' => $quiz_url,
-                // The name fields come with vactory_user, which this module
-                // does not require: without them, the display name.
-                'quiz_user_first_name' => $user->hasField('field_first_name') ? $user->get('field_first_name')->value : $user->getDisplayName(),
-                'quiz_user_last_name' => $user->hasField('field_last_name') ? $user->get('field_last_name')->value : '',
                 'quiz_certificat_url' => $file_url,
                 'quiz_title' => $translated_quiz->label(),
-              ],
+              ] + \Drupal::service('vactory_quiz_certificat.manager')->userNameTokens($user),
             ];
             $this->mailManager->mail('vactory_quiz_certificat', 'quiz_certificate_mail', $user_email, $this->defaultLangcode, $params, NULL, TRUE);
           }
