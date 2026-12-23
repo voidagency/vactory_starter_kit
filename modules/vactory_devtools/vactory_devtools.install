@@ -31,9 +31,14 @@ function vactory_devtools_install() {
   $available = \Drupal::service('extension.list.module')->getList();
   $present = array_values(array_filter($modules, static fn ($module) => isset($available[$module])));
   $absent = array_values(array_diff($modules, $present));
+  // The modules installed here are recorded: the uninstallation removes them,
+  // and only them (Redmine #72862).
+  $module_handler = \Drupal::moduleHandler();
+  $installed_here = array_values(array_filter($present, static fn ($module) => !$module_handler->moduleExists($module)));
   if ($present) {
     \Drupal::service('module_installer')->install($present, TRUE);
   }
+  \Drupal::state()->set('vactory_devtools.installed_modules', $installed_here);
   if ($absent) {
     $args = ['@modules' => implode(', ', $absent)];
     \Drupal::messenger()->addWarning(t('Vactory Dev Tools: modules absent from the code base, not installed: @modules. Add them to the require-dev of the project to use them.', $args));
@@ -50,24 +55,58 @@ function vactory_devtools_install() {
 
 /**
  * Implements hook_uninstall().
+ *
+ * Uninstalls the modules that vactory_devtools_install() installed, and only
+ * them: the "uninstall" list of the .info.yml named modules a site may have
+ * had before (views_ui, field_ui, security_review), and uninstalled them with
+ * their dependents when all the listed modules were present (Redmine #72862).
+ * A module that another installed module still needs is kept. On a site that
+ * installed vactory_devtools before this change, nothing was recorded: no
+ * module is uninstalled, the listed modules still installed are reported.
  */
 function vactory_devtools_uninstall() {
+  $state = \Drupal::state();
+  $recorded = $state->get('vactory_devtools.installed_modules');
+  $state->delete('vactory_devtools.installed_modules');
+  $module_list = \Drupal::service('extension.list.module');
+  $module_handler = \Drupal::moduleHandler();
 
-  $module_name = preg_replace('/_uninstall$/', '', __FUNCTION__);
-  $module_path = Drupal::service('module_handler')
-    ->getModule($module_name)
-    ->getPath();
-
-  // Processer for uninstall: in [$module_name].info.yml file.
-  // --------------------------------------------------------------------------.
-  $module_info_file = $module_path . '/' . $module_name . '.info.yml';
-  if (file_exists($module_info_file)) {
-    $module_info_data = (array) Yaml::parse(file_get_contents($module_info_file));
-    if (isset($module_info_data['uninstall'])
-      && is_array($module_info_data['uninstall'])) {
-      \Drupal::service('module_installer')
-        ->uninstall($module_info_data['uninstall'], TRUE);
+  if (!is_array($recorded)) {
+    $info = (array) Yaml::parse(file_get_contents(__DIR__ . '/vactory_devtools.info.yml'));
+    $still_installed = array_values(array_filter($info['uninstall'] ?? [], [$module_handler, 'moduleExists']));
+    if ($still_installed) {
+      $args = ['@modules' => implode(', ', $still_installed)];
+      \Drupal::messenger()->addWarning(t('Vactory Dev Tools: the modules it installed are not known, none was uninstalled. Uninstall by hand those not needed among: @modules.', $args));
+      \Drupal::logger('vactory_devtools')->warning('Modules installed by Dev Tools not known, none uninstalled. Listed modules still installed: @modules.', $args);
     }
+    return;
   }
 
+  $candidates = array_values(array_filter($recorded, [$module_handler, 'moduleExists']));
+  $all = $module_list->getList();
+  // A candidate is kept while an installed module that is not uninstalled
+  // needs it; a kept candidate keeps the candidates it needs in turn.
+  $kept = [];
+  do {
+    $changed = FALSE;
+    foreach (array_diff($candidates, array_keys($kept)) as $module) {
+      $dependents = array_keys($all[$module]->required_by ?? []);
+      $needed_by = array_filter($dependents, static fn ($dependent) => $dependent !== 'vactory_devtools'
+        && $module_handler->moduleExists($dependent)
+        && (!in_array($dependent, $candidates, TRUE) || isset($kept[$dependent])));
+      if ($needed_by) {
+        $kept[$module] = $module . ' (' . implode(', ', $needed_by) . ')';
+        $changed = TRUE;
+      }
+    }
+  } while ($changed);
+  $to_uninstall = array_values(array_diff($candidates, array_keys($kept)));
+  if ($to_uninstall) {
+    \Drupal::service('module_installer')->uninstall($to_uninstall, FALSE);
+  }
+  if ($kept) {
+    $args = ['@modules' => implode(', ', $kept)];
+    \Drupal::messenger()->addWarning(t('Vactory Dev Tools: modules kept, other modules need them: @modules.', $args));
+    \Drupal::logger('vactory_devtools')->warning('Modules kept, other modules need them: @modules.', $args);
+  }
 }

@@ -56,6 +56,26 @@ class RemovedCoreClassesTest extends UnitTestCase {
   }
 
   /**
+   * No FileSystemInterface::EXISTS_* constant: FileExists instead.
+   *
+   * Deprecated in Drupal 10.3, removed in Drupal 12; FileExists exists since
+   * Drupal 10.3, the oldest core of the profile (Redmine #73059).
+   */
+  public function testNoFileSystemExistsConstant(): void {
+    $found = [];
+    $root = dirname(__DIR__, 5);
+    foreach ($this->files($root) as $path) {
+      if ($path === __FILE__) {
+        continue;
+      }
+      if (preg_match_all('/\bFileSystem(?:Interface)?::EXISTS_(?:REPLACE|RENAME|ERROR)\b/', file_get_contents($path), $matches)) {
+        $found[] = substr($path, strlen($root) + 1) . ': ' . implode(', ', array_unique($matches[0])) . ' (use \\Drupal\\Core\\File\\FileExists)';
+      }
+    }
+    $this->assertSame([], $found, 'Constants removed from the core in Drupal 12 are still used.');
+  }
+
+  /**
    * Lists the files searched under the given directory.
    */
   private function files(string $root): \Generator {
