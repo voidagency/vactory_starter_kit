@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\path_redirect_import\Drush\Commands\PathRedirectImportCommands;
 use Drupal\redirect\Entity\Redirect;
 use Drush\Log\DrushLoggerManager;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
@@ -18,6 +19,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class PathRedirectImportCommandsTest extends KernelTestBase {
 
   /**

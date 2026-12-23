@@ -7,6 +7,7 @@ use Drupal\Core\PageCache\ResponsePolicyInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
  *
  * @group vactory_two_factors_auth
  */
+#[RunTestsInSeparateProcesses]
 class TwoFactorsAuthRoutesTest extends KernelTestBase {
 
   use UserCreationTrait;

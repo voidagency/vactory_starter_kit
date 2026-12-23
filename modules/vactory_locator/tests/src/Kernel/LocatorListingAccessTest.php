@@ -8,6 +8,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\views\Entity\View;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Access to the JSON listings of the locator, on a new site.
@@ -19,6 +20,7 @@ use Drupal\views\Entity\View;
  *
  * @group vactory_locator
  */
+#[RunTestsInSeparateProcesses]
 class LocatorListingAccessTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -9,6 +9,7 @@ use Drupal\jsonapi\Normalizer\Value\CacheableNormalization;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_decoupled\VactoryDecoupledServiceProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class SubRequestNormalizationCacheTest extends KernelTestBase {
 
   use UserCreationTrait;
