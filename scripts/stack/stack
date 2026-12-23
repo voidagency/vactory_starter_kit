@@ -22,7 +22,10 @@ STACK_TPL="$STACK_HOME/templates"
 STACK_LIB="$STACK_HOME/lib"
 STACK_CONFIG="${VACTORY_STACK_CONFIG:-$HOME/.config/vactory/stack.env}"
 
-NODE_IMAGE="${VACTORY_STACK_NODE_IMAGE:-node:22.23.5-bookworm-slim}"
+# Image Node du front : VACTORY_STACK_NODE_IMAGE si défini, sinon la version
+# du .nvmrc du front (VACTORY_FRONT_SRC), sinon celle-ci (Redmine #72978).
+DEFAULT_NODE_IMAGE="node:22.23.5-bookworm-slim"
+DEFAULT_YARN_VERSION="1.22.22"
 REDIS_IMAGE="${VACTORY_STACK_REDIS_IMAGE:-redis:7.4.11-alpine}"
 FRONT_VOLUME="vsk-front-node-modules"
 DB_VOLUME="vsk-baseline-db"
@@ -616,10 +619,10 @@ cmd_baseline() {
   if [ "$front_only" = 1 ]; then
     [ -f "$BASELINE_DIR/manifest.json" ] || die "pas de base de référence : lancer stack baseline."
     baseline_front "$BASELINE_DIR" "$log"
-    python3 - "$BASELINE_DIR/manifest.json" "$FRONT_SRC" "$(git -C "$FRONT_SRC" rev-parse HEAD 2>/dev/null || echo inconnu)" <<'PY'
+    python3 - "$BASELINE_DIR/manifest.json" "$FRONT_SRC" "$(git -C "$FRONT_SRC" rev-parse HEAD 2>/dev/null || echo inconnu)" "$FRONT_BUILT_IMAGE" <<'PY'
 import json, sys, datetime
 p = sys.argv[1]; d = json.load(open(p))
-d["front"] = {"commit": sys.argv[3], "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+d["front"] = {"commit": sys.argv[3], "node_image": sys.argv[4], "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 json.dump(d, open(p, "w"), indent=2)
 PY
     ok "front de référence refait en $(since "$t0")"; return
@@ -697,10 +700,10 @@ PY
 
   if [ "$do_front" = 1 ]; then
     baseline_front "$new" "$log"
-    python3 - "$new/manifest.json" "$(git -C "$FRONT_SRC" rev-parse HEAD 2>/dev/null || echo inconnu)" <<'PY'
+    python3 - "$new/manifest.json" "$(git -C "$FRONT_SRC" rev-parse HEAD 2>/dev/null || echo inconnu)" "$FRONT_BUILT_IMAGE" <<'PY'
 import json, sys, datetime
 p = sys.argv[1]; d = json.load(open(p))
-d["front"] = {"commit": sys.argv[2], "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+d["front"] = {"commit": sys.argv[2], "node_image": sys.argv[3], "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 json.dump(d, open(p, "w"), indent=2)
 PY
   elif [ -d "$BASELINE_DIR/front" ] && [ -f "$BASELINE_DIR/manifest.json" ]; then
@@ -724,8 +727,76 @@ PY
   ok "base de référence prête en $(since "$t0") : $BASELINE_DIR ($(du -sh "$BASELINE_DIR" | awk '{print $1}'))"
 }
 
+# Image Node de base pour le front : VACTORY_STACK_NODE_IMAGE, sinon
+# node:<version du .nvmrc du front>-bookworm-slim (le front refuse un Node
+# plus ancien que ses « engines »), sinon DEFAULT_NODE_IMAGE.
+front_node_base_image() {
+  if [ -n "${VACTORY_STACK_NODE_IMAGE:-}" ]; then printf '%s\n' "$VACTORY_STACK_NODE_IMAGE"; return; fi
+  local v=""
+  if [ -n "$FRONT_SRC" ] && [ -f "$FRONT_SRC/.nvmrc" ]; then
+    v="$(tr -d ' \t\r\nv' <"$FRONT_SRC/.nvmrc")"
+  fi
+  case "$v" in
+    ''|*[!0-9.]*) printf '%s\n' "$DEFAULT_NODE_IMAGE" ;;
+    *) printf 'node:%s-bookworm-slim\n' "$v" ;;
+  esac
+}
+
+# Image du front avec yarn : l'image officielle de Node 26 n'a plus yarn
+# (« Cannot find module '/app/yarn' »). Si l'image de base n'en a pas, une
+# petite image locale vsk-node:<tag>-yarn est construite une fois, avec la
+# version de yarn du « packageManager » du front. Affiche le nom de l'image.
+front_yarn_image() {
+  local log="$1" base tag yarn_version
+  base="$(front_node_base_image)"
+  if docker run --rm "$base" yarn --version >>"$log" 2>&1; then
+    printf '%s\n' "$base"; return
+  fi
+  tag="vsk-node:$(printf '%s' "${base##*:}" | tr -c 'A-Za-z0-9_.-' '-')-yarn"
+  if ! docker image inspect "$tag" >/dev/null 2>&1; then
+    yarn_version="$(python3 -c 'import json,sys
+try:
+    pm = json.load(open(sys.argv[1])).get("packageManager", "")
+except Exception:
+    pm = ""
+print(pm.split("@", 1)[1].split("+", 1)[0] if pm.startswith("yarn@") else "")' "$FRONT_SRC/package.json" 2>/dev/null || true)"
+    [ -n "$yarn_version" ] || yarn_version="$DEFAULT_YARN_VERSION"
+    printf 'FROM %s\nRUN npm install -g yarn@%s && yarn --version\n' "$base" "$yarn_version" \
+      | run_logged "$log" docker build --label com.vactory.stack=front -t "$tag" - \
+      || die "image du front avec yarn impossible à construire depuis $base (journal : $log)."
+  fi
+  printf '%s\n' "$tag"
+}
+
+# Image du front des instances : celle avec laquelle la base de référence a
+# installé les node_modules (manifest). Base de référence d'avant ce champ :
+# l'image qu'elle utilisait (VACTORY_STACK_NODE_IMAGE ou DEFAULT_NODE_IMAGE),
+# jamais celle du .nvmrc actuel : les modules natifs suivent la version de
+# Node qui les a installés. Sans front de référence : celle du front source.
+instance_node_image() {
+  local log="$1" img="" state=""
+  if [ -f "$BASELINE_DIR/manifest.json" ]; then
+    state="$(python3 -c 'import json,sys
+f = json.load(open(sys.argv[1])).get("front")
+print("none" if not f else (f.get("node_image") or "legacy"))' "$BASELINE_DIR/manifest.json" 2>/dev/null || true)"
+  fi
+  case "$state" in
+    legacy)
+      img="${VACTORY_STACK_NODE_IMAGE:-$DEFAULT_NODE_IMAGE}"
+      warn "front de référence sans image notée (créé avant Redmine #72978) : $img, celle de son installation. « stack baseline --front-only » pour passer au Node du .nvmrc." ;;
+    ''|none) img="$(front_yarn_image "$log")" ;;
+    *) img="$state" ;;
+  esac
+  [ -n "$img" ] || die "image du front introuvable (journal : $log)."
+  printf '%s\n' "$img"
+}
+
 # Front de référence : sources sans node_modules ni builds, et node_modules
 # Linux dans un volume Docker partagé (lecture seule) par les instances.
+# Installation dans un volume et un dossier temporaires : le front de
+# référence n'est remplacé qu'après une installation réussie (Redmine
+# #72978). Laisse l'image utilisée dans FRONT_BUILT_IMAGE.
+FRONT_BUILT_IMAGE=""
 baseline_front() {
   local dest="$1" log="$2" t0 err; t0="$(now)"
   # Défense en profondeur : jamais de rsync --delete depuis une source vide ou « / ».
@@ -735,18 +806,42 @@ baseline_front() {
   if docker ps -q --filter "volume=$FRONT_VOLUME" | grep -q .; then
     die "des instances avec front tournent : « stack stop » ou « stack rm » d'abord."
   fi
-  rm -rf "$dest/front"; mkdir -p "$dest/front"
+  local image tmp_volume="$FRONT_VOLUME.new" tmp_src="$dest/front.new"
+  image="$(front_yarn_image "$log")"
+  [ -n "$image" ] || die "image du front introuvable (journal : $log)."
+  say "    image du front : $image"
+  rm -rf "$tmp_src"; mkdir -p "$tmp_src"
   run_logged "$log" rsync -a --delete \
     --exclude node_modules --exclude .next --exclude /.git --exclude '.env*' \
     --exclude storybook-static --exclude test-results --exclude playwright-report \
     --exclude .scannerwork --exclude /.opencode --exclude .wireit --exclude .turbo \
     --exclude yarn-error.log --exclude .DS_Store \
-    "$FRONT_SRC/" "$dest/front/"
+    "$FRONT_SRC/" "$tmp_src/"
+  docker volume rm -f "$tmp_volume" >>"$log" 2>&1 || true
+  run_logged "$log" docker volume create --label com.vactory.stack=front "$tmp_volume"
+  if ! run_logged "$log" docker run --rm -v "$tmp_src:/app" -v "$tmp_volume:/app/node_modules" \
+    -v vsk-yarn-cache:/usr/local/share/.cache/yarn -w /app "$image" \
+    yarn install --frozen-lockfile --non-interactive --network-timeout 600000; then
+    docker volume rm -f "$tmp_volume" >>"$log" 2>&1 || true
+    rm -rf "$tmp_src"
+    die "yarn install du front en échec : front de référence inchangé (journal : $log)."
+  fi
+  # Bascule : instances avec front arrêtées (vérifié plus haut, revérifié).
+  if docker ps -q --filter "volume=$FRONT_VOLUME" | grep -q .; then
+    docker volume rm -f "$tmp_volume" >>"$log" 2>&1 || true
+    rm -rf "$tmp_src"
+    die "des instances avec front ont démarré pendant l'installation : front de référence inchangé."
+  fi
+  # La copie ne part qu'après une installation réussie ; si elle échoue, le
+  # volume temporaire est gardé pour diagnostic ; relancer refait le tout.
   docker volume rm -f "$FRONT_VOLUME" >>"$log" 2>&1 || true
-  run_logged "$log" docker volume create --label com.vactory.stack=front "$FRONT_VOLUME"
-  run_logged "$log" docker run --rm -v "$dest/front:/app" -v "$FRONT_VOLUME:/app/node_modules" \
-    -v vsk-yarn-cache:/usr/local/share/.cache/yarn -w /app "$NODE_IMAGE" \
-    yarn install --frozen-lockfile --non-interactive --network-timeout 600000
+  if ! run_logged "$log" docker volume create --label com.vactory.stack=front "$FRONT_VOLUME" \
+    || ! run_logged "$log" copy_volume "$tmp_volume" "$FRONT_VOLUME"; then
+    die "copie du front installé vers $FRONT_VOLUME en échec ; installation gardée dans $tmp_volume et $tmp_src : relancer « stack baseline --front-only » (journal : $log)."
+  fi
+  docker volume rm -f "$tmp_volume" >>"$log" 2>&1 || true
+  rm -rf "$dest/front"; mv "$tmp_src" "$dest/front"
+  FRONT_BUILT_IMAGE="$image"
   ok "front de référence en $(since "$t0")"
 }
 
@@ -803,7 +898,7 @@ write_ddev_config() {
   cp "$STACK_LIB/setup.php" "$inst/tool/setup.php"
   if [ -n "$port" ]; then
     render "$STACK_TPL/docker-compose.front.yaml" "$d/.ddev/docker-compose.front.yaml" \
-      NODE_IMAGE="$NODE_IMAGE" REDIS_IMAGE="$REDIS_IMAGE" FRONT_APP="$FRONT_APP" \
+      NODE_IMAGE="$(instance_node_image "$inst/logs/up.log")" REDIS_IMAGE="$REDIS_IMAGE" FRONT_APP="$FRONT_APP" \
       FRONT_PORT="$port" FRONT_HOST="$(front_host "$name")" DRUPAL_HOST="$(drupal_host "$name")" INST="$inst"
   else
     rm -f "$d/.ddev/docker-compose.front.yaml"
@@ -1393,7 +1488,7 @@ remove_instance() {
   for c in $(docker volume ls -q --filter "label=com.vactory.stack.instance=$name" 2>/dev/null) \
            $(docker volume ls -q --filter "label=com.vactory.stack.snapshot-of=$name" 2>/dev/null); do
     case "$c" in
-      "$DB_VOLUME"|"$DB_VOLUME.new"|"$FRONT_VOLUME"|vsk-yarn-cache) warn "volume partagé $c ignoré." ;;
+      "$DB_VOLUME"|"$DB_VOLUME.new"|"$FRONT_VOLUME"|"$FRONT_VOLUME.new"|vsk-yarn-cache) warn "volume partagé $c ignoré." ;;
       "$project"-*) docker volume rm -f "$c" >/dev/null 2>&1 || true ;;
       *) warn "volume $c ignoré : hors des noms de l'instance ($project-…)." ;;
     esac
