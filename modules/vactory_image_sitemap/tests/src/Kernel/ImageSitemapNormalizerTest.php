@@ -13,12 +13,14 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\vactory_image_sitemap\Services\ImageSitemapGenerator;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the collection of the images of the image sitemap.
  *
  * @group vactory_image_sitemap
  */
+#[RunTestsInSeparateProcesses]
 class ImageSitemapNormalizerTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;

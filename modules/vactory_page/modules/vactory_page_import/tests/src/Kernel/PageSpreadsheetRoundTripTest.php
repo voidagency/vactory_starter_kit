@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_page_import\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Exports pages to an Excel file, then reads the file back.
@@ -12,6 +13,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_page_import
  */
+#[RunTestsInSeparateProcesses]
 class PageSpreadsheetRoundTripTest extends KernelTestBase {
 
   /**

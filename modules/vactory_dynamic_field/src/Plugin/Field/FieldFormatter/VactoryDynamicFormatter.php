@@ -58,6 +58,13 @@ class VactoryDynamicFormatter extends FormatterBase {
   protected $fileUrlGenerator;
 
   /**
+   * The Twig loader of the templates files.
+   *
+   * @var \Twig\Loader\FilesystemLoader
+   */
+  protected $twigLoader;
+
+  /**
    * {@inheritDoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -66,7 +73,37 @@ class VactoryDynamicFormatter extends FormatterBase {
     $instance->platformProvider = $container->get('vactory_dynamic_field.vactory_provider_manager');
     $instance->loggerChannelFactory = $container->get('logger.factory');
     $instance->fileUrlGenerator = $container->get('file_url_generator');
+    $instance->twigLoader = $container->get('twig.loader.filesystem');
     return $instance;
+  }
+
+  /**
+   * The path main.html.twig includes the templates of the widgets from.
+   *
+   * The Twig loader finds a template by a path relative to the root of
+   * Drupal, or in a namespace. The widgets of the private files (volatile
+   * widgets, imported pages) are in an absolute folder when the private files
+   * path is absolute, as outside of the root: this folder is registered as
+   * the namespace of the platform (Redmine #73158).
+   *
+   * @param string $platform
+   *   The platform of the widget.
+   * @param string|null $widgets_path
+   *   The folder of the widgets of the platform.
+   *
+   * @return string|null
+   *   The folder, or the namespace of an absolute folder (@...).
+   */
+  protected function twigWidgetsPath(string $platform, ?string $widgets_path): ?string {
+    if ($widgets_path === NULL || !str_starts_with($widgets_path, '/') || !is_dir($widgets_path)) {
+      return $widgets_path;
+    }
+    $namespace = 'vactory_dynamic_field_widgets__' . $platform;
+    $widgets_path = rtrim($widgets_path, '/');
+    if (!in_array($widgets_path, $this->twigLoader->getPaths($namespace), TRUE)) {
+      $this->twigLoader->addPath($widgets_path, $namespace);
+    }
+    return '@' . $namespace;
   }
 
   /**
@@ -378,7 +415,7 @@ class VactoryDynamicFormatter extends FormatterBase {
         '#item' => $item,
         '#content' => $content,
         '#platform' => $platform,
-        '#widgets_path' => $widgets_path,
+        '#widgets_path' => $this->twigWidgetsPath($platform, $widgets_path),
         "#cache" => is_array($cache) ? $cache : [],
       ];
 
