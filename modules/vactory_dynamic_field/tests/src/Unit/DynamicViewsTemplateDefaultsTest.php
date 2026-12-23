@@ -16,7 +16,7 @@ use Drupal\vactory_dynamic_field\ViewsToApi;
  * and for the front (DynamicFieldManager), the value stored from the popin was
  * merged with the defaults of the template by array_merge($value, $defaults):
  * a key set in both, a limit for instance, took the value of the template.
- * The stored value wins now; a key left empty in the popin ('') keeps the
+ * The stored value wins now; a key left empty in the popin ('', []) keeps the
  * default of the template, as before (Redmine #73181).
  *
  * @group vactory_dynamic_field
@@ -93,15 +93,17 @@ class DynamicViewsTemplateDefaultsTest extends UnitTestCase {
   }
 
   /**
-   * Render by Drupal: a limit left empty takes the limit of the template.
+   * Render by Drupal: a setting left empty takes the one of the template.
    */
   public function testDrupalRenderEmptyValue(): void {
     $stored = self::STORED;
     $stored['views']['limit'] = '';
     $stored['views']['args'] = '';
+    $stored['views']['fields'] = [];
     $this->renderByDrupal($stored);
     $this->assertSame('6', $this->normalized[0]['limit']);
     $this->assertSame(['template'], $this->normalized[0]['args']);
+    $this->assertSame(['id' => 'id', 'title' => 'title'], $this->normalized[0]['fields']);
   }
 
   /**

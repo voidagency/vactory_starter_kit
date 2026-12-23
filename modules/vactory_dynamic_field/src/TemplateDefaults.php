@@ -17,9 +17,10 @@ final class TemplateDefaults {
    *
    * Recursive: in a nested setting (fields, filters, vocabularies), the saved
    * key wins and a key only in the template is kept. A list (args) is taken
-   * whole from the value. A saved '' or NULL is a field left empty in the
+   * whole from the value. A saved '', NULL or [] is a field left empty in the
    * popin, which stores every key of the element: the default of the template
-   * applies, as before (a limit left empty takes the limit of the template).
+   * applies, as before (a limit left empty takes the limit of the template,
+   * fields left empty the fields of the template).
    *
    * @param array $defaults
    *   The default value of the template.
@@ -31,7 +32,7 @@ final class TemplateDefaults {
    */
   public static function dynamicViews(array $defaults, array $value): array {
     foreach ($value as $key => $item) {
-      if (($item === '' || $item === NULL) && array_key_exists($key, $defaults)) {
+      if (($item === '' || $item === NULL || $item === []) && array_key_exists($key, $defaults)) {
         continue;
       }
       if (is_array($item) && isset($defaults[$key]) && is_array($defaults[$key]) && !array_is_list($item) && !array_is_list($defaults[$key])) {
