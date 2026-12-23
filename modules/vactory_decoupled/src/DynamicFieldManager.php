@@ -14,6 +14,7 @@ use Drupal\file\Entity\File;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\media\MediaInterface;
 use Drupal\vactory_core\SlugManager;
+use Drupal\vactory_dynamic_field\TemplateDefaults;
 use Drupal\vactory_dynamic_field\ViewsToApi;
 use Shaper\Util\Context;
 use Drupal\Component\Utility\NestedArray;
@@ -579,13 +580,14 @@ class DynamicFieldManager {
 
           // Views.
           if ($info['type'] === 'dynamic_views' && !empty($value)) {
-            $value = array_merge($value, $info['options']['#default_value']);
+            // The saved value wins over the template (Redmine #73181).
+            $value = TemplateDefaults::dynamicViews($info['options']['#default_value'] ?? [], $value);
             $value['data'] = $this->viewsToApi->normalize($value);
           }
 
           // Collection.
           if ($info['type'] === 'json_api_collection' && !empty($value)) {
-            $value = array_merge($info['options']['#default_value'], $value);
+            $value = TemplateDefaults::jsonApiCollection($info['options']['#default_value'] ?? [], $value);
             $response = $this->jsonApiGenerator->fetch($value);
             $cache = $response['cache'];
             unset($response['cache']);

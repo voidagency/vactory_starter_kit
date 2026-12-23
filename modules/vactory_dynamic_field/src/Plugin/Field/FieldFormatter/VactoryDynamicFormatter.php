@@ -13,6 +13,7 @@ use Drupal\Core\Url;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaInterface;
+use Drupal\vactory_dynamic_field\TemplateDefaults;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -285,14 +286,17 @@ class VactoryDynamicFormatter extends FormatterBase {
 
         // Views.
         if ($info['type'] === 'dynamic_views' && !empty($value)) {
-          $value = array_merge($value, $info['options']['#default_value']);
+          // The saved value wins over the template (Redmine #73181).
+          $value = TemplateDefaults::dynamicViews($info['options']['#default_value'] ?? [], $value);
           $value = \Drupal::service('vactory.views.to_api')->normalize($value);
         }
 
         // Collection, given by vactory_decoupled, which vactory_dynamic_field
         // does not require (Redmine #73170).
         if ($info['type'] === 'json_api_collection' && !empty($value) && \Drupal::hasService('vactory_decoupled.jsonapi.generator')) {
-          $value = array_merge($value, $info['options']['#default_value']);
+          // The saved value wins, as in the answer read by the front
+          // (Redmine #73181).
+          $value = TemplateDefaults::jsonApiCollection($info['options']['#default_value'] ?? [], $value);
           $value = \Drupal::service('vactory_decoupled.jsonapi.generator')->fetch($value);
         }
 

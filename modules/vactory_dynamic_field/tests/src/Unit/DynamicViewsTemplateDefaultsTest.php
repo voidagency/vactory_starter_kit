@@ -10,13 +10,14 @@ use Drupal\vactory_dynamic_field\Plugin\Field\FieldFormatter\VactoryDynamicForma
 use Drupal\vactory_dynamic_field\ViewsToApi;
 
 /**
- * Characterization: the defaults of the template win over the stored value.
+ * The value stored from the popin wins over the defaults of the template.
  *
  * At the render of a dynamic_views field, by Drupal (VactoryDynamicFormatter)
- * and for the front (DynamicFieldManager), the value stored from the popin is
+ * and for the front (DynamicFieldManager), the value stored from the popin was
  * merged with the defaults of the template by array_merge($value, $defaults):
- * a key set in both, a limit for instance, takes the value of the template.
- * Frozen here as it is (Redmine #73181); a change is a decision of its own.
+ * a key set in both, a limit for instance, took the value of the template.
+ * The stored value wins now; a key left empty in the popin ('') keeps the
+ * default of the template, as before (Redmine #73181).
  *
  * @group vactory_dynamic_field
  */
@@ -40,6 +41,8 @@ class DynamicViewsTemplateDefaultsTest extends UnitTestCase {
             'views_id' => 'content_recent',
             'views_display_id' => 'block_1',
             'limit' => '6',
+            'args' => ['template'],
+            'fields' => ['id' => 'id', 'title' => 'title'],
           ],
         ],
       ],
@@ -52,8 +55,14 @@ class DynamicViewsTemplateDefaultsTest extends UnitTestCase {
       'views_display_id' => 'block_1',
       'limit' => '2',
       'args' => ['a'],
+      'fields' => ['title' => 'heading', 'created' => 'date'],
     ],
   ];
+
+  /**
+   * The fields given to the view: stored aliases win, template ones are kept.
+   */
+  private const EXPECTED_FIELDS = ['id' => 'id', 'title' => 'heading', 'created' => 'date'];
 
   /**
    * {@inheritdoc}
@@ -74,19 +83,29 @@ class DynamicViewsTemplateDefaultsTest extends UnitTestCase {
   }
 
   /**
-   * Render by Drupal: the limit of the template wins.
+   * Render by Drupal: the stored limit wins.
    */
   public function testDrupalRender(): void {
-    $formatter = (new \ReflectionClass(VactoryDynamicFormatter::class))->newInstanceWithoutConstructor();
-    $component = self::STORED;
-    $method = new \ReflectionMethod(VactoryDynamicFormatter::class, 'applyFormatters');
-    $method->invokeArgs($formatter, [['fields'], self::SETTINGS, &$component]);
-    $this->assertSame('6', $this->normalized[0]['limit']);
+    $this->renderByDrupal(self::STORED);
+    $this->assertSame('2', $this->normalized[0]['limit']);
     $this->assertSame(['a'], $this->normalized[0]['args']);
+    $this->assertSame(self::EXPECTED_FIELDS, $this->normalized[0]['fields']);
   }
 
   /**
-   * Answer read by the front: the limit of the template wins.
+   * Render by Drupal: a limit left empty takes the limit of the template.
+   */
+  public function testDrupalRenderEmptyValue(): void {
+    $stored = self::STORED;
+    $stored['views']['limit'] = '';
+    $stored['views']['args'] = '';
+    $this->renderByDrupal($stored);
+    $this->assertSame('6', $this->normalized[0]['limit']);
+    $this->assertSame(['template'], $this->normalized[0]['args']);
+  }
+
+  /**
+   * Answer read by the front: the stored limit wins.
    */
   public function testFrontAnswer(): void {
     if (!class_exists(DynamicFieldManager::class)) {
@@ -99,8 +118,18 @@ class DynamicViewsTemplateDefaultsTest extends UnitTestCase {
     $property->setValue($manager, \Drupal::service('module_handler'));
     $component = self::STORED;
     $manager->applyFormatters(['fields'], self::SETTINGS, $component);
-    $this->assertSame('6', $this->normalized[0]['limit']);
+    $this->assertSame('2', $this->normalized[0]['limit']);
     $this->assertSame(['a'], $this->normalized[0]['args']);
+    $this->assertSame(self::EXPECTED_FIELDS, $this->normalized[0]['fields']);
+  }
+
+  /**
+   * Renders a component by Drupal.
+   */
+  private function renderByDrupal(array $component): void {
+    $formatter = (new \ReflectionClass(VactoryDynamicFormatter::class))->newInstanceWithoutConstructor();
+    $method = new \ReflectionMethod(VactoryDynamicFormatter::class, 'applyFormatters');
+    $method->invokeArgs($formatter, [['fields'], self::SETTINGS, &$component]);
   }
 
 }

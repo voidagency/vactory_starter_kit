@@ -1,0 +1,16 @@
+# A limit of 6 in the filters of the template, of 2 in the saved ones.
+name: 'Collection'
+multiple: TRUE
+category: 'Test'
+enabled: TRUE
+fields:
+  collection:
+    type: json_api_collection
+    label: 'Collection'
+    options:
+      '#default_value':
+        id: template_users
+        resource: user--user
+        filters:
+          - fields[user--user]=name
+          - page[limit]=6

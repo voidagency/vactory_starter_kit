@@ -1,0 +1,3 @@
+{% for component in content %}
+  {% for user in component.collection.data.data %}<span class="tdt-collection">{{ user.attributes.name }}</span>{% endfor %}
+{% endfor %}

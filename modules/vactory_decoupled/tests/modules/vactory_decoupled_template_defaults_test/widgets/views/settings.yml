@@ -1,0 +1,17 @@
+# A limit of 6 in the template, a limit of 2 saved by the test.
+name: 'Views'
+multiple: TRUE
+category: 'Test'
+enabled: TRUE
+fields:
+  views:
+    type: dynamic_views
+    label: 'Views'
+    options:
+      '#default_value':
+        views_id: content_recent
+        views_display_id: block_1
+        limit: '6'
+        fields:
+          id: id
+          title: title
