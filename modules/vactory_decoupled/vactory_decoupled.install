@@ -315,6 +315,21 @@ function vactory_decoupled_update_10204() {
 }
 
 /**
+ * Adds the setting of the media domain redirect, on (Redmine #72273).
+ *
+ * HTML pages of the media domain keep redirecting to the front. A value
+ * already set is kept.
+ */
+function vactory_decoupled_update_10205() {
+  $config = \Drupal::configFactory()->getEditable('vactory_decoupled.settings');
+  if ($config->isNew() || $config->get('redirect_media_domain') !== NULL) {
+    return t('Media domain redirect already set: unchanged.');
+  }
+  $config->set('redirect_media_domain', TRUE)->save(TRUE);
+  return t('Media domain redirect to the front: on. Uncheck it in the Frontend redirect tab of the decoupled settings to serve the pages of the media domain.');
+}
+
+/**
  * Returns the allowable fields that the registration form shows to visitors.
  *
  * Builds the user registration form as an anonymous visitor, as the site

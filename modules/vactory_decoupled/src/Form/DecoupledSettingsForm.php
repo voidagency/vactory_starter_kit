@@ -154,6 +154,21 @@ class DecoupledSettingsForm extends ConfigFormBase {
       '#description' => t("Enter one value per line. <b>E.g</b>: /en/news, /node/5"),
     ];
 
+    // With BASE_FRONTEND_URL, the HTML pages of the media domain (host of
+    // BASE_MEDIA_URL) redirect to the "not found" page of the front
+    // (FrontendRedirectSubscriber).
+    $form['frontend_redirect'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Frontend redirect'),
+      '#group' => 'settings_tab',
+    ];
+    $form['frontend_redirect']['redirect_media_domain'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Redirect the pages of the media domain to the front'),
+      '#default_value' => $config->get('redirect_media_domain') ?? TRUE,
+      '#description' => $this->t('HTML pages requested on the media domain (host of BASE_MEDIA_URL) redirect to the "not found" page of the front (BASE_FRONTEND_URL). Uncheck to serve them. Pages of an "api." domain always redirect.'),
+    ];
+
     return $form;
   }
 
@@ -165,7 +180,8 @@ class DecoupledSettingsForm extends ConfigFormBase {
       ->set('routes', $form_state->getValue('routes'))
       ->set('cache_excluded_types', array_filter($form_state->getValue('cache_excluded_types')))
       ->set('auth_roles_excluded', array_filter($form_state->getValue('auth_roles_excluded')))
-      ->set('iframe_excluded_paths', $form_state->getValue('iframe_paths'));
+      ->set('iframe_excluded_paths', $form_state->getValue('iframe_paths'))
+      ->set('redirect_media_domain', (bool) $form_state->getValue('redirect_media_domain'));
     if ($form['registration']['#access']) {
       $roles = array_filter($form_state->getValue('registration_default_roles') ?? []);
       $config->set('registration_default_roles', array_values($roles));
