@@ -90,11 +90,10 @@ class LastNodesContentTypeTest extends KernelTestBase {
   }
 
   /**
-   * Without a taxonomy field: all the nodes of the type.
+   * Without a taxonomy field: same language, sort and limit.
    *
-   * Characterization: language, sort and limit apply only with a taxonomy
-   * field; the widget lists all the nodes of the type, in all languages,
-   * unsorted and without limit.
+   * They applied only with a taxonomy field: the widget listed all the nodes
+   * of the type, in all languages, unsorted and without limit.
    */
   public function testContentTypeWithoutTaxonomyField(): void {
     $node_ids = $this->nodeIds([
@@ -103,15 +102,13 @@ class LastNodesContentTypeTest extends KernelTestBase {
       'group_taxonomy' => ['taxonomy_field_name' => '', 'taxonomy_item' => []],
     ]);
 
-    sort($node_ids);
-    $this->assertSame([...$this->news, $this->frenchNews], $node_ids);
+    $this->assertSame([$this->news[2], $this->news[0]], $node_ids);
   }
 
   /**
-   * Without a taxonomy field nor a number of items: all the nodes of the type.
+   * Without a taxonomy field nor a number of items: 3 items.
    *
-   * Characterization: the default limit (3) applies only with a taxonomy
-   * field.
+   * The default limit applied only with a taxonomy field.
    */
   public function testContentTypeDefaultLimit(): void {
     $node_ids = $this->nodeIds([
@@ -119,14 +116,13 @@ class LastNodesContentTypeTest extends KernelTestBase {
       'group_content_type' => ['content_type' => 'news', 'total_items_to_show' => ''],
     ]);
 
-    sort($node_ids);
-    $this->assertSame([...$this->news, $this->frenchNews], $node_ids);
+    $this->assertSame([$this->news[2], $this->news[0], $this->news[3]], $node_ids);
   }
 
   /**
-   * Queue mode without a content type: no node.
+   * Queue mode without a content type: the queue items, in queue order.
    *
-   * Characterization: the queue is read only with a content type.
+   * The queue was read only with a content type.
    */
   public function testQueueWithoutContentType(): void {
     EntityQueue::create([
@@ -145,7 +141,7 @@ class LastNodesContentTypeTest extends KernelTestBase {
       'group_entity_queue' => ['entity_queue' => 'featured'],
     ]);
 
-    $this->assertSame([], $node_ids);
+    $this->assertSame([$this->article, $this->news[1]], $node_ids);
   }
 
   /**
