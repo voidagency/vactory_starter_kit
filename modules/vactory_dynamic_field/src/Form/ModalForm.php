@@ -917,25 +917,11 @@ class ModalForm extends FormBase {
       ],
     ];
 
-    // Sort tabs by categories names.
-    // Ensure "All" is first.
-    if (isset($form['templates_tabs']['All'])) {
-      // Store the 'All' category and remove it from the tabs.
-      $all_cat_tab = $form['templates_tabs']['All'];
-      unset($form['templates_tabs']['All']);
-
-      // Sort the rest of the tabs.
-      ksort($form['templates_tabs']);
-
-      // Reinsert 'All' at the beginning.
-      $sorted_tabs = ['All' => $all_cat_tab] + $form['templates_tabs'];
+    // Sort tabs by categories names. The dropdown list of the templates has
+    // no tabs (Redmine #73156).
+    if (isset($form['templates_tabs'])) {
+      $form['templates_tabs'] = $this->sortTemplatesTabs($form['templates_tabs']);
     }
-    else {
-      ksort($form['templates_tabs']);
-      $sorted_tabs = $form['templates_tabs'];
-    }
-    // Affect the sorted ele to the form.
-    $form['templates_tabs'] = $sorted_tabs;
 
     $form['#attached']['library'][] = 'core/drupal.ajax';
     $form['#attached']['library'][] = 'core/drupal.dialog.ajax';
@@ -943,6 +929,29 @@ class ModalForm extends FormBase {
     $form['#attached']['library'][] = 'vactory_dynamic_field/dynamic.form_modal';
 
     return $form;
+  }
+
+  /**
+   * Sorts the tabs of the templates by category name, "All" first.
+   *
+   * @param array $tabs
+   *   The tabs of the templates.
+   *
+   * @return array
+   *   The tabs, sorted.
+   */
+  protected function sortTemplatesTabs(array $tabs): array {
+    if (!isset($tabs['All'])) {
+      ksort($tabs);
+      return $tabs;
+    }
+    // Store the 'All' category and remove it from the tabs.
+    $all_cat_tab = $tabs['All'];
+    unset($tabs['All']);
+    // Sort the rest of the tabs.
+    ksort($tabs);
+    // Reinsert 'All' at the beginning.
+    return ['All' => $all_cat_tab] + $tabs;
   }
 
   /**
