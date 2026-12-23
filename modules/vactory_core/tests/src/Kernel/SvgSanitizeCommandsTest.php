@@ -6,6 +6,7 @@ use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_core\Drush\Commands\SvgSanitizeCommands;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Drush vactory:svg-sanitize: SVG files saved before the upload sanitization.
@@ -17,6 +18,7 @@ use Drupal\vactory_core\Drush\Commands\SvgSanitizeCommands;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class SvgSanitizeCommandsTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

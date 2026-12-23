@@ -4,4 +4,5 @@ type: module
 package: Vactory
 core_version_requirement: ^10.3 || ^11
 dependencies:
+  - file_entity:file_entity
   - vactory_decoupled

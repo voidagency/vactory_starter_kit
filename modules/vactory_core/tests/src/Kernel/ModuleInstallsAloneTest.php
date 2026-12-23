@@ -4,8 +4,10 @@ namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Config\Schema\SchemaCheckTrait;
 use Drupal\views\FieldAPIHandlerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Each module of the profile installs alone, with its declared dependencies.
@@ -20,12 +22,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * does, on a site with only the required core modules, and catches what
  * the code needs too (Redmine #71392, #73043). After the install, it builds
  * the services, route controllers and forms, and plugins of the module, which
- * a missing module breaks only at run time (Redmine #72855).
+ * a missing module breaks only at run time (Redmine #72855), and checks the
+ * services its code gets by \Drupal::service() (Redmine #73151).
  *
  * @group vactory_core
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class ModuleInstallsAloneTest extends ModuleInstallTestBase {
+
+  use SchemaCheckTrait;
 
   /**
    * What the code of the module under test could not build.
@@ -56,6 +62,64 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
     if (!in_array($module, $this->knownCodeFailures(), TRUE)) {
       $this->assertSame([], $this->codeFailures($module, dirname($info_file)), 'The code of ' . $module . ' runs with the modules it declares.');
     }
+    [$new, $stale] = $this->configSchemaFailures(dirname($info_file));
+    $this->assertSame([], $new, 'The config shipped by ' . $module . ' follows its schema, or is listed in tests/fixtures/module-config-schema-known-failures.txt with a ticket.');
+    $this->assertSame([], $stale, 'These lines are fixed: remove them from tests/fixtures/module-config-schema-known-failures.txt.');
+  }
+
+  /**
+   * Checks the config shipped by the module against the schema of the site.
+   *
+   * ShippedConfigSchemaTest checks the modules enabled on the site of the CI
+   * only; here every module is checked, with the schema of the modules it
+   * declares (Redmine #73028). Only the files of config/install, and those of
+   * config/optional that were installed.
+   *
+   * @return string[][]
+   *   The new failures ("file | key | error", the path relative to the
+   *   profile), and the known failures of the module that no longer fail.
+   */
+  protected function configSchemaFailures(string $directory): array {
+    $typed_config = $this->container->get('config.typed');
+    $root = dirname(__DIR__, 5);
+    $failures = [];
+    $files = [];
+    foreach (['install', 'optional'] as $sub) {
+      foreach (glob($directory . '/config/' . $sub . '/*.yml') ?: [] as $file) {
+        $name = basename($file, '.yml');
+        if ($sub === 'optional' && $this->config($name)->isNew()) {
+          continue;
+        }
+        $relative = substr($file, strlen($root) + 1);
+        $files[$relative] = TRUE;
+        if (!$typed_config->hasConfigSchema($name)) {
+          $failures[] = $relative . ' | (no schema) | missing schema';
+          continue;
+        }
+        $result = $this->checkConfigSchema($typed_config, $name, Yaml::decode(file_get_contents($file)) ?: []);
+        foreach (is_array($result) ? $result : [] as $key => $error) {
+          $failures[] = $relative . ' | ' . $key . ' | ' . $error;
+        }
+      }
+    }
+    $known = $this->fixtureLines('module-config-schema-known-failures.txt');
+    $new = array_values(array_diff($failures, $known));
+    $stale = array_values(array_filter(
+      array_diff($known, $failures),
+      fn(string $line) => isset($files[strstr($line, ' | ', TRUE)]),
+    ));
+    return [$new, $stale];
+  }
+
+  /**
+   * The lines of a fixture file, without comments and blank lines.
+   *
+   * @return string[]
+   *   The lines.
+   */
+  protected function fixtureLines(string $name): array {
+    $file = dirname(__DIR__, 2) . '/fixtures/' . $name;
+    return array_values(array_filter(array_map('trim', file($file)), fn($line) => $line !== '' && !str_starts_with($line, '#')));
   }
 
   /**
@@ -75,6 +139,7 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
     $this->buildServices($this->yaml($directory . '/' . $module . '.services.yml')['services'] ?? []);
     $this->buildRoutes($this->yaml($directory . '/' . $module . '.routing.yml'));
     $this->buildPlugins($module);
+    $this->checkServiceCalls($module, $directory);
     return $this->failures;
   }
 
@@ -107,6 +172,140 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
           : fn() => $class_resolver->getInstanceFromDefinition(explode('::', $definition)[0]));
       }
     }
+  }
+
+  /**
+   * Hooks invoked only with a module, whose services they may get.
+   *
+   * An implementation of one of these hooks runs only when the module is
+   * installed (Redmine #73170).
+   */
+  private const HOOKS_OF_MODULES = [
+    // DynamicFieldManager of vactory_decoupled.
+    'decoupled_df_format_alter' => 'vactory_decoupled',
+    // MenusController of vactory_decoupled.
+    'menu_api_alter' => 'vactory_decoupled',
+    // InternalVCCFieldItemList of vactory_cross_content, only when
+    // vactory_decoupled is enabled.
+    'jsonapi_vcc_normalized_node_alter' => 'vactory_decoupled',
+  ];
+
+  /**
+   * Checks the services the code of the module gets by \Drupal::service().
+   *
+   * A form or a hook that gets a service of an undeclared module this way is
+   * built without error and fails only when it runs: the form of
+   * vactory_dynamic_field_dummy asked for a service of vactory_dynamic_field
+   * without declaring it (Redmine #73151). The literal identifiers of
+   * \Drupal::service() in the code of the module (submodules and tests left
+   * out) are looked up in the container. A call just after a check of a
+   * module or a service (moduleExists(), hasService(), in the five lines
+   * before) uses an optional module: left out; so is a call in a hook that
+   * only that module invokes (HOOKS_OF_MODULES). The calls known before this
+   * check are listed in fixtures/module-service-calls-known.txt; a listed call
+   * that no longer fails must be removed from it (Redmine #73170).
+   */
+  protected function checkServiceCalls(string $module, string $directory): void {
+    $known = $this->knownServiceCalls()[$module] ?? [];
+    $listed = [];
+    foreach ($this->codeFiles($directory) as $file) {
+      $lines = file($file);
+      foreach ($lines as $index => $line) {
+        if (!preg_match_all('/\\\\?Drupal::service\(\s*([\'"])([\w.\-]+)\1\s*\)/', $line, $calls)) {
+          continue;
+        }
+        foreach ($calls[2] as $id) {
+          if ($this->container->has($id) || $this->isOptionalCall($module, $id, $lines, $index)) {
+            continue;
+          }
+          if (in_array($id, $known, TRUE)) {
+            $listed[] = $id;
+            continue;
+          }
+          $this->failures[] = 'service ' . $id . ', got in ' . substr($file, strlen($directory) + 1) . ':' . ($index + 1) . ': not defined.';
+        }
+      }
+    }
+    foreach (array_diff($known, $listed) as $id) {
+      $this->failures[] = 'service ' . $id . ': listed in fixtures/module-service-calls-known.txt, no longer missing: remove the line.';
+    }
+  }
+
+  /**
+   * Whether a call gets the service of an optional module only when present.
+   *
+   * @param string $module
+   *   The module whose code is checked.
+   * @param string $id
+   *   The service.
+   * @param string[] $lines
+   *   The lines of the file.
+   * @param int $index
+   *   The index of the line of the call.
+   */
+  protected function isOptionalCall(string $module, string $id, array $lines, int $index): bool {
+    $before = implode('', array_slice($lines, max(0, $index - 5), min($index, 5) + 1));
+    if (preg_match('/(moduleExists|hasService)\(/', $before)) {
+      return TRUE;
+    }
+    // The function the call is in: a hook implementation is "module_hook".
+    $function = '';
+    foreach (array_slice($lines, 0, $index + 1) as $line) {
+      if (preg_match('/^function (\w+)\(/', $line, $match)) {
+        $function = $match[1];
+      }
+    }
+    $hook = str_starts_with($function, $module . '_') ? substr($function, strlen($module) + 1) : '';
+    $provider = self::HOOKS_OF_MODULES[$hook] ?? NULL;
+    if ($provider === NULL) {
+      return FALSE;
+    }
+    $path = $this->root . '/' . $this->container->get('extension.list.module')->getPath($provider);
+    return isset($this->yaml($path . '/' . $provider . '.services.yml')['services'][$id]);
+  }
+
+  /**
+   * Services got by \Drupal::service() without a declared module, known.
+   *
+   * @return string[][]
+   *   Service identifiers, keyed by module.
+   */
+  protected function knownServiceCalls(): array {
+    $known = [];
+    foreach (file(dirname(__DIR__, 2) . '/fixtures/module-service-calls-known.txt') as $line) {
+      $line = trim($line);
+      if ($line !== '' && !str_starts_with($line, '#')) {
+        [$module, $id] = array_map('trim', explode('|', $line));
+        $known[$module][] = $id;
+      }
+    }
+    return $known;
+  }
+
+  /**
+   * The PHP files of a module, without those of its submodules and tests.
+   *
+   * @return string[]
+   *   Paths.
+   */
+  protected function codeFiles(string $directory): array {
+    $files = [];
+    foreach (scandir($directory) as $name) {
+      $path = $directory . '/' . $name;
+      if (in_array($name, ['.', '..', 'tests', 'node_modules', 'vendor'], TRUE)) {
+        continue;
+      }
+      if (is_dir($path)) {
+        if (!glob($path . '/*.info.yml')) {
+          array_push($files, ...$this->codeFiles($path));
+        }
+      }
+      // *.api.php documents hooks: never run.
+      elseif (preg_match('/\.(php|module|inc|install|theme)$/', $name) && !str_ends_with($name, '.api.php')) {
+        $files[] = $path;
+      }
+    }
+    return $files;
   }
 
   /**

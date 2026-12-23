@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_api_key_auth\Entity\ApiKey;
 use Symfony\Component\HttpFoundation\Request;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Keys stored in clear by 3.4.1 or before (Redmine #71760).
@@ -18,6 +19,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @group vactory_api_key_auth
  * @group legacy
  */
+#[RunTestsInSeparateProcesses]
 class ApiKeyInClearTest extends KernelTestBase {
 
   use UserCreationTrait;

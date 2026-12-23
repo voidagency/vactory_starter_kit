@@ -4,7 +4,9 @@ namespace Drupal\vactory_paragraph_clipboard\Controller;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Utility\Error;
 use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -116,6 +118,7 @@ class ClipboardController extends ControllerBase {
       // The paragraph is saved with the node, in the same transaction: no
       // orphan paragraph if the node cannot be saved.
       $cloned_paragraph = $paragraph->createDuplicate();
+      $this->keepNodeLanguages($cloned_paragraph, $node);
       $node->get(self::FIELD)->appendItem($cloned_paragraph);
       $node->save();
     }
@@ -164,6 +167,38 @@ class ClipboardController extends ControllerBase {
     $node->set('moderation_state', $to->id());
     return $from->canTransitionTo($to->id()) && $this->transitionValidation
       ->isTransitionValid($workflow, $from, $to, $this->currentUser(), $node);
+  }
+
+  /**
+   * Keeps only the languages of the node on a pasted paragraph.
+   *
+   * A duplicate carries every translation of its source. A translation in a
+   * language that the node does not have would show, once the node is
+   * translated into it, the text of the page the paragraph was copied from
+   * (Redmine #73135). The paragraphs inside it (tabs, accordions) are
+   * duplicated with it and follow the same rule.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $paragraph
+   *   The duplicated paragraph, not saved yet.
+   * @param \Drupal\node\NodeInterface $node
+   *   The node that receives the paragraph.
+   */
+  protected function keepNodeLanguages(ContentEntityInterface $paragraph, NodeInterface $node): void {
+    foreach (array_keys($paragraph->getTranslationLanguages(FALSE)) as $langcode) {
+      if (!$node->hasTranslation($langcode)) {
+        $paragraph->removeTranslation($langcode);
+      }
+    }
+    foreach ($paragraph->getFields(FALSE) as $items) {
+      if (!$items instanceof EntityReferenceFieldItemListInterface || $items->getSetting('target_type') !== $paragraph->getEntityTypeId()) {
+        continue;
+      }
+      foreach ($items as $item) {
+        if ($item->entity instanceof ContentEntityInterface) {
+          $this->keepNodeLanguages($item->entity, $node);
+        }
+      }
+    }
   }
 
   /**

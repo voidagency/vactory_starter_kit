@@ -7,3 +7,4 @@ package: Vactory
 dependencies:
   - vactory_jsonapi_cross_bundles
   - vactory_cross_content
+  - vactory_decoupled

@@ -10,6 +10,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\vactory_mailchimp_newsletter\Commands\SendNewslettersCommands as LegacySendNewslettersCommands;
 use Drupal\vactory_mailchimp_newsletter\Drush\Commands\SendNewslettersCommands;
 use Drupal\vactory_mailchimp_newsletter\Services\CampaignsService;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the send_newsletters Drush command.
@@ -17,6 +18,7 @@ use Drupal\vactory_mailchimp_newsletter\Services\CampaignsService;
  * @coversDefaultClass \Drupal\vactory_mailchimp_newsletter\Drush\Commands\SendNewslettersCommands
  * @group vactory_mailchimp_newsletter
  */
+#[RunTestsInSeparateProcesses]
 class SendNewslettersCommandsTest extends KernelTestBase {
 
   /**
