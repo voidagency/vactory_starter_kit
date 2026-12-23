@@ -23,13 +23,6 @@ class LoginLinkCharacterizationTest extends KernelTestBase {
   use UserCreationTrait;
 
   /**
-   * The settings of the module have no schema yet.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * {@inheritdoc}
    */
   protected static $modules = [
@@ -59,9 +52,9 @@ class LoginLinkCharacterizationTest extends KernelTestBase {
    * Generates a link for the account and returns its token.
    */
   protected function linkToken(User $account): string {
-    $this->container->get('vactory_login_token.token_generator')
+    // Only a hash of the token is stored: the generator returns the token.
+    return $this->container->get('vactory_login_token.token_generator')
       ->generateToken($account->id(), '');
-    return (string) User::load($account->id())->get('field_token')->value;
   }
 
   /**
@@ -85,13 +78,13 @@ class LoginLinkCharacterizationTest extends KernelTestBase {
   }
 
   /**
-   * The link logs the account in again when opened a second time.
+   * The link works once: opened a second time, it logs nobody in.
    */
-  public function testLinkWorksTwice(): void {
+  public function testLinkWorksOnce(): void {
     $account = $this->createUser();
     $token = $this->linkToken($account);
     $this->assertSame((int) $account->id(), $this->openLink($account->id(), $token));
-    $this->assertSame((int) $account->id(), $this->openLink($account->id(), $token));
+    $this->assertSame(0, $this->openLink($account->id(), $token));
   }
 
 }
