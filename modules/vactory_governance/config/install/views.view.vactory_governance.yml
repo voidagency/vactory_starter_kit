@@ -605,7 +605,8 @@ display:
           entity_type: node
           plugin_id: entity_queue
           required: true
-          limit_queue: gouvernance_slider
+          limit_queue:
+            - gouvernance_slider
       display_description: ''
       display_extenders:
         metatag_display_extender:
@@ -1029,7 +1030,8 @@ display:
           entity_type: node
           plugin_id: entity_queue
           required: false
-          limit_queue: governance_block_membre_du_gouve
+          limit_queue:
+            - governance_block_membre_du_gouve
       css_class: block-three-columns-vactory-governance
       display_description: ''
       use_more: false

@@ -330,7 +330,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_press_kit_block_masonry
+          limit_queue:
+            - vactory_press_kit_block_masonry
           entity_type: node
           plugin_id: entity_queue
       block_category: 'Press Kit'
@@ -497,7 +498,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_press_kit_slider_lar
+          limit_queue:
+            - vactory_press_kit_slider_lar
           entity_type: node
           plugin_id: entity_queue
       block_category: 'Press Kit'
@@ -664,7 +666,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_press_kit_slider_sm
+          limit_queue:
+            - vactory_press_kit_slider_sm
           entity_type: node
           plugin_id: entity_queue
       block_category: 'Press Kit'
@@ -830,7 +833,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_press_kit_block_three_cl
+          limit_queue:
+            - vactory_press_kit_block_three_cl
           entity_type: node
           plugin_id: entity_queue
       block_category: 'Press Kit'
@@ -996,7 +1000,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_press_kit_block_two_cl
+          limit_queue:
+            - vactory_press_kit_block_two_cl
           entity_type: node
           plugin_id: entity_queue
       block_category: 'Press Kit'

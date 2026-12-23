@@ -655,7 +655,8 @@ display:
           group_type: group
           admin_label: 'Contenu queue'
           required: true
-          limit_queue: job_ads_two_columns
+          limit_queue:
+            - job_ads_two_columns
           entity_type: node
           plugin_id: entity_queue
       filters:

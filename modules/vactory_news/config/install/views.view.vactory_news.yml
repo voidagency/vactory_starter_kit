@@ -493,7 +493,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_news_block_masonry
+          limit_queue:
+            - vactory_news_block_masonry
           entity_type: node
           plugin_id: entity_queue
       block_category: News
@@ -670,7 +671,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_news_slider_large
+          limit_queue:
+            - vactory_news_slider_large
           entity_type: node
           plugin_id: entity_queue
       block_category: News
@@ -847,7 +849,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_news_slider_small
+          limit_queue:
+            - vactory_news_slider_small
           entity_type: node
           plugin_id: entity_queue
       block_category: News
@@ -1023,7 +1026,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_news_block_three_columns
+          limit_queue:
+            - vactory_news_block_three_columns
           entity_type: node
           plugin_id: entity_queue
       block_category: News
@@ -1199,7 +1203,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_news_block_two_columns
+          limit_queue:
+            - vactory_news_block_two_columns
           entity_type: node
           plugin_id: entity_queue
       block_category: News
