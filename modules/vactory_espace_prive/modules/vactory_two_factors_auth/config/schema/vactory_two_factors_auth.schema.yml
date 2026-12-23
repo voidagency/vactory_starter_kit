@@ -11,9 +11,15 @@ vactory_two_factors_auth.settings:
     sms_message_body:
       type: text
       label: 'Message SMS'
+    concerned_roles:
+      type: sequence
+      label: 'Rôles concernés'
+      sequence:
+        type: string
+        label: 'Rôle'
     otp_lifetime:
       type: integer
       label: 'Durée de vie OTP'
     langcode:
-      type: string 
+      type: string
       label: 'Language code'

@@ -3,3 +3,5 @@ description: 'Provides Skeleton field for nodes'
 type: module
 core_version_requirement: ^10.3 || ^11
 package: Vactory
+dependencies:
+  - vactory_decoupled

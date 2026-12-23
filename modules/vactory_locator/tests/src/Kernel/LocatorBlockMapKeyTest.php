@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_locator\Kernel;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The locator blocks use the Google Maps key of the site, and only that one.
@@ -15,6 +16,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  *
  * @group vactory_locator
  */
+#[RunTestsInSeparateProcesses]
 class LocatorBlockMapKeyTest extends KernelTestBase {
 
   use UserCreationTrait;

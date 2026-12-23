@@ -45,8 +45,8 @@ class LocatorListingMarkerSizeTest extends VactoryExistingSiteBase {
     $locator->save();
     $this->markEntityForCleanup($locator);
 
-    // The listings inherit the access of the default display of the view: the
-    // administrator role.
+    // The listings need "access content" (Redmine #73027); an administrator
+    // has it on every site.
     $user = $this->createUser();
     $user->addRole('administrator');
     $user->save();

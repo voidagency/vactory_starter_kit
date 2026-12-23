@@ -1,0 +1,8 @@
+name: 'Vactory Multivers test'
+type: module
+description: 'A dynamic field platform and widget for the tests of vactory_multivers.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - 'vactory_dynamic_field:vactory_dynamic_field'

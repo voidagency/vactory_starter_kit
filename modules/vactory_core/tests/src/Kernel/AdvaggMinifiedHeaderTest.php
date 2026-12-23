@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Already minified JS files, as the patch of advagg in the profile leaves them.
@@ -19,6 +20,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class AdvaggMinifiedHeaderTest extends KernelTestBase {
 
   /**

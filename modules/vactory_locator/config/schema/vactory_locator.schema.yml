@@ -5,6 +5,41 @@ vactory_locator.settings:
     map_api_key:
       type: string
       label: 'Google Maps API key'
+    locator_default_marker:
+      # The media ID: a string, or a list of IDs on sites saved by an older
+      # media library element. "ignore" keeps both as they are (Redmine #73028).
+      type: ignore
+      label: 'Default map marker (media)'
+    locator_default_marker_url:
+      type: string
+      label: 'URL of the default map marker'
+    use_geolocation:
+      type: integer
+      label: 'Show the route button'
+    geolocation_marker:
+      type: sequence
+      label: 'Current position marker (file IDs)'
+      sequence:
+        type: string
+        label: 'File ID'
+    url_geolocation_marker:
+      type: string
+      label: 'URL of the current position marker'
+    map_style:
+      type: text
+      label: 'Custom Google Maps style (JSON)'
+    enable_filter:
+      type: integer
+      label: 'Filter by category'
+    lat:
+      type: string
+      label: 'Latitude'
+    lon:
+      type: string
+      label: 'Longitude'
+    zoom:
+      type: string
+      label: 'Zoom'
     path_url:
       type: label
       label: 'Path Locator Full Page'
