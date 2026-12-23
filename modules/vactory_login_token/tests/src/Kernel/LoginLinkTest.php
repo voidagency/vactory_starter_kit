@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_login_token\Kernel;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -345,6 +346,22 @@ class LoginLinkTest extends KernelTestBase {
     $this->assertArrayNotHasKey($admin->id(), $tokens);
     $this->assertArrayNotHasKey(1, $tokens);
     $this->assertSame((int) $account->id(), $this->openLink($account->id(), $tokens[$account->id()]));
+  }
+
+  /**
+   * While another opening of the account's link runs, the link is refused.
+   */
+  public function testConcurrentOpeningIsRefused(): void {
+    $account = $this->createUser();
+    $token = $this->linkToken($account);
+    // Locks of a site (the test kernel has none), and another request that
+    // holds the lock of this account.
+    $this->container->set('lock', new DatabaseLockBackend($this->container->get('database')));
+    $other_request = new DatabaseLockBackend($this->container->get('database'));
+    $this->assertTrue($other_request->acquire('vactory_login_token.login:' . $account->id()));
+    $this->assertSame(0, $this->openLink($account->id(), $token));
+    $other_request->release('vactory_login_token.login:' . $account->id());
+    $this->assertSame((int) $account->id(), $this->openLink($account->id(), $token));
   }
 
 }

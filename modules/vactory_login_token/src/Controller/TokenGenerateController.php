@@ -143,8 +143,15 @@ class TokenGenerateController extends ControllerBase {
     $user_identifier = mb_substr((string) $id, 0, 32) . ($flood_config->get('uid_only') ? '' : '-' . $ip);
     $allowed = $flood->isAllowed(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_limit'), (int) $flood_config->get('ip_window'))
       && $flood->isAllowed(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_limit'), (int) $flood_config->get('user_window'), $user_identifier);
-    $account = $allowed ? $this->accountOfLink((string) $id, (string) $token) : NULL;
+    // One opening at a time per account, so that a link works once.
+    $lock = \Drupal::lock();
+    $lock_name = 'vactory_login_token.login:' . mb_substr((string) $id, 0, 32);
+    $locked = $allowed && $lock->acquire($lock_name);
+    $account = $locked ? $this->accountOfLink((string) $id, (string) $token) : NULL;
     if (!$account) {
+      if ($locked) {
+        $lock->release($lock_name);
+      }
       if ($allowed) {
         $flood->register(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_window'));
         $flood->register(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_window'), $user_identifier);
@@ -159,6 +166,7 @@ class TokenGenerateController extends ControllerBase {
     $account->set('field_token', NULL);
     $account->set('field_token_experation_date', NULL);
     $account->save();
+    $lock->release($lock_name);
     user_login_finalize($account);
     $destination = $this->config('vactory_login_token.settings')->get('destination');
     return new RedirectResponse(empty($destination) ? $profile_url : $destination);
@@ -168,7 +176,8 @@ class TokenGenerateController extends ControllerBase {
    * The account a link logs in, or NULL if the link is not valid.
    */
   protected function accountOfLink(string $id, string $token): ?UserInterface {
-    $account = ctype_digit($id) ? User::load($id) : NULL;
+    // Read from the database: another opening may have just used the link.
+    $account = ctype_digit($id) ? $this->entityTypeManager()->getStorage('user')->loadUnchanged($id) : NULL;
     if (!$account || $account->isAnonymous() || $account->isBlocked() || static::isAdministrationAccount($account)) {
       return NULL;
     }
