@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_reminder\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_reminder\Services\ReminderQueueRunner;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the deprecated vactory_reminder.commands service.
@@ -11,6 +12,7 @@ use Drupal\vactory_reminder\Services\ReminderQueueRunner;
  * @group vactory_reminder
  * @group legacy
  */
+#[RunTestsInSeparateProcesses]
 class DeprecatedCommandsServiceTest extends KernelTestBase {
 
   /**

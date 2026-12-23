@@ -16,6 +16,7 @@ use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
 use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformSubmissionInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Characterizes AnalysisManager enqueue/process/prepare before refactoring.
@@ -23,6 +24,7 @@ use Drupal\webform\WebformSubmissionInterface;
  * @coversDefaultClass \Drupal\vactory_webform_typesafe\Service\AnalysisManager
  * @group vactory_webform_typesafe
  */
+#[RunTestsInSeparateProcesses]
 class AnalysisManagerTest extends KernelTestBase {
 
   private const NOW = 1700000000;

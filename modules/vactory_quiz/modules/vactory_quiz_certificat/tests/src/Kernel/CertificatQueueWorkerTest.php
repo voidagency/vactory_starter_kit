@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Psr\Log\LoggerInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the failure path of the certificate queue worker (Redmine #71440).
@@ -21,6 +22,7 @@ use Psr\Log\LoggerInterface;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatQueueWorkerTest extends KernelTestBase implements LoggerInterface {
 
   use RfcLoggerTrait;

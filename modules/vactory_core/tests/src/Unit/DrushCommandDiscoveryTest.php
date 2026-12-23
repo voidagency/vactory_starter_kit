@@ -12,29 +12,32 @@ use Drush\Runtime\ServiceManager;
  * called by Drush for each enabled module with <module>/src/Drush/), so the
  * test does not need the modules enabled on a site.
  *
+ * Every file of the profile that declares a command is checked (Redmine
+ * #71774): a command class outside src/Drush/Commands is not found, and one
+ * whose constructor needs services but has no static create() is dropped by
+ * Drush without an error.
+ *
  * @group vactory_core
  */
 class DrushCommandDiscoveryTest extends UnitTestCase {
 
   /**
-   * Commands that must be found, keyed by module path in the profile.
+   * Commands of the profile and their aliases: public names, unchanged.
    */
   private const EXPECTED = [
-    'modules/vactory_newsletter/modules/vactory_mailchimp_newsletter' => [
-      'module' => 'vactory_mailchimp_newsletter',
-      'class' => 'Drupal\vactory_mailchimp_newsletter\Drush\Commands\SendNewslettersCommands',
-      'command' => 'send_newsletters',
-    ],
-    'modules/vactory_cloudinary' => [
-      'module' => 'vactory_cloudinary',
-      'class' => 'Drupal\vactory_cloudinary\Drush\Commands\CloudinaryCommands',
-      'command' => 'move-to-cloudinary',
-    ],
-    'modules/vactory_core' => [
-      'module' => 'vactory_core',
-      'class' => 'Drupal\vactory_core\Drush\Commands\SvgSanitizeCommands',
-      'command' => 'vactory:svg-sanitize',
-    ],
+    'send_newsletters' => ['send_newsletters'],
+    'move-to-cloudinary' => ['mtc'],
+    'vactory:svg-sanitize' => [],
+    'vactory:link-uri-fix' => [],
+    'run-reminder-queue' => ['rrq'],
+    'templates-generator' => ['tg'],
+    'vactory-sso:unverified-emails' => ['vsso-ue'],
+    'df-settings-examples-section' => ['vses'],
+    'clear-expired-notifications' => ['cen'],
+    'vactory-migrate-rollback' => ['vmr'],
+    'vactory-migrate-import' => ['vmim'],
+    'vactory_diff_config_compare' => ['vf-compare'],
+    'vactory_diff_content_fetch' => ['vcd-fetch'],
   ];
 
   /**
@@ -44,22 +47,94 @@ class DrushCommandDiscoveryTest extends UnitTestCase {
     $profile = dirname(__DIR__, 5);
     // The discovery reads no state of the service manager.
     $manager = (new \ReflectionClass(ServiceManager::class))->newInstanceWithoutConstructor();
-    foreach (self::EXPECTED as $path => $expected) {
-      $classes = $manager->discoverModuleCommands(
-        [$profile . '/' . $path . '/src/Drush/'],
-        '\\Drupal\\' . $expected['module'] . '\\Drush'
-      );
-      $this->assertContains($expected['class'], $classes, $expected['command'] . ' is not discovered by Drush.');
-
-      // Drush builds it with create(), then reads the @command annotation.
-      $class = new \ReflectionClass($expected['class']);
-      $this->assertTrue($class->hasMethod('create') && $class->getMethod('create')->isStatic());
-      $annotated = FALSE;
-      foreach ($class->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-        $annotated = $annotated || str_contains((string) $method->getDocComment(), '@command ' . $expected['command']);
+    $found = [];
+    $problems = [];
+    foreach ($this->commandFiles($profile . '/modules') as $file) {
+      $class = $this->className($file);
+      [$module, $module_path] = $this->module($file);
+      $discovered = $manager->discoverModuleCommands([$module_path . '/src/Drush/'], '\\Drupal\\' . $module . '\\Drush');
+      $relative = substr($file, strlen($profile) + 1);
+      if (!in_array($class, $discovered, TRUE)) {
+        $problems[] = $relative . ': not discovered by Drush (declare it in src/Drush/Commands).';
+        continue;
       }
-      $this->assertTrue($annotated, $expected['command'] . ' has no @command annotation.');
+      if (!$this->canBeBuilt($class)) {
+        $problems[] = $relative . ': no static create() although its constructor needs arguments.';
+      }
+      $found += $this->annotatedCommands($class);
     }
+    $this->assertSame([], $problems);
+    ksort($found);
+    $expected = self::EXPECTED;
+    ksort($expected);
+    $this->assertSame($expected, $found, 'Command names and aliases are public: keep them.');
+  }
+
+  /**
+   * Files of the profile that declare a Drush command.
+   */
+  private function commandFiles(string $dir): array {
+    $files = [];
+    $iterator = new \RegexIterator(
+      new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)),
+      '/\.php$/'
+    );
+    foreach ($iterator as $file) {
+      $path = $file->getPathname();
+      if (!str_contains($path, '/tests/') && preg_match('/@command\s|#\[CLI\\\\Command/', file_get_contents($path))) {
+        $files[] = $path;
+      }
+    }
+    sort($files);
+    return $files;
+  }
+
+  /**
+   * Fully qualified name of the class declared in a file.
+   */
+  private function className(string $file): string {
+    $code = file_get_contents($file);
+    preg_match('/^namespace\s+([^;]+);/m', $code, $namespace);
+    preg_match('/^(?:final\s+|abstract\s+)?class\s+(\w+)/m', $code, $class);
+    return $namespace[1] . '\\' . $class[1];
+  }
+
+  /**
+   * Machine name and path of the module that holds a file.
+   */
+  private function module(string $file): array {
+    $dir = dirname($file);
+    while (!glob($dir . '/*.info.yml')) {
+      $dir = dirname($dir);
+    }
+    return [basename(glob($dir . '/*.info.yml')[0], '.info.yml'), $dir];
+  }
+
+  /**
+   * Drush can build the class: create() or a constructor without arguments.
+   */
+  private function canBeBuilt(string $class): bool {
+    $reflection = new \ReflectionClass($class);
+    if ($reflection->hasMethod('create') && $reflection->getMethod('create')->isStatic()) {
+      return TRUE;
+    }
+    $constructor = $reflection->getConstructor();
+    return !$constructor || $constructor->getNumberOfRequiredParameters() === 0;
+  }
+
+  /**
+   * Commands and aliases declared by the @command annotations of a class.
+   */
+  private function annotatedCommands(string $class): array {
+    $commands = [];
+    foreach ((new \ReflectionClass($class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+      $doc = (string) $method->getDocComment();
+      if (preg_match('/@command\s+(\S+)/', $doc, $command)) {
+        preg_match('/@aliases\s+(.+)$/m', $doc, $aliases);
+        $commands[$command[1]] = isset($aliases[1]) ? preg_split('/[\s,]+/', trim($aliases[1])) : [];
+      }
+    }
+    return $commands;
   }
 
 }

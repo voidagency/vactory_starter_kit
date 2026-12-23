@@ -7,11 +7,13 @@ namespace Drupal\Tests\vactory_dynamic_import\Kernel;
 use Drupal\vactory_dynamic_import\Service\TermNormalizationService;
 use Drupal\vactory_dynamic_import\Form\DynamicImportExecute;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * @coversDefaultClass \Drupal\vactory_dynamic_import\Service\TermNormalizationService
  * @group vactory_dynamic_import
  */
+#[RunTestsInSeparateProcesses]
 class TermNormalizationServiceTest extends KernelTestBase {
 
   /**
