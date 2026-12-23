@@ -340,6 +340,7 @@ drush cr                                                          # 5.
 - `voidagency/advagg` : le patch des commentaires d'en-tête du JS minifié est versionné dans le profil (`patches/contrib/advagg-73056-minified-header-comment.patch`) au lieu d'un gist (Redmine #73056).
 
 ### Interne
+- e2e : la spec `dynamic-field-json-api-locked-settings` désactive `vactory_news` à la fin si elle l'a activée, pour que les specs suivantes tournent sur le même site (Redmine #73238).
 - `vactory_icon` : README, affichage des icônes hors du sélecteur (la feuille de l'archive ne sert qu'au sélecteur ; un site rendu par Drupal fournit le même projet Icomoon dans son thème) (Redmine #73058).
 - `vactory_webform_auto_export` : `SftpPasswordTest` vérifie de nouveau la config au schéma strict, maintenant que la config d'un export a son schéma (Redmine #73173).
 - `scripts/stack` : option `--keycloak` de `stack up` (désactivée par défaut) et commande `stack keycloak up|down|status|token`. Un Keycloak de test partagé par les instances (version figée, base jetable, realm réimporté à chaque démarrage, mémoire comptée par le garde-mémoire), un client confidentiel, un client public et deux comptes de test par instance, secrets dans le `secrets.env` de l'instance, jamais affichés ; réglages `KEYCLOAK_*`, `vactory_test_keycloak` et client SSO de `vactory_sso` posés dans l'instance ; `stack rm` retire les clients et les comptes de l'instance. Documenté dans `docs/dev-stack.md` (« Keycloak de test »). Test Unit `StackKeycloakTest` (`vactory_core`) (Redmine #71573).
