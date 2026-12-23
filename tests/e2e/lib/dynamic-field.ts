@@ -120,8 +120,8 @@ export const KNOWN_PHP_MESSAGES: KnownIssue[] = [
   // popin (« Add one more », enregistrement), la valeur saisie des pages est
   // la chaîne de l'autocomplétion, parcourue comme un tableau : « foreach()
   // argument must be of type array|object, string given ». Trouvé par
-  // dynamic-field-node-queue (Redmine #73160), ticket à créer.
-  { id: '#73160 (node_queue, ticket à créer)', message: /NodeQueueElement::processElement\(\) \(line 85 /, path: /^journal php$/ },
+  // dynamic-field-node-queue (Redmine #73160). Redmine #73229.
+  { id: '#73229', message: /NodeQueueElement::processElement\(\) \(line 85 /, path: /^journal php$/ },
 ];
 
 /** Message PHP rendu dans une page ou une réponse AJAX (error_level verbose ou some). */

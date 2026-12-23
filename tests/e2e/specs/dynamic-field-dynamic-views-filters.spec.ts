@@ -98,7 +98,7 @@ async function checkNodes(page: any, baseURL: string | undefined, nid: string, e
 }
 
 /*
- * Défaut du profil trouvé par ce parcours (Redmine #73160, ticket à créer) :
+ * Défaut du profil trouvé par ce parcours, Redmine #73227 :
  * DynamicViews::processElement() lit les filtres dans `$element['args_filters']`
  * (clé `args_filters` des options du champ) et les y laisse ; le constructeur
  * de formulaires les prend pour des éléments enfants, et leurs valeurs
@@ -109,7 +109,7 @@ async function checkNodes(page: any, baseURL: string | undefined, nid: string, e
  * corrigé, à rendre normal alors.
  */
 test('args_filters : pages de l\'étiquette choisie dans la popin, rendues, lues par le front, rééditées (défaut connu)', async ({ page, baseURL }, testInfo) => {
-  test.fail(true, 'défaut : args_filters laissé dans l\'élément, InvalidArgumentException à l\'ouverture de la popin');
+  test.fail(true, 'Redmine #73227 : args_filters laissé dans l\'élément, InvalidArgumentException à l\'ouverture de la popin');
   const widgetId = setup.widgets.e2e_views_filters;
   expect(widgetId).toBe('vactory_dynamic_field_volatile:e2e_views_filters');
   const capture = capturer(page, testInfo);
