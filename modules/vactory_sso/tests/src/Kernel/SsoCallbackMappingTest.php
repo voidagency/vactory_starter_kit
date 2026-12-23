@@ -7,6 +7,7 @@ use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\oauth_login_oauth2\Controller\miniorange_oauth_clientController;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use GuzzleHttp\Handler\MockHandler;
@@ -225,6 +226,56 @@ class SsoCallbackMappingTest extends KernelTestBase {
     $this->assertSame('jane@example.com', $user->getInitialEmail());
     $this->assertSame([
       'SSO attribute mapping 3 ignored: the user entity has no field field_does_not_exist.',
+    ], $this->loggedMessages());
+  }
+
+  /**
+   * A mapping to a protected user field is skipped and logged.
+   *
+   * Fields that identify the account or decide its access (roles, status,
+   * name, password…) are never written from the identity provider, even by
+   * a mapping saved before 3.4.2 (Redmine #73038).
+   */
+  public function testProtectedFieldsNotWritten(): void {
+    Role::create(['id' => 'administrator', 'label' => 'Administrator'])->save();
+    $this->config('vactory_sso.settings')
+      ->set('max_attr_count', 5)
+      ->set('vactory_sso_drupal_user_attr_1', 'roles')
+      ->set('vactory_sso_keycloak_user_attr_1', 'groups')
+      ->set('vactory_sso_drupal_user_attr_2', 'status')
+      ->set('vactory_sso_keycloak_user_attr_2', 'enabled')
+      ->set('vactory_sso_drupal_user_attr_3', 'name')
+      ->set('vactory_sso_keycloak_user_attr_3', 'preferred_username')
+      ->set('vactory_sso_drupal_user_attr_4', 'pass')
+      ->set('vactory_sso_keycloak_user_attr_4', 'given_name')
+      ->set('vactory_sso_drupal_user_attr_5', 'mail')
+      ->set('vactory_sso_keycloak_user_attr_5', 'attributes.email')
+      ->save();
+    $account = $this->createSsoUser();
+    $pass = $account->getPassword();
+    $claims = $this->claims() + [
+      'groups' => ['administrator'],
+      'enabled' => 0,
+      'preferred_username' => 'someone-else',
+    ];
+    $claims['attributes']['email'] = ['jane.doe@example.com'];
+
+    $response = $this->ssoCallback($claims);
+
+    $this->assertSame('/', $response->getTargetUrl());
+    $this->assertSame((int) $account->id(), (int) $this->session->get('uid'));
+    $user = User::load($account->id());
+    $this->assertSame([], $user->getRoles(TRUE));
+    $this->assertTrue($user->isActive());
+    $this->assertSame('jane', $user->getAccountName());
+    $this->assertSame($pass, $user->getPassword());
+    // The e-mail address is still copied.
+    $this->assertSame('jane.doe@example.com', $user->getEmail());
+    $this->assertSame([
+      'SSO attribute mapping 1 ignored: the user field roles cannot be filled from the identity provider.',
+      'SSO attribute mapping 2 ignored: the user field status cannot be filled from the identity provider.',
+      'SSO attribute mapping 3 ignored: the user field name cannot be filled from the identity provider.',
+      'SSO attribute mapping 4 ignored: the user field pass cannot be filled from the identity provider.',
     ], $this->loggedMessages());
   }
 
