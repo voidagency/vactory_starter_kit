@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_quiz_certificat\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The certificate fields are added to the displays of the quiz on install.
@@ -15,6 +16,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatInstallTest extends KernelTestBase {
 
   /**
@@ -54,6 +56,25 @@ class CertificatInstallTest extends KernelTestBase {
     $this->container->get('module_installer')->install(['vactory_quiz']);
     $this->container->get('module_installer')->install(['vactory_quiz_certificat']);
     $this->assertCertificatComponents();
+  }
+
+  /**
+   * Uninstalled on a site whose quiz has no card display.
+   *
+   * A site may delete a display of the quiz: the uninstall loaded each one
+   * without checking it, and stopped on the missing one (Redmine #73059).
+   */
+  public function testUninstallWithoutCardDisplay(): void {
+    $installer = $this->container->get('module_installer');
+    $installer->install(['vactory_quiz_certificat']);
+    $storage = $this->container->get('entity_type.manager')->getStorage('entity_view_display');
+    $storage->load('node.vactory_quiz.card')->delete();
+
+    $installer->uninstall(['vactory_quiz_certificat']);
+
+    $this->assertFalse($this->container->get('module_handler')->moduleExists('vactory_quiz_certificat'));
+    $display = $this->container->get('entity_type.manager')->getStorage('entity_view_display')->load('node.vactory_quiz.default');
+    $this->assertNull($display->getComponent('field_enable_certificat'), 'field_enable_certificat is removed from the default display.');
   }
 
   /**

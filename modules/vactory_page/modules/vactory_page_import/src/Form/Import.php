@@ -175,7 +175,7 @@ class Import extends FormBase {
             $single_df_settings = [$widget_id => $df_settings[$widget_id]];
             $this->pageImportService->createDynamicFields($single_df_settings);
           }
-          $widget_data = $this->pageImportService->normalizeWidgetData($value);
+          $widget_data = $this->pageImportService->normalizeWidgetData($value, $widget_id);
           $paragraph = [
             "type" => "vactory_component",
             "paragraph_key" => $page_key . '|' . $key,
@@ -227,7 +227,7 @@ class Import extends FormBase {
               $templates[$dynamic_field_id][$dynamic_field_field] = $field_value;
             }
             foreach ($templates as $df_key => $data) {
-              $widget_data = $this->pageImportService->normalizeWidgetData($data);
+              $widget_data = $this->pageImportService->normalizeWidgetData($data, $df_key);
               if (str_starts_with($df_key, 'vactory_page_import:')) {
                 $single_df_settings = [$df_key => $df_settings[$df_key]];
                 $this->pageImportService->createDynamicFields($single_df_settings);
@@ -301,7 +301,7 @@ class Import extends FormBase {
             $widget_id = end($split);
           }
 
-          $widget_data = $this->pageImportService->normalizeWidgetData($value);
+          $widget_data = $this->pageImportService->normalizeWidgetData($value, $widget_id);
           $field_vactory_component = [
             "widget_id" => $widget_id,
             "widget_data" => $widget_data,
@@ -358,7 +358,7 @@ class Import extends FormBase {
                 $templates[$dynamic_field_id][$dynamic_field_field] = $field_value;
               }
               foreach ($templates as $df_key => $data) {
-                $widget_data = $this->pageImportService->normalizeWidgetData($data);
+                $widget_data = $this->pageImportService->normalizeWidgetData($data, $df_key);
                 if (str_starts_with($df_key, 'vactory_page_import:')) {
                   $single_df_settings = [reset($split) => $df_settings[reset($split)]];
                   $widget_id = $df_key;
@@ -426,7 +426,7 @@ class Import extends FormBase {
                 $templates[$dynamic_field_id][$dynamic_field_field] = $field_value;
               }
               foreach ($templates as $df_key => $data) {
-                $widget_data = $this->pageImportService->normalizeWidgetData($data);
+                $widget_data = $this->pageImportService->normalizeWidgetData($data, $df_key);
                 if (str_starts_with($df_key, 'vactory_page_import:')) {
                   $single_df_settings = [reset($split) => $df_settings[reset($split)]];
                   $widget_id = $df_key;

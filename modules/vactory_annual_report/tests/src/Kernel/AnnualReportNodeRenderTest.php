@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Rendering an annual report element, with or without its thematic.
@@ -17,6 +18,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_annual_report
  */
+#[RunTestsInSeparateProcesses]
 class AnnualReportNodeRenderTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

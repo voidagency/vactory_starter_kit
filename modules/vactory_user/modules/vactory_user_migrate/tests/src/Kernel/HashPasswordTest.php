@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\migrate\MigrateExecutableInterface;
 use Drupal\migrate\Row;
 use Drupal\vactory_user_migrate\Plugin\migrate\process\HashPassword;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the hash_password process plugin with the core password service.
@@ -13,6 +14,7 @@ use Drupal\vactory_user_migrate\Plugin\migrate\process\HashPassword;
  * @coversDefaultClass \Drupal\vactory_user_migrate\Plugin\migrate\process\HashPassword
  * @group vactory_user_migrate
  */
+#[RunTestsInSeparateProcesses]
 class HashPasswordTest extends KernelTestBase {
 
   /**
