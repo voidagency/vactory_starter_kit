@@ -11,6 +11,7 @@ use Drupal\file_entity\Form\FileEditForm as FileEntityEditForm;
 use Drupal\vactory_cloudinary\Form\FileEditForm;
 use Drupal\vactory_cloudinary\Services\VactoryCloudinaryManager;
 use Drupal\vactory_cloudinary\StreamWrapper\CloudinaryStreamWrapperOverride;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Our use of voidagency/cloudinary (fork of drupal/cloudinary) and its SDK.
@@ -27,6 +28,7 @@ use Drupal\vactory_cloudinary\StreamWrapper\CloudinaryStreamWrapperOverride;
  * @group vactory_cloudinary
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class CloudinaryIntegrationTest extends KernelTestBase {
 
   /**

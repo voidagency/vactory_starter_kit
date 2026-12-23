@@ -1,0 +1,11 @@
+# Appearance settings that vactory_field adds to the block form (Redmine #72864).
+block.block.*.third_party.vactory_field:
+  type: mapping
+  label: 'Block appearance'
+  mapping:
+    block_container:
+      type: string
+      label: 'Width'
+    container_spacing:
+      type: string
+      label: 'Spacing'
