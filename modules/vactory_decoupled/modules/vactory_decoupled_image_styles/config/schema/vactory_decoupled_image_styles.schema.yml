@@ -1,0 +1,13 @@
+vactory_decoupled_image_styles.settings:
+  type: config_object
+  label: 'Decoupled image styles settings'
+  mapping:
+    image_styles:
+      type: sequence
+      label: 'Image styles exposed to the front'
+      sequence:
+        type: string
+        label: 'Image style'
+    token:
+      type: string
+      label: 'Token renewed when an image style is saved'

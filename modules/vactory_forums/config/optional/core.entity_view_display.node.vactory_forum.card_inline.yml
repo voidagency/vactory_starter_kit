@@ -46,7 +46,7 @@ content:
     type: vactory_field_excerpt_formatter
     label: hidden
     settings:
-      trim_length: '270'
+      trim_length: 270
     third_party_settings: {  }
     weight: 3
     region: content

@@ -1,0 +1,10 @@
+vactory_google_places.settings:
+  type: config_object
+  label: 'Google Places settings'
+  mapping:
+    countries:
+      type: sequence
+      label: 'Countries the suggestions are limited to'
+      sequence:
+        type: string
+        label: 'Country code'

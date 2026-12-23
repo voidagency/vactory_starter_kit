@@ -14,3 +14,21 @@ vactory_espace_prive.settings:
     metatag_login_description:
       type: text
       label: "Description Metatag de la page d'authentification"
+    password_lifetime:
+      type: integer
+      label: 'Password lifetime'
+    path_login:
+      type: string
+      label: 'Path of the login page'
+    path_register:
+      type: string
+      label: 'Path of the register page'
+    path_profile:
+      type: string
+      label: 'Path of the profile page'
+    path_welcome:
+      type: string
+      label: 'Path of the welcome page'
+    path_password:
+      type: string
+      label: 'Path of the password page'

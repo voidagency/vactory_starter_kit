@@ -8,3 +8,37 @@ vactory_core.global_config:
     generate_pdf_thumbnail:
       type: boolean
       label: 'Generate thumbnails of PDF media'
+
+# Formatter lazy_image: one image style per device and density, and the
+# low quality placeholder style (LazyImageFormatter::defaultSettings()).
+field.formatter.settings.lazy_image:
+  type: mapping
+  label: 'Lazy image format settings'
+  mapping:
+    desktop_1x:
+      type: string
+      label: 'Desktop 1x image style'
+    desktop_2x:
+      type: string
+      label: 'Desktop 2x image style'
+    laptop_1x:
+      type: string
+      label: 'Laptop 1x image style'
+    laptop_2x:
+      type: string
+      label: 'Laptop 2x image style'
+    tablet_1x:
+      type: string
+      label: 'Tablet 1x image style'
+    tablet_2x:
+      type: string
+      label: 'Tablet 2x image style'
+    mobile_1x:
+      type: string
+      label: 'Mobile 1x image style'
+    mobile_2x:
+      type: string
+      label: 'Mobile 2x image style'
+    lqip:
+      type: string
+      label: 'Low quality image placeholder style'

@@ -5,3 +5,16 @@ vactory_header.config:
     message:
       type: text
       label: 'Header variante class'
+
+# Set by each header block (variante_number) and read by
+# vactory_header.module for the class of the header.
+vactory_header.settings:
+  type: config_object
+  label: 'Vactory header settings'
+  mapping:
+    variante_number:
+      type: integer
+      label: 'Number of the header variant in use'
+    use_lang_code:
+      type: boolean
+      label: 'Use the language code'
