@@ -1,0 +1,3 @@
+{% for component in content %}
+  {% for node in component.views.nodes %}<span class="tdt-views">{{ node.title }}</span>{% endfor %}
+{% endfor %}
