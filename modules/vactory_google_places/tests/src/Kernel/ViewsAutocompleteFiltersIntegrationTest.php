@@ -9,6 +9,7 @@ use Drupal\views\Entity\View;
 use Drupal\views\Views;
 use Drupal\views_autocomplete_filters\Plugin\views\filter\ViewsAutocompleteFiltersCombine;
 use Drupal\views_autocomplete_filters\Plugin\views\filter\ViewsAutocompleteFiltersString;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Our use of drupal/views_autocomplete_filters.
@@ -22,6 +23,7 @@ use Drupal\views_autocomplete_filters\Plugin\views\filter\ViewsAutocompleteFilte
  * @group vactory_google_places
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class ViewsAutocompleteFiltersIntegrationTest extends KernelTestBase {
 
   /**

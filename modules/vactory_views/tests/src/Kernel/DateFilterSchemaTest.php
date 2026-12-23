@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A view with a date_vactory or datetime_vactory filter can be saved.
@@ -21,6 +22,7 @@ use Drupal\views\Views;
  *
  * @group vactory_views
  */
+#[RunTestsInSeparateProcesses]
 class DateFilterSchemaTest extends KernelTestBase {
 
   /**

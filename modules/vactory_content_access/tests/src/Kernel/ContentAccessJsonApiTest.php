@@ -17,6 +17,7 @@ use Drupal\user\RoleInterface;
 use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Restricted content through the real routes: JSON:API and the node page.
@@ -28,6 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @group vactory_content_access
  */
+#[RunTestsInSeparateProcesses]
 class ContentAccessJsonApiTest extends KernelTestBase {
 
   use UserCreationTrait;

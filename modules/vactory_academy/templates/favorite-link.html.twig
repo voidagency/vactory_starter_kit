@@ -11,32 +11,31 @@
  * - flaggable: The flaggable entity.
  */
 #}
-{% apply spaceless %}
-    {# Attach the flag CSS library.#}
-    {{ attach_library('flag/flag.link') }}
+{#- Attach the flag CSS library. -#}
+{{- attach_library('flag/flag.link') -}}
 
-    {# Depending on the flag action, set the appropriate action class. #}
-    {% if action == 'unflag' %}
-        {% set action_class = 'action-unflag' %}
-        {% set is_favorite = 'favorite-course active' %}
-        {% set link_title = 'Retirer de la liste des favoris' %}
-    {% else %}
-        {% set action_class = 'action-flag' %}
-        {% set is_favorite = 'favorite-course' %}
-        {% set link_title = 'Ajouter à ma liste des favoris' %}
-    {% endif %}
-    {# Set the remaining Flag CSS classes. #}
-    {%
-        set classes = [
-        'flag',
-        'flag-' ~ flag.id()|clean_class,
-        'js-flag-' ~ flag.id()|clean_class ~ '-' ~ flaggable.id(),
-        action_class,
-    ]
-    %}
+{#- Depending on the flag action, set the appropriate action class. -#}
+{%- if action == 'unflag' -%}
+  {%- set action_class = 'action-unflag' -%}
+  {%- set is_favorite = 'favorite-course active' -%}
+  {%- set link_title = 'Retirer de la liste des favoris' -%}
+{%- else -%}
+  {%- set action_class = 'action-flag' -%}
+  {%- set is_favorite = 'favorite-course' -%}
+  {%- set link_title = 'Ajouter à ma liste des favoris' -%}
+{%- endif -%}
+{#- Set the remaining Flag CSS classes. -#}
+{%-
+  set classes = [
+    'flag',
+    'flag-' ~ flag.id()|clean_class,
+    'js-flag-' ~ flag.id()|clean_class ~ '-' ~ flaggable.id(),
+    action_class,
+  ]
+-%}
 
-    {# Set nofollow to prevent search bots from crawling anonymous flag links #}
-    {% set attributes = attributes.setAttribute('rel', 'nofollow') %}
+{#- Set nofollow to prevent search bots from crawling anonymous flag links -#}
+{%- set attributes = attributes.setAttribute('rel', 'nofollow') -%}
 
-    <div class="{{classes|join(' ')}}"><a{{ attributes.addClass(is_favorite).addClass('d-flex justify-content-end align-items-center mr-3') }}>{{ link_title }} </a></div>
-{% endapply %}
+<div class="{{classes|join(' ')}}"><a{{ attributes.addClass(is_favorite).addClass('d-flex justify-content-end align-items-center mr-3') }}>{{ link_title }} </a></div>
+{#- Nothing after the markup. -#}

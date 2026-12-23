@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * @file
+ * Runs the widget alter of vactory_decoupled, not installed by the test.
+ */
+
+use Drupal\Core\Form\FormStateInterface;
+
+require_once dirname(__DIR__, 3) . '/vactory_decoupled.module';
+
+/**
+ * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
+ */
+function vactory_decoupled_json_api_lock_test_field_widget_single_element_field_wysiwyg_dynamic_widget_form_alter(array &$element, FormStateInterface $form_state, array $context) {
+  // Absent before Redmine #73134: the value is then saved as sent.
+  if (function_exists('vactory_decoupled_field_widget_single_element_field_wysiwyg_dynamic_widget_form_alter')) {
+    vactory_decoupled_field_widget_single_element_field_wysiwyg_dynamic_widget_form_alter($element, $form_state, $context);
+  }
+}
