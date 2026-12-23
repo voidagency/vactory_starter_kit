@@ -1,6 +1,10 @@
 id: node_vactory_mediatheque_migration_default
 migration_group: default
 label: 'node vactory_mediatheque migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_mediatheque
 source:
   plugin: csv
   header_row_count: 1

@@ -93,6 +93,7 @@ class DuplicateParagraphController extends ControllerBase {
 
     return new JsonResponse([
       'status' => TRUE,
+      // phpcs:ignore -- Drupal message, translation context unchanged.
       'message' => $this->t('Paragraph duplicated !'),
       'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
     ], 200);
@@ -122,15 +123,17 @@ class DuplicateParagraphController extends ControllerBase {
 
       return new JsonResponse([
         'status' => TRUE,
+        // phpcs:ignore -- Drupal message, translation context unchanged.
         'message' => $this->t('Paragraph successfully deleted.'),
         'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
       ], 200);
     }
     catch (\Exception $e) {
+      // A refused access stays a 403; the body is unchanged.
       return new JsonResponse([
         'status' => FALSE,
         'message' => $e->getMessage(),
-      ], $e->getCode() ?: 400);
+      ], $e instanceof AccessDeniedHttpException ? 403 : ($e->getCode() ?: 400));
     }
   }
 
@@ -138,8 +141,9 @@ class DuplicateParagraphController extends ControllerBase {
    * Get list of widgets.
    */
   public function list(Request $request) {
+    // Outside the try: a refused access stays a 403.
+    $this->checkUserPermission();
     try {
-      $this->checkUserPermission();
       $vactoryProviderManager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
       $widgets_list = $vactoryProviderManager->getModalWidgetsList([]);
       $widgets_list = array_map(function ($widgets) {
@@ -167,8 +171,9 @@ class DuplicateParagraphController extends ControllerBase {
    * Create new paragraph.
    */
   public function new(Request $request) {
+    // Outside the try: a refused access stays a 403.
+    $this->checkUserPermission();
     try {
-      $this->checkUserPermission();
       $body = $this->parseRequestBody($request);
       $nid = $body['nid'] ?? NULL;
       $widget_id = $body['widget_id'] ?? NULL;
@@ -177,6 +182,11 @@ class DuplicateParagraphController extends ControllerBase {
       $bundle = $body['bundle'] ?? 'node--vactory_page';
       $vactoryProviderManager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
       $widget = $vactoryProviderManager->loadSettings($widget_id);
+      if (empty($widget)) {
+        // Module of the widget not enabled, or settings.yml removed: no
+        // paragraph is created for a widget that cannot be rendered.
+        throw new BadRequestHttpException(sprintf('Widget %s not found.', $widget_id));
+      }
       $widget_data = GenerateDummyPageService::prepareContent($widget);
       $paragraph = GenerateDummyPageService::createParagraph($widget_id, $widget_data);
 
@@ -210,6 +220,7 @@ class DuplicateParagraphController extends ControllerBase {
       clear_next_cache();
       return new JsonResponse([
         'status' => TRUE,
+        // phpcs:ignore -- Drupal message, translation context unchanged.
         'message' => $this->t('Paragraph duplicated !'),
         'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
       ], 200);
@@ -224,8 +235,9 @@ class DuplicateParagraphController extends ControllerBase {
    * Reorder the paragraphs.
    */
   public function reorder(Request $request) {
+    // Outside the try: a refused access stays a 403.
+    $this->checkUserPermission();
     try {
-      $this->checkUserPermission();
       $body = $this->parseRequestBody($request);
       $nid = $body['nid'] ?? NULL;
       $bundle = $body['bundle'] ?? 'node--vactory_page';
@@ -250,6 +262,7 @@ class DuplicateParagraphController extends ControllerBase {
       clear_next_cache();
       return new JsonResponse([
         'status' => TRUE,
+        // phpcs:ignore -- Drupal message, translation context unchanged.
         'message' => $this->t('Paragraph reordered successfully.'),
         'paragraphs' => $this->prepareComponentData($nid, $bundle)['data'] ?? [],
       ], 200);

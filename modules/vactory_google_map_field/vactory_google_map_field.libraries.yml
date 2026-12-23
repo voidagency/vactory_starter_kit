@@ -30,7 +30,3 @@ google-map-field-widget-renderer:
     - core/jquery
     - core/drupal
     - core/drupal.dialog
-
-google-map-apis:
-  js:
-    //maps.googleapis.com/maps/api/js?libraries=places&key=AIzaSyAJgWnaxO5HqBSYjDGD0paJ1RGve2yaiuU&sensor=false: { type: external }

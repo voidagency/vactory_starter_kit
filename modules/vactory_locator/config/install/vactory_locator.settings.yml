@@ -8,7 +8,3 @@ lat: ''
 lon: ''
 zoom: nothing
 path_url: agence
-dependencies:
-  enforced:
-    module:
-      - vactory_locator

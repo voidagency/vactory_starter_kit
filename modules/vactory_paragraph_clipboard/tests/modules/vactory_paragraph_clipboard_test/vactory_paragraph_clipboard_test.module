@@ -1,0 +1,17 @@
+<?php
+
+/**
+ * @file
+ * Test helpers for vactory_paragraph_clipboard.
+ */
+
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_ENTITY_TYPE_presave() for node.
+ */
+function vactory_paragraph_clipboard_test_node_presave(NodeInterface $node) {
+  if (\Drupal::state()->get('vactory_paragraph_clipboard_test.fail_node_save')) {
+    throw new \RuntimeException('Node save failed on purpose.');
+  }
+}

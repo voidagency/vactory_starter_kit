@@ -1,0 +1,4 @@
+# Modules of the profile that "stack smoke --enable-all" does not enable.
+# One per line, with the reason. Keep this list short: every module left out
+# is a module whose entry points are not checked.
+vactory_devtools  # outils de développement (devel, webprofiler…) absents du site de référence

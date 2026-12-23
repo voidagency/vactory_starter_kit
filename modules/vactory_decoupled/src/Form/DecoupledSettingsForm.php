@@ -6,6 +6,8 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\Entity\NodeType;
 use Drupal\user\Entity\Role;
+use Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Add protected routes.
@@ -13,6 +15,22 @@ use Drupal\user\Entity\Role;
  * @package Drupal\vactory_decoupled\Form
  */
 class DecoupledSettingsForm extends ConfigFormBase {
+
+  /**
+   * The subscriber that limits the fields accepted on registration.
+   *
+   * @var \Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
+   */
+  protected $registrationFields;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    $instance = parent::create($container);
+    $instance->registrationFields = $container->get('vactory_decoupled.user_registration_fields_subscriber');
+    return $instance;
+  }
 
   /**
    * Gets the configuration names that will be editable.
@@ -101,11 +119,54 @@ class DecoupledSettingsForm extends ConfigFormBase {
       '#description' => $this->t("Roles will be excluded from front authentication"),
     ];
 
+    // Default roles of accounts created through the JSON:API registration
+    // resource or the "espace privé" registration webform. Granting roles
+    // requires "administer permissions".
+    $form['registration'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Registration'),
+      '#group' => 'settings_tab',
+      '#access' => $this->currentUser()->hasPermission('administer permissions'),
+    ];
+    $grantable = array_filter(Role::loadMultiple(), [
+      UserRegistrationRolesSubscriber::class,
+      'isGrantable',
+    ]);
+    $form['registration']['registration_default_roles'] = [
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Roles granted on registration'),
+      '#options' => array_map(fn($role) => $role->label(), $grantable),
+      '#default_value' => $config->get('registration_default_roles') ?? [],
+      '#description' => $this->t('Roles added to accounts created through the JSON:API registration resource (/api/user/register) and through the "espace privé" registration webform (vactory_espace_prive_register). Roles sent in the registration request are always ignored. Administrator roles cannot be selected.'),
+    ];
+    $form['registration']['registration_allowed_fields'] = [
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Profile fields accepted on registration'),
+      '#options' => $this->registrationFields->allowableFields(),
+      '#default_value' => $config->get('registration_allowed_fields') ?? [],
+      '#description' => $this->t('Fields that the JSON:API registration resource (/api/user/register) accepts besides the name, the e-mail and the password. A registration that sends any other field is refused. Only allow fields that the user may fill in.'),
+    ];
+
     $form['iframe_excluded_paths']['iframe_paths'] = [
       '#type' => 'textarea',
       '#title' => t('Paths'),
       '#default_value' => $config->get('iframe_excluded_paths'),
       '#description' => t("Enter one value per line. <b>E.g</b>: /en/news, /node/5"),
+    ];
+
+    // With BASE_FRONTEND_URL, the HTML pages of the media domain (host of
+    // BASE_MEDIA_URL) redirect to the "not found" page of the front
+    // (FrontendRedirectSubscriber).
+    $form['frontend_redirect'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Frontend redirect'),
+      '#group' => 'settings_tab',
+    ];
+    $form['frontend_redirect']['redirect_media_domain'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Redirect the pages of the media domain to the front'),
+      '#default_value' => $config->get('redirect_media_domain') ?? TRUE,
+      '#description' => $this->t('HTML pages requested on the media domain (host of BASE_MEDIA_URL) redirect to the "not found" page of the front (BASE_FRONTEND_URL). Uncheck to serve them. Pages of an "api." domain always redirect.'),
     ];
 
     return $form;
@@ -115,12 +176,19 @@ class DecoupledSettingsForm extends ConfigFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-    $this->config('vactory_decoupled.settings')
+    $config = $this->config('vactory_decoupled.settings')
       ->set('routes', $form_state->getValue('routes'))
       ->set('cache_excluded_types', array_filter($form_state->getValue('cache_excluded_types')))
       ->set('auth_roles_excluded', array_filter($form_state->getValue('auth_roles_excluded')))
       ->set('iframe_excluded_paths', $form_state->getValue('iframe_paths'))
-      ->save();
+      ->set('redirect_media_domain', (bool) $form_state->getValue('redirect_media_domain'));
+    if ($form['registration']['#access']) {
+      $roles = array_filter($form_state->getValue('registration_default_roles') ?? []);
+      $config->set('registration_default_roles', array_values($roles));
+      $fields = array_filter($form_state->getValue('registration_allowed_fields') ?? []);
+      $config->set('registration_allowed_fields', array_values($fields));
+    }
+    $config->save();
     drupal_flush_all_caches();
     parent::submitForm($form, $form_state);
   }

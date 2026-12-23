@@ -1,7 +1,7 @@
 name: Locator
 type: module
 description: 'Map locator.'
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 package: Vactory
 dependencies:
   - address
@@ -29,7 +29,6 @@ dependencies:
   - user
   - vactory_field
   - vactory_google_map_field
-  - media_library_form_element
   - views_bulk_operations
   - views_autocomplete_filters
   - vactory_views

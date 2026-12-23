@@ -17,8 +17,6 @@
   left: 0;
   top: 0;
   bottom: 0;
-  background: url(../img/rings.svg) no-repeat center center;
-  background-size: 80px;
   z-index: 3;
 }
 

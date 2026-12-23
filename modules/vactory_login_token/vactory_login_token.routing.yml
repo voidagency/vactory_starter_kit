@@ -5,6 +5,7 @@ vactory_login_token.generate_token:
     _title: 'generate token'
   requirements:
     _permission: 'Administrer Token Login'
+    _csrf_token: 'TRUE'
 vactory_login_token.regenerate_token:
   path: 'admin/people/tokenRegenerate/{user}'
   defaults:
@@ -12,6 +13,7 @@ vactory_login_token.regenerate_token:
     _title: 'generate token'
   requirements:
     _permission: 'Administrer Token Login'
+    _csrf_token: 'TRUE'
 vactory_login_token.login_with_token:
   path: 'tokengenerate/login/{id}/{token}'
   defaults:
@@ -19,6 +21,8 @@ vactory_login_token.login_with_token:
     _title: 'login'
   requirements:
     _permission: 'access content'
+  options:
+    no_cache: TRUE
 vactory_login_token.authentication_profile:
   path: 'user/'
   requirements:
@@ -26,7 +30,7 @@ vactory_login_token.authentication_profile:
 vactory_login_token.settings:
   path: 'admin/people/tokenLogin/settings'
   defaults:
-    _controller: '\Drupal\vactory_login_token\Form\configTokenForm'
+    _form: '\Drupal\vactory_login_token\Form\ConfigForm'
     _title: 'settings Token login'
   requirements:
     _permission: 'Administrer Token Login'

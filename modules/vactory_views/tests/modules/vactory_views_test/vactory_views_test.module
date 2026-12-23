@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * @file
+ * Views data for the tests of vactory_views.
+ */
+
+/**
+ * Implements hook_views_data_alter().
+ *
+ * Gives a filter plugin to a field, as a project would: the state key
+ * "vactory_views_test.filter" holds [table, field, plugin ID].
+ */
+function vactory_views_test_views_data_alter(array &$data) {
+  $filter = \Drupal::state()->get('vactory_views_test.filter');
+  if ($filter) {
+    [$table, $field, $plugin_id] = $filter;
+    $data[$table][$field]['filter']['id'] = $plugin_id;
+  }
+}

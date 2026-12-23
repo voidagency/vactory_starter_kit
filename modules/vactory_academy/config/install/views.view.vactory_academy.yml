@@ -27,7 +27,6 @@ description: 'Find and manage academy posts.'
 tag: ''
 base_table: node_field_data
 base_field: nid
-core: 8.x
 display:
   default:
     display_plugin: default
@@ -111,7 +110,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: ''
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -470,7 +469,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: recommended_academies
+          limit_queue:
+            - recommended_academies
           entity_type: node
           plugin_id: entity_queue
       defaults:
@@ -558,7 +558,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -840,7 +840,8 @@ display:
           group_type: group
           admin_label: 'Contenu queue'
           required: true
-          limit_queue: academy_three_columns
+          limit_queue:
+            - academy_three_columns
           entity_type: node
           plugin_id: entity_queue
       defaults:
@@ -1017,7 +1018,8 @@ display:
           group_type: group
           admin_label: 'Contenu queue'
           required: true
-          limit_queue: academy_two_columns
+          limit_queue:
+            - academy_two_columns
           entity_type: node
           plugin_id: entity_queue
       filters:

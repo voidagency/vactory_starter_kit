@@ -1,0 +1,38 @@
+{#
+/**
+ * @file
+ * Fallback event card, for a theme without the "twigComponents" namespace.
+ *
+ * The event templates of this module embed the article components of the
+ * vactory theme (@twigComponents/article/…). A theme that does not declare
+ * that namespace (vactory_lite, stable…) gets this card instead of a server
+ * error. It is the shared card of vactory_core (Redmine #72462), with the
+ * dates of the event after the image.
+ *
+ * Available variables:
+ * - classes: classes of the card.
+ * - title: the title.
+ * - url: link of the title and of the read more link, or null.
+ * - image: the image.
+ * - subtitle: the content type label, or the category and the city (the
+ *   templates of the module print them in the subtitle block).
+ * - date_start, date_end: start and end of the event (day_short,
+ *   month_short), if any.
+ * - date_string: the date, if any.
+ * - intro: the excerpt.
+ * - summary: shown when there is no excerpt.
+ * - read_more: label of the read more link.
+ */
+#}
+{% extends "@vactory_core/components/article.twig" %}
+
+{% block image_after %}
+  {% if date_end|default %}
+    <div class="card__event__date">
+      {% if date_start|default %}
+        <span class="card__event__date__start">{{ date_start.day_short }} {{ date_start.month_short }}</span>
+      {% endif %}
+      <span class="card__event__date__end">{{ date_end.day_short }} {{ date_end.month_short }}</span>
+    </div>
+  {% endif %}
+{% endblock %}

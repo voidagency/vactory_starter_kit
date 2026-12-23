@@ -14,7 +14,6 @@ selection_criteria:
   31147433-bafa-49e4-aafe-0eda7464683b:
     id: 'entity_bundle:node'
     negate: false
-    uuid: 31147433-bafa-49e4-aafe-0eda7464683b
     context_mapping:
       node: node
     bundles:

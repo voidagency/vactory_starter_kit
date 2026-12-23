@@ -1,12 +1,17 @@
 name: 'Job Ads'
 description: 'Provide Job Ads content type and views listing.'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - vactory_core
   - vactory_field
   - vactory_views
   - webform
   - yoast_seo
+  - captcha
+  - entityqueue
+  - jsonapi_extras
+  - migrate_plus
+  - pathauto
 package: Vactory
 configure: vactory_job_ads.admin_settings

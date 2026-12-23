@@ -3,10 +3,17 @@
 namespace Drupal\Tests\vactory_core\Functional;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
+use Drupal\media\OEmbed\ProviderRepositoryInterface;
+use Drupal\media\OEmbed\ResourceFetcherInterface;
+use Drupal\media\OEmbed\UrlResolver;
 use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureProviderRepository;
+use Drupal\Tests\vactory_core\Functional\OEmbed\FixtureResourceFetcher;
+use Drupal\Tests\vactory_core\Functional\OEmbed\OEmbedNetworkGuard;
 use weitzman\DrupalTestTraits\ExistingSiteBase;
 
 /**
@@ -22,11 +29,25 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   protected array $modulesToInstall = [];
 
   /**
-   * List of modules to be uninstalled after the test.
+   * Modules installed for the running test class.
+   *
+   * Installed once, by the first test of the class that needs them, and
+   * uninstalled by the first test of the next class: installing and
+   * uninstalling them around every test took about a minute per test
+   * (Redmine #72267). Not in tearDownAfterClass(): the request is gone by
+   * then and config event subscribers (jsonapi_extras) fail. The modules of
+   * the last class of a run stay installed.
    *
    * @var string[]
    */
-  protected array $modulesToCleanup = [];
+  private static array $classModules = [];
+
+  /**
+   * Test class that installed self::$classModules.
+   *
+   * @var string|null
+   */
+  private static ?string $classModulesOwner = NULL;
 
   /**
    * Config factory.
@@ -41,13 +62,6 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    * @var \Drupal\Core\Language\LanguageManagerInterface
    */
   protected $languageManager;
-
-  /**
-   * Configs to be restored.
-   *
-   * @var array
-   */
-  private $cleanUpConfigs = [];
 
   /**
    * Track created DF files for cleanup.
@@ -85,13 +99,145 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   protected $cleanupMediaEntities = [];
 
   /**
+   * OEmbed services replaced by doubles in the test process.
+   */
+  private const OEMBED_SERVICES = [
+    'media.oembed.provider_repository',
+    'media.oembed.resource_fetcher',
+    'media.oembed.url_resolver',
+  ];
+
+  /**
+   * Container whose oEmbed services are replaced.
+   *
+   * @var object|null
+   */
+  private ?object $oembedContainer = NULL;
+
+  /**
+   * The site's oEmbed services, keyed by service ID.
+   *
+   * @var object[]
+   */
+  private array $oembedOriginals = [];
+
+  /**
+   * Provider repository and resource fetcher in use, empty before setUp().
+   *
+   * @var object[]
+   */
+  private array $oembedDoubles = [];
+
+  /**
    * {@inheritDoc}
    */
   protected function setUp(): void {
     parent::setUp();
+    // Uninstall the modules of the previous class before this class starts;
+    // the uninstall rebuilds the container.
+    if (self::$classModulesOwner !== static::class) {
+      self::uninstallClassModules($this->container->get('module_installer'));
+      self::$classModulesOwner = static::class;
+      $this->container = \Drupal::getContainer();
+    }
     $this->configFactory = $this->container->get('config.factory');
     $this->languageManager = $this->container->get('language_manager');
+    // Config left changed by a previous test whose setUp() or tearDown()
+    // failed before restoring it (Redmine #73031).
+    $this->restoreConfigs();
     $this->prepareRequiredModules();
+    // No oEmbed call to the network unless the test mocks it (#72336).
+    $guard = new OEmbedNetworkGuard();
+    $this->replaceOembedServices($guard, $guard);
+  }
+
+  /**
+   * Serves oEmbed from fixtures in the test process, without the network.
+   *
+   * Call it before creating a remote_video media: saving the media reads the
+   * provider list (oembed.com) and the resource (YouTube). Every YouTube URL
+   * gets the resource of tests/fixtures/oembed/youtube-video.json, without a
+   * thumbnail: the media gets the default oEmbed thumbnail. Requests to the
+   * site (drupalGet) are not covered: they run in the site process.
+   */
+  protected function mockOembed(): void {
+    $dir = dirname(__DIR__, 2) . '/fixtures/oembed';
+    $providers = new FixtureProviderRepository($dir . '/providers.json');
+    $fetcher = new FixtureResourceFetcher(
+      $providers,
+      $dir . '/youtube-video.json'
+    );
+    $this->replaceOembedServices($providers, $fetcher);
+  }
+
+  /**
+   * Replaces the oEmbed services of the test process until tearDown().
+   *
+   * The services of the site are kept and put back by
+   * restoreOembedServices(). Never set a service to NULL: the next container
+   * rebuild (a module install) fails on it, in this test or a later one.
+   *
+   * @param \Drupal\media\OEmbed\ProviderRepositoryInterface $providers
+   *   The provider repository.
+   * @param \Drupal\media\OEmbed\ResourceFetcherInterface $fetcher
+   *   The resource fetcher.
+   */
+  private function replaceOembedServices(
+    ProviderRepositoryInterface $providers,
+    ResourceFetcherInterface $fetcher,
+  ): void {
+    $this->oembedDoubles = [$providers, $fetcher];
+    // The container may have been rebuilt by a module install.
+    $container = \Drupal::getContainer();
+    if ($this->oembedContainer !== $container) {
+      $this->oembedContainer = $container;
+      $this->oembedOriginals = [];
+      foreach (self::OEMBED_SERVICES as $id) {
+        $this->oembedOriginals[$id] = $container->get($id);
+      }
+    }
+    $container->set('media.oembed.provider_repository', $providers);
+    $container->set('media.oembed.resource_fetcher', $fetcher);
+    $container->set('media.oembed.url_resolver', new UrlResolver(
+      $providers,
+      $fetcher,
+      $container->get('http_client'),
+      $container->get('module_handler'),
+      $container->get('cache.default')
+    ));
+    // The oEmbed source plugins, held by the media types, keep the services
+    // they were built with.
+    $container->get('entity_type.manager')->getStorage('media_type')
+      ->resetCache();
+  }
+
+  /**
+   * Puts the doubles back if a module install rebuilt the container.
+   */
+  private function ensureOembedServices(): void {
+    if ($this->oembedDoubles && $this->oembedContainer !== \Drupal::getContainer()) {
+      $this->replaceOembedServices(...$this->oembedDoubles);
+    }
+  }
+
+  /**
+   * Gives the site's oEmbed services back to the container.
+   *
+   * The container outlives the test: the next tests run in the same process.
+   */
+  private function restoreOembedServices(): void {
+    $container = \Drupal::getContainer();
+    // A rebuilt container never had the doubles.
+    if ($this->oembedContainer === $container) {
+      foreach ($this->oembedOriginals as $id => $service) {
+        $container->set($id, $service);
+      }
+      $container->get('entity_type.manager')->getStorage('media_type')
+        ->resetCache();
+    }
+    $this->oembedContainer = NULL;
+    $this->oembedOriginals = [];
+    $this->oembedDoubles = [];
   }
 
   /**
@@ -218,9 +364,9 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
       $config = $this->configFactory->getEditable($config_name);
       $storage_key = 'default';
     }
-    // Keep original value.
-    $original = $config->get($key);
-    $this->cleanUpConfigs[$storage_key][$config_name][$key] = $original;
+    // Keep the value from before the test: a second change of the same key
+    // must not replace it with the first change (Redmine #72187).
+    ConfigChangeRecorder::record($storage_key, $config_name, $key, $config->get($key));
 
     // Set new value.
     $config->set($key, $value);
@@ -249,7 +395,12 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    * Installs the given modules and tracks them for cleanup.
    */
   private function installModules(array $modules) {
-    $this->modulesToCleanup = [...$this->modulesToCleanup, ...$modules];
+    $moduleHandler = $this->container->get('module_handler');
+    $modules = array_values(array_filter($modules, fn($module) => !$moduleHandler->moduleExists($module)));
+    if (empty($modules)) {
+      return;
+    }
+    self::$classModules = [...self::$classModules, ...$modules];
     $moduleInstaller = $this->container->get('module_installer');
     $moduleInstaller->install($modules);
   }
@@ -413,6 +564,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    *   The created media entity.
    */
   protected function createMedia(array $values) {
+    $this->ensureOembedServices();
     $media = Media::create($values);
     $media->save();
     $this->cleanupMediaEntities[] = $media;
@@ -425,46 +577,55 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    * Restores all modified configuration values to their original state.
    */
   protected function tearDown(): void {
-    $this->restoreConfigs();
-    $this->uninstallCleanupModules();
-    $this->cleanupDfFiles();
+    // parent::tearDown() runs even if a cleanup step fails: it cleans the
+    // entities created by the test (Redmine #73031).
+    try {
+      $this->restoreConfigs();
+      $this->restoreOembedServices();
+      $this->cleanupDfFiles();
 
-    $this->cleanupEntitiesByType($this->cleanupWebforms);
-    $this->cleanupEntitiesByType($this->cleanupVocabularies);
-    $this->cleanupEntitiesByType($this->cleanupFileEntities);
-    $this->cleanupEntitiesByType($this->cleanupMediaEntities);
-
-    parent::tearDown();
+      $this->cleanupEntitiesByType($this->cleanupWebforms);
+      $this->cleanupEntitiesByType($this->cleanupVocabularies);
+      $this->cleanupEntitiesByType($this->cleanupFileEntities);
+      $this->cleanupEntitiesByType($this->cleanupMediaEntities);
+    }
+    finally {
+      parent::tearDown();
+    }
   }
 
   /**
    * Restores configuration values changed during the test.
    */
   private function restoreConfigs(): void {
-    foreach ($this->cleanUpConfigs as $storage_key => $configs) {
-      foreach ($configs as $config_name => $config_values) {
-        $config = $storage_key === 'default'
-          ? $this->configFactory->getEditable($config_name)
-          : $this->languageManager->getLanguageConfigOverride($storage_key, $config_name);
-
-        foreach ($config_values as $key => $value) {
-          $config->set($key, $value);
-        }
-        $config->save();
-      }
-    }
-    $this->cleanUpConfigs = [];
+    ConfigChangeRecorder::restore($this->configFactory, $this->languageManager);
   }
 
   /**
-   * Uninstalls modules that were installed the test execution.
+   * Uninstalls the modules installed for the running test class.
+   *
+   * @param \Drupal\Core\Extension\ModuleInstallerInterface $moduleInstaller
+   *   The module installer.
    */
-  private function uninstallCleanupModules(): void {
-    if (!empty($this->modulesToCleanup)) {
-      $moduleInstaller = $this->container->get('module_installer');
-      $moduleInstaller->uninstall($this->modulesToCleanup);
+  private static function uninstallClassModules(ModuleInstallerInterface $moduleInstaller): void {
+    $modules = self::$classModules;
+    $owner = self::$classModulesOwner;
+    self::$classModules = [];
+    if (!empty($modules)) {
+      $moduleInstaller->uninstall($modules);
+      if ($owner !== NULL) {
+        $owner::afterClassModulesUninstalled($modules);
+      }
     }
-    $this->modulesToCleanup = [];
+  }
+
+  /**
+   * Runs after the modules of the class are uninstalled.
+   *
+   * @param string[] $modules
+   *   The uninstalled modules.
+   */
+  protected static function afterClassModulesUninstalled(array $modules): void {
   }
 
   /**

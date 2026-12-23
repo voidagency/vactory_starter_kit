@@ -1,0 +1,21 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# contenus croisés (json_api_cross_content, module
+# vactory_decoupled_cross_content) des pages. Copié dans les templates volatils
+# par fixtures/dynamic-field-setup.php.
+name: 'E2E cross content'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E cross title'
+  cross:
+    type: json_api_cross_content
+    label: 'E2E cross content'
+    options:
+      '#required': TRUE
+      '#default_value':
+        resource: 'node--vactory_page'
+        filters:
+          - 'fields[node--vactory_page]=drupal_internal__nid,title'

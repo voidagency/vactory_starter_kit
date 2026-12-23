@@ -820,8 +820,7 @@ display:
           plugin_id: standard
           required: true
       display_description: ''
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       path: admin/newsletters
       menu:
         type: normal
@@ -904,7 +903,6 @@ display:
           default_argument_type: fixed
           default_argument_options:
             argument: ''
-          default_argument_skip_url: false
           summary_options:
             base_path: ''
             count: true
@@ -974,7 +972,7 @@ display:
           plugin_id: bundle
           operator: in
           value:
-            bfig_insight: bfig_insight
+            newsletter: newsletter
           group: 1
           exposed: false
           expose:
@@ -1079,8 +1077,7 @@ display:
       relationships: {  }
       display_description: ''
       rendering_language: '***LANGUAGE_language_interface***'
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       block_description: 'Block filtered by taxonomy - Card image'
       block_category: Newsletter
     cache_metadata:
@@ -1148,7 +1145,6 @@ display:
           default_argument_type: fixed
           default_argument_options:
             argument: ''
-          default_argument_skip_url: false
           summary_options:
             base_path: ''
             count: true
@@ -1218,7 +1214,7 @@ display:
           plugin_id: bundle
           operator: in
           value:
-            bfig_insight: bfig_insight
+            newsletter: newsletter
           group: 1
           exposed: false
           expose:
@@ -1323,8 +1319,7 @@ display:
       relationships: {  }
       display_description: ''
       rendering_language: '***LANGUAGE_language_interface***'
-      display_extenders:
-        metatag_display_extender: {  }
+      display_extenders: {  }
       block_description: 'Block filtered by taxonomy - Card simple'
       block_category: Newsletter
     cache_metadata:

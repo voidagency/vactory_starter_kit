@@ -2,11 +2,13 @@
 
 namespace Drupal\vactory_decoupled\Plugin\Field;
 
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Field\FieldItemList;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\TypedData\ComputedItemListTrait;
 use Drupal\Core\TypedData\TraversableTypedDataInterface;
+use Drupal\vactory_decoupled\BlocksManager;
 
 /**
  * Blocks per node.
@@ -46,7 +48,7 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
   /**
    * {@inheritDoc}
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $instance = parent::createInstance($definition, $name, $parent);
     $container = \Drupal::getContainer();
     $instance->blockManager = $container->get('vactory_decoupled.blocksManager');
@@ -87,15 +89,31 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
       'block_content_list',
     ];
     $this->cacheMetadata->addCacheTags($tags);
+    // Blocks visibility may depend on the response status of the router.
+    $this->cacheMetadata->addCacheContexts(['url.query_args:' . BlocksManager::RESPONSE_STATUS_QUERY_PARAMETER]);
+    // Visibility conditions of every block, shown or not: a block of a role
+    // varies by the roles of the user (Redmine #72850).
+    $this->cacheMetadata->addCacheableDependency($this->blockManager->getVisibilityCacheability());
+    // The content of a block, its lists included, comes from a sub-request:
+    // its cacheability applies to the field (Redmine #72279).
+    foreach ($value as &$block) {
+      if (($block['cacheability'] ?? NULL) instanceof CacheableDependencyInterface) {
+        $this->cacheMetadata->addCacheableDependency($block['cacheability']);
+      }
+      unset($block['cacheability']);
+    }
+    unset($block);
     $this->moduleHandler->alter('internal_blocks_cacheability', $this->cacheMetadata, $entity, $value);
-    $this->moduleHandler->alter('node_internal_blocks', $value, $entity);
+    // The cacheability of the blocks a module adds applies to the field too
+    // (Redmine #73145).
+    $this->moduleHandler->alter('node_internal_blocks', $value, $entity, $this->cacheMetadata);
     $this->list[0] = $this->createItem(0, $value);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function access($operation = 'view', AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($operation = 'view', ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $access = parent::access($operation, $account, TRUE);
 
     if ($return_as_object) {

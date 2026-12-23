@@ -1,6 +1,10 @@
 id: node_vactory_job_ads_migration_default
 migration_group: default
 label: 'node vactory_job_ads migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_job_ads
 source:
   plugin: csv
   header_row_count: 1

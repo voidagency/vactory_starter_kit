@@ -2,9 +2,19 @@ name: Announcements
 type: module
 description: 'Provide Announcement content type and views listing.'
 package: Vactory
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 configure: vactory_announcements.admin_settings
 dependencies:
   - media_library
   - scheduler
   - smart_trim
+  - better_exposed_filters
+  - jsonapi_extras
+  - menu_ui
+  - path
+  - pathauto
+  - taxonomy
+  - vactory_core
+  - vactory_cross_content
+  - vactory_field
+  - vactory_views

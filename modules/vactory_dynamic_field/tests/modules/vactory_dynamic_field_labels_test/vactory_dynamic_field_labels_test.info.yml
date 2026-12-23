@@ -1,0 +1,8 @@
+name: 'Vactory Dynamic Field labels test'
+type: module
+description: 'A widget with fields without label and groups with a name, for the tests of vactory_dynamic_field.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_dynamic_field

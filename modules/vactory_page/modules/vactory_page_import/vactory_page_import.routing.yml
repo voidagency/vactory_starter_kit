@@ -20,4 +20,4 @@ vactory_page_import.download_form:
     _form: '\Drupal\vactory_page_import\Form\DownloadForm'
     _title: 'Download Exported Content'
   requirements:
-    _permission: 'access content'
+    _role: 'administrator'

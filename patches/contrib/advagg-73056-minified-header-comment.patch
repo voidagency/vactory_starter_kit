@@ -1,0 +1,29 @@
+Drop the header comment of an already minified JS file, and nothing else.
+
+advagg_js_minify returns an already minified file as it is. The profile
+removes its header comment (name, version, license) so that the aggregate
+does not show the versions of the libraries. The former patch used
+'#/[*][!]*(.)*[*]/#' on the whole file: greedy on a line, it cut from a
+"/*" inside a string ("image/*" in additional-methods.min.js of
+jquery-validation) to the last "*/" of the line, which broke the JS; with
+PCRE JIT it could fail ("JIT stack limit exhausted"), preg_replace()
+returned NULL and the file went empty into the aggregate. Only a comment
+at the start of the file is removed now, and the file is kept as it is
+when PCRE fails.
+
+diff --git a/advagg_js_minify/src/Asset/JsMinifier.php b/advagg_js_minify/src/Asset/JsMinifier.php
+index 7acd417..9ddcea3 100644
+--- a/advagg_js_minify/src/Asset/JsMinifier.php
++++ b/advagg_js_minify/src/Asset/JsMinifier.php
+@@ -53,7 +53,10 @@ class JsMinifier extends SingleAssetOptimizerBase {
+ 
+     // Do not re-minify if the file is already minified.
+     if ($this->isMinified($contents)) {
+-      return $contents;
++      // Drop the header comment only (name, version, license). A comment
++      // marker inside the code, as "image/*" in a string, stays. When PCRE
++      // fails, preg_replace() returns NULL: the file is kept as it is.
++      return preg_replace('#^\s*/\*.*?\*/\s*#s', '', $contents, 1) ?? $contents;
+     }
+     $this->clean($contents, $asset);
+ 

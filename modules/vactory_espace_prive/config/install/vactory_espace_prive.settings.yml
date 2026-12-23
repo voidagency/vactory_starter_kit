@@ -8,7 +8,3 @@ metatag_register_title: ''
 metatag_register_description: ''
 metatag_login_title: ''
 metatag_login_description: ''
-dependencies:
-  enforced:
-    module:
-      - vactory_espace_prive

@@ -1,10 +1,13 @@
 name: 'Publication'
 description: 'Provide publication content type and views listing.'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - vactory_core
   - vactory_field
   - vactory_views
   - jsonapi_extras
+  - entityqueue
+  - migrate_plus
+  - pathauto
 package: Vactory

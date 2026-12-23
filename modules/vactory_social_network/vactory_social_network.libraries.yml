@@ -16,3 +16,4 @@ views_filter_links:
     - core/jquery
     - core/drupalSettings
     - core/once
+    - core/drupal

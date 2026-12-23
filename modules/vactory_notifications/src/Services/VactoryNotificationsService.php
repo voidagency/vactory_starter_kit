@@ -2,7 +2,6 @@
 
 namespace Drupal\vactory_notifications\Services;
 
-use Drupal\Component\EventDispatcher\ContainerAwareEventDispatcher;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -11,9 +10,10 @@ use Drupal\Core\Mail\MailManagerInterface;
 use Drupal\Core\Utility\Token;
 use Drupal\node\NodeInterface;
 use Drupal\vactory_notifications\Event\VactoryNotificationsToastEvent;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
- * Class VactoryNotificationsService.
+ * Sends the notifications of the site, by mail and as toast messages.
  */
 class VactoryNotificationsService {
 
@@ -45,8 +45,9 @@ class VactoryNotificationsService {
    */
   protected $entityRepository;
 
-
   /**
+   * Config factory service.
+   *
    * @var \Drupal\Core\Config\ConfigFactoryInterface
    */
   protected $configFactory;
@@ -68,19 +69,27 @@ class VactoryNotificationsService {
   /**
    * Event dispatcher service.
    *
-   * @var \Drupal\Component\EventDispatcher\ContainerAwareEventDispatcher
+   * @var \Symfony\Contracts\EventDispatcher\EventDispatcherInterface
    */
   protected $eventDispatcher;
 
   /**
-   * @param MailManagerInterface $mail_manager
-   *   Mail manager service
-   * @param LanguageManagerInterface $language_manager
-   *   Language manager service
-   * @param EntityTypeManagerInterface $entityTypeManager
-   *   Entity type manager service
-   * @param ConfigFactoryInterface $configFactory
-   *   Config factory service
+   * Constructs the notifications service.
+   *
+   * @param \Drupal\Core\Mail\MailManagerInterface $mail_manager
+   *   Mail manager service.
+   * @param \Drupal\Core\Language\LanguageManagerInterface $language_manager
+   *   Language manager service.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   Entity type manager service.
+   * @param \Drupal\Core\Entity\EntityRepositoryInterface $entityRepository
+   *   Entity repository service.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   Config factory service.
+   * @param \Drupal\Core\Utility\Token $token
+   *   Token service.
+   * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   Event dispatcher service.
    */
   public function __construct(
     MailManagerInterface $mail_manager,
@@ -89,7 +98,7 @@ class VactoryNotificationsService {
     EntityRepositoryInterface $entityRepository,
     ConfigFactoryInterface $configFactory,
     Token $token,
-    ContainerAwareEventDispatcher $eventDispatcher
+    EventDispatcherInterface $eventDispatcher,
   ) {
     $this->mailManager = $mail_manager;
     $this->languageManager = $language_manager;
@@ -111,7 +120,6 @@ class VactoryNotificationsService {
    * @param string $mail_body
    *   Data (If empty, fallback to config's default mail body).
    */
-
   public function sendNotificationByMail($subject, $to_mail, $mail_body = '') {
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
     // Mail.
@@ -123,7 +131,6 @@ class VactoryNotificationsService {
     $params['message'] = $mail_body;
     $params['subject'] = $subject;
     $params['options']['title'] = $subject;
-    /* @var  /Drupal\Core\Mail\MailManager $mailManager */
     try {
       $this->mailManager->mail($module, $key, $to, $langcode, $params, $reply, $send);
       return TRUE;
@@ -204,10 +211,10 @@ class VactoryNotificationsService {
           $translated_mail_message = !empty($node_notification_mail_message) ? $node_notification_mail_message : $translated_mail_message;
         }
         $translated_notification = $notification->addTranslation($langcode);
-        $translated_notification_title = isset($translated_notification_title) ? $translated_notification_title : $this->notificationConfig->get('notifications_default_title');
-        $translated_notification_message = isset($translated_notification_message) ? $translated_notification_message : $this->notificationConfig->get('notifications_default_message');
-        $translated_mail_subject = isset($translated_mail_subject) ? $translated_mail_subject : $this->notificationConfig->get('mail_default_subject');
-        $translated_mail_message = isset($translated_mail_message) ? $translated_mail_message : $this->notificationConfig->get('mail_default_message');
+        $translated_notification_title = $translated_notification_title ?? $this->notificationConfig->get('notifications_default_title');
+        $translated_notification_message = $translated_notification_message ?? $this->notificationConfig->get('notifications_default_message');
+        $translated_mail_subject = $translated_mail_subject ?? $this->notificationConfig->get('mail_default_subject');
+        $translated_mail_message = $translated_mail_message ?? $this->notificationConfig->get('mail_default_message');
         // Tokens replacement.
         $translated_notification->name = $this->token->replace($translated_notification_title, ['entity' => $notification]);
         $translated_notification->notification_message = $this->token->replace($translated_notification_message, ['entity' => $notification]);

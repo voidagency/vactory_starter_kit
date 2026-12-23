@@ -257,7 +257,7 @@ function vactory_annual_report_form_alter(&$form, $form_state, $form_id) {
       ],
       '#media_type' => [
         '#theme'          => 'vactory_annual_report_filter_links_media_type',
-        '#links'          => (isset($form['field_ar_media_type_target_id']['#options']) ? $form['field_ar_media_type_target_id']['#options'] : []),
+        '#links'          => $form['field_ar_media_type_target_id']['#options'] ?? [],
         '#filter_name'    => 'field_ar_media_type_target_id',
         '#filter_current' => $current_media_type,
       ],
@@ -276,15 +276,18 @@ function vactory_annual_report_preprocess_node(&$variables) {
     return;
   }
 
+  // Required in the form only: an element saved by code (import, migration,
+  // API) may have no thematic, hence no link to its listing.
+  $term_thematic_id = (int) $node->get('field_ar_thematic')->target_id;
+  if (!$term_thematic_id) {
+    return;
+  }
+
   $view = &drupal_static(__FUNCTION__);
   if (!isset($view)) {
     $view = Views::getView('annual_report');
     $view->setDisplay('digital_report_listing_page');
   }
-
-  $term_thematic_id = (int) $node->get('field_ar_thematic')
-    ->first()
-    ->getString();
 
   /** @var \Drupal\Core\Url $view_url */
   $view_url = $view->getUrl();

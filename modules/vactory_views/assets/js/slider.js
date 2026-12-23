@@ -12,28 +12,45 @@
    */
   Drupal.behaviors.vactoryViewsSlider = {
     attach: function (context, settings) {
+      // Slick, Drupal.vars.vactory and Drupal.theme.vButtonMarkup come from
+      // the front theme (vactory theme), not from this library. Without Slick
+      // there is no slider to build; without the two others, the defaults
+      // below apply (Redmine #73207).
+      if (typeof $.fn.slick !== 'function') {
+        return;
+      }
 
-      var rtlMode = Drupal.vars.vactory.is_rtl,
+      var rtlMode = (Drupal.vars && Drupal.vars.vactory) ? Drupal.vars.vactory.is_rtl : document.documentElement.dir === 'rtl',
         isTablette = (matchMedia("only screen and (max-width: 992px)").matches && matchMedia("only screen and (min-width: 768px)").matches) ? true : false,
         isSmallDevice = (matchMedia("only screen and (max-width: 767px)").matches) ? true : false,
         resizeTimer,
-        prevArrow = Drupal.theme('vButtonMarkup', {
+        prevArrow = arrowMarkup({
           'css': rtlMode ? 'slick-next' : 'slick-prev',
           'icon': rtlMode ? 'icon-arrow-right' : 'icon-arrow-left',
           'ariaLabel': rtlMode ? 'next-slide' : 'previous-slide'
         }),
-        nextArrow = Drupal.theme('vButtonMarkup', {
+        nextArrow = arrowMarkup({
           'css': rtlMode ? 'slick-prev' : 'slick-next',
           'icon': rtlMode ? 'icon-arrow-left' : 'icon-arrow-right',
           'ariaLabel': rtlMode ? 'previous-slide' : 'next-slide'
         });
+
+      /**
+       * Markup of an arrow: the theme's vButtonMarkup, or a plain button.
+       */
+      function arrowMarkup(button) {
+        if (typeof Drupal.theme.vButtonMarkup === 'function') {
+          return Drupal.theme('vButtonMarkup', button);
+        }
+        return '<button type="button" class="' + button.css + '" aria-label="' + button.ariaLabel + '"></button>';
+      }
 
       function initVactoryViewSlider() {
         $('.vactory-slider').each(function () {
           // Grab slider.
           var $slider = $(this);
           // Grab views slider settings.
-          var $settings_views = $.parseJSON($slider.attr('data-settings'));
+          var $settings_views = JSON.parse($slider.attr('data-settings'));
           // Default settings.
           var $settings_defaults = {
             rtl: rtlMode,

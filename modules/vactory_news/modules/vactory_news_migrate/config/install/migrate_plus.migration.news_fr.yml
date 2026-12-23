@@ -1,6 +1,10 @@
 id: news_fr
 migration_group: vactory
 label: 'News FR'
+dependencies:
+  enforced:
+    module:
+      - vactory_news_migrate
 
 source:
   plugin: csv

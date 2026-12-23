@@ -3,16 +3,22 @@ vactory_form_autosave.update:
   defaults:
     _title: 'Update forms drafts'
     _controller: '\Drupal\vactory_form_autosave\Controller\VactoryFormAutosaveController::updateFormDraft'
+  methods: [POST]
   requirements:
     _permission: 'access content'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
 
 vactory_form_autosave.draft:
   path: '/vactory-form-autosave/draft'
   defaults:
     _title: 'get form draft'
     _controller: '\Drupal\vactory_form_autosave\Controller\VactoryFormAutosaveController::getFormDraft'
+  methods: [POST]
   requirements:
     _permission: 'access content'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
 vactory_form_autosave.settings_form:
   path: '/admin/config/system/vactory-form-autosave'
   defaults:

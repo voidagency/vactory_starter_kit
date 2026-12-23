@@ -1,7 +1,8 @@
 name: 'Vactory OTP'
 description: 'Provides an otp service.'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 package: Vactory
 dependencies:
+  - vactory_core
   - vactory_sms_sender

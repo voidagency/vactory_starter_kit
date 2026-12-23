@@ -16,6 +16,11 @@ use Drupal\Component\Annotation\Plugin;
  * @see plugin_api
  * @see hook_reminder_info_alter()
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_reminder\Attribute\Reminder.
+ *
+ * @see \Drupal\vactory_reminder\Attribute\Reminder
+ *
  * @Annotation
  */
 class Reminder extends Plugin {

@@ -5,9 +5,15 @@
  * Install, update and uninstall functions for the vactory_icon module.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryIconRequirements::runtime() instead; this
+ * function is kept for earlier versions (Redmine #73034).
  */
+#[LegacyRequirementsHook]
 function vactory_icon_requirements($phase) {
   $requirements = [];
   $provider_plugin = \Drupal::config('vactory_icon.settings')->get('provider_plugin');

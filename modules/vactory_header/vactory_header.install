@@ -12,6 +12,12 @@ use Drupal\block_content\Entity\BlockContent;
  * Implements hook_install().
  */
 function vactory_header_install() {
+  // The block stays after an uninstall (it depends on its block content, not
+  // on the module): a second install keeps it and creates nothing, instead of
+  // failing on its ID (Redmine #72865).
+  if (Block::load('vactory_decoupled_default_header')) {
+    return;
+  }
   $widget_data['extra_field']['use_menu'] = 'main';
   // Create a new block content entity.
   $block_content = BlockContent::create([

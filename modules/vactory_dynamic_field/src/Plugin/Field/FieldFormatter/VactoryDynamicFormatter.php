@@ -13,6 +13,7 @@ use Drupal\Core\Url;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaInterface;
+use Drupal\vactory_dynamic_field\TemplateDefaults;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -58,6 +59,13 @@ class VactoryDynamicFormatter extends FormatterBase {
   protected $fileUrlGenerator;
 
   /**
+   * The Twig loader of the templates files.
+   *
+   * @var \Twig\Loader\FilesystemLoader
+   */
+  protected $twigLoader;
+
+  /**
    * {@inheritDoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -66,7 +74,37 @@ class VactoryDynamicFormatter extends FormatterBase {
     $instance->platformProvider = $container->get('vactory_dynamic_field.vactory_provider_manager');
     $instance->loggerChannelFactory = $container->get('logger.factory');
     $instance->fileUrlGenerator = $container->get('file_url_generator');
+    $instance->twigLoader = $container->get('twig.loader.filesystem');
     return $instance;
+  }
+
+  /**
+   * The path main.html.twig includes the templates of the widgets from.
+   *
+   * The Twig loader finds a template by a path relative to the root of
+   * Drupal, or in a namespace. The widgets of the private files (volatile
+   * widgets, imported pages) are in an absolute folder when the private files
+   * path is absolute, as outside of the root: this folder is registered as
+   * the namespace of the platform (Redmine #73158).
+   *
+   * @param string $platform
+   *   The platform of the widget.
+   * @param string|null $widgets_path
+   *   The folder of the widgets of the platform.
+   *
+   * @return string|null
+   *   The folder, or the namespace of an absolute folder (@...).
+   */
+  protected function twigWidgetsPath(string $platform, ?string $widgets_path): ?string {
+    if ($widgets_path === NULL || !str_starts_with($widgets_path, '/') || !is_dir($widgets_path)) {
+      return $widgets_path;
+    }
+    $namespace = 'vactory_dynamic_field_widgets__' . $platform;
+    $widgets_path = rtrim($widgets_path, '/');
+    if (!in_array($widgets_path, $this->twigLoader->getPaths($namespace), TRUE)) {
+      $this->twigLoader->addPath($widgets_path, $namespace);
+    }
+    return '@' . $namespace;
   }
 
   /**
@@ -102,7 +140,7 @@ class VactoryDynamicFormatter extends FormatterBase {
           $format = $info['options']['#format'] ?? 'full_html';
           $build = [
             '#type'   => 'processed_text',
-            '#text'   => isset($value['value']) ? $value['value'] : '',
+            '#text'   => $value['value'] ?? '',
             '#format' => $format,
           ];
 
@@ -177,8 +215,9 @@ class VactoryDynamicFormatter extends FormatterBase {
             $key = array_keys($value)[0] ?? '';
             if (isset($value[$key]['selection'])) {
               $file = reset($value[$key]['selection']);
-              $mid = $file['target_id'];
-              $media = Media::load($mid);
+              // An empty file field keeps a selection without media id.
+              $mid = $file['target_id'] ?? NULL;
+              $media = empty($mid) ? NULL : Media::load($mid);
               if (isset($media) && $media instanceof MediaInterface) {
                 $fid = (int) $media->get('field_media_file')->getString();
                 $file = File::load($fid);
@@ -247,18 +286,22 @@ class VactoryDynamicFormatter extends FormatterBase {
 
         // Views.
         if ($info['type'] === 'dynamic_views' && !empty($value)) {
-          $value = array_merge($value, $info['options']['#default_value']);
+          // The saved value wins over the template (Redmine #73181).
+          $value = TemplateDefaults::dynamicViews($info['options']['#default_value'] ?? [], $value);
           $value = \Drupal::service('vactory.views.to_api')->normalize($value);
         }
 
-        // Collection.
-        if ($info['type'] === 'json_api_collection' && !empty($value)) {
-          $value = array_merge($value, $info['options']['#default_value']);
+        // Collection, given by vactory_decoupled, which vactory_dynamic_field
+        // does not require (Redmine #73170).
+        if ($info['type'] === 'json_api_collection' && !empty($value) && \Drupal::hasService('vactory_decoupled.jsonapi.generator')) {
+          // The saved value wins, as in the answer read by the front
+          // (Redmine #73181).
+          $value = TemplateDefaults::jsonApiCollection($info['options']['#default_value'] ?? [], $value);
           $value = \Drupal::service('vactory_decoupled.jsonapi.generator')->fetch($value);
         }
 
-        // Webform.
-        if ($info['type'] === 'webform_decoupled' && !empty($value)) {
+        // Webform, given by vactory_decoupled_webform.
+        if ($info['type'] === 'webform_decoupled' && !empty($value) && \Drupal::hasService('vactory.webform.normalizer')) {
           $webform_id = $value['id'];
           $value['elements'] = \Drupal::service('vactory.webform.normalizer')->normalize($webform_id);
         }
@@ -290,8 +333,12 @@ class VactoryDynamicFormatter extends FormatterBase {
     foreach ($items as $delta => $item) {
       $widget_id = $item->widget_id;
       $widget_data = json_decode($item->widget_data, TRUE);
-      list($platform, $template_id) = explode(':', $widget_id);
       $settings = $this->platformProvider->loadSettings($widget_id);
+      if ($settings === []) {
+        // Unknown widget (module not enabled): already logged, render nothing.
+        continue;
+      }
+      [$platform, $template_id] = explode(':', $widget_id);
       $widgets_path = $this->platformProvider->getWidgetsPath($widget_id);
 
       // Current template to find.
@@ -308,7 +355,9 @@ class VactoryDynamicFormatter extends FormatterBase {
       // Add is dummy to check.
       if (isset($widget_data['auto-populate']) && $widget_data['auto-populate'] === TRUE) {
         $content['is_dummy'] = TRUE;
-        $content['has_static_tpl'] = file_exists($widgets_path . '/' . $content['template'] . '/static.html.twig');
+        // Missing, empty or blank static.html.twig: default preview (#72725).
+        $content['has_static_tpl'] = !empty($settings['static_widget']);
+        $content['widget_name'] = $settings['name'] ?? $widget_id;
       }
 
       if (!$content['is_dummy']) {
@@ -371,7 +420,7 @@ class VactoryDynamicFormatter extends FormatterBase {
         '#item' => $item,
         '#content' => $content,
         '#platform' => $platform,
-        '#widgets_path' => $widgets_path,
+        '#widgets_path' => $this->twigWidgetsPath($platform, $widgets_path),
         "#cache" => is_array($cache) ? $cache : [],
       ];
 

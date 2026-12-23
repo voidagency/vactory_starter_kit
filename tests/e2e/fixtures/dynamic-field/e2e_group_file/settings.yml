@@ -1,0 +1,16 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73141) : un
+# fichier dans un groupe, suivi d'un champ hors groupe. Copié dans les
+# templates volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E group file'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  group_docs:
+    g_title: 'E2E documents group'
+    group_file:
+      type: file
+      label: 'E2E grouped document'
+  after:
+    type: text
+    label: 'E2E after'

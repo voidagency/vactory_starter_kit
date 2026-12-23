@@ -19,9 +19,12 @@ use Drupal\Core\Render\Element;
 use Drupal\jsonapi_extras\Entity\JsonapiResourceConfig;
 use Drupal\link\LinkItemInterface;
 use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Drupal\symfony_mailer\EmailInterface;
 use Drupal\system\Entity\Menu;
 use Drupal\user\UserInterface;
+use Drupal\vactory_core\CoreCompat;
+use Drupal\vactory_decoupled\JsonApiCollectionLock;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Drupal\simple_oauth\Entities\AccessTokenEntity;
 use Drupal\user\Entity\User;
@@ -31,6 +34,7 @@ use Drupal\Component\Utility\UrlHelper;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\GuzzleException;
 use Drupal\menu_item_extras\Entity\MenuItemExtrasMenuLinkContent;
 
 /**
@@ -406,7 +410,11 @@ $info['text_default']['field_types'][] = 'map';
  * Implements hook_entity_type_alter().
  */
 function vactory_decoupled_entity_type_alter(array &$entity_types) {
-  $entity_types['comment']->addConstraint('jsonapi_recaptcha');
+  // Comment may have been uninstalled before 3.3.0, when vactory_field did
+  // not declare it yet (Redmine #71808).
+  if (isset($entity_types['comment'])) {
+    $entity_types['comment']->addConstraint('jsonapi_recaptcha');
+  }
   $entity_types['node']->addConstraint('jsonapi_recaptcha');
 }
 
@@ -426,16 +434,19 @@ function vactory_decoupled_entity_type_alter(array &$entity_types) {
  */
 function get_oauth_user_infos(UserInterface $user) {
   $full_name = $user->getDisplayName();
-  $first_name = $user->get('field_first_name')->getString();
-  $last_name = $user->get('field_last_name')->getString();
+  // Fields of vactory_user, optional (Redmine #73183).
+  $first_name = $user->hasField('field_first_name') ? $user->get('field_first_name')->getString() : '';
+  $last_name = $user->hasField('field_last_name') ? $user->get('field_last_name')->getString() : '';
   if (!empty($first_name) && !empty($last_name)) {
     $full_name = $first_name . ' ' . $last_name;
   }
 
   $avatar = NULL;
 
-  if (user_picture_enabled() && !$user->get('user_picture')->isEmpty()) {
-    $pictureUri = $user->get('user_picture')->entity->getFileUri();
+  // The field may still hold the id of a deleted file: no avatar then.
+  $picture = user_picture_enabled() ? $user->get('user_picture')->entity : NULL;
+  if ($picture) {
+    $pictureUri = $picture->getFileUri();
     $style = \Drupal::entityTypeManager()
       ->getStorage('image_style')
       ->load('avatar');
@@ -467,11 +478,18 @@ function get_oauth_user_infos(UserInterface $user) {
 
 /**
  * Implements hook_simple_oauth_private_claims_alter().
+ *
+ * A token without user (client_credentials grant: simple_oauth leaves its
+ * user identifier empty and acts as the default user of the client only when
+ * the token is used) keeps its claims as they are: no profile.
  */
 function vactory_decoupled_simple_oauth_private_claims_alter(&$private_claims, AccessTokenEntity $access_token_entity) {
   $user_id = $access_token_entity->getUserIdentifier();
-  /** @var \Drupal\user\UserInterface $user */
-  $user = User::load($user_id);
+  /** @var \Drupal\user\UserInterface|null $user */
+  $user = $user_id ? User::load($user_id) : NULL;
+  if (!$user) {
+    return;
+  }
   $profile = [];
   try {
     $profile = get_oauth_user_infos($user);
@@ -650,7 +668,7 @@ function _vactory_decoupled_user_mail_tokens(&$replacements, $data, $options) {
     $language = \Drupal::languageManager()->getCurrentLanguage()->getId();
     $langcode = $language ?? $data['user']->getPreferredLangcode();
     $replacements['[user:one-time-login-url]'] = _vactory_decoupled_user_pass_reset_url($data['user'], $options);
-    $replacements['[user:cancel-url]'] = user_cancel_url($data['user'], $options);
+    $replacements['[user:cancel-url]'] = CoreCompat::userCancelUrl($data['user'], $options);
     $replacements['[site:login-url]'] = $frontend_url . "/$langcode/$nextjs_user_pages_path_prefix";
     $replacements['[user:registrationpassword-url]'] = _vactory_decoupled_user_verify_url($data['user']);
   }
@@ -667,7 +685,7 @@ function _vactory_decoupled_user_verify_url(UserInterface $account) {
   $data = [
     'uid' => $account->id(),
     'timestamp' => $timestamp,
-    'hash' => user_pass_rehash($account, $timestamp),
+    'hash' => CoreCompat::userPassRehash($account, $timestamp),
   ];
   $query_string = http_build_query($data, "", "&", PHP_QUERY_RFC3986);
   return $frontend_url . "/$langcode/account/verify?" . $query_string;
@@ -687,7 +705,7 @@ function _vactory_decoupled_user_pass_reset_url($account, $options = []) {
     'uid' => $account->id(),
     'timestamp' => $timestamp,
     'hash_expire' => $timestamp + \Drupal::config('user.settings')->get('password_reset_timeout'),
-    'hash' => user_pass_rehash($account, $timestamp),
+    'hash' => CoreCompat::userPassRehash($account, $timestamp),
   ];
 
   $query_string = http_build_query($data, "", "&", PHP_QUERY_RFC3986);
@@ -736,10 +754,10 @@ function vactory_decoupled_entity_update(EntityInterface $entity) {
   // Updating a node will also update menu ?
   if ($entity instanceof Node && !$entity->isNew()) {
     $query = get_node_info($entity);
-    clear_next_cache($query);
+    clear_next_cache($query, $entity);
     // Need to remove router cache when a page is unpublished.
     $router_query = get_node_router_info($entity);
-    clear_next_cache($router_query);
+    clear_next_cache($router_query, $entity);
     clear_next_nginx_cache($router_query['slug']);
   }
 
@@ -766,7 +784,7 @@ function vactory_decoupled_entity_update(EntityInterface $entity) {
 function vactory_decoupled_entity_predelete(EntityInterface $entity) {
   if ($entity instanceof Node) {
     $query = get_node_info($entity);
-    clear_next_cache($query);
+    clear_next_cache($query, $entity);
   }
 }
 
@@ -814,13 +832,54 @@ function vactory_decoupled_entity_delete(EntityInterface $entity) {
 
 /**
  * Clears frontend cache (redis).
+ *
+ * Then invokes hook_next_cache_cleared(), so that a module of the project
+ * purges another cache (CDN...) without patching the profile (Redmine
+ * #72009).
+ *
+ * @param array $query
+ *   What to clear, sent to the front: empty for the whole cache; else
+ *   "invalidate" (node, router, menu, translation...) and its keys ("id" and
+ *   "langcode" of a node, "slug" of a path, "menu").
+ * @param \Drupal\Core\Entity\EntityInterface|null $entity
+ *   The entity saved or deleted, if the purge comes from one.
+ *
+ * @return bool
+ *   Whether the front cleared its cache.
+ *
  * @phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
  */
-function clear_next_cache($query = []) {
+function clear_next_cache($query = [], ?EntityInterface $entity = NULL) {
   if (getenv('APP_SKIP_ON_UPDATE_CACHE_CLEAR') === 'true') {
     return TRUE;
   }
+  $cleared = _vactory_decoupled_clear_next_cache($query);
+  // A failing implementation (CDN unreachable...) is logged: it does not stop
+  // the save or the deletion of the entity, as a failed purge of the front.
+  \Drupal::moduleHandler()->invokeAllWith('next_cache_cleared', function (callable $hook, string $module) use ($query, $cleared, $entity) {
+    try {
+      $hook($query, $cleared, $entity);
+    }
+    catch (\Throwable $e) {
+      \Drupal::logger('clear_next_cache')->error('@module: hook_next_cache_cleared() failed: @message', [
+        '@module' => $module,
+        '@message' => $e->getMessage(),
+      ]);
+    }
+  });
+  return $cleared;
+}
 
+/**
+ * Asks the front to clear its cache.
+ *
+ * @param array $query
+ *   What to clear, see clear_next_cache().
+ *
+ * @return bool
+ *   Whether the front cleared its cache.
+ */
+function _vactory_decoupled_clear_next_cache(array $query): bool {
   $front_end_url = Settings::get('BASE_FRONTEND_URL');
   $cache_secret = Settings::get('FRONTEND_CACHE_KEY');
 
@@ -881,18 +940,6 @@ function clear_next_cache($query = []) {
 }
 
 /**
- * Implements hook_jsonapi_default_enhancers_info().
- */
-function vactory_decoupled_jsonapi_default_enhancers_info() {
-  return [
-    'internal_blocks' => [
-      'enhancer' => 'vactory_blocks',
-    ],
-    /* 'field_vactory_meta_tags' => ['enhancer' => 'vactory_metatag',],*/
-  ];
-}
-
-/**
  * Implements hook_form_FORM_ID_alter().
  */
 function vactory_decoupled_form_jsonapi_resource_config_edit_form_alter(&$form, FormStateInterface $form_state, $form_id) {
@@ -947,35 +994,23 @@ function vactory_decoupled_jsonapi_resource_config_builder($entity_type, Jsonapi
   $config_resource->setThirdPartySetting('vactory_decoupled', 'individual_roles', $individual_roles);
 }
 
-/**
- * Implements hook_preprocess_HOOK().
- */
-function vactory_decoupled_preprocess_page(&$variables) {
-  $route_name = \Drupal::routeMatch()->getRouteName();
-  $current_domain = \Drupal::request()->getHttpHost();
-  if ($route_name === 'system.404') {
-    // Redirect backend not found pages to frontend.
-    redirectToFrontend(TRUE);
-  }
-  if ($base_media_url = Settings::get('BASE_MEDIA_URL', '')) {
-    $media_url_info = parse_url($base_media_url);
-    if (isset($media_url_info['host']) && $media_url_info['host'] === $current_domain) {
-      // Redirect none existant media to frontend.
-      redirectToFrontend();
-    }
-  }
-  if (str_starts_with($current_domain, 'api.')) {
-    // Redirect website html pages access via api domain to frontend.
-    redirectToFrontend();
-  }
-}
-
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Redirect to frontend url.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. The HTML pages of the back end are sent to the
+ *   front by the subscriber FrontendRedirectSubscriber. Sending a response
+ *   while a page renders leaves the page in the cache.
+ *
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
+ * @see \Drupal\vactory_decoupled\EventSubscriber\FrontendRedirectSubscriber
  */
 // phpcs:disable
 function redirectToFrontend($from_404 = FALSE) {
   // phpcs:enable
+  // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+  @trigger_error('redirectToFrontend() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. The HTML pages of the back end are sent to the front by \Drupal\vactory_decoupled\EventSubscriber\FrontendRedirectSubscriber. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
   if ($frontend_url = Settings::get('BASE_FRONTEND_URL', '')) {
     $requested_path = $from_404 ? \Drupal::request()->getPathInfo() : '/not-found';
     $response = new RedirectResponse("{$frontend_url}{$requested_path}");
@@ -1022,14 +1057,45 @@ function vactory_decoupled_preprocess_html(&$variables) {
   if (!in_array($route_name, $excluded_routes) && !$is_path_excluded) {
     $langcode = Drupal::languageManager()->getCurrentLanguage()->getId();
     $current_path = \Drupal::service('path.current')->getPath();
+    $query = '';
+    $revision = _vactory_decoupled_iframe_revision($route_name);
+    if ($revision) {
+      // The front shows a revision at the address of the page, with
+      // ?revision=: it has no page for the internal revision paths.
+      $current_path = '/node/' . $revision->id();
+      $query = '?revision=' . $revision->getRevisionId();
+    }
     $alias = \Drupal::service('path_alias.manager')->getAliasByPath($current_path);
     $frontend_url = Settings::get('BASE_FRONTEND_URL', '');
     if (!empty($frontend_url)) {
-      $frontend_url = trim($frontend_url, '/') . "/{$langcode}" . $alias;
+      $frontend_url = trim($frontend_url, '/') . "/{$langcode}" . $alias . $query;
     }
     $variables['iframe_url'] = $frontend_url;
     $variables['is_decoupled'] = TRUE;
   }
+}
+
+/**
+ * The node revision shown by the latest version or revision route.
+ *
+ * @param string|null $route_name
+ *   The current route name.
+ *
+ * @return \Drupal\node\NodeInterface|null
+ *   The revision, or NULL on another route.
+ */
+function _vactory_decoupled_iframe_revision(?string $route_name): ?NodeInterface {
+  $route_match = \Drupal::routeMatch();
+  $revision = match ($route_name) {
+    // Content moderation loads the latest revision in the parameter.
+    'entity.node.latest_version' => $route_match->getParameter('node'),
+    'entity.node.revision' => $route_match->getParameter('node_revision'),
+    default => NULL,
+  };
+  if (is_numeric($revision)) {
+    $revision = \Drupal::entityTypeManager()->getStorage('node')->loadRevision($revision);
+  }
+  return $revision instanceof NodeInterface ? $revision : NULL;
 }
 
 /**
@@ -1045,18 +1111,48 @@ function vactory_decoupled_module_implements_alter(&$implementations, $hook) {
 
 /**
  * Implements hook_ENTITY_TYPE_presave().
+ *
+ * Normalizes term_2_slug on every translation: built from the name when empty,
+ * then reduced to lowercase ASCII words joined by "-". Replacing only spaces
+ * and apostrophes kept "/", ",", accents...
  */
 function vactory_decoupled_taxonomy_term_presave(EntityInterface $entity) {
   if ($entity->hasField('term_2_slug')) {
-    $term_slug = $entity->get('term_2_slug')->value;
-    if (empty($term_slug)) {
-      $name = $entity->getName();
-      $slug = \Drupal::service('transliteration')->transliterate($name);
-      $slug = !empty($slug) ? strtolower($slug) : $slug;
-      $slug = !empty($slug) ? str_replace([' ', "'"], '-', $slug) : $slug;
-      $entity->set('term_2_slug', $slug);
+    foreach (array_keys($entity->getTranslationLanguages()) as $langcode) {
+      $translation = $entity->getTranslation($langcode);
+      $term_slug = (string) $translation->get('term_2_slug')->value;
+      $source = $term_slug !== '' ? $term_slug : (string) $translation->getName();
+      $slug = \Drupal::service('transliteration')->transliterate($source, $langcode);
+      $slug = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($slug)), '-');
+      if ($slug !== '' && $slug !== $term_slug) {
+        $translation->set('term_2_slug', $slug);
+      }
     }
   }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_presave() for consumer.
+ *
+ * An OAuth client with a secret is saved confidential (Redmine #72407).
+ * Simple_oauth 6 checks the secret of a client only when it is confidential:
+ * a public client with a secret would accept any secret and be refused
+ * client_credentials. Same rule as the post update of Redmine #72406. The
+ * secret is already hashed here (field preSave runs before the hooks); a
+ * client without secret, or with an empty one, is left as it is.
+ */
+function vactory_decoupled_consumer_presave(EntityInterface $entity) {
+  if (!$entity->hasField('confidential') || !$entity->hasField('secret') || $entity->get('confidential')->value) {
+    return;
+  }
+  $secret = $entity->get('secret');
+  if ($secret->isEmpty() || \Drupal::service('password')->check('', (string) $secret->value)) {
+    return;
+  }
+  $entity->set('confidential', TRUE);
+  $args = ['%label' => $entity->label()];
+  \Drupal::logger('vactory_decoupled')->notice('OAuth client %label has a secret: saved as confidential, its secret is checked.', $args);
+  \Drupal::messenger()->addWarning(t('The OAuth client %label has a secret: it was saved as confidential, so its secret is checked. A public client must have no secret: create it without one.', $args));
 }
 
 /**
@@ -1111,13 +1207,14 @@ function clear_next_nginx_cache($path = '') {
     $request = $client->requestAsync('PURGE', $front_end_url . '/' . $path);
     \Drupal::logger('clear_next_nginx_cache')->info('Next nginx cache cleared for ' . $path);
   }
-  catch (ServerException $e) {
+  catch (GuzzleException $e) {
+    // HTTP errors (4xx/5xx) and network errors (DNS, connection refused,
+    // timeout) must not break the save that triggered the purge.
     \Drupal::logger('clear_next_nginx_cache')
-      ->warning("Next nginx cache cleared for {$path} (no cache found)");
-  }
-  catch (RequestException $e) {
-    \Drupal::logger('clear_next_nginx_cache')
-      ->warning("Next nginx cache cleared for {$path} (no cache found)");
+      ->warning('Next nginx purge failed for @path: @message', [
+        '@path' => $path,
+        '@message' => $e->getMessage(),
+      ]);
   }
 }
 
@@ -1135,4 +1232,19 @@ function vactory_decoupled_page_attachments_alter(array &$attachments) {
     ],
     'robots_noindex',
   ];
+}
+
+/**
+ * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
+ *
+ * The settings of a JSON:API collection (Redmine #73134), of JSON:API cross
+ * bundles or of a view (Redmine #73144) that the account may not change are
+ * taken from the saved value or the template.
+ */
+function vactory_decoupled_field_widget_single_element_field_wysiwyg_dynamic_widget_form_alter(array &$element, FormStateInterface $form_state, array $context) {
+  if (JsonApiCollectionLock::lockedPaths(\Drupal::currentUser()) === []) {
+    return;
+  }
+  $element['#json_api_collection_saved'] = JsonApiCollectionLock::savedValue($context['items'], $context['delta']);
+  $element['#element_validate'][] = [JsonApiCollectionLock::class, 'validateWidget'];
 }

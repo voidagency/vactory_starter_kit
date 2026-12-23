@@ -34,6 +34,12 @@ class DynamicFieldJsonGenerator extends ModalForm {
     ];
     $widget_data = [];
     $settings = $this->widgetsManager->loadSettings($widget_id);
+    if (empty($settings)) {
+      // loadSettings() has logged the widget not found.
+      return [
+        '#markup' => '<p>' . $this->t('The widget %widget is not found (module not enabled?): no JSON format to generate.', ['%widget' => $widget_id]) . '</p>',
+      ];
+    }
     $is_multiple = $settings['multiple'] ?? FALSE;
     if (isset($settings['extra_fields'])) {
       foreach ($settings['extra_fields'] as $field_name => $field) {
@@ -74,7 +80,7 @@ class DynamicFieldJsonGenerator extends ModalForm {
       }
     }
     else {
-      $data = $this->getDynamicFieldJsonFormatByType($field['type'], $field);
+      $data = $this->getDynamicFieldJsonFormatByType($field['type'] ?? NULL, $field);
     }
     return $data;
   }
@@ -204,41 +210,30 @@ class DynamicFieldJsonGenerator extends ModalForm {
   }
 
   /**
+   * Example value of each field type, besides text and number.
+   */
+  private const DUMMY_DATA = [
+    // The former switch compared a boolean to 0: always FALSE.
+    'checkbox' => FALSE,
+    'date' => '19/08/2024',
+    'url' => 'https://www.example.com',
+    'image' => 'https://www.example.com/image.jpg',
+    'file' => 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+    'remote_video' => 'https://www.youtube.com/watch?v=9xwazD5SyVg',
+    'textarea' => 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.',
+  ];
+
+  /**
    * Get dummy data.
    */
   public function getDummyData($type) {
-    switch ($type) {
-      case in_array($type, ['text', 'textfield']):
-        return 'Duis aute irure dolor';
-
-      case 'checkbox':
-        return (boolean) (rand(1, 9) % 2) === 0;
-
-      case 'number':
-        return rand(1, 200);
-
-      case 'date':
-        return "19/08/2024";
-
-      case 'url':
-        return 'https://www.example.com';
-
-      case 'image':
-        return 'https://placehold.co/500x300';
-
-      case 'file':
-        return 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf';
-
-      case 'remote_video':
-        return 'https://www.youtube.com/watch?v=9xwazD5SyVg';
-
-      case 'textarea':
-        return 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.';
-
-      default:
-        return '';
-
-    }
+    return match (TRUE) {
+      // A type equal to FALSE ('', NULL) gets the text, as with the former
+      // switch on in_array().
+      !$type, in_array($type, ['text', 'textfield'], TRUE) => 'Duis aute irure dolor',
+      $type === 'number' => random_int(1, 200),
+      default => self::DUMMY_DATA[$type] ?? '',
+    };
   }
 
   /**

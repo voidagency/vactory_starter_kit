@@ -1,7 +1,7 @@
 {{ attach_library('vactory_dynamic_field_sliders/variant10') }}
 <div class="vf-slider--parallax-effect">
   <div class="swiper-container">
-    {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/3600/600.jpg" %}
+    {% set placehold = vactory_placeholder_image(3600, 600) %}
     <div class="parallax-bg" style="background-image:url({{ placehold }})" data-swiper-parallax="-13%"></div>
     <div class="swiper-wrapper">
       {% for item in 0..3 %}

@@ -64,7 +64,7 @@
  */
 #}
 
-{% embed "@twigComponents/article/article.twig" with {
+{% embed ["@twigComponents/article/article.twig", "@vactory_news/components/article.twig"] with {
 'classes': ['card--news'],
 'title': label,
 'url': url,

@@ -63,7 +63,7 @@
  *   in different view modes.
  */
 #}
-{% embed "@twigComponents/article/article-inline.twig" with {
+{% embed ["@twigComponents/article/article-inline.twig", "@vactory_news/components/article.twig"] with {
 'classes': ['card--news'],
 'title': label,
 'url': url,

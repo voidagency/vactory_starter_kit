@@ -4,6 +4,7 @@ vactory_blog.slider_small:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 vactory_blog.slider_large:
   js:
@@ -11,3 +12,4 @@ vactory_blog.slider_large:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal

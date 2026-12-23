@@ -4,10 +4,10 @@
     {{ attach_library('vactory_dynamic_field_default/df_default_widget_13') }}
 {% endif %}
 
-{% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1140/350.jpg" %}
+{% set placehold = vactory_placeholder_image(1140, 350) %}
 
 <div class="t-background-with-card py-5 lazyload"
-     data-bg="//place-hold.it/1140x350"
+     data-bg="{{ vactory_placeholder_image(1140, 350) }}"
      style="background-image: url('{{ content.image_placeholder }}')">
   <div class="container">
     <div class="intro">

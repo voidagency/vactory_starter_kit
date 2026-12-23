@@ -59,6 +59,8 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
    *   The current route match.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
+   * @param \Drupal\vactory_core\Vactory $vactory
+   *   The vactory service.
    */
   public function __construct(
     array $configuration,
@@ -66,7 +68,7 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
     $plugin_definition,
     RouteMatchInterface $route_match,
     EntityTypeManagerInterface $entityTypeManager,
-    Vactory $vactory
+    Vactory $vactory,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->routeMatch = $route_match;
@@ -92,13 +94,13 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
    * {@inheritdoc}
    */
   public function blockForm($form, FormStateInterface $form_state) {
-    $node_types = node_type_get_names();
+    $node_types = $this->nodeTypeLabels();
     $form['content_type'] = [
       '#type' => 'select',
       '#title' => $this->t('Content Types'),
       '#empty_option' => $this->t('-None-'),
       '#options' => $node_types,
-      '#default_value' => isset($this->configuration['content_type']) ? $this->configuration['content_type'] : '',
+      '#default_value' => $this->configuration['content_type'] ?? '',
       '#required' => TRUE,
     ];
     $this->getTaxonomiesFields($form, $form_state);
@@ -106,27 +108,27 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
       '#type' => 'textfield',
       '#title' => $this->t('Previous text'),
       '#description' => $this->t('Add your previous button name'),
-      '#default_value' => isset($this->configuration['previous_text']) ? $this->configuration['previous_text'] : '',
+      '#default_value' => $this->configuration['previous_text'] ?? '',
       '#required' => TRUE,
     ];
     $form['next_text'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Next text'),
       '#description' => $this->t('Add your next button name'),
-      '#default_value' => isset($this->configuration['next_text']) ? $this->configuration['next_text'] : '',
+      '#default_value' => $this->configuration['next_text'] ?? '',
       '#required' => TRUE,
     ];
     $form['previouslink_class'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Previous link class'),
       '#description' => $this->t('Add your class in previous link'),
-      '#default_value' => isset($this->configuration['previouslink_class']) ? $this->configuration['previouslink_class'] : '',
+      '#default_value' => $this->configuration['previouslink_class'] ?? '',
     ];
     $form['nextlink_class'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Next link class'),
       '#description' => $this->t('Add your class in next link'),
-      '#default_value' => isset($this->configuration['nextlink_class']) ? $this->configuration['nextlink_class'] : '',
+      '#default_value' => $this->configuration['nextlink_class'] ?? '',
     ];
     return $form;
   }
@@ -280,7 +282,7 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
    * Callback : Get taxonomies of selected Content Type.
    */
   public function getTaxonomiesFields(&$form, FormStateInterface $form_state) {
-    $node_types = node_type_get_names();
+    $node_types = $this->nodeTypeLabels();
     $form['content_type_taxonomies'] = [
       '#title' => t('Filter by taxonomies'),
       '#type' => 'fieldset',
@@ -310,7 +312,7 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
             '#type' => 'select',
             '#title' => $vocabulary->label(),
             '#options' => $options,
-            '#default_value' => isset($this->configuration['content_type_taxonomies']) ? $this->configuration['content_type_taxonomies'] : '',
+            '#default_value' => $this->configuration['content_type_taxonomies'] ?? '',
             '#states' => [
               'visible' => [
                 '#edit-settings-content-type' => ['value' => $content_type],
@@ -322,6 +324,23 @@ class VactoryNextPreviousBlock extends BlockBase implements BlockPluginInterface
       }
     }
 
+  }
+
+  /**
+   * Labels of the content types, keyed by machine name.
+   *
+   * Replaces node_type_get_names(), deprecated in Drupal 11.3 (Redmine
+   * #72292); EntityTypeBundleInfoInterface::getBundleLabels() does not exist
+   * before Drupal 11.3.
+   *
+   * @return array
+   *   Content type labels.
+   */
+  protected function nodeTypeLabels(): array {
+    return array_map(
+      static fn(array $bundle) => $bundle['label'],
+      \Drupal::service('entity_type.bundle.info')->getBundleInfo('node')
+    );
   }
 
 }

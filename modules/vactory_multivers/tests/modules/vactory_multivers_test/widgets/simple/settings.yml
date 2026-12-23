@@ -1,0 +1,8 @@
+name: 'Simple'
+category: 'Test'
+multiple: FALSE
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'Title'

@@ -9,3 +9,4 @@ services:
       - '@entity_type.manager'
       - '@config.factory'
       - '@datetime.time'
+      - '@password_generator'

@@ -5,3 +5,4 @@ variant1:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal

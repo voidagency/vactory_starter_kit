@@ -4,10 +4,13 @@ field.widget.settings.vactory_quiz_question_widget:
   mapping:
     size:
       type: integer
-      label: 'Answers cardinality'
+      label: 'Answers cardinality (unused)'
+    answers_cardinality:
+      type: integer
+      label: 'Answers cardinality (0: unlimited)'
 vactory_quiz.settings:
-  type: mapping
-  label: 'Quiz Question widget settings'
+  type: config_object
+  label: 'Quiz settings'
   mapping:
     parallel_correction:
       type: string

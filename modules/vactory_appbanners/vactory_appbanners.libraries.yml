@@ -15,3 +15,4 @@ app:
     - core/jquery
     - core/drupalSettings
     - vactory_appbanners/jquery.smartbanner
+    - core/drupal

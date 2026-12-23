@@ -1,0 +1,19 @@
+<?php
+
+/**
+ * @file
+ * Hooks of the tests of vactory_multivers.
+ */
+
+use Drupal\Core\Cache\CacheableMetadata;
+
+/**
+ * Implements hook_df_jsonapi_output_alter().
+ *
+ * Typed as in vactory_otp: the cacheability is an object.
+ */
+function vactory_multivers_test_df_jsonapi_output_alter(&$content, CacheableMetadata $cacheability) {
+  if (($content['template'] ?? '') === 'vactory_multivers_test:simple') {
+    $cacheability->addCacheTags(['vactory_multivers_test_widget']);
+  }
+}

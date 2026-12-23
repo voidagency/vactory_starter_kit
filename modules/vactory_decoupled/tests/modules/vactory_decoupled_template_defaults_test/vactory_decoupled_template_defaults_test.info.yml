@@ -1,0 +1,8 @@
+name: 'Vactory Decoupled template defaults test'
+type: module
+description: 'Templates whose defaults (a limit of a view, filters of a JSON:API collection) differ from the saved value, for the tests of Redmine #73181.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_dynamic_field

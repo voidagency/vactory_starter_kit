@@ -5,6 +5,7 @@
  * Contain related hooks.
  */
 
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Link;
@@ -47,6 +48,7 @@ function vactory_multivers_node_presave($node) {
 /**
  * Get multivers path by parants.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 function _get_multivers_path_by_parants($multivers_id) {
   $parents = \Drupal::entityTypeManager()->getStorage('taxonomy_term')->loadAllParents($multivers_id);
   $alias = '';
@@ -60,70 +62,77 @@ function _get_multivers_path_by_parants($multivers_id) {
 /**
  * Implements hook_node_internal_blocks_alter().
  */
-function vactory_multivers_node_internal_blocks_alter(&$value, $entity) {
-  $allowed_node_types = \Drupal::config('vactory_multivers.settings')->get('node_types') ?? [];
+function vactory_multivers_node_internal_blocks_alter(&$value, $entity, ?CacheableMetadata $cacheability = NULL) {
+  // The blocks depend on the settings, the multivers term and the dynamic
+  // fields of the term: their cacheability applies to the internal blocks
+  // (Redmine #73145). Without it, a block stayed cached with the content of
+  // another context or after a change of the term.
+  $cacheability ??= new CacheableMetadata();
+  $settings = \Drupal::config('vactory_multivers.settings');
+  $cacheability->addCacheableDependency($settings);
+  $allowed_node_types = $settings->get('node_types') ?? [];
   $is_allowed = FALSE;
   if (is_array($allowed_node_types) && array_key_exists($entity->bundle(), $allowed_node_types)) {
     $is_allowed = !($allowed_node_types[$entity->bundle()] === 0);
   }
-  if ($entity->bundle() == 'vactory_multivers' || ($is_allowed && $entity->hasField('field_multivers'))) {
-    $dynamic_field_manager = \Drupal::service('vactory_decoupled.dynamic_field_manager');
-    $multivers_term_id = $entity->get('field_multivers')->target_id;
-    $multivers_term = isset($multivers_term_id) ? Term::load($multivers_term_id) : NULL;
-    if ($multivers_term) {
-      // Header.
-      $multivers_header = $multivers_term->get('field_multivers_header')->getValue();
-      $multivers_header = reset($multivers_header);
-      $multivers_header_content = $dynamic_field_manager->process($multivers_header);
-      $block_info = [
-        'id' => 'vactory_multivers_header',
-        'label' => 'Vactory multivers header',
+  if ($entity->bundle() != 'vactory_multivers' && !($is_allowed && $entity->hasField('field_multivers'))) {
+    return;
+  }
+  $multivers_term_id = $entity->get('field_multivers')->target_id;
+  $multivers_term = isset($multivers_term_id) ? Term::load($multivers_term_id) : NULL;
+  if (!$multivers_term) {
+    return;
+  }
+  $cacheability->addCacheableDependency($multivers_term);
+  $blocks = [
+    'header' => [
+      'field' => 'field_multivers_header',
+      'info' => [
         'region' => 'header',
-        'content' => $multivers_header_content['data'],
-        'classes' => '',
-        'body_classes' => '',
-        'html_classes' => '',
         'container' => 'no_container',
-        'container_spacing' => 'small_space',
-      ];
-      $value[] = $block_info;
-
-      // Footer.
-      $multivers_footer = $multivers_term->get('field_multivers_footer')->getValue();
-      $multivers_footer = reset($multivers_footer);
-      $multivers_footer_content = $dynamic_field_manager->process($multivers_footer);
-      $block_info = [
-        'id' => 'vactory_multivers_footer',
-        'label' => 'Vactory multivers footer',
+      ],
+    ],
+    'footer' => [
+      'field' => 'field_multivers_footer',
+      'info' => [
         'region' => 'footer',
         'weight' => -2,
-        'content' => $multivers_footer_content['data'],
-        'classes' => '',
-        'body_classes' => '',
-        'html_classes' => '',
         'container' => 'no_container',
-        'container_spacing' => 'small_space',
-      ];
-      $value[] = $block_info;
-
-      // Toolbox.
-      $multivers_toolbox = $multivers_term->get('field_multivers_toolbox')->getValue();
-      $multivers_toolbox = reset($multivers_toolbox);
-      $multivers_toolbox_content = $dynamic_field_manager->process($multivers_toolbox);
-      $block_info = [
-        'id' => 'vactory_multivers_toolbox',
-        'label' => 'Vactory multivers toolbox',
+      ],
+    ],
+    'toolbox' => [
+      'field' => 'field_multivers_toolbox',
+      'info' => [
         'region' => 'footer',
         'weight' => 0,
-        'content' => $multivers_toolbox_content['data'],
-        'classes' => '',
-        'body_classes' => '',
-        'html_classes' => '',
         'container' => 'narrow_width',
-        'container_spacing' => 'small_space',
-      ];
-      $value[] = $block_info;
+      ],
+    ],
+  ];
+  $dynamic_field_manager = \Drupal::service('vactory_decoupled.dynamic_field_manager');
+  foreach ($blocks as $name => $block) {
+    $field_value = $multivers_term->get($block['field'])->getValue();
+    // process() reports the cacheability of a widget, and gives it to
+    // hook_df_jsonapi_output_alter(), only through the object it is given.
+    $block_cacheability = new CacheableMetadata();
+    $processed = $dynamic_field_manager->process(reset($field_value), $block_cacheability);
+    $cacheability->addCacheableDependency($block_cacheability);
+    if (($processed['cacheability'] ?? NULL) instanceof CacheableDependencyInterface) {
+      $cacheability->addCacheableDependency($processed['cacheability']);
     }
+    $info = $block['info'];
+    $value[] = [
+      'id' => 'vactory_multivers_' . $name,
+      'label' => 'Vactory multivers ' . $name,
+      'region' => $info['region'],
+    ] + (isset($info['weight']) ? ['weight' => $info['weight']] : []) + [
+      'content' => $processed['data'],
+      'classes' => '',
+      'body_classes' => '',
+      'html_classes' => '',
+      'container' => $info['container'],
+      'container_spacing' => 'small_space',
+    ];
   }
 }
 
@@ -168,6 +177,7 @@ function vactory_multivers_entity_insert(EntityInterface $entity) {
 /**
  * Creates vactory_multivers node after term multivers creation.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 function _post_insert_multivers_callback(EntityInterface $entity) {
   if ($entity->getEntityTypeId() === 'taxonomy_term' && $entity->bundle() === 'multivers') {
 

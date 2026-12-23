@@ -5,6 +5,7 @@ namespace Drupal\vactory_oauth_apikey\OAuth2\Server\Grant;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\simple_oauth\Entities\UserEntity;
 use Drupal\user\UserAuthInterface;
+use Drupal\vactory_api_key_auth\Entity\ApiKey;
 use Drupal\vactory_oauth_apikey\Exception\UserAlreadyConnectedException;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Entities\UserEntityInterface;
@@ -41,7 +42,7 @@ class ApikeyGrant extends PasswordGrant {
     UserRepositoryInterface $userRepository,
     RefreshTokenRepositoryInterface $refreshTokenRepository,
     UserAuthInterface $userAuth,
-    EntityTypeManagerInterface $entityTypeManager
+    EntityTypeManagerInterface $entityTypeManager,
   ) {
     parent::__construct($userRepository, $refreshTokenRepository);
     $this->userAuth = $userAuth;
@@ -51,7 +52,7 @@ class ApikeyGrant extends PasswordGrant {
   /**
    * {@inheritDoc}
    */
-  protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client) {
+  protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client): UserEntityInterface {
     $apikey = $this->getRequestParameter('apikey', $request);
     if (!\is_string($apikey)) {
       throw OAuthServerException::invalidRequest('apikey');
@@ -86,8 +87,8 @@ class ApikeyGrant extends PasswordGrant {
    * Get user entity by user face id.
    */
   protected function getUserEntityByApikey($apikey) {
-    $api_key_entities = $this->entityTypeManager->getStorage('api_key')
-      ->loadByProperties(['key' => $apikey]);
+    // Keys are stored as fingerprints (Redmine #71760).
+    $api_key_entities = ApiKey::loadMatching((string) $apikey);
     if (count($api_key_entities) !== 1) {
       return NULL;
     }
@@ -112,7 +113,7 @@ class ApikeyGrant extends PasswordGrant {
   /**
    * {@inheritdoc}
    */
-  public function getIdentifier() {
+  public function getIdentifier(): string {
     return 'apikey';
   }
 

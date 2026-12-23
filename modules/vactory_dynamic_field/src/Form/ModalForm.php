@@ -16,9 +16,11 @@ use Drupal\Core\Ajax\ReplaceCommand;
 use Drupal\vactory_dynamic_field\AutoPopulateManager;
 use Drupal\vactory_dynamic_field\ModalEnum;
 use Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget\FormWidgetTrait;
+use Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget\VactoryDynamicWidget;
 use Drupal\vactory_dynamic_field\WidgetsManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\vactory_dynamic_field\Plugin\Field\FieldType\VactoryDynamic;
 
 /**
  * ModalForm class for vactory dynamic fields.
@@ -163,7 +165,7 @@ class ModalForm extends FormBase {
     WidgetsManagerInterface $widgets_manager,
     EntityFieldManager $entity_field_manager,
     ExtensionPathResolver $extensionPathResolver,
-    AutoPopulateManager $autoPopulateManager
+    AutoPopulateManager $autoPopulateManager,
   ) {
     $this->textformatFields = [];
     $this->widgetsManager = $widgets_manager;
@@ -204,7 +206,7 @@ class ModalForm extends FormBase {
     $widget_id = \Drupal::request()->query->get('widget_id');
     $this->context = \Drupal::request()->query->all('context');
     $dialog_options = \Drupal::request()->request->all('dialogOptions');
-    $widget_data = isset($dialog_options['data']) ? $dialog_options['data'] : NULL;
+    $widget_data = $dialog_options['data'] ?? NULL;
     $this->cardinality = \Drupal::request()->query->get('cardinality') ?: NULL;
     $this->wrapperId = \Drupal::request()->query->get('wrapper_id') ?: NULL;
     if (!$field_id || !is_string($field_id)) {
@@ -294,6 +296,15 @@ class ModalForm extends FormBase {
       '#weight' => -10,
     ];
 
+    // Widget not found (module not enabled): nothing to edit.
+    if ($settings === []) {
+      $form['missing_widget'] = [
+        '#theme' => 'status_messages',
+        '#message_list' => ['warning' => [VactoryDynamicWidget::missingWidgetMessage($this->widget)]],
+      ];
+      return $form;
+    }
+
     // Form infos.
     if (isset($settings['infos'])) {
       $form['infos'] = [
@@ -361,11 +372,15 @@ class ModalForm extends FormBase {
           }
 
           foreach ($field as $field_key => $field_info) {
+            // The keys of the group (g_title, g_name) are not fields.
+            if (!is_array($field_info)) {
+              continue;
+            }
             $element_type = $field_info['type'] ?? NULL;
             $label = $field_info['label'] ?? '';
             $element_label = t('@field_label', ['@field_label' => $label]);
             $element_default_value = (isset($this->widgetData['extra_field'][$field_id][$field_key])) ? $this->widgetData['extra_field'][$field_id][$field_key] : NULL;
-            $element_options = isset($field_info['options']) ? $field_info['options'] : [];
+            $element_options = $field_info['options'] ?? [];
 
             $ds_field_name = '';
             if ($element_type == 'image' || $element_type == 'file'|| $element_type == 'remote_video') {
@@ -417,9 +432,9 @@ class ModalForm extends FormBase {
         }
         else {
           $element_type = $field['type'];
-          $element_label = t('@field_label', ['@field_label' => $field['label']]);
+          $element_label = t('@field_label', ['@field_label' => $field['label'] ?? '']);
           $element_default_value = (isset($this->widgetData['extra_field'][$field_id])) ? $this->widgetData['extra_field'][$field_id] : NULL;
-          $element_options = isset($field['options']) ? $field['options'] : [];
+          $element_options = $field['options'] ?? [];
 
           $ds_field_name = '';
           if ($element_type == 'image' || $element_type == 'file'|| $element_type == 'remote_video') {
@@ -522,7 +537,8 @@ class ModalForm extends FormBase {
           }
 
           foreach ($field as $field_key => $field_info) {
-            if ($field_key == 'g_title') {
+            // The keys of the group (g_title, g_name) are not fields.
+            if (!is_array($field_info)) {
               continue;
             }
             $element_type = $field_info['type'];
@@ -531,7 +547,7 @@ class ModalForm extends FormBase {
 
             $element_default_value = isset($this->widgetData[$i][$field_id][$field_key]) && !isset($user_input['components']) ? $this->widgetData[$i][$field_id][$field_key] : NULL;
             $element_default_value = $user_input['components'][$i][$field_id][$field_key] ?? $element_default_value;
-            $element_options = isset($field_info['options']) ? $field_info['options'] : [];
+            $element_options = $field_info['options'] ?? [];
 
             $ds_field_name = '';
             if ($element_type == 'image' || $element_type == 'file' || $element_type == 'remote_video') {
@@ -572,19 +588,20 @@ class ModalForm extends FormBase {
               ];
             }
 
-            if ($element_type == 'image') {
-              // Restore parent for other fields.
+            if ($element_type == 'image' || $element_type == 'file' || $element_type == 'remote_video') {
+              // Restore parent for other fields, as set above for these types
+              // (Redmine #73155).
               $form['#parents'] = $form_parents;
             }
           }
         }
         else {
           $element_type = $field['type'];
-          $element_label = t('@field_label', ['@field_label' => $field['label']]);
+          $element_label = t('@field_label', ['@field_label' => $field['label'] ?? '']);
 
           $element_default_value = isset($this->widgetData[$i][$field_id]) && !isset($user_input['components']) ? $this->widgetData[$i][$field_id] : NULL;
           $element_default_value = $user_input['components'][$i][$field_id] ?? $element_default_value;
-          $element_options = isset($field['options']) ? $field['options'] : [];
+          $element_options = $field['options'] ?? [];
 
           $ds_field_name = '';
           if ($element_type == 'image' || $element_type == 'remote_video' || $element_type == 'file' || $element_type == 'video') {
@@ -687,6 +704,11 @@ class ModalForm extends FormBase {
           '#name'   => strtr(ModalEnum::FORM_WIDGET_AJAX_WRAPPER, '-', '_') . '_add_more',
           '#value'  => t('Add one more'),
           '#submit' => ['::addOne'],
+          // Adding a component needs no submitted value: an empty required
+          // field of another component must not block it. Entered values are
+          // kept, the rebuild reads them from the user input; "Save template"
+          // still validates the whole form.
+          '#limit_validation_errors' => [],
           '#ajax'   => [
             'callback' => [$this, 'updateFormCallback'],
             'wrapper'  => ModalEnum::FORM_WIDGET_AJAX_WRAPPER,
@@ -742,9 +764,7 @@ class ModalForm extends FormBase {
       $fieldConfig = $fields[$fieldName] ?? NULL;
       // Get list of allowed providers selected in the field settings.
       if (is_array($fieldConfig->getSetting('allowed_providers'))) {
-        $allowedProviders = array_filter($fieldConfig->getSetting('allowed_providers'), function ($value) {
-          return $value !== 0;
-        });
+        $allowedProviders = VactoryDynamic::selectedProviders($fieldConfig->getSetting('allowed_providers'));
       }
     }
 
@@ -903,25 +923,11 @@ class ModalForm extends FormBase {
       ],
     ];
 
-    // Sort tabs by categories names.
-    // Ensure "All" is first.
-    if (isset($form['templates_tabs']['All'])) {
-      // Store the 'All' category and remove it from the tabs.
-      $all_cat_tab = $form['templates_tabs']['All'];
-      unset($form['templates_tabs']['All']);
-
-      // Sort the rest of the tabs.
-      ksort($form['templates_tabs']);
-
-      // Reinsert 'All' at the beginning.
-      $sorted_tabs = ['All' => $all_cat_tab] + $form['templates_tabs'];
+    // Sort tabs by categories names. The dropdown list of the templates has
+    // no tabs (Redmine #73156).
+    if (isset($form['templates_tabs'])) {
+      $form['templates_tabs'] = $this->sortTemplatesTabs($form['templates_tabs']);
     }
-    else {
-      ksort($form['templates_tabs']);
-      $sorted_tabs = $form['templates_tabs'];
-    }
-    // Affect the sorted ele to the form.
-    $form['templates_tabs'] = $sorted_tabs;
 
     $form['#attached']['library'][] = 'core/drupal.ajax';
     $form['#attached']['library'][] = 'core/drupal.dialog.ajax';
@@ -929,6 +935,29 @@ class ModalForm extends FormBase {
     $form['#attached']['library'][] = 'vactory_dynamic_field/dynamic.form_modal';
 
     return $form;
+  }
+
+  /**
+   * Sorts the tabs of the templates by category name, "All" first.
+   *
+   * @param array $tabs
+   *   The tabs of the templates.
+   *
+   * @return array
+   *   The tabs, sorted.
+   */
+  protected function sortTemplatesTabs(array $tabs): array {
+    if (!isset($tabs['All'])) {
+      ksort($tabs);
+      return $tabs;
+    }
+    // Store the 'All' category and remove it from the tabs.
+    $all_cat_tab = $tabs['All'];
+    unset($tabs['All']);
+    // Sort the rest of the tabs.
+    ksort($tabs);
+    // Reinsert 'All' at the beginning.
+    return ['All' => $all_cat_tab] + $tabs;
   }
 
   /**
@@ -1037,7 +1066,7 @@ class ModalForm extends FormBase {
           $settings = $this->widgetsManager->loadSettings($this->widget);
           $widget_name = $settings['name'] ?? NULL;
           $category = $settings['category'] ?? 'Others';
-          $widget = $this->widgetsList[$category][$this->widget];
+          $widget = $this->widgetsList[$category][$this->widget] ?? [];
           $screenshot = $widget['screenshot'] ?? $this->extensionPathResolver->getPath('module', 'vactory_dynamic_field') . '/images/undefined-screenshot.jpg';
           $file_url_generator = \Drupal::service('file_url_generator');
           $undefined_screenshot = $this->extensionPathResolver->getPath('module', 'vactory_dynamic_field') . '/images/undefined-screenshot.jpg';
@@ -1125,11 +1154,7 @@ class ModalForm extends FormBase {
     array_pop($parents);
     $index = end($parents);
     unset($components[$index]);
-    $components = array_values($components);
-    $components = array_map(function ($key, $component) {
-      $component['_weight'] = $key + 1;
-      return $component;
-    }, array_keys($components), $components);
+    $components = $this->renumberWeights(array_values($components));
     if (!empty($extra_fields)) {
       $components = array_merge(['extra_field' => $extra_fields], $components);
     }
@@ -1139,6 +1164,32 @@ class ModalForm extends FormBase {
     $form_state->set('num_widgets', $current);
     $form_state->setUserInput($user_input);
     $form_state->setRebuild();
+  }
+
+  /**
+   * Renumbers the weights of the components 1, 2, 3…, in their order.
+   *
+   * The order is the one of the weights submitted (typed or set by drag and
+   * drop), then of the positions for equal weights: the order chosen in the
+   * modal is kept (Redmine #73136).
+   *
+   * @param array $components
+   *   The submitted components, keyed by position.
+   *
+   * @return array
+   *   The components, at the same positions, with their new weights.
+   */
+  protected function renumberWeights(array $components): array {
+    $order = [];
+    foreach ($components as $position => $component) {
+      $order[$position] = [(int) ($component['_weight'] ?? $position + 1), $position];
+    }
+    asort($order);
+    $weight = 1;
+    foreach (array_keys($order) as $position) {
+      $components[$position]['_weight'] = $weight++;
+    }
+    return $components;
   }
 
   /**

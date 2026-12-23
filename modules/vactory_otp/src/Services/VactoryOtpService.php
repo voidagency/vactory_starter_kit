@@ -107,6 +107,9 @@ class VactoryOtpService {
     $this->token = $token;
   }
 
+  // The profile is not on drupal.org: its change records are in the
+  // repository.
+  // phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   /**
    * Function to send mail.
    *
@@ -122,8 +125,11 @@ class VactoryOtpService {
    * @return int
    *   The generated otp.
    *
-   * @deprecated use sendMailOtp instead.
+   * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+   *   vactory_starter_kit:4.0.0. Use ::sendMailOtp() instead.
+   * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/RELEASING.md
    */
+  // phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   public function sendOtpByMail($subject, $to_mail, $mail_body = '', $otp = '') {
     $confiManagerFactory = $this->configManager->getConfigFactory();
     $langcode = $confiManagerFactory->get('system.site')->get('langcode');
@@ -149,7 +155,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
 
     $message_body = [
@@ -182,6 +188,9 @@ class VactoryOtpService {
     return FALSE;
   }
 
+  // The profile is not on drupal.org: its change records are in the
+  // repository.
+  // phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   /**
    * Function to send sms.
    *
@@ -195,12 +204,15 @@ class VactoryOtpService {
    * @return int
    *   The generated otp.
    *
-   * @deprecated use sendSmsOtp instead.
+   * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+   *   vactory_starter_kit:4.0.0. Use ::sendSmsOtp() instead.
+   * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/RELEASING.md
    */
+  // phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   public function sendOtpBySms($sms_phone, $sms_body = '', $otp = '') {
     $config = \Drupal::service('config.factory')->getEditable('vactory_otp.settings');
     $from = $config->get('from');
-    $api_key = $config->get('api_key');
+    $api_key = vactory_otp_api_key();
     $url = $config->get('url');
     $client = \Drupal::httpClient();
 
@@ -216,7 +228,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
 
     $data = [
@@ -264,7 +276,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
     $sms_content = str_replace("!otp", $otp, $sms_body);
     $sms_content = $this->token->replace($sms_content);
@@ -316,7 +328,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
     $mail_body = str_replace("!otp", $otp, $mail_body);
     $mail_body['value'] = $this->token->replace($mail_body['value']);

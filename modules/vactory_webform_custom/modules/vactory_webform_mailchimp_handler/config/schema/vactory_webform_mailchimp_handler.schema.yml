@@ -1,0 +1,10 @@
+# Settings of the Mailchimp webform handler: api_key, server_prefix, list_id,
+# email, then one key per merge field and per interest of the Mailchimp list
+# (its tag or id), each holding the key of a webform element. The names of
+# the last keys depend on the list: every key is a string.
+webform.handler.vactory_mailchimp_webform_handler:
+  type: sequence
+  label: 'Vactory Mailchimp webform handler settings'
+  sequence:
+    type: string
+    label: 'Setting'

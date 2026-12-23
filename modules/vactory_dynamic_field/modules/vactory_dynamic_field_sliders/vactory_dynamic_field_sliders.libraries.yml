@@ -16,18 +16,21 @@ variant4:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 variant5:
   js:
     ./assets/js/variant5.js: {}
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 variant6:
   js:
     ./assets/js/variant6.js: {}
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 variant7:
   js:
     ./assets/js/variant7.js: {}
@@ -40,21 +43,25 @@ variant9:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 variant10:
   js:
     ./assets/js/variant10.js: {}
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 variant11:
   js:
     ./assets/js/variant11.js: {}
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 variant12:
   js:
     ./assets/js/variant12.js: {}
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal

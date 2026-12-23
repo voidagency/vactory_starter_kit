@@ -368,7 +368,7 @@
 .throbber {
   width: 16px;
   height: 16px;
-  background: url('../../../../../core/misc/throbber-active.gif') no-repeat;
+  background: url('../../../../../../../../core/misc/throbber-active.gif') no-repeat;
   display: inline-block;
   vertical-align: middle;
 }

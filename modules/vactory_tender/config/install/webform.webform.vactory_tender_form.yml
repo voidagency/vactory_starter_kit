@@ -10,7 +10,7 @@ archive: false
 id: vactory_tender_form
 title: 'Appel d''offre'
 description: 'Ce formulaire est utilis&eacute; lors de t&eacute;l&eacute;chargement de dossier d&#39;une appel d&#39;offre.'
-category: ''
+categories: {  }
 elements: |-
   vactory_tender_nom:
     '#type': textfield

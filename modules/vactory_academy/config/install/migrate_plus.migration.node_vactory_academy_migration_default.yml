@@ -1,6 +1,10 @@
 id: node_vactory_academy_migration_default
 migration_group: default
 label: 'node vactory_academy migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_academy
 source:
   plugin: csv
   header_row_count: 1

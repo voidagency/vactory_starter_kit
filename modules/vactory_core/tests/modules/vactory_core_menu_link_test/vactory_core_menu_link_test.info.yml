@@ -1,0 +1,8 @@
+name: 'Vactory Core menu link alter test'
+type: module
+description: 'Implements hook_vactory_menu_link_alter() for the tests of vactory_core.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_core

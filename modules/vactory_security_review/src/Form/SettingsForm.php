@@ -13,7 +13,7 @@ class SettingsForm extends SecurityReviewSettings {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state) {
+  public function buildForm(array $form, FormStateInterface $form_state): array {
     $check_settings = $this->config('security_review.checks');
     $form['logger'] = [
       '#type' => 'details',
@@ -21,7 +21,7 @@ class SettingsForm extends SecurityReviewSettings {
     ];
     $form['logger']['log_failed_auth'] = [
       '#type' => 'checkbox',
-      '#title' => $this->t('Log failed authentication attempts'),
+      '#title' => $this->t('Log authentication attempts (failed and successful OAuth2 logins)'),
       '#default_value' => $check_settings->get('log_failed_auth'),
     ];
     $form['logger']['log_user_privileges_change'] = [
@@ -35,7 +35,7 @@ class SettingsForm extends SecurityReviewSettings {
   /**
    * {@inheritdoc}
    */
-  public function submitForm(array &$form, FormStateInterface $form_state) {
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
     $this->config('security_review.checks')
       ->set('log_failed_auth', $form_state->getValue('log_failed_auth'))
       ->set('log_user_privileges_change', $form_state->getValue('log_user_privileges_change'))

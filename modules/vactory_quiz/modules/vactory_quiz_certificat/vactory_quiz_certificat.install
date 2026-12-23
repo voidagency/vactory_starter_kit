@@ -5,62 +5,46 @@
  * Module install/uninstall hooks.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+
+/**
+ * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryQuizCertificatRequirements::runtime()
+ * instead; this function is kept for earlier versions (Redmine #73149).
+ */
+#[LegacyRequirementsHook]
+function vactory_quiz_certificat_requirements($phase) {
+  $requirements = [];
+  if ($phase !== 'runtime') {
+    return $requirements;
+  }
+  $method = \Drupal::config('vactory_quiz_certificat.settings')->get('method');
+  if ($method !== 'html2pdf') {
+    return $requirements;
+  }
+  if (!\Drupal::service('stream_wrapper_manager')->isValidScheme('private')) {
+    $requirements['vactory_quiz_certificat_private_path'] = [
+      'title' => t('Quiz certificates'),
+      'value' => t('Private file path not set'),
+      'description' => t('Quiz certificates are generated as PDF files in the private file directory, which is not configured: no certificate is generated. Set @setting in settings.php, to a directory the web server can write to, then rebuild the caches.', [
+        '@setting' => "\$settings['file_private_path']",
+      ]),
+      'severity' => REQUIREMENT_ERROR,
+    ];
+  }
+  return $requirements;
+}
+
 /**
  * Implements hook_install().
  */
 function vactory_quiz_certificat_install($is_syncing) {
-  // Update quiz content type view display.
-  $certificat_require = [
-    'type' => 'list_key',
-    'weight' => 3,
-    'region' => 'content',
-    'label' => 'visually_hidden',
-  ];
-  $enable_certificat = [
-    'type' => 'boolean',
-    'weight' => 4,
-    'region' => 'content',
-    'label' => 'visually_hidden',
-    'settings' => [
-      'format' => 'default',
-      'format_custom_false' => '',
-      'format_custom_true' => '',
-    ],
-  ];
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.default')
-    ->setComponent('field_enable_certificat', $enable_certificat)
-    ->setComponent('field_certificat_require', $certificat_require)
-    ->save();
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.card')
-    ->setComponent('field_enable_certificat', $enable_certificat)
-    ->setComponent('field_certificat_require', $certificat_require)
-    ->save();
-
-  // Update quiz content type view display.
-  $certificat_require = [
-    'type' => 'options_select',
-    'weight' => 21,
-    'region' => 'content',
-  ];
-  $enable_certificat = [
-    'type' => 'boolean_checkbox',
-    'weight' => 20,
-    'region' => 'content',
-    'settings' => [
-      'display_label' => true,
-    ],
-  ];
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_form_display')
-    ->load('node.vactory_quiz.default')
-    ->setComponent('field_enable_certificat', $enable_certificat)
-    ->setComponent('field_certificat_require', $certificat_require)
-    ->save();
-
+  // The certificate fields are added to the displays of vactory_quiz in
+  // vactory_quiz_certificat_modules_installed(): when both modules are
+  // installed together, the view displays of vactory_quiz (its
+  // config/optional) are created after this hook (Redmine #71392).
+  //
   // Set default real fonts directories.
   $font_directories = Drupal::config('vactory_quiz_certificat.settings')->get('font_directories');
   $real_font_directories = [];
@@ -78,25 +62,20 @@ function vactory_quiz_certificat_install($is_syncing) {
  * Implements hook_uninstall().
  */
 function vactory_quiz_certificat_uninstall($is_syncing) {
-  // Remove certificat field from quiz content type.
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.default')
-    ->removeComponent('field_enable_certificat')
-    ->removeComponent('field_certificat_require')
-    ->save();
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.card')
-    ->removeComponent('field_enable_certificat')
-    ->removeComponent('field_certificat_require')
-    ->save();
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_form_display')
-    ->load('node.vactory_quiz.default')
-    ->removeComponent('field_enable_certificat')
-    ->removeComponent('field_certificat_require')
-    ->save();
+  // Remove certificat field from quiz content type. A display deleted by the
+  // site is skipped (Redmine #73059).
+  $displays = [
+    'entity_view_display' => ['node.vactory_quiz.default', 'node.vactory_quiz.card'],
+    'entity_form_display' => ['node.vactory_quiz.default'],
+  ];
+  $entity_type_manager = \Drupal::entityTypeManager();
+  foreach ($displays as $entity_type_id => $ids) {
+    foreach ($entity_type_manager->getStorage($entity_type_id)->loadMultiple($ids) as $display) {
+      $display->removeComponent('field_enable_certificat')
+        ->removeComponent('field_certificat_require')
+        ->save();
+    }
+  }
   // Remove fonts directories state.
   \Drupal::state()->delete('vactory_quiz_certificat_font_dirs');
 }

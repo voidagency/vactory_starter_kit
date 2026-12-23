@@ -1,0 +1,13 @@
+# security_review.checks: settings of the Vactory checks, edited by the
+# settings form of this module (security_review 3 lists the config name as
+# editable but ships no schema and writes no key in it).
+security_review.checks:
+  type: config_object
+  label: 'Vactory security review checks'
+  mapping:
+    log_failed_auth:
+      type: boolean
+      label: 'Log authentication attempts'
+    log_user_privileges_change:
+      type: boolean
+      label: 'Log user privileges changes'

@@ -7,6 +7,11 @@ use Drupal\Component\Annotation\Plugin;
 /**
  * Defines an optional module annotation object.
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_starter_kit\Attribute\VactoryOptionalModule.
+ *
+ * @see \Drupal\vactory_starter_kit\Attribute\VactoryOptionalModule
+ *
  * @Annotation
  */
 class VactoryOptionalModule extends Plugin {

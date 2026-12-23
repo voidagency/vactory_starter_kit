@@ -42,12 +42,23 @@ class VactoryOtpConfigForm extends ConfigFormBase {
       '#default_value' => $config->get('url'),
     ];
 
-    $form['otp_api_key'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Api Key'),
-      '#required' => TRUE,
-      '#default_value' => $config->get('api_key'),
-    ];
+    $help = $this->t("Set the API key in settings.php rather than here, so that it is not exported with the config: \$config['vactory_otp.settings']['api_key'] = getenv('...'); A key saved here is deprecated and will no longer be read in vactory_starter_kit 3.6.0.");
+    if (vactory_otp_api_key_is_overridden()) {
+      $form['otp_api_key'] = [
+        '#type' => 'item',
+        '#title' => $this->t('Api Key'),
+        '#markup' => $this->t('The API key is set in settings.php.'),
+      ];
+    }
+    else {
+      // The key is never sent back to the browser.
+      $form['otp_api_key'] = [
+        '#type' => 'password',
+        '#title' => $this->t('Api Key'),
+        '#required' => !$config->get('api_key'),
+        '#description' => ($config->get('api_key') ? $this->t("An API key is set; keep the field blank to keep it.") . ' ' : '') . $help,
+      ];
+    }
 
     $form['from'] = [
       '#type' => 'textfield',
@@ -100,7 +111,15 @@ class VactoryOtpConfigForm extends ConfigFormBase {
     $config = $this->config('vactory_otp.settings');
 
     $config->set('url', $form_state->getValue('url'));
-    $config->set('api_key', $form_state->getValue('otp_api_key'));
+    if (vactory_otp_api_key_is_overridden()) {
+      // The key of settings.php is used: none is kept in the config.
+      $config->set('api_key', '');
+    }
+    elseif (($api_key = trim((string) $form_state->getValue('otp_api_key'))) !== '') {
+      $config->set('api_key', $api_key);
+      vactory_otp_api_key_deprecated();
+      $this->messenger()->addWarning($this->t('The API key is saved in the config, exported with it: set it in settings.php instead.'));
+    }
     $config->set('from', $form_state->getValue('from'));
     $config->set('cooldown', $form_state->getValue('cooldown'));
     $config->set('default_sms_body', $form_state->getValue('default_sms_body'));

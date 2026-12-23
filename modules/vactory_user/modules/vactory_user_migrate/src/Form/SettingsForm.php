@@ -2,7 +2,7 @@
 
 namespace Drupal\vactory_user_migrate\Form;
 
-use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\file\Entity\File;
@@ -37,9 +37,10 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => !empty($config->get('csv')) ? $config->get('csv') : '',
       '#upload_location'   => 'private://user-migrate',
       '#upload_validators' => [
-        'file_validate_extensions' => ['csv'],
+        'FileExtension' => ['extensions' => 'csv'],
       ],
-      '#description' => t("Charger un fichier csv contenant la liste des utilisateur à importer via migrate plugin") . ' <a href="/profiles/contrib/vactory_starter_kit/modules/vactory_user/modules/vactory_user_migrate/artifacts/users.csv">' . t('Télécharger le modèle CSV') . '</a>.',
+      // phpcs:ignore Drupal.Semantics.FunctionT.ConcatString -- Original strings, kept for their existing translations.
+      '#description' => $this->t("Charger un fichier csv contenant la liste des utilisateur à importer via migrate plugin") . ' <a href="/profiles/contrib/vactory_starter_kit/modules/vactory_user/modules/vactory_user_migrate/artifacts/users.csv">' . $this->t('Télécharger le modèle CSV') . '</a>.',
     ];
     return parent::buildForm($form, $form_state);
   }
@@ -66,7 +67,7 @@ class SettingsForm extends ConfigFormBase {
     $new_filename = "user-migrate/users.csv";
     $stream_wrapper = \Drupal::service('stream_wrapper_manager')->getScheme($file->getFileUri());
     $new_filename_uri = "{$stream_wrapper}://{$new_filename}";
-    $file = \Drupal::service('file.repository')->move($file, $new_filename_uri, FileSystemInterface::EXISTS_REPLACE);
+    $file = \Drupal::service('file.repository')->move($file, $new_filename_uri, FileExists::Replace);
     // Save configuration settings.
     $this->config('vactory_user_migrate.settings')
       ->set('csv', [$file->id()])

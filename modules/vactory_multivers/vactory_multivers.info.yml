@@ -1,6 +1,6 @@
 name: 'Vactory Multivers'
 type: module
-core_version_requirement: '^9.4 || ^10'
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - 'drupal:content_translation'
   - 'drupal:field'
@@ -19,6 +19,5 @@ dependencies:
   - 'symfony_mailer:symfony_mailer'
   - 'theme_switcher:theme_switcher'
   - 'vactory_dynamic_field:vactory_dynamic_field'
-  - 'vactory_multivers:vactory_multivers'
   - 'vactory_decoupled'
   - 'vactory_decoupled_theme_switcher'

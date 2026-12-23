@@ -1,10 +1,10 @@
 name: Vactory Decoupled Router
 description: 'Custom router for Next.js.'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - vactory_decoupled
-  - decoupled_router
-version: 8.x-1.0
+  - drupal:jsonapi
+  - drupal:path_alias
+  - redirect:redirect
 package: Vactory
-core_incompatible: false

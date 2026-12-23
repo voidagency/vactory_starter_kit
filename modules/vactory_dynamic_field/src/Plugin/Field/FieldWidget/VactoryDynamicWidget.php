@@ -89,6 +89,19 @@ class VactoryDynamicWidget extends WidgetBase implements ContainerFactoryPluginI
   }
 
   /**
+   * Message shown when the widget of a value is not found.
+   *
+   * @param string $widget_id
+   *   The widget id, platform:widget.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The message.
+   */
+  public static function missingWidgetMessage(string $widget_id) {
+    return t('The widget %widget is not found (module not enabled?). Its stored content is kept unchanged when saving.', ['%widget' => $widget_id]);
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state) {
@@ -122,8 +135,8 @@ class VactoryDynamicWidget extends WidgetBase implements ContainerFactoryPluginI
     $add_more_button = implode('_', array_slice($element['#field_parents'], 0)) . '_' . $field_name . '_add_more';
 
     // Data.
-    $widget_id = isset($item->widget_id) ? $item->widget_id : NULL;
-    $widget_data = isset($item->widget_data) ? $item->widget_data : [];
+    $widget_id = $item->widget_id ?? NULL;
+    $widget_data = $item->widget_data ?? [];
     $element += [
       '#type' => 'fieldset',
       '#attributes' => [
@@ -143,11 +156,17 @@ class VactoryDynamicWidget extends WidgetBase implements ContainerFactoryPluginI
     // $element['#title_display'] = 'invisible';.
     $settings = ($widget_id) ? $this->widgetsManager->loadSettings($widget_id) : [];
     if ($widget_id) {
-      $element['current_selection'] = [
+      // Widget not found (module not enabled): a message; the stored value
+      // stays in the hidden fields below and is saved unchanged.
+      $element['current_selection'] = $settings === [] ? [
+        '#theme' => 'status_messages',
+        '#message_list' => ['warning' => [static::missingWidgetMessage($widget_id)]],
+      ] : [
         '#theme' => 'vactory_dynamic_current_widget',
         '#widget' => $settings,
       ];
     }
+    $widget_label = $settings['name'] ?? $widget_id;
 
     // Params to pass to modal.
     $query = [
@@ -190,14 +209,14 @@ class VactoryDynamicWidget extends WidgetBase implements ContainerFactoryPluginI
         '#attributes' => [
           'data-dynamic-widget-remove' => $field_name . $id_suffix,
           'class' => ['widget-library-item__remove'],
-          'aria-label' => $this->t('Remove @label', ['@label' => $settings['name']]),
+          'aria-label' => $this->t('Remove @label', ['@label' => $widget_label]),
         ],
         '#ajax' => [
           'callback' => [static::class, 'removeWidget'],
           'wrapper'  => $wrapper_id,
           'progress' => [
             'type' => 'throbber',
-            'message' => $this->t('Removing @label.', ['@label' => $settings['name']]),
+            'message' => $this->t('Removing @label.', ['@label' => $widget_label]),
           ],
         ],
         '#submit' => [[static::class, 'removeItem']],
@@ -374,12 +393,12 @@ class VactoryDynamicWidget extends WidgetBase implements ContainerFactoryPluginI
     // Default to using the current selection if the form is new.
     $path = $element['#parents'];
     $values = NestedArray::getValue($form_state->getValues(), $path);
-    $widget_id = isset($values['widget_id']) ? $values['widget_id'] : NULL;
-    $widget_data = isset($values['widget_data']) ? $values['widget_data'] : [];
+    $widget_id = $values['widget_id'] ?? NULL;
+    $widget_data = $values['widget_data'] ?? [];
 
     $widget_state = static::getWidgetState($element['#field_parents'], $element['#field_name'], $form_state);
-    $widget_state['widget_id'] = isset($widget_state['widget_id']) ? $widget_state['widget_id'] : $widget_id;
-    $widget_state['widget_data'] = isset($widget_state['widget_data']) ? $widget_state['widget_data'] : $widget_data;
+    $widget_state['widget_id'] = $widget_state['widget_id'] ?? $widget_id;
+    $widget_state['widget_data'] = $widget_state['widget_data'] ?? $widget_data;
     return $widget_state;
   }
 

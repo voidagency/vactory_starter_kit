@@ -3,6 +3,7 @@
 namespace Drupal\vactory_dynamic_field\Plugin\Field\FieldWidget;
 
 use Drupal\Component\Render\MarkupInterface;
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Component\Utility\NestedArray;
@@ -61,7 +62,7 @@ trait FormWidgetTrait {
         [
           '#upload_location'   => $default_stream_wrapper . '://widgets/images',
           '#upload_validators' => [
-            'file_validate_extensions' => ['jpg gif png jpeg svg'],
+            'FileExtension' => ['extensions' => 'jpg gif png jpeg svg'],
           ],
         ] + $default_options;
     }
@@ -71,7 +72,7 @@ trait FormWidgetTrait {
         '#upload_location'   => $default_stream_wrapper . '://widgets/videos',
         '#allowed_bundles' => ['video'],
         '#upload_validators' => [
-          'file_validate_extensions' => ['mp4', 'avi', 'flv', 'wmv', 'mov'],
+          'FileExtension' => ['extensions' => 'mp4 avi flv wmv mov'],
         ],
       ] + $default_options;
     }
@@ -82,7 +83,7 @@ trait FormWidgetTrait {
           '#allowed_bundles' => ['file'],
           '#upload_location'   => $default_stream_wrapper . '://widgets/files',
           '#upload_validators' => [
-            'file_validate_extensions' => ['pdf doc docx txt'],
+            'FileExtension' => ['extensions' => 'pdf doc docx txt'],
           ],
         ] + $default_options;
     }
@@ -114,6 +115,12 @@ trait FormWidgetTrait {
    *   Form array.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   Form state.
+   * @param string $field_name
+   *   The name of the field in the widget settings.
+   * @param string $field_id
+   *   The HTML id of the field, if any.
+   * @param string|int $index
+   *   The delta of the item, if any.
    *
    * @return array
    *   The Form API renderable array.
@@ -134,7 +141,7 @@ trait FormWidgetTrait {
     // Text format default value.
     if ($type === 'text_format') {
       $default_value_string = is_string($default_value) ? $default_value : '';
-      $element['#default_value'] = isset($default_value['value']) ? $default_value['value'] : $default_value_string;
+      $element['#default_value'] = $default_value['value'] ?? $default_value_string;
     }
 
     if ($type === 'datetime') {
@@ -159,13 +166,28 @@ trait FormWidgetTrait {
 
       if (isset($options['#maxlength'])) {
         // Attach textfield counter library.
+        // textfield_counter iterates "key" as a list and uses each value as
+        // a CSS class selector.
         $delta = !empty($index) ? $index : 1;
-        $key = $field_id . '-' . $delta;
+        if ($field_id === '') {
+          // Fields of a group have no id here: one class per maximum length,
+          // the only setting that varies.
+          $key = 'df-maxlength-' . (int) $options['#maxlength'];
+        }
+        else {
+          // Same class name as before for a valid id (underscores are kept).
+          $key = Html::cleanCssIdentifier($field_id . '-' . $delta, [
+            ' ' => '-',
+            '/' => '-',
+            '[' => '-',
+            ']' => '',
+          ]);
+        }
         $element['#attributes']['class'][] = $key;
         $element['#attributes']['class'][] = 'textfield-counter-element';
         $element['#attributes']['data-field-definition-id'] = $key;
         $form['#attached']['library'][] = 'textfield_counter/counter';
-        $form['#attached']['drupalSettings']['textfieldCounter'][$key]['key'][$delta] = $key;
+        $form['#attached']['drupalSettings']['textfieldCounter'][$key]['key'] = [$key];
         $form['#attached']['drupalSettings']['textfieldCounter'][$key]['maxlength'] = (int) $options['#maxlength'];
         $form['#attached']['drupalSettings']['textfieldCounter'][$key]['counterPosition'] = 'after';
         $form['#attached']['drupalSettings']['textfieldCounter'][$key]['textCountStatusMessage'] = '<span class="current_count">@current_length</span>/<span class="maxlength_count">@maxlength</span>';
@@ -192,7 +214,11 @@ trait FormWidgetTrait {
 
     // JSON:API Collection default value.
     if ($type === 'json_api_collection' && $default_value) {
+      // The optional filters are declared by the widget settings. They are not
+      // part of a stored value, and never read from it.
+      $optional_filters = $options['#default_value']['optional_filters'] ?? [];
       $options['#default_value'] = array_merge($options['#default_value'], $default_value);
+      $options['#default_value']['optional_filters'] = $optional_filters;
     }
 
     // Webform Decoupled default value.
@@ -235,6 +261,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $image_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -258,6 +285,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $video_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -293,6 +321,7 @@ trait FormWidgetTrait {
         'label' => $label,
         'default_value' => $file_default_value,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'cardinality' => 1,
       ], $form, $form_state);
     }
@@ -322,6 +351,7 @@ trait FormWidgetTrait {
       return $this->getRemoteVideoFieldForm($field_name, [
         'label' => $label,
         'required' => $element_defaults['#required'] ?? FALSE,
+        'description' => $element_defaults['#description'] ?? '',
         'default_value' => $remote_video_default_value,
         'cardinality' => 1,
       ], $form, $form_state);
@@ -554,6 +584,7 @@ trait FormWidgetTrait {
     $field = FieldConfig::loadByName('vactory_dynamic_field', 'vactory_dynamic_field', $field_name);
     $field->setLabel($configuration['label']);
     $field->setRequired($configuration['required']);
+    $field->setDescription((string) ($configuration['description'] ?? ''));
     $field->setSetting('handler_settings', ['target_bundles' => [$media_type => $media_type]]);
     $field->save();
 

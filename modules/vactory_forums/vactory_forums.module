@@ -114,6 +114,8 @@ function vactory_forums_views_pre_render(ViewExecutable $view) {
   }
 }
 
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
+
 /**
  * Check if user has access to such forum.
  */
@@ -154,12 +156,15 @@ function user_has_acces_to_forum($node) {
   return TRUE;
 }
 
+// phpcs:enable
+
 /**
  * Implements hook_json_api_collection_alter().
  */
 function vactory_forums_json_api_collection_alter(&$filters, &$context) {
   if ($context['id'] === 'vactory_forums_list') {
-    $query = \Drupal::request()->query->all("q");
+    $query = \Drupal::request()->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
 
     if (isset($query["page"])) {
       $filters["page[offset]"] = intval($query["page"]) > 0 ? (intval($query["page"]) - 1) * $filters["page[limit]"] : 0;
@@ -197,9 +202,10 @@ function vactory_forums_json_api_collection_alter(&$filters, &$context) {
   }
 
   if ($context['id'] === 'vactory_forums_list_with_filters') {
-    $query = \Drupal::request()->query->all("q");
+    $query = \Drupal::request()->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
 
-    $pageLimit = isset($filters["page[limit]"]) ? $filters["page[limit]"] : 10;
+    $pageLimit = $filters["page[limit]"] ?? 10;
 
     if (isset($query["page"])) {
       $filters["page[offset]"] = intval($query["page"]) > 0 ? (intval($query["page"]) - 1) * $pageLimit : 0;

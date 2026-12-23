@@ -2,18 +2,22 @@
 
 namespace Drupal\vactory_simulation_credit\Form;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * Class VactorySimulationCreditAdminForm.
+ * Settings form of the credit simulator (profiles and modes).
  *
  * @package Drupal\vactory_simulation_credit\Form
  */
 class VactorySimulationCreditAdminForm extends ConfigFormBase {
+
+  use AutowireTrait;
 
   /**
    * Property: Number of path items in form.
@@ -64,24 +68,22 @@ class VactorySimulationCreditAdminForm extends ConfigFormBase {
   protected $formState = NULL;
 
   /**
+   * The request stack.
+   *
+   * @var \Symfony\Component\HttpFoundation\RequestStack
+   */
+  protected $request;
+
+  /**
    * Class constructor.
    */
-  public function __construct(EntityTypeManagerInterface $entityTypeManager, RequestStack $requestStack) {
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, EntityTypeManagerInterface $entityTypeManager, RequestStack $requestStack) {
+    parent::__construct($config_factory, $typed_config_manager);
     $this->tempProfilesConfig = $this->config('vactory_simulation_credit.settings')->get('profiles');
     $this->simulateurCfModeProfile = $this->config('vactory_simulation_credit.settings')->get('v_simulateur_cf_mode_profile');
     $this->simulateurCfModeSimulateur = $this->config('vactory_simulation_credit.settings')->get('v_simulateur_cf_mode_simulateur');
     $this->entityTypeManager = $entityTypeManager;
     $this->request = $requestStack;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('entity_type.manager'),
-      $container->get('request_stack')
-    );
   }
 
   /**
@@ -493,7 +495,7 @@ class VactorySimulationCreditAdminForm extends ConfigFormBase {
   public function addItem(array &$form, FormStateInterface $form_state) {
     $entity_profiles = $this->entityTypeManager->getStorage('taxonomy_term')->loadByProperties(['vid' => 'simulation_credit_profiles']);
     if (!isset($entity_profiles) || empty($entity_profiles)) {
-      \Drupal::messenger()->addWarning($this->t('La liste des profiles est vide.'));
+      $this->messenger()->addWarning($this->t('La liste des profiles est vide.'));
     }
     else {
       $form_state->set('ajax_pressed', TRUE);

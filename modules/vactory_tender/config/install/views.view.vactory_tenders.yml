@@ -16,7 +16,6 @@ description: ''
 tag: ''
 base_table: node_field_data
 base_field: nid
-core: 8.x
 display:
   default:
     display_plugin: default
@@ -351,7 +350,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: true
-          limit_queue: tender_three_columns
+          limit_queue:
+            - tender_three_columns
           entity_type: node
           plugin_id: entity_queue
       filters:
@@ -520,7 +520,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: true
-          limit_queue: tender_two_columns
+          limit_queue:
+            - tender_two_columns
           entity_type: node
           plugin_id: entity_queue
       filters:

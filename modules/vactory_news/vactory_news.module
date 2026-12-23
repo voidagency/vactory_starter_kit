@@ -147,7 +147,7 @@ function vactory_news_preprocess_views_view(&$variables) {
               }
               if (empty($filter_name)) {
                 $filters_ids = array_map(function ($filter) {
-                  return isset($filter['expose']['identifier']) ? $filter['expose']['identifier'] : $filter['id'];
+                  return $filter['expose']['identifier'] ?? $filter['id'];
                 }, $filters);
                 $field_name = $meta_data['field_name'];
                 $matches = preg_grep('#(.)*' . $field_name . '(.)*#', array_flip($filters_ids));
@@ -288,7 +288,8 @@ function vactory_news_json_api_collection_alter(&$filters, &$context) {
   }
 
   if ($context['id'] === 'vactory_news_list') {
-    $query = \Drupal::request()->query->all("q");
+    $query = \Drupal::request()->query->all()["q"] ?? [];
+    $query = is_array($query) ? $query : [];
     if (empty($query)) {
       return;
     }

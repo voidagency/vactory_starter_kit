@@ -44110,8 +44110,6 @@ msgid "Follow us"
 msgstr ""
 msgid "Design by"
 msgstr ""
-msgid "WAFASALAF 2017 © All rights reserved"
-msgstr ""
 msgid "@count_entries log entries removed for @jobs_count jobs"
 msgstr ""
 msgid "Performance and scalability"
@@ -53191,3 +53189,24 @@ msgid ""
 "Apply classes to the button. Button classes default to 'button "
 "button-primary'."
 msgstr ""
+
+msgid "Site blocked: database updates are pending"
+msgstr "Site bloqué : des mises à jour de base sont en attente"
+
+msgid "Run @updatedb, then @cr, on the server of this site. The back office is blocked until then."
+msgstr "Lancer @updatedb, puis @cr, sur le serveur de ce site. Le back-office reste bloqué d'ici là."
+
+msgid "Pending updates: @modules."
+msgstr "Mises à jour en attente : @modules."
+
+msgid "View pending database updates"
+msgstr "Voir les mises à jour de base en attente"
+
+msgid "Static template to adapt"
+msgstr "Modèle statique à adapter"
+
+msgid "Your email address is not verified in Keycloak. Verify it in your Keycloak account, then sign in again, or contact the administrator."
+msgstr "Votre adresse e-mail n'est pas vérifiée dans Keycloak. Vérifiez-la dans votre compte Keycloak, puis reconnectez-vous, ou contactez l'administrateur."
+
+msgid "You could not be authenticated, please contact the administrator."
+msgstr "Vous n'avez pas pu être authentifié, veuillez contacter l'administrateur."

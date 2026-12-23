@@ -84,7 +84,7 @@
                             updatedData.extra_fields[group] = {};
                         }
                         if (fieldFormat) {
-                            const editor = Drupal.CKEditor5Instances.get(
+                            const editor = Drupal.CKEditor5Instances?.get(
                                 textarea.attr("data-ckeditor5-id")
                             );
                             if (editor) {
@@ -99,7 +99,7 @@
                     }
                     else {
                         if (fieldFormat) {
-                            const editor = Drupal.CKEditor5Instances.get(
+                            const editor = Drupal.CKEditor5Instances?.get(
                                 textarea.attr("data-ckeditor5-id")
                             );
                             if (editor) {
@@ -123,7 +123,7 @@
                             updatedData.components[componentIndex][group] = {};
                         }
                         if (fieldFormat) {
-                            const editor = Drupal.CKEditor5Instances.get(
+                            const editor = Drupal.CKEditor5Instances?.get(
                                 textarea.attr("data-ckeditor5-id")
                             );
                             if (editor) {
@@ -140,7 +140,7 @@
                     }
                     else {
                         if (fieldFormat) {
-                            const editor = Drupal.CKEditor5Instances.get(
+                            const editor = Drupal.CKEditor5Instances?.get(
                                 textarea.attr("data-ckeditor5-id")
                             );
                             if (editor) {
@@ -243,7 +243,7 @@
                 const originalFormat = input.data("field-format");
                 if (originalValue !== undefined) {
                     if (originalFormat) {
-                        const editor = Drupal.CKEditor5Instances.get(
+                        const editor = Drupal.CKEditor5Instances?.get(
                             textarea.attr("data-ckeditor5-id")
                         );
                         if (editor) {

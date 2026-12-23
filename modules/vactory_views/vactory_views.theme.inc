@@ -24,11 +24,9 @@ function template_preprocess_vactory_views_slider(array &$variables) {
   // $variables['attributes']['class'][] = 'slick-center-mode';.
   $variables['attributes']['class'][] = 'slick-use-equal-height';
 
-  $attached = [
-    '#attached' => ['library' => ['vactory_views/slider']],
-  ];
-
-  \Drupal::service('renderer')->renderPlain($attached);
+  // Attached to the variables, the library bubbles up to the page (it was
+  // lost in a separate renderPlain() call, Redmine #73204).
+  $variables['#attached']['library'][] = 'vactory_views/slider';
   template_preprocess_views_view_unformatted($variables);
 }
 
@@ -76,10 +74,8 @@ function template_preprocess_vactory_views_masonry(array &$variables) {
   $variables['attributes']['class'][] = 'vactory-masonry';
   $variables['attributes']['class'][] = 'row';
 
-  $attached = [
-    '#attached' => ['library' => ['vactory_views/masonry']],
-  ];
-
-  \Drupal::service('renderer')->renderPlain($attached);
+  // Attached to the variables, the library bubbles up to the page (it was
+  // lost in a separate renderPlain() call, Redmine #73204).
+  $variables['#attached']['library'][] = 'vactory_views/masonry';
   template_preprocess_views_view_unformatted($variables);
 }

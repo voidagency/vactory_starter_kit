@@ -3,9 +3,11 @@
   <div class="item-wrap">
     <div class="header-content">
       <ul class="filtres">
-        <li>
-          <a href="{{ content.thematic_link }}" class="tag"># {{ content.field_ar_thematic[0]['#plain_text'] }}</a>
-        </li>
+        {% if content.thematic_link %}
+          <li>
+            <a href="{{ content.thematic_link }}" class="tag"># {{ content.field_ar_thematic[0]['#plain_text'] }}</a>
+          </li>
+        {% endif %}
         <li><span class="media"><i class="icon icon-{{ class_media_type }}"></i></span></li>
       </ul>
     </div>

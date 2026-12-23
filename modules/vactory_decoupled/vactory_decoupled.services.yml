@@ -11,7 +11,7 @@ services:
     arguments: ['@vactory_decoupled.breadcrumb.default', '@database', '@router.no_access_checks', '@entity.repository']
   vactory_decoupled.blocksManager:
     class: Drupal\vactory_decoupled\BlocksManager
-    arguments: ['@plugin.manager.block', '@theme.manager', '@entity_type.manager', '@plugin.manager.condition', '@vactory_decoupled.jsonapi.client', '@module_handler', '@logger.factory', '@current_user']
+    arguments: ['@plugin.manager.block', '@theme.manager', '@entity_type.manager', '@plugin.manager.condition', '@vactory_decoupled.jsonapi.client', '@module_handler', '@logger.factory', '@current_user', '@request_stack']
 
   vactory_decoupled.url_resolver:
     class: Drupal\vactory_decoupled\UrlResolver
@@ -49,9 +49,32 @@ services:
       - { name: event_subscriber }
     arguments: ['@language_manager', '@config.factory', '@page_cache_request_policy', '@page_cache_response_policy', '@cache_contexts_manager', '%http.response.debug_cacheability_headers%']
 
+  vactory_decoupled.frontend_redirect_subscriber:
+    class: Drupal\vactory_decoupled\EventSubscriber\FrontendRedirectSubscriber
+    arguments: ['@config.factory']
+    tags:
+      - { name: event_subscriber }
+
+  vactory_decoupled.router_status_query_subscriber:
+    class: Drupal\vactory_decoupled\EventSubscriber\RouterStatusQuerySubscriber
+    tags:
+      - { name: event_subscriber }
+
   vactory_decoupled.jsonapi_recaptcha_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\JsonApiReCaptchaSubscriber
     arguments: ['@config.factory', '@logger.factory']
+    tags:
+      - { name: event_subscriber }
+
+  vactory_decoupled.user_registration_fields_subscriber:
+    class: Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
+    arguments: ['@config.factory', '@entity_field.manager']
+    tags:
+      - { name: event_subscriber }
+
+  vactory_decoupled.user_registration_roles_subscriber:
+    class: Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber
+    arguments: ['@config.factory', '@entity_type.manager']
     tags:
       - { name: event_subscriber }
 
@@ -68,6 +91,18 @@ services:
       - '@event_dispatcher'
       - '@token'
       - '@file_system'
+      - '@password_generator'
+
+  vactory_decoupled.oauth_token_compatibility:
+    class: Drupal\vactory_decoupled\EventSubscriber\OauthTokenCompatibilitySubscriber
+    tags:
+      - { name: event_subscriber }
+
+  vactory_decoupled.oauth_user_grant_scope_repository:
+    class: Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository
+    decorates: simple_oauth.repositories.scope
+    public: false
+    arguments: ['@vactory_decoupled.oauth_user_grant_scope_repository.inner']
 
   cache.vactory_decoupled_oauth:
     class: Drupal\Core\Cache\CacheBackendInterface
@@ -106,7 +141,7 @@ services:
 
   vactory_decoupled.check_auth_limit_access:
     class: Drupal\vactory_decoupled\EventSubscriber\RequestSubscriberLimitiAuthAccess
-    arguments: [ '@router.no_access_checks', '@entity_type.manager', '@config.factory' ]
+    arguments: [ '@router.no_access_checks', '@entity_type.manager', '@config.factory', '@password' ]
     tags:
       - { name: event_subscriber }
 

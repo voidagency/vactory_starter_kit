@@ -10,7 +10,7 @@
   >
     {% for i in 0..5 %}
       {% set is_visible = (loop.first) ? 'is-visible' : '' %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1200/600.jpg" %}
+      {% set placehold = vactory_placeholder_image(1200, 600) %}
       <div class="image" onclick="location.href='#'">
         <div class="background" data-desktop="{{ placehold }}"
              data-mobile="{{ placehold }}"

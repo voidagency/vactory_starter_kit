@@ -1,0 +1,50 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.node.smart_search
+    - field.field.node.vactory_faq.body
+    - field.field.node.vactory_faq.field_faq
+    - field.field.node.vactory_faq.field_vactory_seo_status
+    - field.field.node.vactory_faq.field_vactory_tags
+    - field.field.node.vactory_faq.field_vactory_taxonomy_1
+    - node.type.vactory_faq
+  module:
+    - user
+    - vactory_field
+  enforced:
+    module:
+      - vactory_faq
+id: node.vactory_faq.smart_search
+targetEntityType: node
+bundle: vactory_faq
+mode: smart_search
+content:
+  body:
+    type: vactory_field_excerpt_formatter
+    label: hidden
+    settings:
+      trim_length: 170
+    third_party_settings: {  }
+    weight: 1
+    region: content
+  flag_liked_content:
+    settings: {  }
+    third_party_settings: {  }
+    weight: 10
+    region: content
+  links:
+    settings: {  }
+    third_party_settings: {  }
+    weight: 0
+    region: content
+hidden:
+  addtoany: true
+  field_faq: true
+  field_vactory_seo_status: true
+  field_vactory_tags: true
+  field_vactory_taxonomy_1: true
+  langcode: true
+  notification_message: true
+  notification_title: true
+  search_api_excerpt: true

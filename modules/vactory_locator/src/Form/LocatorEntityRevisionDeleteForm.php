@@ -3,7 +3,7 @@
 namespace Drupal\vactory_locator\Form;
 
 use Drupal\Core\Database\Connection;
-use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Form\ConfirmFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
@@ -27,7 +27,7 @@ class LocatorEntityRevisionDeleteForm extends ConfirmFormBase {
   /**
    * The Locator Entity storage.
    *
-   * @var \Drupal\Core\Entity\EntityStorageInterface
+   * @var \Drupal\Core\Entity\RevisionableStorageInterface
    */
   protected $locatorEntityStorage;
 
@@ -41,12 +41,12 @@ class LocatorEntityRevisionDeleteForm extends ConfirmFormBase {
   /**
    * Constructs a new LocatorEntityRevisionDeleteForm.
    *
-   * @param \Drupal\Core\Entity\EntityStorageInterface $entity_storage
+   * @param \Drupal\Core\Entity\RevisionableStorageInterface $entity_storage
    *   The entity storage.
    * @param \Drupal\Core\Database\Connection $connection
    *   The database connection.
    */
-  public function __construct(EntityStorageInterface $entity_storage, Connection $connection) {
+  public function __construct(RevisionableStorageInterface $entity_storage, Connection $connection) {
     $this->locatorEntityStorage = $entity_storage;
     $this->connection = $connection;
   }
@@ -73,7 +73,7 @@ class LocatorEntityRevisionDeleteForm extends ConfirmFormBase {
    * {@inheritdoc}
    */
   public function getQuestion() {
-    return t('Are you sure you want to delete the revision from %revision-date?', ['%revision-date' => \Drupal::service('date.formatter')->format()($this->revision->getRevisionCreationTime())]);
+    return t('Are you sure you want to delete the revision from %revision-date?', ['%revision-date' => \Drupal::service('date.formatter')->format($this->revision->getRevisionCreationTime())]);
   }
 
   /**
@@ -106,8 +106,14 @@ class LocatorEntityRevisionDeleteForm extends ConfirmFormBase {
   public function submitForm(array &$form, FormStateInterface $form_state) {
     $this->locatorEntityStorage->deleteRevision($this->revision->getRevisionId());
 
-    $this->logger('content')->notice('Locator Entity: deleted %title revision %revision.', ['%title' => $this->revision->label(), '%revision' => $this->revision->getRevisionId()]);
-    \Drupal::messenger()->addMessage(t('Revision from %revision-date of Locator Entity %title has been deleted.', ['%revision-date' => \Drupal::service('date.formatter')->format()($this->revision->getRevisionCreationTime()), '%title' => $this->revision->label()]));
+    $this->logger('content')->notice('Locator Entity: deleted %title revision %revision.', [
+      '%title' => $this->revision->label(),
+      '%revision' => $this->revision->getRevisionId(),
+    ]);
+    \Drupal::messenger()->addMessage(t('Revision from %revision-date of Locator Entity %title has been deleted.', [
+      '%revision-date' => \Drupal::service('date.formatter')->format($this->revision->getRevisionCreationTime()),
+      '%title' => $this->revision->label(),
+    ]));
     $form_state->setRedirect(
       'entity.locator_entity.canonical',
        ['locator_entity' => $this->revision->id()]

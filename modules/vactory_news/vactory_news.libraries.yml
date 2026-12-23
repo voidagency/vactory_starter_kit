@@ -14,3 +14,4 @@ vactory_news.sticky_sharing:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal

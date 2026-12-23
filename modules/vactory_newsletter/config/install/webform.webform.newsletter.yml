@@ -10,7 +10,7 @@ archive: false
 id: newsletter
 title: Newsletter
 description: ''
-category: ''
+categories: {  }
 elements: |-
   votre_e_mail:
     '#type': email

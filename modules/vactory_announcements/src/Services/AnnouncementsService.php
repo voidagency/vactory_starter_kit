@@ -125,9 +125,10 @@ class AnnouncementsService {
         break;
 
       case '!period_validity':
-        $tid = isset($node->get('field_ad_display')->getValue()[0]) ? $node->get('field_ad_display')->getValue()[0]['target_id'] : '';
-        $term = Term::load($tid);
-        $replacement = isset($term->get('name')->getValue()[0]) ? $term->get('name')->getValue()[0]['value'] : '';
+        // The display duration is required in the form only.
+        $tid = $node->hasField('field_ad_display') ? $node->get('field_ad_display')->target_id : NULL;
+        $term = $tid ? Term::load($tid) : NULL;
+        $replacement = $term ? $term->label() : '';
         break;
 
       case '!date_end':

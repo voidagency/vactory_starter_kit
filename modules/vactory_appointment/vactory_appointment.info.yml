@@ -1,6 +1,6 @@
 name: Vactory Appointment (Rendez-vous)
 description: A custom module which manage users Appointments.
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 type: module
 package: Vactory
 configure: vactory_appointment.appointments_settings
@@ -8,3 +8,4 @@ dependencies:
   - vactory_user
   - vactory_locator
   - views_data_export
+  - vactory_core

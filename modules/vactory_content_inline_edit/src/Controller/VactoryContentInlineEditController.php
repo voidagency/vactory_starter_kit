@@ -3,16 +3,44 @@
 namespace Drupal\vactory_content_inline_edit\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\node\Entity\Node;
+use Drupal\vactory_dynamic_field\WidgetsManagerInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\paragraphs\ParagraphInterface;
+use Drupal\vactory_content_inline_edit\WidgetDataUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Drupal\Component\Serialization\Json;
 
 /**
  * The VactoryContentFeedbackController class.
  */
 class VactoryContentInlineEditController extends ControllerBase {
+
+  /**
+   * Number of pages loaded at once when listing the editable pages.
+   */
+  private const LOAD_BATCH = 50;
+
+  /**
+   * Constructs the controller.
+   */
+  public function __construct(
+    protected WidgetsManagerInterface $widgetsManager,
+    protected WidgetDataUpdater $widgetDataUpdater,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('vactory_dynamic_field.vactory_provider_manager'),
+      $container->get('vactory_content_inline_edit.widget_data_updater'),
+    );
+  }
 
   /**
    * Get nodes.
@@ -50,22 +78,38 @@ class VactoryContentInlineEditController extends ControllerBase {
   }
 
   /**
-   * Fetch nodes.
+   * Fetch the pages the current user may update.
+   *
+   * The pages the user may not update are left out before the pagination.
    */
   private function fetchNodes($page = 1, $limit = 10, $nodeId = NULL) {
-    $query = \Drupal::entityQuery('node')
-      ->condition('type', 'vactory_page');
+    $query = $this->entityTypeManager()->getStorage('node')->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('type', 'vactory_page')
+      ->sort('nid');
 
     if ($nodeId) {
       $query->condition('nid', $nodeId);
     }
 
     // Ensure the page is at least 1 and calculate offset accordingly.
-    $page = max($page, 1);
-    $offset = ($page - 1) * $limit;
-    $nids = $query->range($offset, $limit)->accessCheck(FALSE)->execute();
+    $offset = (max((int) $page, 1) - 1) * $limit;
+    $nodes = new \LimitIterator($this->editableNodes(array_values($query->execute())), $offset, $limit);
+    return iterator_to_array($nodes);
+  }
 
-    return Node::loadMultiple($nids);
+  /**
+   * Yields the given pages the current user may update, loaded by batches.
+   */
+  private function editableNodes(array $nids): \Generator {
+    $storage = $this->entityTypeManager()->getStorage('node');
+    foreach (array_chunk($nids, self::LOAD_BATCH) as $batch) {
+      foreach ($storage->loadMultiple($batch) as $nid => $node) {
+        if ($node->access('update')) {
+          yield $nid => $node;
+        }
+      }
+    }
   }
 
   /**
@@ -85,16 +129,7 @@ class VactoryContentInlineEditController extends ControllerBase {
         if ($paragraph && $paragraph->hasField('field_vactory_component') && $paragraph->bundle() == 'vactory_component') {
           $vactoryComponents = $paragraph->field_vactory_component->getValue();
           foreach ($vactoryComponents as $component) {
-            $widgetData = Json::decode($component['widget_data']);
-            $widgetId = $component['widget_id'];
-
-            // Fetch the widget configuration.
-            $widgetConfig = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($widgetId);
-
-            // Now combine $widgetData with $widgetConfig.
-            $formattedData = $this->formatWidgetData($widgetData, $widgetConfig, $paragraphData['target_id']);
-            $formattedData['type'] = 'vactory_component';
-            $formattedNodeData['paragraphs'][] = $formattedData;
+            $formattedNodeData['paragraphs'][] = $this->formatComponent($component, $paragraphData['target_id']);
           }
         }
         if ($paragraph && $paragraph->bundle() == 'vactory_paragraph_multi_template') {
@@ -112,90 +147,56 @@ class VactoryContentInlineEditController extends ControllerBase {
   }
 
   /**
+   * Format a Dynamic Field value of a vactory_component paragraph.
+   */
+  private function formatComponent(array $component, $paragraphId) {
+    $widgetId = $component['widget_id'];
+    // Fetch the widget configuration.
+    $widgetConfig = $this->widgetsManager->loadSettings($widgetId);
+    // Now combine the widget data with $widgetConfig. A widget not found
+    // (module not enabled, settings.yml removed) has no field to edit: the
+    // paragraph is listed without its fields.
+    $formattedData = empty($widgetConfig) ? [
+      'paragraphId' => $paragraphId,
+      'widgetId' => $widgetId,
+      'missing' => TRUE,
+    ] : $this->formatWidgetData(Json::decode($component['widget_data']) ?? [], $widgetConfig, $paragraphId);
+    $formattedData['type'] = 'vactory_component';
+    return $formattedData;
+  }
+
+  /**
    * Save DF changes.
    */
   public function saveChanges(Request $request) {
-    $content = json_decode($request->getContent(), TRUE);
+    $content = Json::decode($request->getContent());
+    $content = is_array($content) ? $content : [];
 
-    $nodeId = $content['nodeId'] ?? NULL;
-    $paragraphId = $content['paragraphId'] ?? NULL;
-    $updatedData = $content['updatedData'] ?? NULL;
-
-    if (!$nodeId || !$updatedData) {
+    $error = $this->checkSaveRequest($content);
+    if ($error) {
       return new JsonResponse([
         'success' => FALSE,
-        'message' => 'Missing data',
-        'c' => $content,
-      ], 400);
+        'message' => $error[1],
+      ], $error[0]);
     }
 
-    $node = Node::load($nodeId);
-    if (!$node) {
+    $paragraph = $this->entityTypeManager()->getStorage('paragraph')->load($content['paragraphId']);
+    $widget = $paragraph->get('field_vactory_component')->first()->getValue();
+    $widgetData = Json::decode($widget['widget_data'] ?? '');
+    $settings = $this->widgetsManager->loadSettings($widget['widget_id']);
+    try {
+      $widgetData = $this->widgetDataUpdater->update(is_array($widgetData) ? $widgetData : [], $content['updatedData'], is_array($settings) ? $settings : []);
+    }
+    catch (\InvalidArgumentException | AccessDeniedHttpException $e) {
       return new JsonResponse([
         'success' => FALSE,
-        'message' => 'Node not found',
-      ], 400);
+        'message' => $e->getMessage(),
+      ], $e instanceof AccessDeniedHttpException ? 403 : 400);
     }
 
-    $paragraph = Paragraph::load($paragraphId);
-    if (!$paragraph) {
-      return new JsonResponse([
-        'success' => FALSE,
-        'message' => 'Paragraph not found',
-      ], 404);
-    }
-
-    $paragraphsField = $node->get('field_vactory_paragraphs');
-    $paragraphsData = $paragraphsField->getValue();
-
-    $widget = $paragraph->field_vactory_component->getValue()[0];
-    $widget_id = $widget['widget_id'];
-    $widgetDataJson = $widget['widget_data'];
-    $widgetData = Json::decode($widgetDataJson);
-
-    // Update extra fields.
-    if (isset($updatedData['extra_fields'])) {
-      foreach ($updatedData['extra_fields'] as $fieldName => $fieldValue) {
-        // Url extended.
-        if (isset($fieldValue['url']) && isset($fieldValue['title'])) {
-          $widgetData['extra_field'][$fieldName]['title'] = $fieldValue['title'];
-          $widgetData['extra_field'][$fieldName]['url'] = $fieldValue['url'];
-        }
-        // text_format.
-        elseif (isset($fieldValue['format'])) {
-          $widgetData['extra_field'][$fieldName]['value'] = $fieldValue['value'];
-        }
-        else {
-          $widgetData['extra_field'][$fieldName] = $fieldValue;
-        }
-      }
-    }
-
-    // Update numbered components.
-    if (isset($updatedData['components'])) {
-      foreach ($updatedData['components'] as $componentIndex => $componentFields) {
-        if (!isset($widgetData[$componentIndex])) {
-          $widgetData[$componentIndex] = [];
-        }
-        foreach ($componentFields as $fieldName => $fieldValue) {
-          // Url extended.
-          if (isset($fieldValue['url']) && isset($fieldValue['title'])) {
-            $widgetData[$componentIndex][$fieldName]['title'] = $fieldValue['title'];
-            $widgetData[$componentIndex][$fieldName]['url'] = $fieldValue['url'];
-          }
-          // text_format.
-          elseif (isset($fieldValue['format'])) {
-            $widgetData[$componentIndex][$fieldName]['value'] = $fieldValue['value'];
-          }
-          else {
-            $widgetData[$componentIndex][$fieldName] = $fieldValue;
-          }
-        }
-      }
-    }
-    $paragraph->field_vactory_component->setValue([
+    $paragraph->get('field_vactory_component')->setValue([
       [
-        'widget_id' => $widget_id,
+        'widget_id' => $widget['widget_id'],
         'widget_data' => Json::encode($widgetData),
       ],
     ]);
@@ -208,70 +209,107 @@ class VactoryContentInlineEditController extends ControllerBase {
   }
 
   /**
+   * Checks a save request.
+   *
+   * @param array $content
+   *   The decoded request body.
+   *
+   * @return array|null
+   *   The status code and the message of the error, NULL when the request may
+   *   be saved: the user may update the node, and the paragraph is one of its
+   *   inline editable paragraphs.
+   */
+  private function checkSaveRequest(array $content): ?array {
+    if (empty($content['nodeId']) || !is_array($content['updatedData'] ?? NULL)) {
+      return [400, 'Missing data'];
+    }
+    $node = $this->entityTypeManager()->getStorage('node')->load($content['nodeId']);
+    $paragraph = empty($content['paragraphId']) ? NULL : $this->entityTypeManager()->getStorage('paragraph')->load($content['paragraphId']);
+
+    return match (TRUE) {
+      !$node instanceof NodeInterface => [400, 'Node not found'],
+      !$this->isInlineEditable($paragraph) => [404, 'Paragraph not found'],
+      !$this->canSave($node, $paragraph) => [403, 'Access denied'],
+      default => NULL,
+    };
+  }
+
+  /**
+   * Whether the entity is a paragraph holding a dynamic field.
+   */
+  private function isInlineEditable($paragraph): bool {
+    return $paragraph instanceof ParagraphInterface
+      && $paragraph->hasField('field_vactory_component')
+      && !$paragraph->get('field_vactory_component')->isEmpty();
+  }
+
+  /**
+   * Whether the user may update the node, and the paragraph is one of its.
+   */
+  private function canSave(NodeInterface $node, ParagraphInterface $paragraph): bool {
+    return $node->access('update') && $this->nodeHasParagraph($node, $paragraph);
+  }
+
+  /**
+   * Whether the paragraph is one of the paragraphs of the node.
+   */
+  private function nodeHasParagraph(NodeInterface $node, ParagraphInterface $paragraph): bool {
+    if (!$node->hasField('field_vactory_paragraphs')) {
+      return FALSE;
+    }
+    $ids = array_column($node->get('field_vactory_paragraphs')->getValue(), 'target_id');
+    return in_array((string) $paragraph->id(), array_map('strval', $ids), TRUE);
+  }
+
+  /**
    * Format DF Data.
    */
   private function formatWidgetData($widgetData, $widgetConfig, $paragraphId) {
     $formattedData = [];
     $formattedData["paragraphId"] = $paragraphId;
-    $formattedData["screenshot"] = $widgetConfig['screenshot'];
-    $formattedData["name"] = $widgetConfig["name"];
+    $formattedData["screenshot"] = $widgetConfig['screenshot'] ?? FALSE;
+    $formattedData["name"] = $widgetConfig['name'] ?? '';
 
-    // Process regular fields.
     foreach ($widgetData as $key => $fieldGroup) {
+      if (!is_array($fieldGroup)) {
+        continue;
+      }
       if ($key === 'extra_field') {
         // Process extra fields.
-        foreach ($fieldGroup as $extraFieldName => $extraFieldValue) {
-          if (str_starts_with($extraFieldName, 'group_')) {
-            foreach ($extraFieldValue as $sub_key => $sub_value) {
-              if ($sub_key == 'g_title') {
-                continue;
-              }
-              $extraFieldConfig = $widgetConfig['extra_fields'][$extraFieldName][$sub_key];
-              $processedField = $this->processField($sub_value, $extraFieldConfig);
-              if ($processedField) {
-                $formattedData["elements"]["extra_fields"][$extraFieldName][$sub_key] = $processedField;
-              }
-            }
-          }
-          else {
-            $extraFieldConfig = $widgetConfig['extra_fields'][$extraFieldName];
-            $processedField = $this->processField($extraFieldValue, $extraFieldConfig);
-            if ($processedField) {
-              $formattedData["elements"]["extra_fields"][$extraFieldName] = $processedField;
-            }
-          }
+        $elements = $this->processFields($fieldGroup, $widgetConfig['extra_fields'] ?? []);
+        if ($elements) {
+          $formattedData["elements"]["extra_fields"] = $elements;
         }
       }
-      elseif (is_numeric($key) && is_array($fieldGroup)) {
+      elseif (is_numeric($key)) {
         // Process regular field groups (indexed numerically).
-        foreach ($fieldGroup as $fieldName => $fieldValue) {
-          if (str_starts_with($fieldName, 'group_')) {
-            foreach ($fieldValue as $sub_key => $sub_value) {
-              if ($sub_key == 'g_title') {
-                continue;
-              }
-              $fieldConfig = $widgetConfig['fields'][$fieldName][$sub_key] ?? NULL;
-              if ($fieldConfig) {
-                $processedField = $this->processField($sub_value, $fieldConfig);
-              }
-              if ($processedField) {
-                $formattedData["elements"]["components"][$key][$fieldName][$sub_key] = $processedField;
-              }
-            }
-          }
-          else {
-            $fieldConfig = $widgetConfig['fields'][$fieldName] ?? NULL;
-            if ($fieldConfig) {
-              $processedField = $this->processField($fieldValue, $fieldConfig);
-            }
-            if ($processedField) {
-              $formattedData["elements"]["components"][$key][$fieldName] = $processedField;
-            }
-          }
+        $elements = $this->processFields($fieldGroup, $widgetConfig['fields'] ?? []);
+        if ($elements) {
+          $formattedData["elements"]["components"][$key] = $elements;
         }
       }
     }
     return $formattedData;
+  }
+
+  /**
+   * Normalize the values of fields, and of the fields of their groups.
+   *
+   * A value with no field in settings.yml (such as _weight) is not editable:
+   * it is left out.
+   */
+  private function processFields(array $values, array $fieldsConfig) {
+    $elements = [];
+    foreach ($values as $fieldName => $fieldValue) {
+      $fieldConfig = is_array($fieldsConfig[$fieldName] ?? NULL) ? $fieldsConfig[$fieldName] : [];
+      $processedField = str_starts_with((string) $fieldName, 'group_') && is_array($fieldValue)
+        ? $this->processFields($fieldValue, $fieldConfig)
+        : $this->processField($fieldValue, $fieldConfig);
+      if ($processedField) {
+        $elements[$fieldName] = $processedField;
+      }
+    }
+    return $elements;
   }
 
   /**

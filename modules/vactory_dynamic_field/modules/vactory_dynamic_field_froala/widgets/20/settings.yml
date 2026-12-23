@@ -9,8 +9,7 @@ fields:
   image:
     type: image
     label: 'Image'
-    option:
-      '#required': TRUE
+    # Not required: the misspelled 'option' key was never read (Redmine #72854).
   image_alt:
     type: text
     label: 'Text alternatif'

@@ -1,7 +1,7 @@
 name: Vactory Forums
 description: Manage forum topic content type.
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 package: Vactory
 dependencies:
   - vactory_core
@@ -10,4 +10,6 @@ dependencies:
   - vactory_cross_content
   - vactory_field
   - vactory_decoupled_search
+  - menu_ui
+  - vactory_espace_prive
 

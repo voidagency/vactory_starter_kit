@@ -6,7 +6,7 @@
         </div>
     <div class="row text-left mt-5">
         {% for item in 0..5 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+            {% set placehold = vactory_placeholder_image(50, 50) %}
             {% if loop.index == 4 %}
 
                 </div><div class="row text-left pt-3 pt-sm-4 pt-md-5">

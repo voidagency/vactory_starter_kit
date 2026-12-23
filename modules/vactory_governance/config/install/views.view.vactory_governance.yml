@@ -152,7 +152,6 @@ display:
             limit: false
             vids: {  }
             anyall: ','
-          default_argument_skip_url: false
           summary_options:
             base_path: ''
             count: true
@@ -236,21 +235,21 @@ display:
           row_class: governance-full-slider
           default_row_class: true
           uses_fields: false
-          slidesToShow: '4'
-          slidesToScroll: '2'
-          speed: '800'
-          infinite: 1
-          dots: 1
-          arrows: 0
-          centerMode: 1
+          slidesToShow: 4
+          slidesToScroll: 2
+          speed: 800
+          infinite: true
+          dots: true
+          arrows: false
+          centerMode: true
           cssEase: 'cubic-bezier(0.585, -0.005, 0.635, 0.920)'
           responsive:
             settings:
-              slidesToShow: '3'
-              slidesToScroll: '1'
-              dots: 1
-              arrows: 0
-              centerMode: 0
+              slidesToShow: 3
+              slidesToScroll: 1
+              dots: true
+              arrows: false
+              centerMode: false
       row:
         type: 'entity:node'
         options:
@@ -357,21 +356,21 @@ display:
           row_class: ''
           default_row_class: true
           uses_fields: false
-          slidesToShow: '3'
-          slidesToScroll: '1'
-          speed: '800'
-          infinite: 1
-          dots: 1
-          arrows: 1
-          centerMode: 0
+          slidesToShow: 3
+          slidesToScroll: 1
+          speed: 800
+          infinite: true
+          dots: true
+          arrows: true
+          centerMode: false
           cssEase: 'cubic-bezier(0.585, -0.005, 0.635, 0.920)'
           responsive:
             settings:
-              slidesToShow: '2'
-              slidesToScroll: '2'
-              dots: 1
-              arrows: 0
-              centerMode: 0
+              slidesToShow: 2
+              slidesToScroll: 2
+              dots: true
+              arrows: false
+              centerMode: false
       row:
         type: 'entity:node'
         options:
@@ -456,7 +455,6 @@ display:
             limit: false
             vids: {  }
             anyall: ','
-          default_argument_skip_url: false
           summary_options:
             base_path: ''
             count: true
@@ -607,7 +605,8 @@ display:
           entity_type: node
           plugin_id: entity_queue
           required: true
-          limit_queue: gouvernance_slider
+          limit_queue:
+            - gouvernance_slider
       display_description: ''
       display_extenders:
         metatag_display_extender:
@@ -838,7 +837,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -1000,7 +999,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -1031,7 +1030,8 @@ display:
           entity_type: node
           plugin_id: entity_queue
           required: false
-          limit_queue: governance_block_membre_du_gouve
+          limit_queue:
+            - governance_block_membre_du_gouve
       css_class: block-three-columns-vactory-governance
       display_description: ''
       use_more: false
@@ -1147,7 +1147,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -1281,7 +1281,7 @@ display:
           md: col-md-6
           lg: col-lg-6
           wrapper_class_custom: eq-height
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'

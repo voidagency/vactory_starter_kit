@@ -7,7 +7,7 @@
        data-mobile-arrows="true"
   >
     {% for i in 0..4 %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/400/200.jpg" %}
+      {% set placehold = vactory_placeholder_image(400, 200) %}
       <div class="slick-item">
         <div class="vf-slider__item">
           <div class="vf-slider__image lazy-wrapper">

@@ -7,6 +7,11 @@ use Drupal\Component\Annotation\Plugin;
 /**
  * Defines a vactory icon provider annotation object.
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_icon\Attribute\VactoryIconProvider.
+ *
+ * @see \Drupal\vactory_icon\Attribute\VactoryIconProvider
+ *
  * @Annotation
  */
 class VactoryIconProvider extends Plugin {

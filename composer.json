@@ -9,184 +9,182 @@
   "require": {
     "php": ">=7.3",
     "webflo/drupal-finder": "^1.0.0",
-    "symfony/finder": "~4.0|~5.0|~6.0",
+    "symfony/finder": "^6.4 || ^7.0",
     "google/apiclient": "~2.0",
-    "commerceguys/addressing": "~1.0",
+    "commerceguys/addressing": "^1.0 || ^2.0",
     "commerceguys/intl": "^0.7.5",
-    "lullabot/amp": "^2.0.4",
-    "drupal/address": "^1.9",
+    "voidagency/amp-library": "^2.2",
+    "drupal/address": "^1.9 || ^2.0",
     "drupal/addtoany": "^2.0",
-    "drupal/advagg": "^6.0@alpha",
+    "voidagency/advagg": "^6.1.2",
     "drupal/backup_migrate": "^5.1",
-    "drupal/better_exposed_filters": "^6.0",
-    "drupal/block_class": "3.0.0",
+    "drupal/better_exposed_filters": "^6.0 || ^7.0",
+    "drupal/block_class": "^3.0",
     "drupal/block_field": "^1.0.0-rc1",
-    "drupal/captcha": "^2.0",
-    "drupal/coffee": "1.x-dev@dev",
+    "drupal/captcha": "^2.0.11",
+    "drupal/coffee": "^2.0",
     "drupal/components": "^3.0@beta",
     "drupal/config_update": "^2.0@alpha",
-    "drupal/ctools": "^3.14",
-    "drupal/email_registration": "^1.2",
+    "drupal/ctools": "^4.1.1",
+    "drupal/email_registration": "^1.2 || ^2.0@RC",
     "drupal/entity_reference_revisions": "^1.8",
-    "drupal/entityqueue": "^1.2",
+    "drupal/entityqueue": "^1.12",
     "drupal/eu_cookie_compliance": "^1.14",
     "drupal/features": "^3.11.0",
     "drupal/file_entity": "^2.0-beta8",
     "drupal/focal_point": "^2.0",
-    "drupal/improved_multi_select": "^1.7",
-    "drupal/inline_entity_form": "^1.0.0-rc2",
+    "voidagency/improved_multi_select": "^1.9.1",
+    "drupal/inline_entity_form": "^1.0.0-rc2 || ^3.0",
     "drupal/colorapi": "^2.1",
     "drupal/lang_dropdown": "^2.0@beta",
     "drupal/menu_link_attributes": "^1.1.0",
-    "drupal/metatag": "^1.14",
+    "drupal/metatag": "^2.2",
     "drupal/yoast_seo": "^2.0.0-alpha4",
-    "drupal/nocurrent_pass": "^1.2.0",
+    "drupal/nocurrent_pass": "^1.2.0 || ^2.0",
     "drupal/paragraphs": "^1.16",
     "drupal/facets": "^2.0",
-    "drupal/jsonapi_search_api": "1.0.0-rc3",
+    "drupal/jsonapi_search_api": "^1.0",
     "drupal/pathauto": "^1.10",
-    "drupal/persistent_login": "^1.3",
+    "drupal/persistent_login": "^1.3 || ^2.0",
     "drupal/responsive_preview": "^2.1",
     "drupal/shield": "^1.2.0",
     "drupal/sitemap": "^2.0@beta",
-    "drupal/social_media_links": "^2.7.0",
+    "drupal/social_media_links": "^2.11",
     "drupal/taxonomy_import": "^2.0@alpha",
     "drupal/token": "^1.7",
     "drupal/twig_tweak": "^3.2",
     "drupal/ultimate_cron": "^2.0@alpha",
     "drupal/viewsreference": "^2.0@beta",
-    "drupal/webform": "^6.2@beta",
-    "drupal/xmlsitemap": "^1.2",
-    "drupal/security_review": "^2.0",
+    "drupal/webform": "^6.3.2",
+    "drupal/xmlsitemap": "^1.2 || ^2.0",
+    "drupal/security_review": "^3.1",
     "drupal/mailsystem": "^4.3",
-    "drupal/menu_item_extras": "^2.13",
-    "drupal/mailchimp": "^2.0",
+    "drupal/menu_item_extras": "^2.13 || ^3.0",
+    "drupal/mailchimp": "^2.0 || ^3.0",
     "drupal/user_registrationpassword": "^2.0",
     "drupal/views_data_export": "^1.0.0",
-    "drupal/admin_toolbar": "^3.0",
+    "drupal/admin_toolbar": "^3.7",
     "drupal/redirect": "^1.6",
-    "drupal/path_redirect_import": "^2.0",
+    "drupal/path_redirect_import": "2.1.1",
     "drupal/migrate_plus": "^6.0",
     "drupal/migrate_tools": "^6.0",
     "drupal/migrate_source_csv": "^3.1.0",
     "drupal/link_target": "^1.2.0",
-    "drupal/linkit": "7.0.12",
-    "drupal/stage_file_proxy": "^2.0",
-    "drupal/editor_advanced_link": "^2.2",
-    "drupal/media_responsive_thumbnail": "^1.5",
+    "drupal/linkit": "^7.0.16",
+    "drupal/stage_file_proxy": "^3.1.7",
+    "drupal/editor_advanced_link": "^2.2.8",
+    "drupal/media_responsive_thumbnail": "^1.5 || ^2.0",
     "drupal/password_policy": "^4.0",
     "drupal/views_bulk_operations": "^4.1",
-    "drupal/views_bulk_edit": "^2.5",
-    "drupal/styleguide": "^2.0@beta",
-    "drupal/search_api_exclude_entity": "^1.3.0",
-    "drupal/responsive_favicons": "1.x-dev@dev",
+    "drupal/views_bulk_edit": "^2.5 || ^3.0",
+    "drupal/search_api_exclude_entity": "^3.0.1",
+    "drupal/responsive_favicons": "^2.0.2 || ^3.0 || ^4.0",
     "drupal/minifyhtml": "^2.0",
     "drupal/flag": "^5.0",
-    "drupal/rate": "3.1.0",
+    "drupal/rate": "^3.1",
     "masterminds/html5": "^2.3",
-    "drupal/link_attributes": "2.1.1",
+    "drupal/link_attributes": "^2.1",
     "drupal/entity_embed": "^1.0",
     "drupal/search_api_autocomplete": "^1.4",
     "drupal/chosen": "^3.0",
     "drupal/media_library_form_element": "^2.0",
     "drupal/paragraphs_edit": "^3.0",
-    "drupal/views_autocomplete_filters": "^1.3",
+    "drupal/views_autocomplete_filters": "^2.0",
     "drupal/dropzonejs": "^2.3",
-    "drupal/tinypng": "^1.0@RC",
-    "drupal/field_group": "^3.1",
-    "drupal/csv_serialization": "4.0.1",
+    "drupal/tinypng": "^2.0.2",
+    "drupal/field_group": "^4.0",
+    "drupal/csv_serialization": "^4.0",
     "drupal/votingapi": "^3.0@beta",
-    "drupal/amp": "^3.8",
+    "voidagency/amp": "^3.10.2",
     "drupal/crop": "^2.1",
-    "drupal/devel": "^5.0",
     "drupal/draggableviews": "^2.0",
-    "drupal/auto_entityqueue": "^2.0",
+    "drupal/auto_entityqueue": "^2.0 || ^3.0",
     "drupal/entity": "^1.2",
-    "drupal/faqfield": "^7.0",
-    "drupal/flood_control": "^2.3",
+    "drupal/faqfield": "^7.0 || ^8.0",
+    "drupal/flood_control": "^3.0.1",
     "drupal/search_api": "^1.18",
-    "drupal/upgrade_status": "^4.0",
-    "drupal/google_tag": "^1.4",
+    "drupal/google_tag": "^1.4 || ^2.1",
+    "drupal/hreflang": "^1.16",
     "drupal/login_security": "^2.0",
     "drupal/memcache": "^2.2",
-    "drupal/oauth_login_oauth2": "^2.6",
+    "drupal/oauth_login_oauth2": "^3.1.1",
     "drupal/recaptcha": "^3.0",
     "drupal/scheduler": "^2.0",
     "drupal/seckit": "^2.0",
     "drupal/simplify_menu": "^3.2",
     "drupal/smart_trim": "^2.0",
     "drupal/twig_field_value": "^2.0",
-    "drupal/twig_vardumper": "^3.1",
+    "drupal/jquery_ui_accordion": "^2.0",
     "drupal/jquery_ui_checkboxradio": "^2.0",
-    "drupal/social_api": "^3.0",
-    "drupal/social_auth": "^3.0",
-    "drupal/social_auth_facebook": "^3.0@RC",
-    "drupal/social_auth_google": "^3.0@RC",
-    "firebase/php-jwt": "^6.0",
+    "drupal/social_api": "^4.0",
+    "drupal/social_auth": "^4.1",
+    "drupal/social_auth_facebook": "^4.0",
+    "drupal/social_auth_google": "^4.0",
+    "firebase/php-jwt": "^7.1.1",
     "drupal/geofield": "^1.20",
     "drupal/domain": "^2.0@beta",
     "drupal/views_infinite_scroll": "^2.0",
     "drupal/multiple_fields_remove_button": "^2.2",
     "drupal/filefield_paths": "^1.0@beta",
     "drupal/workbench_moderation": "^1.6",
-    "phpoffice/phpspreadsheet": "^1.20",
+    "phpoffice/phpspreadsheet": "^1.20 || ^2 || ^3",
     "mpdf/mpdf": "^8.0",
     "drupal/admin_feedback": "^2.2",
-    "drupal/views_json_source": "^2.0",
     "drupal/jsonapi_extras": "^3.20",
-    "drupal/simple_oauth": "^5.2",
+    "drupal/simple_oauth": "^6.1.5",
+    "drupal/simple_oauth_password_grant": "^2.1",
     "drupal/decoupled_router": "^2.0",
     "drupal/jsonapi_user_resources": "^1.0@beta",
     "drupal/symfony_mailer": "^1.0@alpha",
     "drupal/textfield_counter": "^2.0",
     "drupal/default_content": "^2.0@alpha",
     "mailchimp/marketing": "^3.0",
-    "drupal/time_range": "^2.0",
-    "drupal/video_embed_field": "^2.4",
-    "drupal/allowed_formats": "^2.0",
+    "drupal/time_range": "^2.0 || ^9.0",
+    "drupal/video_embed_field": "^2.4 || ^3.0",
+    "drupal/allowed_formats": "^3.0.2",
     "drupal/theme_switcher": "^2.0",
-    "drupal/migrate_file": "^2.1",
-    "drupal/rdf": "^2.1",
-    "drupal/seven": "^1.0",
-    "drupal/classy": "^1.0",
+    "drupal/migrate_file": "^2.1 || ^3.0@alpha",
+    "drupal/rdf": "^2.1 || ^3.0 || ^4.0",
+    "drupal/seven": "^1.0 || ^1.1@beta",
+    "drupal/classy": "^1.0 || ^2.0",
     "drupal/bartik": "^1.0",
-    "drupal/quickedit": "^1.0",
+    "drupal/quickedit": "^1.0 || ^2.0",
     "drupal/jsonapi_cross_bundles": "^1.2",
-    "drupal/gin": "^3.0@RC",
+    "drupal/gin": "^4.1.4 || ^5.0.16",
     "drupal/jsonapi_include": "^1.7",
-    "drupal/search_api_ai": "^1.0@alpha",
-    "drupal/onesignal": "^3.0",
-    "stevenmaguire/oauth2-keycloak": "^5.0",
-    "drupal/openai": "^1.0@beta",
-    "voidagency/jquery_colorpicker": "5.0.0",
-    "voidagency/merge_translations": "^2.0",
-    "voidagency/easy_install": "^10.6",
-    "voidagency/shortcode": "^2.1",
-    "voidagency/yaml_editor": "^2.0",
-    "voidagency/mobile_native_share": "^2.0",
-    "voidagency/amptheme": "^3.0",
-    "voidagency/cloudinary": "^3.0",
-    "voidagency/block_list_override": "^2.0",
-    "drupal/amptheme": "^3.1",
+    "voidagency/onesignal": "^3.1.1",
+    "stevenmaguire/oauth2-keycloak": "^6.0",
+    "voidagency/jquery_colorpicker": "^6.0.1",
+    "drupal/merge_translations": "^2.0.1",
+    "voidagency/easy_install": "^10.7",
+    "voidagency/shortcode": "^2.2",
+    "voidagency/mobile_native_share": "^2.1",
+    "voidagency/amptheme": "^3.1.1",
+    "voidagency/cloudinary": "^4.1.0",
+    "drupal/block_list_override": "^1.0.3",
     "drupal/yaml_editor": "^1.2",
     "drupal/menu_manipulator": "^3.0",
-    "drupal/log_stdout": "^1.5",
-    "drupal/image_effects": "^3.6",
-    "drupal/imagemagick": "^3.7",
+    "drupal/log_stdout": "^1.5 || ^3.0",
+    "drupal/image_effects": "^3.6 || ^4.0",
+    "drupal/imagemagick": "^3.7 || ^4.0",
     "drupal/views_url_alias": "^3.1",
-    "drupal/simple_oauth_revoke": "^2.0",
+    "drupal/simple_oauth_revoke": "^3.0",
     "drupal/health_check": "^3.1",
-    "league/csv": "9.16.0",
-    "drupal/google_news_sitemap": "1.0.x-dev@dev",
-    "drupal/webform_import_tab": "1.0.x-dev@dev",
+    "drupal/google_news_sitemap": "1.0.x-dev#1647c3f6aa20e390a5df68fd57c11bac1557c147",
+    "drupal/webform_import_tab": "1.0.x-dev#944b26c74a070b3c7f8fac086d9cadfa41fa494b",
     "drupal/single_content_sync": "^1.4",
-    "drupal/consumers": "1.20.0",
-    "drupal/advban": "^1.9"
+    "drupal/consumers": "^1.24",
+    "drupal/advban": "^1.9",
+    "enshrined/svg-sanitize": "^1.1"
   },
   "require-dev": {
     "squizlabs/php_codesniffer": "^3.3",
-    "drupal/coder": "8.3.13",
-    "brainmaestro/composer-git-hooks": "3.0.0-alpha.1"
+    "drupal/coder": "^8.3.31",
+    "brainmaestro/composer-git-hooks": "3.0.0-alpha.1",
+    "drupal/devel": "^5.5",
+    "drupal/styleguide": "^2.0@beta",
+    "drupal/twig_vardumper": "^3.1",
+    "drupal/upgrade_status": "^4.0"
   },
   "extra": {
     "hooks": {
@@ -213,60 +211,38 @@
         "Add callable : filterLanguage": "https://gist.githubusercontent.com/ismail-void/73d5a8497bc09443ae5a6e7467609dd3/raw/adb696894af3b6fcbf5adab7c199432e839f8403/add-filterLanguage-callable.patch"
       },
       "drupal/features": {
-        "Export config translation": "https://www.drupal.org/files/issues/features_export-config-translation-2869336-2.patch"
+        "Export config translation, language collections only (#2869336)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/8cc4aa581164d4fdc833a3957a242cdbec6acb7d/patches/contrib/features-2869336-export-config-translation.patch"
       },
-      "drupal/oauth_login_oauth2": {
-        "Store ressourceOwner into a session variable.": "https://gist.githubusercontent.com/voidagency/94489fb9998406959ebefb31a758f39c/raw/6692adac21ef17ea4d66d69584159a6802707404/oauth-login-oauth2-add-resource-owner-to-session.patch"
-      },
-      "drupal/social_auth_microsoft": {
-        "Fixing call to function on null.": "https://gist.githubusercontent.com/voidagency/33e6445b2b0fe973654304a6ea04d50e/raw/80cd36664fe77ec6196bb310b49e8b7d27c8c96d/microsoft_social_auth.patch",
-        "Update to v2 endpoints.": "https://gist.githubusercontent.com/voidagency/e45c99aff42a75a8925e043d4c22b670/raw/127ee70e123dc79d308042e519171c160a0b5ab0/social_auth_microsoft-v2.patch"
-      },
-      "stevenmaguire/oauth2-microsoft": {
-        "Fix Bearer Authorization - Update ResourceOwner": "https://gist.githubusercontent.com/voidagency/b3b3508f2edb982b4f60a12517184e19/raw/08835c48e75e7f19f7396013988d934be30526ce/oauth2-microsoft-authorization-ressource-owner.patch"
-      },
-      "drupal/swiftmailer": {
-        "Fix undefined index warnings on reset password form": "https://www.drupal.org/files/issues/2020-10-29/3179656-two-undentified-index-notices-2.patch",
-        "Swiftmailer fix renderPlan method cli breaks": "https://gist.githubusercontent.com/voidagency/2d6230d4c481d5f80e8e9c8e783a2963/raw/8f7e40b7b90406b96865dde05b57a4ad8d854b68/swiftmailer-prevent-cli-commands-break.patch"
-      },
-      "drupal/advagg": {
-        "Remove version comments from minified files.": "https://gist.githubusercontent.com/voidagency/136f41faf39bcff92e334f364a173afb/raw/421944a391d8ed071ec648cf3ca8311f912372fe/advagg-remove-version-comment-from-minified-js.patch"
+      "voidagency/advagg": {
+        "Remove the header comment of already minified JS files (Redmine #73056)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/627a94709e08477ac964aec86e7bd5af5258d239/patches/contrib/advagg-73056-minified-header-comment.patch"
       },
       "drupal/colorapi": {
-        "Colorapi deprecation fixes" : "https://gist.githubusercontent.com/ismail-void/e4ba570057c58e33fb293de9d15ac5d8/raw/f59146223b1d42d34466314f77fb1fde17c3729f/colorapi-deprecation-fixes.patch"
+        "Colorapi deprecation fixes" : "https://gist.githubusercontent.com/ismail-void/e4ba570057c58e33fb293de9d15ac5d8/raw/f59146223b1d42d34466314f77fb1fde17c3729f/colorapi-deprecation-fixes.patch",
+        "Refresh the field types when colorapi.settings is saved (#3274811)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/3f07d90fbc4c8d81ee59792d908f611e8b706493/patches/contrib/colorapi-3274811-config-change-cache-invalidation.patch"
       },
       "drupal/webform": {
         "Invoke alter hook after webform handlers execution": "https://gist.githubusercontent.com/voidagency/6871bd7544b621e2c4221126c5dfec50/raw/7595d19a34e18ab9f719b7f917c02b10a4a40caf/webform-post-handlers-hook.patch"
       },
       "drupal/simple_oauth": {
-        "Auth revoke on profile update": "https://www.drupal.org/files/issues/2019-04-15/simple_oauth-auth-revoke-2946882-34.patch",
-        "Registered claims error after upgrading from 5.0.5 to 5.2.0": "https://gist.githubusercontent.com/ismail-void/539733588565017233ef8d26907823df/raw/6eeeb0cdc770a3d6a0d4e643b8b0b5d0319c31c2/fix-registered-claims-error.patch",
-        "the /oauth/jwks endpoint should be accessible without authentication": "https://gist.githubusercontent.com/voidagency/fc4c7543f6bcd53d0f12ac4bb499aa77/raw/3a84f6cd17b3b02c42c5ea830d45b06eb3a0c3be/jwks-endpoint-accessible-without-authentication.patch"
+        "Revoke tokens only on a sensitive account change (#2946882, simple_oauth 6.x)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/1dfa5d199facd6cd8c763f737c8cce53fcbdaae0/patches/contrib/simple_oauth-6-revoke-only-on-sensitive-user-change.patch"
       },
-      "drupal/captcha": {
-        "Fix captcha error message translation": "https://gist.githubusercontent.com/voidagency/11480147ce444bf3b4b7c5539f213452/raw/5a2d3f39bc5f795bb25b5c91ab050ad8d9ad1837/fix-captcha-error-message-translation.patch"
+      "drupal/social_auth": {
+        "Guard the {user} route parameter in _social_auth_can_grant_permission() (#3406889)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/7e6424a1cbf4991da6d2b26ca0adafb5eb64d449/patches/contrib/social_auth-3406889-route-user-parameter-guard.patch"
       },
-      "drupal/jsonapi_extra": {
-        "Default field enhancer for fields": "https://gist.githubusercontent.com/voidagency/4861a0f0343a45cf0582553fc80c6b59/raw/2342d707c2b6708f2c18a69b870fcad1d5242df3/jsonapi_default_field_enhancer_for_fields.patch"
+      "drupal/path_redirect_import": {
+        "Drush commands without MigrateToolsCommands, removed in migrate_tools 6.1.5 (Redmine #72410)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/d829946bc99e326e604bfac0df884cd5f4838285/patches/contrib/path_redirect_import-72410-drush-commands-migrate-tools-6-1-5.patch"
       },
-      "voidagency/cloudinary": {
-        "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch",
-        "Fix symfony 6 compatibility": "https://gist.githubusercontent.com/voidagency/94489fb9998406959ebefb31a758f39c/raw/6692adac21ef17ea4d66d69584159a6802707404/cloudinary-fix-symfony6-compatibility.patch"
+      "drupal/simple_oauth_password_grant": {
+        "Per-user flood control for any name (Redmine #73030)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/2441c65e4c0a78aafd025f79b1a311dc873db6ac/patches/contrib/simple_oauth_password_grant-73030-flood-unknown-name.patch"
       },
-      "drupal/jsonapi_search_api": {
-        "Modifying a facet does not invalidate caches": "https://gist.githubusercontent.com/voidagency/299883e039129c50da852a42c704af91/raw/1812ca417adce536e82cede6da50f8e7952c7479/fix-jsonapi-search-api-facets-cache-3176987.patch"
-      },
-      "drupal/views_autocomplete_filters": {
-        "D10: jquery once is removed": "https://www.drupal.org/files/issues/2023-03-03/jquery_once-3345731-2.patch"
+      "drupal/menu_manipulator": {
+        "Pass the typed config manager to the settings form constructor (#3534366)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/76f505f09abbb5640b0cbd7164f0a4b92a59c0b4/patches/contrib/menu_manipulator-3534366-settings-form-typed-config.patch"
       },
       "drupal/jsonapi_cross_bundles": {
         "Fix jsonapi cross bundles": "https://gist.githubusercontent.com/ismail-void/7e56262e60c81fbbd43874d37f145a6d/raw/95b5db1a582cdfe5c9ff987443b5ebc7f76e7766/fix-jsonapi-cross-bundles.patch"
       },
-      "drupal/search_api_ai": {
-        "Seach ai pinecone free account issue": "https://gist.githubusercontent.com/khalidbouhouch77/097184b7b3e611ff5e052902486601f3/raw/d7255c4f884aeb39eb68830d8cd77821eeee3634/search-api-pineconebackend-namespace-lang.patch"
-      },
-      "drupal/file_entity": {
-        "Fix missing bundle entity, entity type file_type, entity id undefined": "https://gist.githubusercontent.com/voidagency/b2ec60b41a9ef234ba860c03c05410f4/raw/cea45bcd86a2063d7460a99d1757719035a75314/remove-undefined-bundle-from-entity-type-file-type.patch"
+      "drupal/votingapi": {
+        "Skip the vote cleanup for entities with a string ID (#3505963)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/47b2882bce318c4067284fd8f4cb7911f38ca1f0/patches/contrib/votingapi-3505963-skip-string-entity-ids.patch"
       },
       "drupal/search_api": {
         "Decode HTML in search API rendered items": "https://gist.githubusercontent.com/ismail-void/73938a4084d2981578ccef6ca4c563ff/raw/04336c5d33a885ac3937d8fbee46fa2c1756ac9f/search-api-rendered-item-decode-html.patch"
@@ -277,19 +253,6 @@
     {
       "type": "composer",
       "url": "https://packages.drupal.org/8"
-    },
-    {
-      "type": "package",
-      "package": {
-        "name": "ckeditor/templates",
-        "type": "drupal-library",
-        "version": "4.11.1",
-        "dist": {
-          "type": "zip",
-          "url": "https://void-factory.s3.amazonaws.com/Drupal8/Composer/templates_4.11.1.zip",
-          "reference": "master"
-        }
-      }
     }
   ],
   "scripts": {
@@ -301,9 +264,8 @@
     ]
   },
   "config": {
-    "disable-tls": true,
-    "secure-http": false,
     "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true,
       "php-http/discovery": true
     }
   }

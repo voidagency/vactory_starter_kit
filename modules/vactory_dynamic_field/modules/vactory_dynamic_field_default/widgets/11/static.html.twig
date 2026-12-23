@@ -10,9 +10,7 @@
     data-arrows="true"
     data-dots="false">
     {% for item in 0..2 %}
-      {% set placehold = 'https://picsum.photos/id/' ~ random(1, 200)
-        ~ '/255/240.jpg'
-      %}
+      {% set placehold = vactory_placeholder_image(255, 240) %}
       <div class="col-lg-3 text-center">
         <div class="t-box-image">
           <a href="#">

@@ -189,8 +189,7 @@ content:
     type: jquery_colorpicker
     weight: 4
     region: content
-    settings:
-      color: FFFFFF
+    settings: {  }
     third_party_settings: {  }
   paragraph_background_image:
     type: media_library_widget

@@ -1,0 +1,19 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# template multiple (titre, description) et son gabarit AMP. Sert aux parcours
+# glisser-déposer, arabe (RTL), édition en direct et AMP. Copié dans les
+# templates volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E multiple'
+multiple: TRUE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E item title'
+  description:
+    type: textarea
+    label: 'E2E item description'
+extra_fields:
+  intro:
+    type: text
+    label: 'E2E intro'

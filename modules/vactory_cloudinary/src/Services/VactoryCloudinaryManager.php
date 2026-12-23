@@ -2,14 +2,12 @@
 
 namespace Drupal\vactory_cloudinary\Services;
 
-use Cloudinary\Api\ApiResponse;
-use Cloudinary\Api\Exception\NotFound;
 use Cloudinary\Api\Upload\UploadApi;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\File\Exception\FileWriteException;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystem;
-use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Drupal\file\FileInterface;
@@ -62,22 +60,37 @@ class VactoryCloudinaryManager {
   protected $cloudinarySdkSettings;
 
   /**
-   * Cloudinary upload API
+   * Cloudinary upload API.
+   *
+   * @var \Cloudinary\Api\Upload\UploadApi
    */
   protected $uploadApi;
 
   /**
+   * Resource type of the last public id computed by getPublicId().
+   *
+   * @var string|null
+   */
+  protected $resourceType;
+
+  /**
    * Cloudinary cloud name.
+   *
+   * @var string
    */
   protected $cloudName;
 
   /**
    * Cloudinary API key.
+   *
+   * @var string
    */
   protected $apiKey;
 
   /**
    * Cloudinary API secret.
+   *
+   * @var string
    */
   protected $apiSecret;
 
@@ -89,7 +102,7 @@ class VactoryCloudinaryManager {
     StreamWrapperManagerInterface $streamWrapperManager,
     LoggerChannelFactoryInterface $logger,
     ModuleHandlerInterface $moduleHandler,
-    ConfigFactoryInterface $configFactory
+    ConfigFactoryInterface $configFactory,
   ) {
     $this->fileSystem = $fileSystem;
     $this->streamWrapperManager = $streamWrapperManager;
@@ -145,7 +158,7 @@ class VactoryCloudinaryManager {
   /**
    * Move given source to destination without unlink source.
    */
-  public function moveFileWithoutUnlink($source, $destination, $replace = FileSystemInterface::EXISTS_RENAME) {
+  public function moveFileWithoutUnlink($source, $destination, $replace = FileExists::Rename) {
     // Rename destination file if already exist.
     $destination = $this->fileSystem->getDestinationFilename($destination, $replace);
 
@@ -164,7 +177,7 @@ class VactoryCloudinaryManager {
         '%destination' => $destination,
       ]);
       throw new FileWriteException("The specified file '$source' could not be moved to '$destination'.");
-      //file_put_contents($real_destination, file_get_contents($real_source));
+      // file_put_contents($real_destination, file_get_contents($real_source));
     }
 
     // Set the permissions on the new file.
@@ -177,7 +190,7 @@ class VactoryCloudinaryManager {
    * Get cloudinary public ID from URI.
    */
   public function getPublicId($cloudinaryUri) {
-    list($scheme, $target) = explode('://', $cloudinaryUri, 2);
+    [$scheme, $target] = explode('://', $cloudinaryUri, 2);
     // Remove erroneous leading or trailing, forward-slashes and backslashes.
     $public_id = trim($target, '\/');
     if (cloudinary_stream_wrapper_is_image($public_id)) {
@@ -192,7 +205,7 @@ class VactoryCloudinaryManager {
    */
   public function getCloudinaryRessource($uri) {
     $public_id = $this->getPublicId($uri);
-    /** @var ApiResponse $response */
+    /** @var \Cloudinary\Api\ApiResponse $response */
     $response = $this->uploadApi->explicit($public_id, ['type' => 'upload']);
     $resource = $response->getArrayCopy();
     return $resource;

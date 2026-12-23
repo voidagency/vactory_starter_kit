@@ -1,0 +1,76 @@
+vactory_webform_auto_export.config.*:
+  type: config_object
+  label: 'Automatic export of the results of a webform'
+  mapping:
+    dependencies:
+      type: config_dependencies
+      label: 'Dependencies'
+    enable_auto_export:
+      type: integer
+      label: 'Automatic export enabled'
+    enable_sftp:
+      type: integer
+      label: 'SFTP upload enabled'
+    sftp_host:
+      type: string
+      label: 'SFTP host'
+    sftp_username:
+      type: string
+      label: 'SFTP username'
+    sftp_password:
+      type: string
+      label: 'SFTP password (deprecated: set it in settings.php)'
+    sftp_destination:
+      type: string
+      label: 'SFTP destination folder'
+    enable_email:
+      type: integer
+      label: 'Email enabled'
+    email:
+      type: string
+      label: 'Email recipients'
+    email_subject:
+      type: string
+      label: 'Email subject'
+    email_body:
+      type: text_format
+      label: 'Email body'
+    records_from:
+      type: string
+      label: 'Results from'
+    cutoff_time:
+      type: string
+      label: 'Cutoff time'
+    frequency:
+      type: string
+      label: 'Frequency'
+    start_now:
+      type: integer
+      label: 'Start now'
+    first_run_date:
+      type: string
+      label: 'Date of the first run'
+    first_run_time_h:
+      type: string
+      label: 'Hour of the first run'
+    first_run_time_m:
+      type: string
+      label: 'Minute of the first run'
+    never_end:
+      type: integer
+      label: 'Never ends'
+    no_runs_after_date:
+      type: string
+      label: 'Date of the end'
+    no_runs_after_time_h:
+      type: string
+      label: 'Hour of the end'
+    no_runs_after_time_m:
+      type: string
+      label: 'Minute of the end'
+    delimiter_single:
+      type: string
+      label: 'Delimiter'
+    delimiter_multiple:
+      type: string
+      label: 'Delimiter of multiple values'

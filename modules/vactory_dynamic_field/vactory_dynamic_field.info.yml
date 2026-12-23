@@ -2,9 +2,12 @@ name: 'Dynamic Field'
 type: module
 description: Wysiwyg Dynamic Field.
 package: Vactory Core
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 configure: vactory_dynamic_field.settings_form
 dependencies:
+  - 'drupal:block_content'
+  - 'drupal:taxonomy'
+  - 'drupal:views'
   - twig_tweak
   - jquery_colorpicker
   - field_group
@@ -13,3 +16,5 @@ dependencies:
   - yaml_editor
   - paragraphs_edit
   - linkit
+  - jquery_ui_accordion:jquery_ui_accordion
+  - vactory_core

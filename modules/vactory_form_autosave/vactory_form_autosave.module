@@ -15,20 +15,15 @@ use Drupal\Core\Form\FormStateInterface;
  * Implements hook_form_alter().
  */
 function vactory_form_autosave_form_alter(&$form, FormStateInterface $form_state, $form_id) {
-  $config = Drupal::config('vactory_form_autosave.settings');
-  $policy = $config->get('policy');
-  $form_ids = $config->get('form_ids');
-  $roles = array_filter($config->get('roles'));
+  /** @var \Drupal\vactory_form_autosave\Services\VactoryFormAutosaveManager $form_autosave_manager */
+  $form_autosave_manager = Drupal::service('vactory_form_autosave.manager');
   $current_user = \Drupal::currentUser();
-  $is_form_concerned = $policy ? !in_array($form_id, $form_ids) : in_array($form_id, $form_ids);
-  $is_user_concerned = !empty($roles) ? count(array_intersect($current_user->getRoles(), $roles)) > 0 : TRUE ;
-  if ($is_form_concerned && $is_user_concerned) {
+  // Drafts are kept for logged-in accounts only (Redmine #71360).
+  if ($form_autosave_manager->isConcerned($form_id, $current_user)) {
     $data = NULL;
     $session = \Drupal::request()->getSession();
     if ($session && method_exists($session, 'getId') && !empty($session->getId())) {
       $session_id = $session->getId();
-      /** @var \Drupal\vactory_form_autosave\Services\VactoryFormAutosaveManager $form_autosave_manager */
-      $form_autosave_manager = Drupal::service('vactory_form_autosave.manager');
       $data = $form_autosave_manager->getFormDraft($form_id, $current_user, $session_id);
     }
     $form['#attached']['library'][] = 'vactory_form_autosave/script';
@@ -45,8 +40,5 @@ function vactory_form_autosave_cron() {
   /** @var \Drupal\vactory_form_autosave\Services\VactoryFormAutosaveManager $form_autosave_manager */
   $form_autosave_manager = Drupal::service('vactory_form_autosave.manager');
   $config = Drupal::config('vactory_form_autosave.settings');
-  $timeline = $config->get('timeline');
-  if ($timeline > 0) {
-    $form_autosave_manager->purgeFormDraft($timeline);
-  }
+  $form_autosave_manager->purgeFormDraft($config->get('lifetime'));
 }

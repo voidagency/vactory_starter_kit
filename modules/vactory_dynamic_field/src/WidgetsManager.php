@@ -4,14 +4,16 @@ namespace Drupal\vactory_dynamic_field;
 
 use Drupal\Component\Plugin\Mapper\MapperInterface;
 use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Logger\LoggerChannelFactory;
 use Drupal\Core\Plugin\DefaultPluginManager;
-use Drupal\Component\Serialization\Yaml;
+use Drupal\vactory_dynamic_field\Attribute\PlatformProvider;
 use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 
 /**
  * Gathers the provider plugins.
@@ -48,10 +50,14 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     ModuleHandlerInterface $module_handler,
     FileUrlGeneratorInterface $fileUrlGenerator,
     LoggerChannelFactory $logger,
-    ConfigFactoryInterface $configFactory
+    ConfigFactoryInterface $configFactory,
   ) {
+    // Plugins are declared by attribute; the annotation, deprecated by the
+    // core, is still read: the plugins of the profile and of the projects use
+    // it (Redmine #73149).
     parent::__construct('Plugin/vactory_dynamic_field/Platform', $namespaces, $module_handler,
       'Drupal\vactory_dynamic_field\VactoryDynamicFieldPluginInterface',
+      PlatformProvider::class,
       'Drupal\vactory_dynamic_field\Annotation\PlatformProvider'
     );
     $this->alterInfo('vactory_dynamic_field_info');
@@ -86,7 +92,6 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    * {@inheritdoc}
    */
   public function getWidgetsList() {
-    // @todo refactor with getModalWidgetsList().
     // @todo cache.
     $widgets = [];
     $plugins = $this->getPluginsList();
@@ -95,60 +100,10 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
       $widgets[$platform_id] = [];
     }
 
-    $file_url_generator = $this->fileUrlGenerator;
     foreach ($plugins as $platform_id => $platform) {
-      $widget_path = $platform->getWidgetsPath();
-      $finder = new Finder();
-
-      // Find settings.yml files.
-      $finder->depth('== 1')
-        ->files()
-        ->name('settings.yml')
-        ->in($widget_path);
-
       // Load settings.yml files.
-      foreach ($finder as $file) {
-        $widget_id = $file->getRelativePath();
-        $settings_file_path = $file->getRealPath();
-        $contents = $file->getContents();
-        $screenshot_path = $file->getPath() . '/screenshot.png';
-        $screenshot_path_fallback = $file->getPath() . '/screenshoot.png';
-        $screenshot_url_gif = $file->getPath() . '/screenshot.gif';
-        $static_widget_path = $file->getPath() . '/static.html.twig';
-
-        // Decode YAML file.
-        try {
-          $data = Yaml::decode($contents) ?: [];
-        }
-        catch (InvalidDataTypeException $e) {
-          throw new \Exception("The $settings_file_path contains invalid YAML", 0, $e);
-        }
-
-        // Add widget id.
-        $data['uuid'] = $platform_id . ':' . $widget_id;
-
-        // Add screenshoot.
-        $data['screenshot'] = FALSE;
-        if (file_exists($screenshot_path)) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_path);
-        }
-        elseif (file_exists($screenshot_path_fallback)) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_path_fallback);
-        }
-        elseif (file_exists($screenshot_url_gif)) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_url_gif);
-        }
-
-        $screenshot_config = $this->configFactory->getEditable('vactory_dynamic_field.screenshot_settings')->get($data['uuid']);
-        if ($screenshot_config) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_config['uri']);
-        }
-
-        // Add static widget - demo content.
-        $data['static_widget'] = FALSE;
-        if (file_exists($static_widget_path)) {
-          $data['static_widget'] = $static_widget_path;
-        }
+      foreach ($this->widgetSettingsFiles($platform->getWidgetsPath()) as $file) {
+        $data = $this->readWidgetSettings($file, $platform_id);
 
         // Keep only enabled widgets.
         if (isset($data['enabled']) && $data['enabled'] === TRUE) {
@@ -165,96 +120,18 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    */
   public function getModalWidgetsList($allowedProviders = []) {
     // @todo cache.
-    $widgets = [];
-    $plugins = $this->getPluginsList();
-
-    $file_url_generator = $this->fileUrlGenerator;
-    foreach ($plugins as $platform_id => $platform) {
-
-      // Add only widgets from allowed providers.
-      if (!empty($allowedProviders) && !array_key_exists($platform_id, $allowedProviders)) {
-        continue;
-      }
-
-      $widget_path = $platform->getWidgetsPath();
-      $finder = new Finder();
-
-      // Find settings.yml files.
-      $finder->depth('== 1')
-        ->files()
-        ->name('settings.yml')
-        ->in($widget_path);
-
-      // Load settings.yml files.
-      foreach ($finder as $file) {
-        $widget_id = $file->getRelativePath();
-        $settings_file_path = $file->getRealPath();
-        $contents = $file->getContents();
-        $screenshot_path = $file->getPath() . '/screenshot.png';
-        $screenshot_path_fallback = $file->getPath() . '/screenshoot.png';
-        $screenshot_url_gif = $file->getPath() . '/screenshot.gif';
-        $static_widget_path = $file->getPath() . '/static.html.twig';
-
-        // Decode YAML file.
-        try {
-          $data = Yaml::decode($contents) ?: [];
-        }
-        catch (InvalidDataTypeException $e) {
-          throw new \Exception("The $settings_file_path contains invalid YAML", 0, $e);
-        }
-
-        // Add widget id.
-        $data['uuid'] = $platform_id . ':' . $widget_id;
-
-        // Add screenshoot.
-        $data['screenshot'] = FALSE;
-        if (file_exists($screenshot_path)) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_path);
-        }
-        elseif (file_exists($screenshot_path_fallback)) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_path_fallback);
-        }
-        elseif (file_exists($screenshot_url_gif)) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_url_gif);
-        }
-
-        $screenshot_config = $this->configFactory->getEditable('vactory_dynamic_field.screenshot_settings')->get($data['uuid']);
-        if ($screenshot_config) {
-          $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_config['uri']);
-        }
-
-        // Add static widget - demo content.
-        $data['static_widget'] = FALSE;
-        if (file_exists($static_widget_path)) {
-          $data['static_widget'] = $static_widget_path;
-        }
-
-        // Keep only enabled widgets.
-        if (isset($data['enabled']) && $data['enabled'] === TRUE) {
-          $widgets[$data['category']][$data['uuid']] = $data;
-        }
-      }
-    }
-
+    $widgets = $this->enabledWidgetsByCategory($allowedProviders);
     $disabled_widgets = $this->getDisabledWidgets();
 
     $widgets_alter = $widgets;
     unset($widgets_alter['Froala']);
     unset($widgets_alter['Content']);
-    $widgets['Content'] = isset($widgets['Content']) ? $widgets['Content'] : [];
+    $widgets['Content'] = $widgets['Content'] ?? [];
     $widgets_alter['Content'] = isset($widgets['Froala']) && is_array($widgets['Froala']) ? array_merge($widgets['Content'], $widgets['Froala']) : $widgets['Content'];
 
-    foreach ($widgets_alter as $catgeory => &$items) {
-      $id = 1;
+    foreach ($widgets_alter as &$items) {
       if (is_array($items) || is_object($items)) {
-        foreach ($items as $key => &$item) {
-          $this->removeDisabledWidgetFromWidgetResults($items, $key, $disabled_widgets);
-          $old_name = $item['name'];
-          $new_name = preg_replace('/([0-9]+) - /', '', $old_name);
-
-          $item['name'] = $id . ' - ' . $new_name;
-          $id++;
-        }
+        $this->numberCategoryWidgets($items, $disabled_widgets);
       }
     }
 
@@ -262,20 +139,175 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
   }
 
   /**
+   * Returns the enabled widgets of the allowed platforms, by category.
+   *
+   * @param array $allowedProviders
+   *   The allowed platforms, keyed by id; empty allows them all.
+   *
+   * @return array
+   *   The settings of the widgets, keyed by category then uuid.
+   */
+  private function enabledWidgetsByCategory($allowedProviders): array {
+    $widgets = [];
+    foreach ($this->getPluginsList() as $platform_id => $platform) {
+      // Add only widgets from allowed providers.
+      if (!empty($allowedProviders) && !array_key_exists($platform_id, $allowedProviders)) {
+        continue;
+      }
+
+      // Load settings.yml files.
+      foreach ($this->widgetSettingsFiles($platform->getWidgetsPath()) as $file) {
+        $data = $this->readWidgetSettings($file, $platform_id);
+
+        // Keep only enabled widgets.
+        if (isset($data['enabled']) && $data['enabled'] === TRUE) {
+          $widgets[$data['category']][$data['uuid']] = $data;
+        }
+      }
+    }
+    return $widgets;
+  }
+
+  /**
+   * Removes the disabled widgets of a category and numbers the names.
+   *
+   * @param array|object $items
+   *   The widgets of the category, keyed by uuid.
+   * @param array $disabled_widgets
+   *   The disabled widgets, from getDisabledWidgets().
+   */
+  private function numberCategoryWidgets(&$items, $disabled_widgets): void {
+    $id = 1;
+    foreach ($items as $key => &$item) {
+      $this->removeDisabledWidgetFromWidgetResults($items, $key, $disabled_widgets);
+      $old_name = $item['name'];
+      $new_name = preg_replace('/([0-9]+) - /', '', $old_name);
+
+      $item['name'] = $id . ' - ' . $new_name;
+      $id++;
+    }
+  }
+
+  /**
+   * Finds the settings.yml of the widgets of a platform.
+   *
+   * A platform whose folder does not exist has no widget: the folder of the
+   * imported pages, for example, before any import. Symfony Finder throws
+   * on a missing folder, and the lists of widgets answered 500 (Redmine
+   * #73020).
+   *
+   * @param string|null $widget_path
+   *   The folder of the widgets of the platform.
+   *
+   * @return iterable<\Symfony\Component\Finder\SplFileInfo>
+   *   The settings.yml files, one folder deep.
+   */
+  protected function widgetSettingsFiles(?string $widget_path): iterable {
+    if ($widget_path === NULL || $widget_path === '' || !is_dir($widget_path)) {
+      return [];
+    }
+    return (new Finder())
+      ->depth('== 1')
+      ->files()
+      ->name('settings.yml')
+      ->in($widget_path);
+  }
+
+  /**
+   * Reads the settings.yml of a widget, with its screenshot and static.
+   *
+   * Shared by getWidgetsList() and getModalWidgetsList().
+   *
+   * @param \Symfony\Component\Finder\SplFileInfo $file
+   *   The settings.yml of the widget.
+   * @param string $platform_id
+   *   The platform of the widget.
+   *
+   * @return array
+   *   The settings, with uuid, screenshot and static_widget.
+   */
+  protected function readWidgetSettings(SplFileInfo $file, string $platform_id): array {
+    $widget_id = $file->getRelativePath();
+    $settings_file_path = $file->getRealPath();
+    $contents = $file->getContents();
+
+    // Decode YAML file.
+    try {
+      $data = Yaml::decode($contents) ?: [];
+    }
+    catch (InvalidDataTypeException $e) {
+      // A subclass of \Exception: callers that catch \Exception still do.
+      throw new \UnexpectedValueException("The $settings_file_path contains invalid YAML", 0, $e);
+    }
+
+    // Add widget id.
+    $data['uuid'] = $platform_id . ':' . $widget_id;
+
+    // Add screenshoot, unless one is set in the screenshot settings.
+    $data['screenshot'] = $this->screenshotUrl($file->getPath());
+    $screenshot_config = $this->configFactory->getEditable('vactory_dynamic_field.screenshot_settings')->get($data['uuid']);
+    if ($screenshot_config) {
+      $data['screenshot'] = $this->fileUrlGenerator->generateAbsoluteString($screenshot_config['uri']);
+    }
+
+    // Add static widget - demo content.
+    $data['static_widget'] = static::staticTemplatePath($file->getPath());
+
+    return $data;
+  }
+
+  /**
+   * Returns the URL of the screenshot of a widget.
+   *
+   * @param string $widget_dir
+   *   The folder of the widget.
+   *
+   * @return string|false
+   *   The URL of screenshot.png, screenshoot.png or screenshot.gif, the first
+   *   found, or FALSE.
+   */
+  protected function screenshotUrl(string $widget_dir): string|false {
+    foreach (['screenshot.png', 'screenshoot.png', 'screenshot.gif'] as $name) {
+      if (file_exists($widget_dir . '/' . $name)) {
+        return $this->fileUrlGenerator->generateAbsoluteString($widget_dir . '/' . $name);
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Returns the static.html.twig of a widget, if it has content.
+   *
+   * A missing, empty or blank static.html.twig gives FALSE: the widget then
+   * shows its default preview, its name and a "Static template to adapt"
+   * badge (Redmine #72725).
+   *
+   * @param string $widget_dir
+   *   The folder of the widget.
+   *
+   * @return string|false
+   *   The path of the static.html.twig, or FALSE.
+   */
+  public static function staticTemplatePath(string $widget_dir): string|false {
+    $path = $widget_dir . '/static.html.twig';
+    return is_file($path) && trim((string) file_get_contents($path)) !== '' ? $path : FALSE;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function loadSettings($uuid) {
-    list($plugin_id, $id) = explode(':', $uuid);
-    $plugin = $this->createInstance($plugin_id);
-
-    $widget_path = $plugin->getWidgetsPath();
+    [$plugin_id, $id] = explode(':', (string) $uuid, 2) + ['', ''];
+    // The widget of a platform whose module is not enabled, or a widget
+    // folder removed from its module: the field renders nothing, and the page
+    // does not break.
+    $widget_path = $this->hasDefinition($plugin_id) ? $this->createInstance($plugin_id)->getWidgetsPath() : NULL;
     $settings_path = $widget_path . '/' . $id . '/settings.yml';
-    $screenshot_url = $widget_path . '/' . $id . '/screenshot.png';
-    $screenshot_url_fallback = $widget_path . '/' . $id . '/screenshoot.png';
-    $screenshot_url_gif = $widget_path . '/' . $id . '/screenshot.gif';
-    $static_widget_path = $widget_path . '/' . $id . '/static.html.twig';
-
-    $file_url_generator = $this->fileUrlGenerator;
+    if ($widget_path === NULL || $id === '' || !is_file($settings_path)) {
+      $this->logger->get('vactory_dynamic_field')
+        ->error('Dynamic field widget @widget not found: no platform plugin or no settings.yml (module not enabled?). The field renders nothing.', ['@widget' => $uuid]);
+      return [];
+    }
     try {
       $data = Yaml::decode(file_get_contents($settings_path)) ?: [];
     }
@@ -286,22 +318,10 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     }
 
     // Add screenshoot.
-    $data['screenshot'] = FALSE;
-    if (file_exists($screenshot_url)) {
-      $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_url);
-    }
-    elseif (file_exists($screenshot_url_fallback)) {
-      $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_url_fallback);
-    }
-    elseif (file_exists($screenshot_url_gif)) {
-      $data['screenshot'] = $file_url_generator->generateAbsoluteString($screenshot_url_gif);
-    }
+    $data['screenshot'] = $this->screenshotUrl($widget_path . '/' . $id);
 
     // Add static widget - demo content.
-    $data['static_widget'] = FALSE;
-    if (file_exists($static_widget_path)) {
-      $data['static_widget'] = $static_widget_path;
-    }
+    $data['static_widget'] = static::staticTemplatePath($widget_path . '/' . $id);
 
     // Add widget id.
     $data['uuid'] = $uuid;
@@ -313,12 +333,9 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
    * {@inheritdoc}
    */
   public function getWidgetsPath($uuid) {
-    list($plugin_id, $id) = explode(':', $uuid);
-    $plugin = $this->createInstance($plugin_id);
-
-    $widget_path = $plugin->getWidgetsPath();
-
-    return $widget_path;
+    [$plugin_id] = explode(':', $uuid);
+    // A widget of a disabled module has no platform plugin: no path.
+    return $this->hasDefinition($plugin_id) ? $this->createInstance($plugin_id)->getWidgetsPath() : NULL;
   }
 
   /**
@@ -360,7 +377,7 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
       foreach ($data as $key => $dfs) {
         if (isset($dfs['settings'])) {
           $item = [];
-          $item['disable_all'] = isset($dfs['settings']['disable_all']) ? $dfs['settings']['disable_all'] : FALSE;
+          $item['disable_all'] = $dfs['settings']['disable_all'] ?? FALSE;
           if ($item['disable_all'] != TRUE && isset($dfs['settings']['widgets'])) {
             foreach ($dfs['settings']['widgets'] as $df) {
               $item['widgets'][] = $key . ':' . $df;

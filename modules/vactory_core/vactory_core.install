@@ -1,0 +1,253 @@
+<?php
+
+/**
+ * @file
+ * Install, update and requirements functions for vactory_core.
+ */
+
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+use Drupal\user\Entity\Role;
+use Drupal\vactory_core\ProfileModuleCopies;
+use Drupal\vactory_core\Update\RemovedModulesCleaner;
+use Drupal\vactory_core\Update\SearchAiPackagesRemover;
+use Drupal\vactory_core\Update\ViewTranslationSourceFixer;
+use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
+
+/**
+ * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryCoreRequirements::runtime() instead; this
+ * function is kept for earlier versions (Redmine #73149).
+ */
+#[LegacyRequirementsHook]
+function vactory_core_requirements($phase) {
+  if ($phase !== 'runtime') {
+    return [];
+  }
+  return _vactory_core_shield_requirements() + _vactory_core_module_copies_requirements();
+}
+
+/**
+ * Shield enabled without Basic Auth credentials.
+ */
+function _vactory_core_shield_requirements(): array {
+  $requirements = [];
+  if (!\Drupal::moduleHandler()->moduleExists('shield')) {
+    return $requirements;
+  }
+  $shield = \Drupal::config('shield.settings');
+  if ($shield->get('shield_enable') && $shield->get('credential_provider') === 'shield') {
+    $user = (string) $shield->get('credentials.shield.user');
+    $pass = (string) $shield->get('credentials.shield.pass');
+    if (trim($user) === '' || trim($pass) === '') {
+      $requirements['vactory_core_shield_credentials'] = [
+        'title' => t('Shield credentials'),
+        'value' => t('Empty user or password'),
+        'description' => t('Shield is enabled without Basic Auth credentials: anyone can log in with an empty user and password. Set them in the Shield settings.'),
+        'severity' => REQUIREMENT_ERROR,
+      ];
+    }
+  }
+  return $requirements;
+}
+
+/**
+ * Modules of the profile replaced by a copy of the project (Redmine #71845).
+ */
+function _vactory_core_module_copies_requirements(): array {
+  $finder = ProfileModuleCopies::create();
+  if (!$finder) {
+    return [];
+  }
+  $loaded = array_map(fn($extension) => $extension->getPath(), \Drupal::moduleHandler()->getModuleList());
+  $copies = $finder->find($loaded);
+  if (!$copies) {
+    return [];
+  }
+  $items = [];
+  foreach ($copies as $name => $paths) {
+    $items[] = t('@name: @loaded loaded instead of @profile', [
+      '@name' => $name,
+      '@loaded' => $paths['loaded'],
+      '@profile' => $paths['profile'],
+    ]);
+  }
+  return [
+    'vactory_core_profile_module_copies' => [
+      'title' => t('Profile modules replaced by a copy'),
+      'value' => \Drupal::translation()->formatPlural(count($copies), '1 module', '@count modules'),
+      'description' => [
+        'intro' => ['#markup' => t('These modules of the profile are loaded from a copy with the same machine name: they no longer receive the fixes nor the database updates of the profile. Remove the copy, or rename it, with the team of the project: <a href=":guide">guide</a>.', [':guide' => ProfileModuleCopies::GUIDE])],
+        'list' => ['#theme' => 'item_list', '#items' => $items],
+      ],
+      'severity' => REQUIREMENT_WARNING,
+    ],
+  ];
+}
+
+/**
+ * Captcha: empty the default wrong answer message so that it is translated.
+ */
+function vactory_core_update_10001() {
+  if (!\Drupal::moduleHandler()->moduleExists('captcha')) {
+    return t('Captcha is not installed: nothing to do.');
+  }
+  $config = \Drupal::configFactory()->getEditable('captcha.settings');
+  $message = trim((string) $config->get('wrong_captcha_response_message'));
+  if ($config->isNew() || $message === '') {
+    return t('Captcha wrong answer message already empty: nothing to do.');
+  }
+  if (!in_array($message, _vactory_core_captcha_default_error_messages(), TRUE)) {
+    return t('Captcha wrong answer message is customised and was kept: "@message". It is now displayed as is; translate it with the configuration translation, or empty it to use the translated default message.', ['@message' => $message]);
+  }
+  $config->set('wrong_captcha_response_message', '')->save();
+  return t('Captcha wrong answer message emptied: the default message is used, translated by the interface translation.');
+}
+
+/**
+ * Webmasters see the blocking message of pending database updates.
+ */
+function vactory_core_update_10002() {
+  $role = Role::load('webmaster');
+  if (!$role) {
+    return t('No webmaster role: nothing to do. Give the permission "View pending database updates" to the roles that administer the site.');
+  }
+  $role->grantPermission('view pending database updates')->save();
+  return t('Permission "View pending database updates" given to the webmaster role.');
+}
+
+/**
+ * Views in the site language: keep the interface translations (#72443).
+ */
+function vactory_core_update_10003(&$sandbox) {
+  // Runs before the post updates of core and contrib, which save the views:
+  // each value still equal to its English source is replaced by the
+  // translation already on the site, so that locale copies back that
+  // translation instead of the English value.
+  if (!\Drupal::moduleHandler()->moduleExists('locale')) {
+    return t('Locale is not installed: nothing to do.');
+  }
+  $fixer = ViewTranslationSourceFixer::create();
+  if (!isset($sandbox['names'])) {
+    $sandbox['names'] = $fixer->viewNames();
+    $sandbox['done'] = 0;
+    $sandbox['views'] = [];
+  }
+  foreach (array_slice($sandbox['names'], $sandbox['done'], 25) as $name) {
+    $changes = $fixer->fixView($name);
+    if ($changes) {
+      $sandbox['views'][$name] = $changes;
+      \Drupal::logger('vactory_core')->notice('Translatable values of @view replaced by their translation: @changes.', [
+        '@view' => $name,
+        '@changes' => http_build_query($changes, '', ', '),
+      ]);
+    }
+    $sandbox['done']++;
+  }
+  $total = count($sandbox['names']);
+  $sandbox['#finished'] = $total ? $sandbox['done'] / $total : 1;
+  if ($sandbox['#finished'] < 1) {
+    return NULL;
+  }
+  $keys = array_sum(array_map('array_sum', $sandbox['views']));
+  return t('Views checked: @total. Translatable values still in English replaced by their translation: @keys, in @count view(s)@list.', [
+    '@total' => $total,
+    '@keys' => $keys,
+    '@count' => count($sandbox['views']),
+    '@list' => $sandbox['views'] ? ' (' . implode(', ', array_keys($sandbox['views'])) . ')' : '',
+  ]);
+}
+
+/**
+ * Cleans up the modules removed from the profile.
+ *
+ * The modules vactory_redirect, vactory_seo_noindex, vactory_wysiwyg_301to200
+ * (#71340, #71341, #71342) and vactory_decoupled_search_ai (#71102) left the
+ * profile. A site that still lists one of them is cleaned without calling the
+ * module installer, which cannot uninstall a module whose code is gone. A site
+ * that lists none of them is left as it is. views_json_source is left
+ * installed here: update 10006 handles it; the modules of drupal/openai and
+ * voidagency/search_api_ai too: update 10007 handles them.
+ */
+function vactory_core_update_10004() {
+  $report = RemovedModulesCleaner::create()->clean();
+  if (!$report) {
+    return t('None of @modules is installed: nothing to do.', ['@modules' => implode(', ', RemovedModulesCleaner::MODULES)]);
+  }
+  return implode(' ', $report);
+}
+
+/**
+ * Config of the content modules removed with their module (#72858).
+ *
+ * The default CSV migrations of ten modules and the entity queues of
+ * vactory_academy and vactory_tender were installed without a dependency on
+ * their module: uninstalling the module left them, and enabling it again
+ * failed (PreExistingConfigException). The module is now their enforced
+ * dependency, as in the config shipped by the profile.
+ */
+function vactory_core_update_10005() {
+  $names = [
+    'migrate_plus.migration.node_vactory_academy_migration_default' => 'vactory_academy',
+    'migrate_plus.migration.node_vactory_blog_migration_default' => 'vactory_blog',
+    'migrate_plus.migration.node_vactory_event_migration_default' => 'vactory_event',
+    'migrate_plus.migration.node_vactory_faq_migration_default' => 'vactory_faq',
+    'migrate_plus.migration.node_vactory_glossary_migration_default' => 'vactory_glossary',
+    'migrate_plus.migration.node_vactory_job_ads_migration_default' => 'vactory_job_ads',
+    'migrate_plus.migration.node_vactory_mediatheque_migration_default' => 'vactory_mediatheque',
+    'migrate_plus.migration.node_vactory_publication_migration_default' => 'vactory_publication',
+    'migrate_plus.migration.news_ar' => 'vactory_news_migrate',
+    'migrate_plus.migration.news_fr' => 'vactory_news_migrate',
+    'entityqueue.entity_queue.academy_three_columns' => 'vactory_academy',
+    'entityqueue.entity_queue.academy_two_columns' => 'vactory_academy',
+    'entityqueue.entity_queue.tender_three_columns' => 'vactory_tender',
+    'entityqueue.entity_queue.tender_two_columns' => 'vactory_tender',
+  ];
+  $module_handler = \Drupal::moduleHandler();
+  $config_factory = \Drupal::configFactory();
+  $updated = [];
+  foreach ($names as $name => $module) {
+    $config = $config_factory->getEditable($name);
+    $enforced = $config->get('dependencies.enforced.module') ?? [];
+    if ($config->isNew() || !$module_handler->moduleExists($module) || in_array($module, $enforced, TRUE)) {
+      continue;
+    }
+    $enforced[] = $module;
+    $config->set('dependencies.enforced.module', $enforced)->save();
+    $updated[] = $name;
+  }
+  if (!$updated) {
+    return t('No config of the content modules to update.');
+  }
+  return t('Config now removed with its module: @list.', ['@list' => implode(', ', $updated)]);
+}
+
+/**
+ * Uninstalls views_json_source when no view of the site uses it.
+ *
+ * The profile no longer requires drupal/views_json_source (#72991): only
+ * vactory_wysiwyg_301to200, removed, used it. A site with a view built on it
+ * keeps it and must require the package itself. When its code is already gone
+ * (composer install runs before drush updb), the module is removed from the
+ * stored data, as the module installer cannot uninstall it.
+ */
+function vactory_core_update_10006() {
+  return ViewsJsonSourceRemover::create()->remove();
+}
+
+/**
+ * Removes the modules of drupal/openai and voidagency/search_api_ai.
+ *
+ * The profile no longer requires these packages (#71102): only
+ * vactory_decoupled_search_ai, removed (update 10004), used them. A listed
+ * module whose code is gone (composer install runs before drush updb) is
+ * removed from the stored data, as the module installer cannot uninstall it;
+ * one whose code is there is kept, the project requiring the package itself.
+ * The cleanup of update 10004 runs again first: a site that ran 10004 before
+ * vactory_decoupled_search_ai joined its list still lists that module.
+ */
+function vactory_core_update_10007() {
+  $report = RemovedModulesCleaner::create()->clean();
+  $report[] = SearchAiPackagesRemover::create()->remove();
+  return implode(' ', $report);
+}

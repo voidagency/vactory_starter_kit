@@ -1,7 +1,7 @@
 <!-- @todo: twig hamburger -->
 <!-- @todo: twig menuMacro -->
 
-{% macro menuMacro(menu, level) -%}
+{% macro menuMacro(menu, level = null) -%}
   {# Set our default level as an integer. #}
   {% set default_level = 1 %}
   {# check it is the second level to add bootstrap row and class to fixed on mobile #}
@@ -16,14 +16,14 @@
       {% set active = active ~ ((menu_item.active_trail) ? ' is-active-trail' : '') %}
 
       {# Check if the link item has injected block to hide their parent menu link. #}
-      {% set block_menu_rows = (menu_item.fields.field_injected_block|render|trim is not empty) ? "row fixed-mobile menu-item-wrapper" : "" %}
+      {% set block_menu_rows = (menu_item.fields.field_injected_block.plugin_id is not empty) ? "row fixed-mobile menu-item-wrapper" : "" %}
 
       {# Check if this is the second level to add bootstrap class #}
       {#% set cols = (level == 2 ) ? "col-4" : "" %#}
 
 
       {# Check if this item has childs. #}
-      {% set has_sub = ((menu_item.submenu) or (menu_item.fields.field_injected_block|render|trim is not empty) ? 'has-sub' : '') %}
+      {% set has_sub = ((menu_item.submenu) or (menu_item.fields.field_injected_block.plugin_id is not empty) ? 'has-sub' : '') %}
 
       {# check menu level to show close button #}
       {% if (key == 0) and (level == 2) %}
@@ -37,12 +37,12 @@
         </div>
       {% endif %}
       <li
-        class="menu__item{{ active }} {{ cols }} menu__item--{{ level|default(default_level) }} {{ has_sub }} {{ menu_item.options.attributes.wrapper_class }}">
+        class="menu__item{{ active }} {{ cols }} menu__item--{{ level|default(default_level) }} {{ has_sub }} {{ (menu_item.options.attributes['wrapper-class'] ?? menu_item.options.attributes.wrapper_class ?? '') }}">
         <a href="{{ menu_item.url }}" {% if menu_item.options.attributes.rel is not empty %} rel="{{ menu_item.options.attributes.rel }}" {% endif %} class="menu__link{{ active }} {{ menu_item.options.attributes.class }}"
            target="{{ menu_item.options.attributes.target }}">{{ menu_item.text }}</a>
         {# Call the block injected the menu if exist. #}
 
-        {% if menu_item.fields.field_injected_block|render|trim is not empty %}
+        {% if menu_item.fields.field_injected_block.plugin_id is not empty %}
           <div class="menu-wrapper">
             <div class="menu-sub--{{ level|default(default_level) }}">
               <div class="menu-sub-inner--{{ level|default(default_level) }}">
@@ -55,7 +55,7 @@
                       <a href="#" class="icon icon-arrow-left">{{ "Back" | t }}</a>
                     </div>
                   </div>
-                  {{ menu_item.fields.field_injected_block }}
+                  {{ vactory_render('block', menu_item.fields.field_injected_block.plugin_id) }}
                 </div>
               </div>
             </div>

@@ -5,7 +5,9 @@
  * Module related hooks.
  */
 
+use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Url;
+use Drupal\vactory_two_factors_auth\Form\TwoFactorsOTPForm;
 use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
@@ -30,15 +32,33 @@ function vactory_two_factors_auth_user_login(UserInterface $account) {
   $concerned_roles = $config->get('concerned_roles');
   $is_user_concerned = empty($concerned_roles) || !empty(array_intersect($concerned_roles, $account->getRoles()));
   if ($route_name !== 'vactory_two_factors_auth.otp_form' && $is_user_concerned) {
-    $account->id();
-    $uid = vactory_two_factors_encrypt($account->id());
-    $url = Url::fromRoute('vactory_two_factors_auth.otp_form', ['uid' => $uid]);
+    // The password step is done: close the session and keep, in the
+    // anonymous session only, which account waits for its second factor.
+    // The form address carries a random token tied to this session.
     $request = \Drupal::request();
-    $request->getSession()->clear();
+    $options = [];
+    // Keep the page asked for before the login: after the code, the form
+    // redirects to it (Redmine #71472). Local paths only.
+    $destination = $request->query->get('destination');
+    if (is_string($destination) && $destination !== '' && !UrlHelper::isExternal($destination)) {
+      $options['query']['destination'] = $destination;
+    }
+    $token = bin2hex(random_bytes(32));
+    $session = $request->getSession();
+    $session->clear();
+    $session->set(TwoFactorsOTPForm::SESSION_KEY, [
+      'uid' => (int) $account->id(),
+      'token' => $token,
+      'created' => \Drupal::time()->getRequestTime(),
+    ]);
+    $url = Url::fromRoute('vactory_two_factors_auth.otp_form', ['uid' => $token], $options);
     $response = new RedirectResponse($url->toString());
     $response->send();
   }
 }
+
+// Names used by the code of the module and of projects: kept.
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
 
 /**
  * Data encryption.

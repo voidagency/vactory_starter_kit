@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Entity\EntityInterface;
 
 /**
  * Alter the internal block classification.
@@ -17,7 +18,7 @@ use Drupal\Core\Cache\CacheableMetadata;
  */
 function hook_internal_block_classification_alter(string &$classification, array $block_info) {
   if (isset($block_info['content']) && is_array($block_info['content']) && isset($block_info['content']['widget_id'])) {
-    list($provider, $tpl) = explode(':', $block_info['content']['widget_id']);
+    [$provider] = explode(':', $block_info['content']['widget_id']);
     if (strpos($provider, 'video_help') !== FALSE) {
       // Change block classification to video_help.
       $classification = 'video_help';
@@ -65,11 +66,11 @@ function hook_decoupled_entity_reference_options_alter(array &$entities, array &
 /**
  * Alter internal blocks cacheability.
  *
- * @param Drupal\Core\Cache\CacheableMetadata $cacheability
+ * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
  *   Related cacheability object.
- * @param $entity
+ * @param \Drupal\Core\Entity\EntityInterface $entity
  *   Related node entity.
- * @param $value
+ * @param array $value
  *   Array of internal blocks infos.
  */
 function hook_internal_blocks_cacheability_alter(CacheableMetadata $cacheability, $entity, $value) {
@@ -79,10 +80,28 @@ function hook_internal_blocks_cacheability_alter(CacheableMetadata $cacheability
 }
 
 /**
+ * Alter the internal blocks of a node.
+ *
+ * @param array $value
+ *   Array of internal blocks infos, to alter.
+ * @param \Drupal\Core\Entity\EntityInterface $entity
+ *   Related node entity.
+ * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
+ *   Cacheability of the internal blocks: add that of what a block added
+ *   here depends on (a processed dynamic field, an entity, a config).
+ */
+function hook_node_internal_blocks_alter(array &$value, $entity, CacheableMetadata $cacheability) {
+  $value[] = ['id' => 'my_block', 'region' => 'footer', 'content' => []];
+  $cacheability->addCacheTags(['config:my_module.settings']);
+}
+
+/**
  * Alter DF dynamic_api_fetch config.
  *
- * @param $api_config
- * @param $info
+ * @param array $api_config
+ *   The configuration of the API call.
+ * @param array $info
+ *   The dynamic field info.
  */
 function hook_dynamic_api_fetch_config_alter($api_config, $info) {
   if (isset($info['uuid']) && $info['uuid'] = 'vactory_news:fetch') {
@@ -94,26 +113,73 @@ function hook_dynamic_api_fetch_config_alter($api_config, $info) {
 /**
  * Alter DF dynamic_api_fetch response.
  *
- * @param $result
- * @param $info
+ * @param array $result
+ *   The result of the API call.
+ * @param array $info
+ *   The dynamic field info.
  */
 function hook_dynamic_api_fetch_result_alter($result, $info) {
   if (isset($info['uuid']) && $info['uuid'] = 'vactory_news:fetch') {
     // Alter response here.
-    $result['news'] = isset($result['posts']) ? $result['posts'] : $result['error'];
+    $result['news'] = $result['posts'] ?? $result['error'];
   }
 }
 
 /**
  * Alter menu controller response.
  *
- * @param $returnArray
- * @param $link
- * @param $menu_name
+ * The answer of the menus endpoint is cached (Redmine #72868). Data that does
+ * not come from the menu link itself (a processed dynamic field, a node, a
+ * config) adds its cacheability to $cacheability; a dynamic field template is
+ * processed with a CacheableMetadata as second argument of
+ * DynamicFieldManager::process(), then added. While an implementation
+ * has no $cacheability parameter, the answer stays uncacheable (deprecated
+ * in vactory_starter_kit:3.4.2, cached anyway in vactory_starter_kit:4.0.0).
+ *
+ * @param array $returnArray
+ *   The link as sent to the front.
+ * @param \Drupal\Core\Menu\MenuLinkInterface $link
+ *   The menu link.
+ * @param string $menu_name
+ *   The menu name.
+ * @param \Drupal\Core\Cache\CacheableMetadata|null $cacheability
+ *   The cacheability of the answer.
  */
-function hook_menu_api_alter(&$returnArray, $link, $menu_name) {
-  if ($menu_name == 'main') {
-    $icon = $link->getEntity()->get('field_icon')->value;
-    $returnArray['icon'] = $icon;
+function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadata $cacheability = NULL) {
+  $nid = $link->getRouteParameters()['node'] ?? NULL;
+  if ($menu_name == 'main' && $nid) {
+    $node = \Drupal::entityTypeManager()->getStorage('node')->load($nid);
+    $returnArray['highlight'] = $node?->label();
+    $cacheability?->addCacheableDependency($node);
+  }
+}
+
+/**
+ * Acts after a purge of the cache of the Next front.
+ *
+ * Invoked by clear_next_cache() after each request to the front: on save of
+ * a node (its "node" entry, then its path, "router"), on deletion of a node
+ * ("node"), on save of a menu or of its links, on import of translations, on
+ * a cache rebuild of Drupal (whole cache), and on any call of a module. Not
+ * invoked when APP_SKIP_ON_UPDATE_CACHE_CLEAR is "true". Use it to purge
+ * another cache, a CDN for instance, without patching the profile.
+ *
+ * @param array $query
+ *   What was cleared: empty for the whole cache; else "invalidate" ("node",
+ *   "router", "menu", "translation"...) and its keys: "id" and "langcode" of
+ *   a node, "slug" of a path (alias without leading slash), "menu".
+ * @param bool $cleared
+ *   Whether the front cleared its cache (FALSE: front not configured, or it
+ *   did not answer 200).
+ * @param \Drupal\Core\Entity\EntityInterface|null $entity
+ *   The node saved or deleted, if the purge comes from one; NULL otherwise.
+ */
+function hook_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $entity) {
+  if (($query['invalidate'] ?? NULL) === 'router' && $entity) {
+    // The slug has no language prefix: the language is the node's.
+    \Drupal::service('mymodule.cdn')->purge('/' . $entity->language()->getId() . '/' . $query['slug']);
+  }
+  elseif ($query === []) {
+    \Drupal::service('mymodule.cdn')->purgeAll();
   }
 }

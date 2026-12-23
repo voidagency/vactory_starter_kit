@@ -26,7 +26,7 @@ fields:
     type: url_extended
     label: 'Link'
     placeholder_value: 'https://www.google.com'
-extra_filds:
+extra_fields:
   zoom:
     type: checkbox
     label: 'Activer le zoom'

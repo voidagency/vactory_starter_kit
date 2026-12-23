@@ -10,7 +10,7 @@ archive: false
 id: ux_note_form
 title: 'Ux note form'
 description: ''
-category: ''
+categories: {  }
 elements: |-
   propositions:
     '#type': textarea

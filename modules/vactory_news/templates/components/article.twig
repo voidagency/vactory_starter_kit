@@ -1,0 +1,15 @@
+{#
+/**
+ * @file
+ * Fallback news card, for a theme without the "twigComponents" namespace.
+ *
+ * The news templates of this module embed the article components of the
+ * vactory theme (@twigComponents/article/…). A theme that does not declare
+ * that namespace (vactory_lite, stable…) gets this card instead of a server
+ * error. It is the shared card of vactory_core (Redmine #72462); this name is
+ * kept for the templates of the module and of the projects that use it.
+ *
+ * @see modules/vactory_core/templates/components/article.twig
+ */
+#}
+{% extends "@vactory_core/components/article.twig" %}

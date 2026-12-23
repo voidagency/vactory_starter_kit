@@ -112,3 +112,23 @@ function vactory_event_install() {
   }
 
 }
+
+/**
+ * Listing-masonry page of the events: the date filter no longer empties it.
+ *
+ * Its exposed date filter had ".*" as value, not a date: the page listed
+ * nothing (Redmine #72857). Fixed only where the filter is still the shipped
+ * one.
+ */
+function vactory_event_update_10001() {
+  $config = \Drupal::configFactory()->getEditable('views.view.vactory_event');
+  $key = 'display.listing_masonry.display_options.filters.field_vactory_date_interval_value';
+  $filter = $config->get($key);
+  if (($filter['value']['value'] ?? NULL) !== '.*' || ($filter['operator'] ?? NULL) !== 'regular_expression') {
+    return t('Date filter of the listing-masonry page already changed by the site: left as is.');
+  }
+  $config->set("$key.value.value", '')
+    ->set("$key.operator", '=')
+    ->save();
+  return t('Date filter of the listing-masonry page fixed.');
+}

@@ -1,7 +1,7 @@
 name: 'Government Member'
 description: 'Provides Government Member content type and related configuration. Manage your government member content.'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - better_exposed_filters
   - entityqueue
@@ -14,5 +14,7 @@ dependencies:
   - vactory_field
   - vactory_views
   - views
+  - jsonapi_extras
+  - social_media_links_field
 version: 8.x-1.0
 package: Vactory

@@ -1,0 +1,7 @@
+name: 'Vactory Icon test'
+description: 'Icon providers declared by attribute and by annotation, for the tests of vactory_icon.'
+type: module
+package: Testing
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_icon:vactory_icon

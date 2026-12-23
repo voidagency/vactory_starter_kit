@@ -1,7 +1,7 @@
 name: 'FAQ'
 description: 'Provide FAQ content type and views listing.'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - faqfield
   - vactory_core
@@ -10,4 +10,6 @@ dependencies:
   - search_api_autocomplete
   - search_api
   - search_api_exclude_entity
+  - jsonapi_extras
+  - migrate_plus
 package: Vactory

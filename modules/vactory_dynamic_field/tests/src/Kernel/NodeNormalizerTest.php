@@ -10,12 +10,14 @@ use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests node normalizer functionality.
  *
  * @group Entity
  */
+#[RunTestsInSeparateProcesses]
 class NodeNormalizerTest extends EntityKernelTestBase {
 
   /**

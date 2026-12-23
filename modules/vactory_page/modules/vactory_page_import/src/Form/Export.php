@@ -54,11 +54,11 @@ class Export extends FormBase {
    *   The form structure.
    */
   public function buildForm(array $form, FormStateInterface $form_state) {
-    $sql = "SELECT nid, title from node_field_data ";
+    $sql = "SELECT nid, title from {node_field_data} ";
     $sql .= "WHERE  type = 'vactory_page' AND default_langcode = 1";
 
     $query = \Drupal::database()->query($sql);
-    $result = $query->fetchAll(\PDO::FETCH_KEY_PAIR);
+    $result = $query->fetchAllKeyed();
     $normalized = [];
     foreach ($result as $nid => $title) {
       $normalized[$nid] = [

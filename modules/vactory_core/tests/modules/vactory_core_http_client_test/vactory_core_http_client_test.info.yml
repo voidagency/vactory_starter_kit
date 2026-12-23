@@ -1,0 +1,6 @@
+name: 'Vactory core HTTP client test'
+type: module
+description: 'A hook_entity_type_build() that needs http_client and a config override that needs the entity type manager, as rate 3.3 and symfony_mailer do.'
+package: Testing
+core_version_requirement: ^10.3 || ^11
+hidden: true

@@ -20,3 +20,4 @@ vactory_mediatheque.vactory_views_filter_years:
     ./assets/js/vactory_views_filter_years.js: {}
   dependencies:
     - core/jquery
+    - core/drupal

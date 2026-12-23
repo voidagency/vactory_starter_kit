@@ -39,9 +39,7 @@
               </p>
             </div>
           {% else %}
-            <div class="alert alert-warning" role="alert">
-              {{ 'Template non disponible' }}
-            </div>
+            {% include '@vactory_dynamic_field/default-preview.html.twig' with { 'name': widget.name } only %}
           {% endif %}
         </div>
 

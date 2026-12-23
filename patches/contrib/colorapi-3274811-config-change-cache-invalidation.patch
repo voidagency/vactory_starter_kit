@@ -1,0 +1,322 @@
+Invalidate the field type and entity type definitions when colorapi.settings
+is saved, not only from its settings form.
+
+Reroll of https://www.drupal.org/project/colorapi/issues/3274811 (comment #4,
+colorapi-3274811-invalidate_cache-4--complete.patch) for colorapi 2.1.0 and
+2.2.0. Changes from #4:
+- ConfigForm hunk: context updated ("@todo -" became "@todo");
+- the subscriber also clears the typed data definitions: the field_item:*
+  data types derive from the field types;
+- ConfigChangeTest starts from the colorapi 2.x default (color field enabled).
+
+Without it, a module installed in the same batch as colorapi (Drupal 11.1+
+installs up to 20 modules per ModuleInstaller::install() call) cannot create a
+colorapi_color_field storage: the field types are discovered before
+colorapi.settings exists, colorapi_field_info_alter() removes the type, and
+the cached definitions are not refreshed when the settings are installed.
+Redmine #72199.
+
+diff --git a/colorapi.services.yml b/colorapi.services.yml
+index 73e04ba..bff4714 100644
+--- a/colorapi.services.yml
++++ b/colorapi.services.yml
+@@ -9,3 +9,14 @@ services:
+     class: '%colorapi.route_subscriber.class%'
+     tags:
+       - { name: event_subscriber }
++
++  colorapi.config_cache_invalidator:
++    class: Drupal\colorapi\EventSubscriber\ColorapiConfigChangeSubscriber
++    arguments:
++      - '@plugin.manager.field.field_type'
++      - '@cache_tags.invalidator'
++      - '@entity_type.manager'
++      - '@router.builder'
++      - '@typed_data_manager'
++    tags:
++      - { name: event_subscriber }
+diff --git a/src/EventSubscriber/ColorapiConfigChangeSubscriber.php b/src/EventSubscriber/ColorapiConfigChangeSubscriber.php
+new file mode 100644
+index 0000000..a404bc6
+--- /dev/null
++++ b/src/EventSubscriber/ColorapiConfigChangeSubscriber.php
+@@ -0,0 +1,116 @@
++<?php
++
++namespace Drupal\colorapi\EventSubscriber;
++
++use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
++use Drupal\Core\Config\ConfigCrudEvent;
++use Drupal\Core\Config\ConfigEvents;
++use Drupal\Core\Entity\EntityTypeManagerInterface;
++use Drupal\Core\Field\FieldTypePluginManagerInterface;
++use Drupal\Core\Routing\RouteBuilderInterface;
++use Drupal\Core\TypedData\TypedDataManagerInterface;
++use Symfony\Component\EventDispatcher\EventSubscriberInterface;
++
++/**
++ * A subscriber invalidating cache tags when colorapi config is saved.
++ */
++class ColorapiConfigChangeSubscriber implements EventSubscriberInterface {
++
++  /**
++   * The field type manager.
++   *
++   * @var \Drupal\Core\Field\FieldTypePluginManagerInterface
++   */
++  protected $fieldTypeManager;
++
++  /**
++   * The cache tags invalidator service.
++   *
++   * @var \Drupal\Core\Cache\CacheTagsInvalidatorInterface
++   */
++  protected $cacheTagsInvalidator;
++
++  /**
++   * The entity type manager.
++   *
++   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
++   */
++  protected $entityTypeManager;
++
++  /**
++   * The route builder.
++   *
++   * @var \Drupal\Core\Routing\RouteBuilderInterface
++   */
++  protected $routeBuilder;
++
++  /**
++   * The typed data manager.
++   *
++   * @var \Drupal\Core\TypedData\TypedDataManagerInterface
++   */
++  protected $typedDataManager;
++
++  /**
++   * Constructs a ColorapiConfigChangeSubscriber insance.
++   *
++   * @param \Drupal\Core\Field\FieldTypePluginManagerInterface $field_type_manager
++   *   The field type manager.
++   * @param \Drupal\Core\Cache\CacheTagsInvalidatorInterface $cache_tags_invalidator
++   *   The cache tags invalidator service.
++   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
++   *   The entity type manager.
++   * @param \Drupal\Core\Routing\RouteBuilderInterface $route_builder
++   *   The route builder.
++   * @param \Drupal\Core\TypedData\TypedDataManagerInterface $typed_data_manager
++   *   The typed data manager.
++   */
++  public function __construct(FieldTypePluginManagerInterface $field_type_manager, CacheTagsInvalidatorInterface $cache_tags_invalidator, EntityTypeManagerInterface $entity_type_manager, RouteBuilderInterface $route_builder, TypedDataManagerInterface $typed_data_manager) {
++    $this->fieldTypeManager = $field_type_manager;
++    $this->cacheTagsInvalidator = $cache_tags_invalidator;
++    $this->entityTypeManager = $entity_type_manager;
++    $this->routeBuilder = $route_builder;
++    $this->typedDataManager = $typed_data_manager;
++  }
++
++  /**
++   * Invalidate cache tags and plugin definitions on colorapi config changes.
++   *
++   * @param \Drupal\Core\Config\ConfigCrudEvent $event
++   *   The event to process.
++   */
++  public function onChange(ConfigCrudEvent $event) {
++    if ($event->getConfig()->getName() !== 'colorapi.settings') {
++      return;
++    }
++
++    if ($event->isChanged('enable_color_field')) {
++      $this->fieldTypeManager->clearCachedDefinitions();
++      // The field_item:* data types are derived from the field types.
++      $this->typedDataManager->clearCachedDefinitions();
++    }
++
++    if ($event->isChanged('enable_color_entity')) {
++      $this->cacheTagsInvalidator->invalidateTags([
++        // The configuration change triggers entity type definition changes,
++        // which in turn triggers routes to appear or disappear.
++        // @see colorapi_entity_type_alter()
++        'entity_types',
++        // The 'rendered' cache tag needs to be explicitly invalidated to ensure
++        // that all (CRUD) links to Colorapi Color entities are re-rendered.
++        'rendered',
++      ]);
++      $this->entityTypeManager->clearCachedDefinitions();
++      $this->routeBuilder->setRebuildNeeded();
++    }
++  }
++
++  /**
++   * {@inheritdoc}
++   */
++  public static function getSubscribedEvents() {
++    $events[ConfigEvents::SAVE][] = ['onChange'];
++    return $events;
++  }
++
++}
+diff --git a/src/Form/ConfigForm.php b/src/Form/ConfigForm.php
+index a93872d..d807616 100644
+--- a/src/Form/ConfigForm.php
++++ b/src/Form/ConfigForm.php
+@@ -140,9 +140,8 @@ class ConfigForm extends ConfigFormBase {
+       ->set('enable_color_entity', (int) $form_state->getValue('enable_color_entity'))
+       ->save();
+ 
+-    // @todo Find a less nuclear option, ideally invalidating cache tags.
+-    drupal_flush_all_caches();
+-
++    // ColorapiConfigChangeSubscriber will take care of invalidating the right
++    // caches.
+     parent::submitForm($form, $form_state);
+   }
+ 
+diff --git a/tests/src/Functional/ConfigChangeOnUiTest.php b/tests/src/Functional/ConfigChangeOnUiTest.php
+new file mode 100644
+index 0000000..35b53f2
+--- /dev/null
++++ b/tests/src/Functional/ConfigChangeOnUiTest.php
+@@ -0,0 +1,69 @@
++<?php
++
++namespace Drupal\Tests\colorapi\Functional;
++
++use Drupal\Core\Url;
++use Drupal\Tests\BrowserTestBase;
++
++/**
++ * Tests that config change triggers color field being enabled and disabled.
++ *
++ * @group colorapi
++ */
++class ConfigChangeOnUiTest extends BrowserTestBase {
++
++  /**
++   * {@inheritdoc}
++   */
++  protected $defaultTheme = 'stark';
++
++  /**
++   * {@inheritdoc}
++   */
++  protected static $modules = [
++    'colorapi',
++    'field',
++  ];
++
++  /**
++   * Tests that colorapi field configuration change works on UI.
++   */
++  public function testColorFieldConfigChange(): void {
++    $this->drupalLogin($this->createUser(['administer colors']));
++
++    $this->assertFalse(\Drupal::service('plugin.manager.field.field_type')->hasDefinition('colorapi_color_field'));
++
++    $this->drupalGet(Url::fromRoute('colorapi.color_settings'));
++    $this->assertSession()->checkboxNotChecked('enable_color_field');
++    $this->submitForm(['enable_color_field' => TRUE], 'Save configuration');
++    $this->rebuildContainer();
++
++    $this->assertTrue(\Drupal::service('plugin.manager.field.field_type')->hasDefinition('colorapi_color_field'));
++
++    $this->submitForm(['enable_color_field' => FALSE], 'Save configuration');
++    $this->rebuildContainer();
++
++    $this->assertFalse(\Drupal::service('plugin.manager.field.field_type')->hasDefinition('colorapi_color_field'));
++  }
++
++  /**
++   * Tests that colorapi entity configuration change works on UI.
++   */
++  public function testColorEntityConfigChange(): void {
++    $this->drupalLogin($this->createUser(['administer colors']));
++    $this->assertFalse(\Drupal::entityTypeManager()->hasDefinition('colorapi_color'));
++
++    $this->drupalGet(Url::fromRoute('colorapi.color_settings'));
++    $this->assertSession()->checkboxNotChecked('enable_color_entity');
++    $this->submitForm(['enable_color_entity' => TRUE], 'Save configuration');
++    $this->rebuildContainer();
++
++    $this->assertTrue(\Drupal::entityTypeManager()->hasDefinition('colorapi_color'));
++
++    $this->submitForm(['enable_color_entity' => FALSE], 'Save configuration');
++    $this->rebuildContainer();
++
++    $this->assertFalse(\Drupal::entityTypeManager()->hasDefinition('colorapi_color'));
++  }
++
++}
+diff --git a/tests/src/Kernel/ConfigChangeTest.php b/tests/src/Kernel/ConfigChangeTest.php
+new file mode 100644
+index 0000000..5532326
+--- /dev/null
++++ b/tests/src/Kernel/ConfigChangeTest.php
+@@ -0,0 +1,66 @@
++<?php
++
++namespace Drupal\Tests\colorapi\Kernel;
++
++use Drupal\Core\Entity\EntityTypeManagerInterface;
++use Drupal\Core\Field\FieldTypePluginManagerInterface;
++use Drupal\KernelTests\KernelTestBase;
++
++/**
++ * Tests that config change triggers color field being enabled and disabled.
++ *
++ * @group colorapi
++ */
++class ConfigChangeTest extends KernelTestBase {
++
++  /**
++   * {@inheritdoc}
++   */
++  protected static $modules = [
++    'colorapi',
++    'field',
++  ];
++
++  /**
++   * {@inheritdoc}
++   */
++  protected function setUp(): void {
++    parent::setUp();
++
++    $this->installConfig('colorapi');
++  }
++
++  /**
++   * Tests that colorapi field configuration change works without the UI.
++   */
++  public function testColorFieldConfigChange(): void {
++    $field_type_manager = \Drupal::service('plugin.manager.field.field_type');
++    assert($field_type_manager instanceof FieldTypePluginManagerInterface);
++    // The color field is enabled by default (config/install).
++    $this->assertTrue($field_type_manager->hasDefinition('colorapi_color_field'));
++
++    $colorapi_config = $this->config('colorapi.settings');
++    $colorapi_config->set('enable_color_field', FALSE)->save();
++    $this->assertFalse($field_type_manager->hasDefinition('colorapi_color_field'));
++
++    $colorapi_config->set('enable_color_field', TRUE)->save();
++    $this->assertTrue($field_type_manager->hasDefinition('colorapi_color_field'));
++  }
++
++  /**
++   * Tests that colorapi entity configuration change works without the UI.
++   */
++  public function testColorEntityConfigChange(): void {
++    $entity_type_manager = \Drupal::entityTypeManager();
++    assert($entity_type_manager instanceof EntityTypeManagerInterface);
++    $this->assertFalse($entity_type_manager->hasDefinition('colorapi_color'));
++
++    $colorapi_config = $this->config('colorapi.settings');
++    $colorapi_config->set('enable_color_entity', TRUE)->save();
++    $this->assertTrue($entity_type_manager->hasDefinition('colorapi_color'));
++
++    $colorapi_config->set('enable_color_entity', FALSE)->save();
++    $this->assertFalse($entity_type_manager->hasDefinition('colorapi_color'));
++  }
++
++}

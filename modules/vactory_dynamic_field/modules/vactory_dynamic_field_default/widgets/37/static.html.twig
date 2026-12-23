@@ -7,7 +7,7 @@
   <ul class="cd-slider">
     {% for i in 0..2 %}
       {% set is_visible = (loop.first) ? 'is-visible' : '' %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/1200/600.jpg" %}
+      {% set placehold = vactory_placeholder_image(1200, 600) %}
 
       <li class="{{ is_visible }}">
         <div class="cd-half-block image lazyload"

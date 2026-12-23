@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions of vactory_google_map_field.
+ */
+
+/**
+ * Creates the settings of the Google Maps key, empty (Redmine #73026).
+ */
+function vactory_google_map_field_update_10001() {
+  $config = \Drupal::configFactory()->getEditable('vactory_google_map_field.settings');
+  if ($config->isNew()) {
+    $config->set('map_api_key', '')->save(TRUE);
+  }
+}

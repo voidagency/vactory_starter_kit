@@ -1,0 +1,29 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73141) :
+# éléments de listes et de références lus par le front (vactory_decoupled).
+# Copié dans les templates volatils par fixtures/dynamic-field-setup.php ; un
+# champ dont l'élément de formulaire n'existe pas sur le site est retiré.
+name: 'E2E listing fields'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  heading:
+    type: text
+    label: 'E2E heading'
+  collection:
+    type: json_api_collection
+    label: 'E2E collection'
+    options:
+      '#required': TRUE
+      '#default_value':
+        id: 'e2e_pages'
+        resource: node--vactory_page
+        filters:
+          - fields[node--vactory_page]=drupal_internal__nid,title
+          - filter[status][value]=1
+          - sort=-nid
+          - page[offset]=0
+          - page[limit]=5
+  terms:
+    type: decoupled_entity_reference
+    label: 'E2E terms'

@@ -28,10 +28,12 @@ submit_appointment.calendar:
     ./assets/js/app.js: {}
   dependencies:
     - vactory_appointment/fullcalendar
+    - core/jquery
 
 adviser.calendar:
   js:
     ./assets/js/adviser-holiday.js: {}
   dependencies:
     - vactory_appointment/fullcalendar
+    - core/jquery
 

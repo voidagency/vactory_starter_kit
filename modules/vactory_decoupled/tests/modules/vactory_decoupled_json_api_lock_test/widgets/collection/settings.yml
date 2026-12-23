@@ -1,0 +1,29 @@
+name: 'Collection'
+multiple: TRUE
+category: 'Test'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'Title'
+  list:
+    type: json_api_collection
+    label: 'List'
+    options:
+      '#default_value':
+        resource: node--page
+        filters:
+          - fields[node--page]=title
+          - page[limit]=3
+        id: template_list
+extra_fields:
+  group_more:
+    g_title: 'More'
+    list:
+      type: json_api_collection
+      label: 'More'
+      options:
+        '#default_value':
+          resource: node--article
+          filters:
+            - fields[node--article]=title

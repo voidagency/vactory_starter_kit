@@ -2,6 +2,7 @@ name: Vactory Privates Files Decoupled
 description: "Provides a way to serve user private files based on custom restrictions."
 type: module
 package: Vactory
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
+  - file_entity:file_entity
   - vactory_decoupled

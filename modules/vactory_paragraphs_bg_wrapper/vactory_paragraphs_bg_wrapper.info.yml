@@ -2,7 +2,7 @@ name: 'Paragraphs background'
 type: module
 description: 'Manage pargaraphs backgrounds wrapper.'
 package: Vactory
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 dependencies:
   - field
   - image
@@ -10,3 +10,4 @@ dependencies:
   - media_library
   - options
   - paragraphs
+  - vactory_field

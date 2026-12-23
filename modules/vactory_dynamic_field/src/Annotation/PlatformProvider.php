@@ -7,6 +7,11 @@ use Drupal\Component\Annotation\Plugin;
 /**
  * Defines a PlatformProvider item annotation object.
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_dynamic_field\Attribute\PlatformProvider.
+ *
+ * @see \Drupal\vactory_dynamic_field\Attribute\PlatformProvider
+ *
  * @Annotation
  */
 class PlatformProvider extends Plugin {

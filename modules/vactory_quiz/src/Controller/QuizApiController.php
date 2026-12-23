@@ -65,7 +65,7 @@ class QuizApiController extends ControllerBase {
   public function getQuizHistory() {
     // Get current user.
     $account = \Drupal::currentUser();
-    $query = "SELECT * FROM vactory_quiz_history where uid = :uid";
+    $query = "SELECT * FROM {vactory_quiz_history} where uid = :uid";
     $searches = \Drupal::database()->query($query, [
       ':uid' => $account->id(),
     ]);

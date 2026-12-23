@@ -1,0 +1,12 @@
+name: "Preview test multiple"
+multiple: TRUE
+category: "Tests"
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: "Title"
+extra_fields:
+  title:
+    type: text
+    label: "Section title"

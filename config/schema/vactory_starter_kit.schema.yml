@@ -1,0 +1,15 @@
+# Schema missing upstream: log_stdout 3.0.0 declares its settings schema under
+# syslog.settings (Redmine #72180). Same keys as log_stdout.settings.yml.
+log_stdout.settings:
+  type: config_object
+  label: 'Log stdout settings'
+  mapping:
+    format:
+      type: string
+      label: 'Format'
+    use_stderr:
+      type: string
+      label: 'Use stderr'
+    severity_level:
+      type: integer
+      label: 'Severity level'

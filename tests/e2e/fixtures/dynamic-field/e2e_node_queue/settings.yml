@@ -1,0 +1,23 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# template multiple, une file de nœuds choisis à la main (node_queue, module
+# vactory_dynamic_field_decoupled). Le champ s'appelle « collection » : nom lu
+# par NodeQueueElement::updateResource(). Copié dans les templates volatils par
+# fixtures/dynamic-field-setup.php.
+name: 'E2E node queue'
+multiple: TRUE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E queue title'
+  collection:
+    type: node_queue
+    label: 'E2E node queue'
+    options:
+      '#required': TRUE
+      '#default_value':
+        resource: 'node--vactory_page'
+        filters:
+          - 'fields[node--vactory_page]=drupal_internal__nid,title'
+          - 'sort=drupal_internal__nid'

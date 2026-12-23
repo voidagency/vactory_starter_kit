@@ -3,19 +3,22 @@
 namespace Drupal\vactory_views_pretty_path\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
-use Drupal\path_alias\AliasRepository;
+use Drupal\path_alias\AliasRepositoryInterface;
 use Drupal\views\Views;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Vactory Views Pretty Path Admin Form.
  */
 class VactoryViewsPrettyPathAdminForm extends ConfigFormBase {
+
+  use AutowireTrait;
 
   /**
    * Property: Number of path items in form.
@@ -48,7 +51,7 @@ class VactoryViewsPrettyPathAdminForm extends ConfigFormBase {
   /**
    * Alias storage.
    *
-   * @var \Drupal\path_alias\AliasRepository
+   * @var \Drupal\path_alias\AliasRepositoryInterface
    */
   protected $aliasStorage;
 
@@ -75,29 +78,23 @@ class VactoryViewsPrettyPathAdminForm extends ConfigFormBase {
   protected $formState = NULL;
 
   /**
+   * The request stack.
+   *
+   * @var \Symfony\Component\HttpFoundation\RequestStack
+   */
+  protected $request;
+
+  /**
    * Class constructor.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, EntityTypeManagerInterface $entityTypeManager, AliasRepository $aliasStorage, LanguageManagerInterface $languageManager, RequestStack $requestStack) {
-    parent::__construct($config_factory);
+  public function __construct(ConfigFactoryInterface $config_factory, TypedConfigManagerInterface $typed_config_manager, EntityTypeManagerInterface $entityTypeManager, AliasRepositoryInterface $aliasStorage, LanguageManagerInterface $languageManager, RequestStack $requestStack) {
+    parent::__construct($config_factory, $typed_config_manager);
     $this->entityTypeManager = $entityTypeManager;
     $this->viewsData = $this->loadViewData();
     $this->aliasStorage = $aliasStorage;
     $this->languageManager = $languageManager;
     $this->tempPathsConfig = $this->config('vactory_views_pretty_path.settings')->get('paths');
     $this->request = $requestStack;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('config.factory'),
-      $container->get('entity_type.manager'),
-      $container->get('path_alias.repository'),
-      $container->get('language_manager'),
-      $container->get('request_stack')
-    );
   }
 
   /**
@@ -213,7 +210,7 @@ class VactoryViewsPrettyPathAdminForm extends ConfigFormBase {
           foreach ($taxonomy_term_exposed_filters as $filter_field => $identifier) {
             $taxonomy_filters_identifier_str .= $filter_field . '|' . $identifier . PHP_EOL;
           }
-          $languages = \Drupal::languageManager()->getLanguages();
+          $languages = $this->languageManager->getLanguages();
           $form['paths'][$i]['filter_map_container'] = [
             '#type' => 'fieldset',
             '#description' => $this->t('Simplify views filter identifiers by mapping them to a special name (without accented letters). Use the following syntax, each rule separated by a new line: filter_identifier|name'),
@@ -363,7 +360,7 @@ class VactoryViewsPrettyPathAdminForm extends ConfigFormBase {
    *   Container section of the form.
    */
   public function ajaxCallback(array $form, FormStateInterface $form_state) {
-    $languages = \Drupal::languageManager()->getLanguages();
+    $languages = $this->languageManager->getLanguages();
     $triggering_element = $form_state->getTriggeringElement();
     $parents = $triggering_element['#array_parents'];
     $index = $parents[1];

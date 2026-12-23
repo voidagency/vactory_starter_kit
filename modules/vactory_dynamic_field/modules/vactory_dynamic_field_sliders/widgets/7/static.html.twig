@@ -4,7 +4,7 @@
     <div class="swiper-wrapper">
 
       {% for item in 0..2 %}
-        {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/300/450.jpg" %}
+        {% set placehold = vactory_placeholder_image(300, 450) %}
         <div class="swiper-slide slide">
           <div class="slide-image" style="background-image: url({{ placehold }})"></div>
             <span class="slide-title">

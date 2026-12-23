@@ -19,6 +19,8 @@ use Drupal\file\Entity\File;
  */
 class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterface {
 
+  use MapKeyTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -40,7 +42,7 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
       '#title' => $this->t('Agences'),
       '#description' => $this->t('choisie agence'),
       '#options' => $options,
-      '#default_value' => isset($config['locator_agence']) ? $config['locator_agence'] : '',
+      '#default_value' => $config['locator_agence'] ?? '',
 
     ];
     $form['locator_marker'] = [
@@ -48,11 +50,11 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
       '#title' => t('Map marker'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_marker']) ? $config['locator_marker'] : '',
+      '#default_value' => $config['locator_marker'] ?? '',
     ];
 
     $form['locator_cluster'] = [
@@ -60,11 +62,11 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
       '#title' => t('Map marker cluster'),
       '#allowed_bundles' => ['image'],
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg gif'],
-        'file_validate_size' => [25600000],
+        'FileExtension' => ['extensions' => 'png jpg jpeg gif'],
+        'FileSizeLimit' => ['fileLimit' => 25600000],
       ],
       '#required' => FALSE,
-      '#default_value' => isset($config['locator_cluster']) ? $config['locator_cluster'] : '',
+      '#default_value' => $config['locator_cluster'] ?? '',
     ];
 
     return $form;
@@ -108,14 +110,13 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
   /**
    * {@inheritdoc}
    */
-  public function build() {
+  protected function buildMap(string $map_key): array {
     $config = $this->getConfiguration();
     $locator_settings = \Drupal::config('vactory_locator.settings');
 
     $category = (isset($config['locator_agence']) && !empty($config['locator_agence'])) ? $config['locator_agence'] : ['all'];
     $marker = (isset($config['locator_marker_url']) && !empty($config['locator_marker_url'])) ? $config['locator_marker_url'] : $locator_settings->get('locator_default_marker_url');
     $cluster = (isset($config['locator_cluster_url']) && !empty($config['locator_cluster_url'])) ? $config['locator_cluster_url'] : '';
-    $map_key = (!empty($locator_settings->get('map_api_key'))) ? $locator_settings->get('map_api_key') : 'AIzaSyDFP5cawOX1Z3qvtMz2mb5MwRWHSBV0EDc';
     $use_geolocation = !empty($locator_settings->get('use_geolocation')) ? $locator_settings->get('use_geolocation') : FALSE;
     $url_geolocation_marker = isset($use_geolocation) && !empty($locator_settings->get('url_geolocation_marker')) ? $locator_settings->get('url_geolocation_marker') : NULL;
     $map_style = (!empty($locator_settings->get('map_style'))) ? $locator_settings->get('map_style') : '';
@@ -153,7 +154,10 @@ class VactoryLocatorBlockAgence extends BlockBase implements BlockPluginInterfac
    * {@inheritDoc}
    */
   public function getCacheTags() {
-    return ['config:vactory_locator.settings', 'locator_entity_type_list:vactory_locator'];
+    return [
+      'config:vactory_locator.settings',
+      'locator_entity_type_list:vactory_locator',
+    ];
   }
 
 }

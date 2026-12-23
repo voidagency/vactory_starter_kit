@@ -1,0 +1,16 @@
+# Keys of the config shipped by the profile that have no schema yet.
+# Read by ShippedConfigSchemaTest: a key listed here does not fail the test.
+# "<file> | (no schema)": the config name of the file has no schema at all.
+# Fix the schema (or the config) and remove the line. Do not add a line
+# without a ticket. Ticket: #71770 (Redmine).
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_dependent
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_field
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_filter
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_items
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_min_chars
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_raw_dropdown
+config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_raw_suggestion
+config/optional/core.entity_view_display.media.audio.default.yml | core.entity_view_display.media.audio.default:content.field_media_audio_file.settings.multiple_file_display_type
+config/optional/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type
+modules/vactory_field/config/install/core.entity_view_display.media.audio.default.yml | core.entity_view_display.media.audio.default:content.field_media_audio_file.settings.multiple_file_display_type
+modules/vactory_field/config/install/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type

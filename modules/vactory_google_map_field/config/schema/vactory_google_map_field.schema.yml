@@ -1,0 +1,7 @@
+vactory_google_map_field.settings:
+  type: config_object
+  label: 'Google Map Field settings'
+  mapping:
+    map_api_key:
+      type: string
+      label: 'Google Maps API key'

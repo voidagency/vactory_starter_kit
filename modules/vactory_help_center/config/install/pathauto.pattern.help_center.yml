@@ -12,7 +12,6 @@ selection_criteria:
   e0e07b6e-3e0d-4cee-921d-7bb2bd2c98e7:
     id: 'entity_bundle:node'
     negate: false
-    uuid: e0e07b6e-3e0d-4cee-921d-7bb2bd2c98e7
     context_mapping:
       node: node
     bundles:
@@ -20,7 +19,6 @@ selection_criteria:
   ffe7558e-30f2-4ab2-9d88-0cadb10735a6:
     id: language
     negate: false
-    uuid: ffe7558e-30f2-4ab2-9d88-0cadb10735a6
     context_mapping:
       language: 'node:langcode:language'
     langcodes:

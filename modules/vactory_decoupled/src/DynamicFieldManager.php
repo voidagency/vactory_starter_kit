@@ -14,6 +14,7 @@ use Drupal\file\Entity\File;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\media\MediaInterface;
 use Drupal\vactory_core\SlugManager;
+use Drupal\vactory_dynamic_field\TemplateDefaults;
 use Drupal\vactory_dynamic_field\ViewsToApi;
 use Shaper\Util\Context;
 use Drupal\Component\Utility\NestedArray;
@@ -179,7 +180,7 @@ class DynamicFieldManager {
     ConfigFactoryInterface $configFactory,
     Token $token,
     Client $httpClient,
-    EditLiveModeHelper $editLiveModeHelper
+    EditLiveModeHelper $editLiveModeHelper,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->platformProvider = $plateform_provider;
@@ -215,16 +216,25 @@ class DynamicFieldManager {
    * Process.
    */
   public function process($data, $cacheability = NULL) {
+    // Without second argument, the cacheability gathered while processing is
+    // returned all the same (Redmine #73032): the output hook and the end of
+    // this method read the local variable.
+    $cacheability ??= new CacheableMetadata();
     $this->cacheability = $cacheability;
-
-    if (is_null($cacheability)) {
-      $this->cacheability = CacheableMetadata::createFromRenderArray([]);
-    }
 
     if (isset($data['widget_data']) && !empty($data['widget_data'])) {
       $widget_id = $data['widget_id'];
       $widget_data = json_decode($data['widget_data'], TRUE);
       $settings = $this->platformProvider->loadSettings($widget_id) ?? [];
+      if ($settings === []) {
+        // Unknown widget (module not enabled, already logged): an empty
+        // value, without the stored data.
+        $this->cacheability->addCacheContexts(['url.query_args:q']);
+        return [
+          'data'         => ['widget_id' => '', 'widget_data' => '{}'],
+          'cacheability' => $this->cacheability,
+        ];
+      }
       $content = [];
 
       // Add auto populate info.
@@ -312,60 +322,10 @@ class DynamicFieldManager {
       if (is_array($info)) {
         $info['uuid'] = $settings['uuid'];
         if ($info && isset($info['type'])) {
-          // Manage external/internal links.
-          if ($info['type'] === 'url_extended') {
-            $url = $value['url'];
-
-            if (str_starts_with($url, 'cta:') && $contentService) {
-              $this->cacheability->addCacheTags([$url]);
-              $retrievedContent = $contentService->getContent($url);
-              $retrievedContent = $contentService->extractCTA($retrievedContent);
-              if ($retrievedContent !== NULL) {
-                $value['url'] = $retrievedContent['url'];
-                $value['title'] = $retrievedContent['label'];
-              }
-            }
-            else {
-              if (!empty($value['url']) && !UrlHelper::isExternal($value['url'])) {
-                $front_uri = $this->siteConfig->get('page.front');
-                if (preg_match('#^/media/(\d+)$#', $value['url'], $matches)) {
-                  $mid = (int) $matches[1];
-                  $value['url'] = $this->mediaFilesManager->getMediaAbsoluteUrlByMid($mid);
-                }
-                elseif ($front_uri === $value['url']) {
-                  $value['url'] = Url::fromRoute('<front>')->toString();
-                }
-                else {
-                  $value['url'] = Url::fromUserInput($value['url'])->toString();
-                }
-                $value['url'] = str_replace('/backend', '', $value['url']);
-              }
-
-              // URL Parts.
-              if (isset($value['attributes']['path_terms']) && !empty($value['attributes']['path_terms'])) {
-                $entityRepository = $this->entityRepository;
-                $slugManager = $this->slugManager;
-                $path_terms = $value['attributes']['path_terms'];
-
-                $value['url'] .= preg_replace_callback('/(\d+)/i', function ($matches) use ($entityRepository, $slugManager) {
-                  $term = Term::load(intval($matches[0]));
-                  if (!$term) {
-                    return NULL;
-                  }
-                  $term = $entityRepository->getTranslationFromContext($term);
-                  return $slugManager->taxonomy2Slug($term);
-                }, $path_terms);
-                unset($value['attributes']['path_terms']);
-              }
-              $path = $this->handleEditLiveModeFormat($parent_keys, $settings, $component, $field_key);
-              if (!is_null($path)) {
-                $path .= '.title';
-                $value['title'] = "{LiveMode id=\"{$path}\"}{$value['title']}{/LiveMode}";
-              }
-            }
-
-            // Check for external links.
-            $value['is_external'] = UrlHelper::isExternal($value['url']);
+          // Manage external/internal links. A value stored as a plain string,
+          // or without url (older Dynamic Fields data), is kept as stored.
+          if ($info['type'] === 'url_extended' && is_array($value) && is_string($value['url'] ?? NULL)) {
+            $this->formatUrlExtended($value, $contentService, $parent_keys, $settings, $component, $field_key);
           }
 
           // Text Preprocessor.
@@ -479,8 +439,8 @@ class DynamicFieldManager {
             $image_data = [];
             $file = NULL;
             if (isset($value[$key]['selection'])) {
-              foreach ($value[$key]['selection'] as $media) {
-                $file = $this->mediaStorage->load($media['target_id']);
+              foreach ($this->selectedMediaIds((array) $value[$key]['selection']) as $mid) {
+                $file = $this->mediaStorage->load($mid);
                 if ($file) {
                   // Add cache.
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $file->getCacheTags());
@@ -498,7 +458,7 @@ class DynamicFieldManager {
                   }
                 }
                 else {
-                  $image_item['_error'] = 'Media file ID: ' . $media['target_id'] . ' Not Found';
+                  $image_item['_error'] = 'Media file ID: ' . $mid . ' Not Found';
                 }
 
                 $image_data[] = $image_item;
@@ -537,8 +497,8 @@ class DynamicFieldManager {
             $key = array_keys($value)[0];
             $video_data = [];
             if (isset($value[$key]['selection'])) {
-              foreach ($value[$key]['selection'] as $media) {
-                $file = $this->mediaStorage->load($media['target_id']);
+              foreach ($this->selectedMediaIds((array) $value[$key]['selection']) as $mid) {
+                $file = $this->mediaStorage->load($mid);
                 if ($file) {
                   // Add cache.
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $file->getCacheTags());
@@ -556,7 +516,7 @@ class DynamicFieldManager {
                   }
                 }
                 else {
-                  $video_item['_error'] = 'Media file ID: ' . $media['target_id'] . ' Not Found';
+                  $video_item['_error'] = 'Media file ID: ' . $mid . ' Not Found';
                 }
 
                 $video_data[] = $video_item;
@@ -571,8 +531,8 @@ class DynamicFieldManager {
             $media_file = $value[$key]['media_google_sheet'] ?? NULL;
             $file_data = [];
             if (isset($value[$key]['selection'])) {
-              foreach ($value[$key]['selection'] as $media) {
-                $file = $this->mediaStorage->load($media['target_id']);
+              foreach ($this->selectedMediaIds((array) $value[$key]['selection']) as $mid) {
+                $file = $this->mediaStorage->load($mid);
                 if ($file) {
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $file->getCacheTags());
                   $this->cacheability->setCacheTags($cacheTags);
@@ -592,7 +552,7 @@ class DynamicFieldManager {
                   }
                 }
                 else {
-                  $file_data['_error'] = 'Media file ID: ' . $media['target_id'] . ' Not Found';
+                  $file_data['_error'] = 'Media file ID: ' . $mid . ' Not Found';
                 }
               }
             }
@@ -602,8 +562,7 @@ class DynamicFieldManager {
               $retrievedContent = $contentService->getContent($media_file);
               if (!empty($retrievedContent)) {
                 $file = $this->mediaStorage->load($retrievedContent);
-                $fid = (int) $file->get('field_media_file')->getString();
-                $document = File::load($fid);
+                $document = $file ? File::load((int) $file->get('field_media_file')->getString()) : NULL;
                 if ($document) {
                   // Add cache.
                   $cacheTags = Cache::mergeTags($this->cacheability->getCacheTags(), $document->getCacheTags());
@@ -621,13 +580,14 @@ class DynamicFieldManager {
 
           // Views.
           if ($info['type'] === 'dynamic_views' && !empty($value)) {
-            $value = array_merge($value, $info['options']['#default_value']);
+            // The saved value wins over the template (Redmine #73181).
+            $value = TemplateDefaults::dynamicViews($info['options']['#default_value'] ?? [], $value);
             $value['data'] = $this->viewsToApi->normalize($value);
           }
 
           // Collection.
           if ($info['type'] === 'json_api_collection' && !empty($value)) {
-            $value = array_merge($info['options']['#default_value'], $value);
+            $value = TemplateDefaults::jsonApiCollection($info['options']['#default_value'] ?? [], $value);
             $response = $this->jsonApiGenerator->fetch($value);
             $cache = $response['cache'];
             unset($response['cache']);
@@ -681,8 +641,11 @@ class DynamicFieldManager {
             $cacheContexts = Cache::mergeContexts($this->cacheability->getCacheContexts(), ['user']);
             $this->cacheability->setCacheContexts($cacheContexts);
             // Service invoked statically because vactory_decoupled_webform.
-            // Module depends on vactory_decoupled.
-            $value['elements'] = \Drupal::service('vactory.webform.normalizer')->normalize($webform_id);
+            // Module depends on vactory_decoupled. Without it, the elements
+            // are not normalized (Redmine #73170).
+            if (\Drupal::hasService('vactory.webform.normalizer')) {
+              $value['elements'] = \Drupal::service('vactory.webform.normalizer')->normalize($webform_id);
+            }
 
             $value['autosave'] = FALSE;
             // Check webform autosave module is enabled and add its settings.
@@ -835,6 +798,102 @@ class DynamicFieldManager {
         }
       }
     }
+  }
+
+  /**
+   * Formats a link of an url_extended field (Redmine #71809).
+   *
+   * @param array $value
+   *   The link value, with a string url.
+   * @param object|null $contentService
+   *   The vactory_content_sheets content service, if the module is enabled.
+   * @param mixed $parent_keys
+   *   The keys of the field in the settings.
+   * @param array $settings
+   *   The settings of the template.
+   * @param array $component
+   *   The component the link belongs to.
+   * @param string $field_key
+   *   The key of the field in the component.
+   */
+  protected function formatUrlExtended(array &$value, $contentService, $parent_keys, array $settings, array $component, $field_key): void {
+    if (str_starts_with($value['url'], 'cta:') && $contentService) {
+      $this->resolveCtaLink($value, $contentService);
+    }
+    else {
+      $this->resolveInternalLink($value);
+      $this->appendPathTerms($value);
+      $path = $this->handleEditLiveModeFormat($parent_keys, $settings, $component, $field_key);
+      if (!is_null($path)) {
+        $path .= '.title';
+        $value['title'] = "{LiveMode id=\"{$path}\"}{$value['title']}{/LiveMode}";
+      }
+    }
+    // Check for external links.
+    $value['is_external'] = UrlHelper::isExternal($value['url']);
+  }
+
+  /**
+   * Replaces a "cta:" link by the CTA of vactory_content_sheets.
+   */
+  protected function resolveCtaLink(array &$value, $contentService): void {
+    $url = $value['url'];
+    $this->cacheability->addCacheTags([$url]);
+    $retrievedContent = $contentService->extractCTA($contentService->getContent($url));
+    if ($retrievedContent !== NULL) {
+      $value['url'] = $retrievedContent['url'];
+      $value['title'] = $retrievedContent['label'];
+    }
+  }
+
+  /**
+   * Turns an internal link into the URL the front uses.
+   */
+  protected function resolveInternalLink(array &$value): void {
+    if (empty($value['url']) || UrlHelper::isExternal($value['url'])) {
+      return;
+    }
+    $front_uri = $this->siteConfig->get('page.front');
+    if (preg_match('#^/media/(\d+)$#', $value['url'], $matches)) {
+      $value['url'] = $this->mediaFilesManager->getMediaAbsoluteUrlByMid((int) $matches[1]);
+    }
+    elseif ($front_uri === $value['url']) {
+      $value['url'] = Url::fromRoute('<front>')->toString();
+    }
+    else {
+      $value['url'] = Url::fromUserInput($value['url'])->toString();
+    }
+    $value['url'] = str_replace('/backend', '', $value['url']);
+  }
+
+  /**
+   * Appends the slugs of the terms in "path_terms" to the link.
+   */
+  protected function appendPathTerms(array &$value): void {
+    if (empty($value['attributes']['path_terms'])) {
+      return;
+    }
+    $entityRepository = $this->entityRepository;
+    $slugManager = $this->slugManager;
+    $value['url'] .= preg_replace_callback('/(\d+)/i', function ($matches) use ($entityRepository, $slugManager) {
+      $term = Term::load(intval($matches[0]));
+      if (!$term) {
+        return NULL;
+      }
+      $term = $entityRepository->getTranslationFromContext($term);
+      return $slugManager->taxonomy2Slug($term);
+    }, $value['attributes']['path_terms']);
+    unset($value['attributes']['path_terms']);
+  }
+
+  /**
+   * Media ids of a media field selection, rows without id left out.
+   *
+   * An empty image, video or file field keeps a selection row without media
+   * id (Redmine #72702).
+   */
+  protected function selectedMediaIds(array $selection): array {
+    return array_values(array_filter(array_column($selection, 'target_id')));
   }
 
   /**

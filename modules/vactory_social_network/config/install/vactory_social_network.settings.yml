@@ -1,2 +1,2 @@
-enable_post: 1
-enable_comments: 1
+enable_post: true
+enable_comments: true

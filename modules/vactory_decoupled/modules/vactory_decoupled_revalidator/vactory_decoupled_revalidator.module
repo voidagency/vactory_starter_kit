@@ -36,7 +36,13 @@ function vactory_decoupled_revalidator_entity_predelete(EntityInterface $entity)
 /**
  * Vactory dispatch entity action event.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne, rappel de register_shutdown_function() : la renommer changerait l'API (Redmine #71392).
 function vactory_dispatch_entity_action_event(EntityRevalidateEventInterface $event) {
+  // Runs at shutdown: the container may be gone by then (end of a kernel
+  // test, Redmine #71392).
+  if (!\Drupal::hasContainer()) {
+    return;
+  }
   \Drupal::service('event_dispatcher')
     ->dispatch($event, EntityRevalidateEventInterface::ENTITY_REVALIDATED_ACTION);
 }

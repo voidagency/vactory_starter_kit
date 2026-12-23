@@ -58,7 +58,8 @@ class ContentAccessSettings extends ConfigFormBase {
         '#type' => 'select',
         '#title' => t('Redirect to'),
         '#options' => $error_codes,
-        '#default_value' => !empty($config->get($key . '_redirect_to')) ? $config->get($key . '_redirect_to') : $error_codes[404],
+        // The option key, not its label (Redmine #73033).
+        '#default_value' => !empty($config->get($key . '_redirect_to')) ? $config->get($key . '_redirect_to') : 404,
       ];
 
     }

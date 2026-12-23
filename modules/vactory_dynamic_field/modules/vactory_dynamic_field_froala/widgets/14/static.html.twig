@@ -1,7 +1,7 @@
 <div class="fdb-block">
     <div class="row text-left">
         {% for i in 0..1 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+            {% set placehold = vactory_placeholder_image(50, 50) %}
             <div class="col-12 col-md-6">
                 <img alt="Image Alt"
                     class="lazyload fdb-icon"

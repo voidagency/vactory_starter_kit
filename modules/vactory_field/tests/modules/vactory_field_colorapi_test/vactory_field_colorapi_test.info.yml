@@ -1,0 +1,9 @@
+name: 'Vactory field colorapi test'
+type: module
+description: 'Ships a colorapi_color_field storage, installed together with colorapi (Redmine #72199).'
+package: Testing
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - colorapi:colorapi
+  - drupal:entity_test
+  - drupal:field

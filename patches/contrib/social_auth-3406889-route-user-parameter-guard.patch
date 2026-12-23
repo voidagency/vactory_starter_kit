@@ -1,0 +1,30 @@
+Guard the {user} route parameter in _social_auth_can_grant_permission().
+
+Copy of https://www.drupal.org/project/social_auth/issues/3406889 (RTBC,
+social_auth-3406889-1.patch), unchanged. Applies to social_auth 4.1.2.
+
+social_auth 4.x alters user_form and reads the {user} route parameter without
+a guard. A route that renders the account form of the current user without
+that parameter (/espace-prive/profile, /espace-prive/edit-password) answered
+500 for every signed-in user. With the guard, the social auth section is not
+added on such routes, as with social_auth 3.x. Redmine #72287.
+
+diff --git a/social_auth.module b/social_auth.module
+index ec5c9f4da..5a34e67a4 100755
+--- a/social_auth.module
++++ b/social_auth.module
+@@ -105,10 +105,11 @@ function social_auth_form_user_form_alter(&$form, FormStateInterface $form_state
+  */
+ function _social_auth_can_grant_permission(AccountInterface $current_user): bool {
+   $routeMatch = Drupal::service('current_route_match');
++  $routeUser = $routeMatch->getParameter('user');
+ 
+-  // If the current user id is the same as the user id of parameter.
+-  if ($current_user->id() == $routeMatch->getParameter('user')->id()) {
+-    return TRUE;
++  // If the current user id is the same as the user id of parameter and not null
++  if ($routeUser && $current_user->id() == $routeUser->id()) {
++      return TRUE;
+   }
+ 
+   return FALSE;

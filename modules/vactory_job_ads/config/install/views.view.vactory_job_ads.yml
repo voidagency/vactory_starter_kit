@@ -23,7 +23,6 @@ description: ''
 tag: ''
 base_table: node_field_data
 base_field: nid
-core: 8.x
 display:
   default:
     display_plugin: default
@@ -433,7 +432,7 @@ display:
           md: col-md-4
           lg: col-lg-4
           wrapper_class_custom: ''
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -521,7 +520,7 @@ display:
           md: col-md-12
           lg: col-lg-12
           wrapper_class_custom: ''
-          row_class_default: 1
+          row_class_default: true
           row_class_custom: ''
       row:
         type: 'entity:node'
@@ -630,7 +629,6 @@ display:
           default_argument_type: fixed
           default_argument_options:
             argument: ''
-          default_argument_skip_url: false
           summary_options:
             base_path: ''
             count: true
@@ -657,7 +655,8 @@ display:
           group_type: group
           admin_label: 'Contenu queue'
           required: true
-          limit_queue: job_ads_two_columns
+          limit_queue:
+            - job_ads_two_columns
           entity_type: node
           plugin_id: entity_queue
       filters:

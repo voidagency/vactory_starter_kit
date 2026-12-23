@@ -12,6 +12,6 @@ vactory_api_key_auth.api_key.*:
       type: string
     key:
       type: string
-      Label: 'API Key'
+      label: 'API key fingerprint'
     user_uuid:
       type: string

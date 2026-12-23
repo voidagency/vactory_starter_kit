@@ -5,8 +5,13 @@
  * Module related hooks.
  */
 
+use Drupal\Component\Utility\Xss;
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\Markup;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\file\FileInterface;
 
 /**
  * Implements hook_theme().
@@ -20,6 +25,72 @@ function vactory_quiz_certificat_theme($existing, $type, $theme, $path) {
       ],
     ],
   ];
+}
+
+/**
+ * Implements hook_file_download().
+ *
+ * Certificates are generated in "private://quiz_certificat": a user downloads
+ * the certificates recorded for that user in the quiz history. A user with
+ * the "administer site configuration" permission, the one of the settings
+ * forms of the quiz modules, downloads any of them (support).
+ *
+ * Any other request for a file of the folder is refused (-1): the folder
+ * belongs to this module, and no other implementation of the hook can grant
+ * the download. The request is then answered "not found", as for a file that
+ * does not exist (see
+ * \Drupal\vactory_quiz_certificat\EventSubscriber\CertificatNotFoundSubscriber).
+ *
+ * A URI with a ".." segment, or another path to a file of the folder (a
+ * link), is refused for everybody: the link to a certificate has none.
+ *
+ * Returns NULL for the other private files: this module has nothing to say.
+ *
+ * @see \Drupal\vactory_quiz_certificat\Services\CertificatAccess
+ * @see vactory_quiz_certificat_file_access()
+ */
+function vactory_quiz_certificat_file_download($uri) {
+  /** @var \Drupal\vactory_quiz_certificat\Services\CertificatAccess $access */
+  $access = \Drupal::service('vactory_quiz_certificat.access');
+  if (!$access->concerns($uri)) {
+    return NULL;
+  }
+  if (!$access->isGranted($uri, \Drupal::currentUser())) {
+    return -1;
+  }
+  return [
+    'Content-Type' => 'application/pdf',
+    'Cache-Control' => 'private',
+  ];
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_access() for file entities.
+ *
+ * A module that manages files decides the download of a private file by the
+ * access to its file entity, stored or built for the request (File Entity
+ * does both, with its own file permissions). For a file of the folder of the
+ * certificates, the decision is the one of this module: allowed for the owner
+ * of the certificate and for the "administer site configuration" permission,
+ * forbidden for any other account, whatever its file permissions.
+ *
+ * Only viewing and downloading are decided here. Other files are not
+ * concerned.
+ *
+ * @see \Drupal\vactory_quiz_certificat\Services\CertificatAccess
+ * @see vactory_quiz_certificat_file_download()
+ */
+function vactory_quiz_certificat_file_access(FileInterface $file, $operation, AccountInterface $account) {
+  /** @var \Drupal\vactory_quiz_certificat\Services\CertificatAccess $access */
+  $access = \Drupal::service('vactory_quiz_certificat.access');
+  $uri = (string) $file->getFileUri();
+  $operations = ['view', 'download'];
+  if (!in_array($operation, $operations, TRUE) || !$access->concerns($uri)) {
+    return AccessResult::neutral();
+  }
+  // Depends on the account and on its quiz history, which has no cache tag.
+  $result = $access->isGranted($uri, $account) ? AccessResult::allowed() : AccessResult::forbidden();
+  return $result->cachePerUser()->setCacheMaxAge(0);
 }
 
 /**
@@ -64,11 +135,85 @@ function vactory_quiz_certificat_mail($key, &$message, $params) {
         $body = Drupal::token()->replace($body, $params['tokens']);
         if (strpos($body, '://default/') !== FALSE) {
           $site_domain = Settings::get('site_domain');
-          $body = str_replace('://default/', '://' . $site_domain . '/' , $body);
+          $body = str_replace('://default/', '://' . $site_domain . '/', $body);
         }
         $message['subject'] = $subject;
-        $message['body'][] = $body;
+        // HTML of the settings, as markup: a mailer that sends HTML
+        // (symfony_mailer) shows it as HTML instead of escaping it (Redmine
+        // #71473). Filtered as administrator HTML; the token values are
+        // escaped by the token service.
+        $message['body'][] = Markup::create(Xss::filterAdmin($body));
       }
       break;
+  }
+}
+
+/**
+ * Implements hook_modules_installed().
+ *
+ * Adds the certificate fields to the displays of the quiz content type. Run
+ * here and not in hook_install(): installed together with vactory_quiz, the
+ * view displays of the quiz (config/optional of vactory_quiz) do not exist
+ * yet when hook_install() runs (Redmine #71392).
+ */
+function vactory_quiz_certificat_modules_installed($modules, $is_syncing) {
+  if ($is_syncing || !in_array('vactory_quiz_certificat', $modules, TRUE)) {
+    return;
+  }
+  // Update quiz content type view display.
+  $certificat_require = [
+    'type' => 'list_key',
+    'weight' => 3,
+    'region' => 'content',
+    'label' => 'visually_hidden',
+  ];
+  $enable_certificat = [
+    'type' => 'boolean',
+    'weight' => 4,
+    'region' => 'content',
+    'label' => 'visually_hidden',
+    'settings' => [
+      'format' => 'default',
+      'format_custom_false' => '',
+      'format_custom_true' => '',
+    ],
+  ];
+  _vactory_quiz_certificat_add_components('entity_view_display', ['node.vactory_quiz.default', 'node.vactory_quiz.card'], $enable_certificat, $certificat_require);
+
+  // Update quiz content type form display.
+  $certificat_require = [
+    'type' => 'options_select',
+    'weight' => 21,
+    'region' => 'content',
+  ];
+  $enable_certificat = [
+    'type' => 'boolean_checkbox',
+    'weight' => 20,
+    'region' => 'content',
+    'settings' => [
+      'display_label' => TRUE,
+    ],
+  ];
+  _vactory_quiz_certificat_add_components('entity_form_display', ['node.vactory_quiz.default'], $enable_certificat, $certificat_require);
+}
+
+/**
+ * Adds the certificate fields to displays of the quiz, when they exist.
+ *
+ * @param string $entity_type_id
+ *   The display entity type: entity_view_display or entity_form_display.
+ * @param string[] $ids
+ *   The display IDs.
+ * @param array $enable_certificat
+ *   The component of field_enable_certificat.
+ * @param array $certificat_require
+ *   The component of field_certificat_require.
+ */
+function _vactory_quiz_certificat_add_components(string $entity_type_id, array $ids, array $enable_certificat, array $certificat_require): void {
+  $storage = \Drupal::entityTypeManager()->getStorage($entity_type_id);
+  foreach ($storage->loadMultiple($ids) as $display) {
+    $display->setComponent('field_enable_certificat', $enable_certificat)
+      ->setComponent('field_certificat_require', $certificat_require)
+      ->save();
   }
 }

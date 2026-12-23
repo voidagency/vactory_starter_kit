@@ -1,6 +1,10 @@
 id: node_vactory_event_migration_default
 migration_group: default
 label: 'node vactory_event migration'
+dependencies:
+  enforced:
+    module:
+      - vactory_event
 source:
   plugin: csv
   header_row_count: 1

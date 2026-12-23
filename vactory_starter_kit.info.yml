@@ -1,7 +1,7 @@
 name: La Factory Starter Kit
 type: profile
 description: 'Install with commonly used features pre-configured.'
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 exclusive: TRUE
 distribution:
   name: La Factory
@@ -51,13 +51,9 @@ install:
   - media
   - media_library
   - responsive_image
-  - file
-  - image
   - link
-  - options
   - telephone
   - text
-  - datetime
   - datetime_range
   # Vactory Contrib
   - memcache
@@ -67,13 +63,9 @@ install:
   #  - features_ui
   - admin_toolbar
   - admin_toolbar_tools
-  - admin_toolbar_tools
-  - admin_toolbar_links_access_filter
-  - admin_toolbar_links_access_filter
   #  - module_filter
   - advagg
   - advagg_mod
-  - advagg_js_minify
   - advagg_js_minify
   - advagg_css_minify
   - user_registrationpassword
@@ -93,6 +85,7 @@ install:
   - media_responsive_thumbnail
   - menu_item_extras
   - lang_dropdown
+  - hreflang
   - addtoany
   - editor_advanced_link
   - backup_migrate
@@ -180,6 +173,7 @@ install:
   - vactory_decoupled_webform
   - vactory_decoupled_search
   - vactory_decoupled_espace_prive
+  - vactory_hreflang
   - shield
   - vactory_jsonapi_extras
   - vactory_dynamic_import
@@ -188,6 +182,7 @@ install:
   - views_url_alias
   - webform_import_tab
   - workflows
+  - vactory_admin_hardening
 themes:
   - vactory
   - claro

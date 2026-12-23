@@ -1,0 +1,10 @@
+# The route of vactory_decoupled.routing.yml: the module itself is not
+# enabled by the kernel test (its dependencies are heavy).
+vactory_decoupled_menu_api_legacy_test.menus:
+  path: '/_menus'
+  defaults:
+    _controller: '\Drupal\vactory_decoupled\Controller\MenusController::index'
+  methods: [GET]
+  requirements:
+    _permission: 'access content'
+    _format: 'json'

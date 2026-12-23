@@ -1,0 +1,6 @@
+# Module config/install files that another extension ships too.
+# Read by ModuleConfigOfOtherExtensionsTest: a file listed here does not fail
+# the test. Since Drupal 11.1 such a file fails the install of the module
+# (PreExistingConfigException) when the other extension is installed in the
+# same call. Fix it (values in hook_install()) and remove the line. Do not
+# add a line without a ticket.

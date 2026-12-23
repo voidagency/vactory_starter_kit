@@ -1,0 +1,7 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73141). #}
+<div class="e2e-group-file">
+  {% for item in content %}
+    <a data-e2e="group_file" href="{{ item.group_docs.group_file }}">document</a>
+    <p data-e2e="after">{{ item.after }}</p>
+  {% endfor %}
+</div>

@@ -12,7 +12,7 @@ use Drupal\file\Entity\File;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Class AttachedAssetsEntityForm.
+ * Form to add or edit an attached assets entity.
  */
 class AttachedAssetsEntityForm extends EntityForm {
 
@@ -26,7 +26,7 @@ class AttachedAssetsEntityForm extends EntityForm {
   /**
    * The config factory service.
    *
-   * @var ConfigFactoryInterface
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
    */
   protected $configFactory;
 
@@ -54,6 +54,8 @@ class AttachedAssetsEntityForm extends EntityForm {
    *
    * @param \Drupal\Core\Executable\ExecutableManagerInterface $condition_manager
    *   The ConditionManager for building the insertion conditions.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   The config factory.
    */
   public function __construct(ExecutableManagerInterface $condition_manager, ConfigFactoryInterface $configFactory) {
     $this->conditionManager = $condition_manager;
@@ -119,7 +121,7 @@ class AttachedAssetsEntityForm extends EntityForm {
       '#title' => $this->t('File'),
       '#upload_location' => $default_stream_wrapper . '://attached_assets',
       '#upload_validators' => [
-        'file_validate_extensions' => ['css js'],
+        'FileExtension' => ['extensions' => 'css js'],
       ],
       '#default_value' => $attached_assets_entity->getFileId(),
       '#required' => TRUE,

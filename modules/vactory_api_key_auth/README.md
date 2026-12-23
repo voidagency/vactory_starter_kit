@@ -27,8 +27,25 @@ vactory_decoupled.translations:
 
 ```
 
-You can send `api_key` as query string param in a GET request or POST
-or as a header using `apikey` (recommended)
+Send the key in the `apikey` header. The key is not read from the query
+string or from a form body (they end up in server logs and browser history).
+
+The provider is not global: it authenticates only on routes that list
+`api_key_auth` in their `_auth` option (JSON:API routes list every provider).
+A key linked to a blocked account is refused. Link keys to technical accounts
+with the permissions they need, never to an administrator.
+
+## Stored fingerprint
+
+Only a fingerprint of each key is stored (`sha256:` and the SHA-256 of the
+key), so a configuration export (`drush cex`, Features) carries no usable key.
+The key is shown once, in the creation form: copy it then. To change it, type
+a new key in the edit form. Clients keep sending the key itself.
+
+Code that looks a key up uses `ApiKey::loadMatching($key)` or
+`$api_key->matchesKey($key)`, never the `key` property: it holds the
+fingerprint. A key still stored in clear (before `drush updb`) is accepted and
+logged; it is refused from vactory_starter_kit 3.6.0.
 
 ## API Key using route access checking
 

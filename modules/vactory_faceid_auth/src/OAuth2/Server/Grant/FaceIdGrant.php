@@ -40,7 +40,7 @@ class FaceIdGrant extends PasswordGrant {
     UserRepositoryInterface $userRepository,
     RefreshTokenRepositoryInterface $refreshTokenRepository,
     UserAuthInterface $userAuth,
-    EntityTypeManagerInterface $entityTypeManager
+    EntityTypeManagerInterface $entityTypeManager,
   ) {
     parent::__construct($userRepository, $refreshTokenRepository);
     $this->userAuth = $userAuth;
@@ -50,7 +50,7 @@ class FaceIdGrant extends PasswordGrant {
   /**
    * {@inheritDoc}
    */
-  protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client) {
+  protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client): UserEntityInterface {
     $user_uuid = $this->getRequestParameter('user_uuid', $request);
     if (!\is_string($user_uuid)) {
       throw OAuthServerException::invalidRequest('user_uuid');
@@ -96,7 +96,7 @@ class FaceIdGrant extends PasswordGrant {
   /**
    * {@inheritdoc}
    */
-  public function getIdentifier() {
+  public function getIdentifier(): string {
     return 'faceid';
   }
 

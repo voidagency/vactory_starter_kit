@@ -1,0 +1,44 @@
+<?php
+
+/**
+ * @file
+ * Install and update hooks of vactory_login_token.
+ */
+
+/**
+ * Invalidates the existing login links and hides their data from the account.
+ */
+function vactory_login_token_update_10001(&$sandbox) {
+  $storage = \Drupal::entityTypeManager()->getStorage('user');
+  if (!isset($sandbox['ids'])) {
+    $sandbox['ids'] = array_values($storage->getQuery()
+      ->accessCheck(FALSE)
+      ->exists('field_token')
+      ->execute());
+    $sandbox['total'] = count($sandbox['ids']);
+
+    // Login link data is no longer shown on the account.
+    foreach (\Drupal::entityTypeManager()->getStorage('entity_view_display')->loadByProperties(['targetEntityType' => 'user']) as $display) {
+      if ($display->getComponent('field_token') || $display->getComponent('field_token_experation_date')) {
+        $display->removeComponent('field_token')
+          ->removeComponent('field_token_experation_date')
+          ->save();
+      }
+    }
+    // Key written by mistake by the settings form, and switch no longer read.
+    $config = \Drupal::configFactory()->getEditable('vactory_login_token.settings');
+    if (!$config->isNew()) {
+      $config->clear('expiration')->clear('expirationStatus')->save();
+    }
+  }
+
+  foreach ($storage->loadMultiple(array_splice($sandbox['ids'], 0, 50)) as $account) {
+    $account->set('field_token', NULL);
+    $account->set('field_token_experation_date', NULL);
+    $account->save();
+  }
+  $sandbox['#finished'] = empty($sandbox['ids']) ? 1 : 1 - count($sandbox['ids']) / $sandbox['total'];
+  if ($sandbox['#finished'] >= 1) {
+    return t('Login links invalidated: @count.', ['@count' => $sandbox['total']]);
+  }
+}

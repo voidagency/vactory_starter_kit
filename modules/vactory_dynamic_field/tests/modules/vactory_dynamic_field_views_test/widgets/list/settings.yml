@@ -1,0 +1,18 @@
+# The defaults declare neither args, entity_queue, vocabularies nor limit,
+# as the commented examples shipped by the profile (vactory_job_ads list).
+name: "Views test list"
+multiple: FALSE
+category: "Tests"
+enabled: TRUE
+fields:
+  views:
+    type: dynamic_views
+    label: "Views"
+    options:
+      '#required': TRUE
+      '#default_value':
+        views_id: content_recent
+        views_display_id: block_1
+        fields:
+          id: id
+          title: title

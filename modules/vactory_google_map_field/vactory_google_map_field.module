@@ -23,21 +23,35 @@ function vactory_google_map_field_help($route_name, RouteMatchInterface $route_m
   }
 }
 
-
 /**
  * Implements hook_theme().
  */
 function vactory_google_map_field_theme($existing, $type, $theme, $path) {
   return [
-      'vactory_google_map_field' => [
-          'variables' => [
-              'lat' => NULL,
-              'lon' => NULL,
-              'zoom' => NULL,
-              'type' => NULL,
-          ],
-          'template' => 'vactory_google_map_field',
+    'vactory_google_map_field' => [
+      'variables' => [
+        'lat' => NULL,
+        'lon' => NULL,
+        'zoom' => NULL,
+        'type' => NULL,
       ],
+      'template' => 'vactory_google_map_field',
+    ],
   ];
 }
 
+/**
+ * Implements hook_library_info_build().
+ *
+ * The google-map-apis library loads Google Maps with the key of the site
+ * (vactory_google_map_field.settings:map_api_key). The profile ships no key:
+ * without one, the library is empty (Redmine #73026).
+ */
+function vactory_google_map_field_library_info_build() {
+  $libraries['google-map-apis'] = ['js' => []];
+  $url = \Drupal::service('vactory_google_map_field.api_key')->scriptUrl();
+  if ($url !== NULL) {
+    $libraries['google-map-apis']['js'][$url] = ['type' => 'external'];
+  }
+  return $libraries;
+}

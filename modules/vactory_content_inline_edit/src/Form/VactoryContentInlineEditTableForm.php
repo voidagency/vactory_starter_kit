@@ -7,6 +7,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\Entity\Node;
 use Drupal\vactory_content_inline_edit\Controller\VactoryContentInlineEditController;
 use Drupal\Core\Pager\PagerParametersInterface;
+use Drupal\Core\DependencyInjection\ClassResolverInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Url;
@@ -32,6 +33,13 @@ class VactoryContentInlineEditTableForm extends FormBase {
   protected $pagerParameters;
 
   /**
+   * Class resolver.
+   *
+   * @var \Drupal\Core\DependencyInjection\ClassResolverInterface
+   */
+  protected $classResolver;
+
+  /**
    * Current node id.
    *
    * @var int|null
@@ -41,7 +49,7 @@ class VactoryContentInlineEditTableForm extends FormBase {
   /**
    * Constructor.
    */
-  public function __construct(EntityTypeManagerInterface $entityTypeManager, PagerParametersInterface $pagerParameters) {
+  public function __construct(EntityTypeManagerInterface $entityTypeManager, PagerParametersInterface $pagerParameters, ClassResolverInterface $classResolver) {
     $params = \Drupal::request()->query->all();
     if (array_key_exists('node', $params)) {
       $this->nodeId = $params['node'];
@@ -49,6 +57,7 @@ class VactoryContentInlineEditTableForm extends FormBase {
 
     $this->entityTypeManager = $entityTypeManager;
     $this->pagerParameters = $pagerParameters;
+    $this->classResolver = $classResolver;
   }
 
   /**
@@ -57,7 +66,8 @@ class VactoryContentInlineEditTableForm extends FormBase {
   public static function create(ContainerInterface $container) {
     return new static(
       $container->get('entity_type.manager'),
-      $container->get('pager.parameters')
+      $container->get('pager.parameters'),
+      $container->get('class_resolver')
     );
   }
 
@@ -125,7 +135,7 @@ class VactoryContentInlineEditTableForm extends FormBase {
     $current_page = max($this->pagerParameters->findPage(), 0);
     $num_per_page = 10;
 
-    $controller = new VactoryContentInlineEditController();
+    $controller = $this->classResolver->getInstanceFromDefinition(VactoryContentInlineEditController::class);
     $nodes_data = $node_id ? $controller->getPaginatedNodeData($current_page, $node_id, $num_per_page) : [];
 
     // Define the table with headers.
@@ -155,14 +165,8 @@ class VactoryContentInlineEditTableForm extends FormBase {
       ];
 
       foreach ($node_data['paragraphs'] as $paragraph) {
-        if ($paragraph['type'] == 'vactory_component') {
-          $paragraph_key = 'paragraph_' . $paragraph['paragraphId'];
-          $form['nodes_table_wrapper']['nodes_table'][$row_key]['paragraphs'][$paragraph_key] = $this->createParagraphFields($node_data['nodeId'], $paragraph, $form, $form_state);
-        }
-        if ($paragraph['type'] == 'vactory_paragraph_multi_template') {
-          $paragraph_key = 'paragraph_' . $paragraph['paragraphId'];
-          $form['nodes_table_wrapper']['nodes_table'][$row_key]['paragraphs'][$paragraph_key] = $this->createParagraphMultiplePreview($node_data['nodeId'], $paragraph, $form, $form_state);
-        }
+        $paragraph_key = 'paragraph_' . $paragraph['paragraphId'];
+        $form['nodes_table_wrapper']['nodes_table'][$row_key]['paragraphs'][$paragraph_key] = $this->createParagraph($node_data['nodeId'], $paragraph, $form, $form_state);
       }
     }
 
@@ -170,6 +174,39 @@ class VactoryContentInlineEditTableForm extends FormBase {
     $form['nodes_table_wrapper']['pager'] = [
       '#type' => 'pager',
       '#quantity' => $num_per_page,
+    ];
+  }
+
+  /**
+   * Build the element of a paragraph, by its type.
+   */
+  private function createParagraph($nodeId, array $paragraph, &$form, FormStateInterface $form_state) {
+    if ($paragraph['type'] === 'vactory_paragraph_multi_template') {
+      return $this->createParagraphMultiplePreview($nodeId, $paragraph, $form, $form_state);
+    }
+    if (!empty($paragraph['missing'])) {
+      return $this->createMissingWidgetPreview($nodeId, $paragraph);
+    }
+    return $this->createParagraphFields($nodeId, $paragraph, $form, $form_state);
+  }
+
+  /**
+   * Paragraph whose widget is not found: shown, not editable.
+   */
+  private function createMissingWidgetPreview($nodeId, array $paragraph) {
+    $editLink = Link::fromTextAndUrl($this->t('the page edit form'), Url::fromRoute('entity.node.edit_form', ['node' => $nodeId]))->toString();
+    return [
+      '#type' => 'container',
+      '#attributes' => [
+        'class' => ['paragraph-wrapper', 'paragraph-widget-missing'],
+        'data-no-control' => 'true',
+      ],
+      'message' => [
+        '#markup' => '<p>' . $this->t('The widget %widget is not found (module not enabled?): this paragraph cannot be edited here. Its content is kept; see @link.', [
+          '%widget' => $paragraph['widgetId'],
+          '@link' => $editLink,
+        ]) . '</p>',
+      ],
     ];
   }
 

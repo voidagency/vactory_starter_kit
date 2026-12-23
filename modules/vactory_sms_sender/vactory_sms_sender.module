@@ -1,0 +1,46 @@
+<?php
+
+/**
+ * @file
+ * Secrets of the SMS API: settings.php first, then the config (deprecated).
+ */
+
+/**
+ * Whether settings.php gives a secret of the SMS API.
+ *
+ * @param string $key
+ *   The setting: api_access_token or basic_auth_password.
+ */
+function vactory_sms_sender_secret_is_overridden(string $key): bool {
+  return \Drupal::config('vactory_sms_sender.settings')->hasOverrides($key);
+}
+
+/**
+ * A secret of the SMS API: settings.php first, then the config (deprecated).
+ *
+ * @param string $key
+ *   The setting: api_access_token or basic_auth_password.
+ */
+function vactory_sms_sender_secret(string $key): string {
+  $config = \Drupal::config('vactory_sms_sender.settings');
+  if ($config->hasOverrides($key)) {
+    return (string) $config->get($key);
+  }
+  $stored = (string) $config->getOriginal($key, FALSE);
+  if ($stored !== '') {
+    vactory_sms_sender_secret_deprecated($key);
+  }
+  return $stored;
+}
+
+/**
+ * Signals a secret of the SMS API stored in the config.
+ *
+ * @param string $key
+ *   The setting: api_access_token or basic_auth_password.
+ */
+function vactory_sms_sender_secret_deprecated(string $key): void {
+  // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+  @trigger_error("Storing the secret $key of vactory_sms_sender in the config vactory_sms_sender.settings is deprecated in vactory_starter_kit:3.4.2 and is no longer read from vactory_starter_kit:3.6.0. Set \$config['vactory_sms_sender.settings']['$key'] in settings.php instead. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md", E_USER_DEPRECATED);
+  \Drupal::logger('vactory_sms_sender')->warning("The secret @key of vactory_sms_sender is stored in the config vactory_sms_sender.settings, exported with the config of the site: set it in settings.php (\$config['vactory_sms_sender.settings']['@key']). Reading it from the config is deprecated and removed in vactory_starter_kit 3.6.0.", ['@key' => $key]);
+}

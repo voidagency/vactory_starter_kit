@@ -3,15 +3,11 @@
 namespace Drupal\vactory_decoupled\Controller;
 
 use Drupal\simple_oauth\Controller\Oauth2Token;
-use Drupal\simple_oauth\Plugin\Oauth2GrantManagerInterface;
-use Drupal\user\UserFloodControl;
-use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Drupal\user\UserInterface;
+use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
 
 /**
  * Get oauth2 token.
@@ -49,140 +45,148 @@ class DecoupledOauth2Token extends Oauth2Token {
   protected $moduleHandler;
 
   /**
-   * User limit.
+   * Password hashing service.
    *
-   * @var string
+   * @var \Drupal\Core\Password\PasswordInterface
    */
-  protected $userLimit;
-
-  /**
-   * User window.
-   *
-   * @var string
-   */
-  protected $userWindow;
-
-  /**
-   * User ip limit.
-   *
-   * @var string
-   */
-  protected $userIpLimit;
-
-  /**
-   * User ip window.
-   *
-   * @var string
-   */
-  protected $userIpWindow;
-
-  /**
-   * DecoupledOauth2Token constructor.
-   */
-  public function __construct(
-    Oauth2GrantManagerInterface $grant_manager,
-    ClientRepositoryInterface $client_repository,
-    UserFloodControl $flood,
-    ConfigFactoryInterface $configFactory,
-    EntityTypeManagerInterface $entityTypeManager,
-    ModuleHandlerInterface $moduleHandler
-  ) {
-    parent::__construct($grant_manager, $client_repository);
-    $this->flood = $flood;
-    $this->configFactory = $configFactory;
-    $this->entityTypeManager = $entityTypeManager;
-    $this->moduleHandler = $moduleHandler;
-
-    if ($this->moduleHandler->moduleExists('flood_control')) {
-      $this->userLimit = $this->configFactory->get('user.flood')
-        ->get('user_limit') ?? 5;
-      $this->userWindow = $this->configFactory->get('user.flood')
-        ->get('user_window') ?? 300;
-
-      $this->userIpLimit = $this->configFactory->get('user.flood')
-        ->get('ip_limit') ?? 50;
-
-      $this->userIpWindow = $this->configFactory->get('user.flood')
-        ->get('ip_window') ?? 3600;
-
-    }
-
-  }
+  protected $password;
 
   /**
    * {@inheritdoc}
+   *
+   * The constructor of simple_oauth's controller (autowired) is kept; the
+   * services of the login checks are set here.
    */
   public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('plugin.manager.oauth2_grant.processor'),
-      $container->get('simple_oauth.repositories.client'),
-      $container->get('user.flood_control'),
-      $container->get('config.factory'),
-      $container->get('entity_type.manager'),
-      $container->get('module_handler')
-    );
+    $instance = parent::create($container);
+    $instance->flood = $container->get('user.flood_control');
+    $instance->configFactory = $container->get('config.factory');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->moduleHandler = $container->get('module_handler');
+    $instance->password = $container->get('password');
+    return $instance;
   }
 
   /**
    * Processes POST requests to /oauth/token.
    */
-  public function token(ServerRequestInterface $request) {
+  public function token(Request $request): ResponseInterface {
     $response = parent::token($request);
-
-    $flood_message_display = $this->configFactory->get('vactory_flood_control.settings')->get('flood_message_display') ?? FALSE;
-    $flood_user_message = 'There have been more than %s failed login attempts for this account. It is temporarily blocked. Try again later or request a new password.';
-    $flood_ip_message = "Trop d'échecs de connexion à partir de votre adresse IP. Cette adresse IP est temporairement bloquée. Réessayer ultérieurement";
-    if (!$flood_message_display) {
-      $flood_user_message = 'The account information provided was invalid.';
-      $flood_ip_message = 'The account information provided was invalid.';
-    }
-
-    $body = $request->getParsedBody();
+    $body = $request->request->all();
     if (!empty($body['username']) && !empty($body['password'])) {
-      $isEmail = strpos($body['username'], '@') !== FALSE;
-
-      $property = $isEmail ? 'mail' : 'name';
-      $account_search = $this->entityTypeManager
-        ->getStorage('user')
-        ->loadByProperties([$property => $body['username']]);
-      if ($account = reset($account_search)) {
-        // Blocked account.
-        if ($account->isBlocked()) {
-          return new JsonResponse([
-            'error' => 'account_blocked',
-            'message' => 'This account is blocked. Please contact the administrator.',
-          ], 403);
-        }
-        $isAllowed = $this->flood->isAllowed('user.failed_login_user', $this->userLimit, $this->userWindow, $account->id());
-        $isAllowedIp = $this->flood->isAllowed('user.failed_login_ip', $this->userIpLimit, $this->userIpWindow);
-        if (!$isAllowed || !$isAllowedIp) {
-          $responseError = [
-            'error' => 'flood_control_error',
-            'message' => sprintf($flood_user_message, $this->userLimit),
-          ];
-          if (!$isAllowedIp) {
-            $responseError['message'] = $flood_ip_message;
-          }
-          return new JsonResponse($responseError, 400);
-        }
-        if ($response->getStatusCode() !== 200) {
-          $this->logAuthFailure($body);
-          $this->flood->register('user.failed_login_user', $this->userWindow, $account->id());
-          $this->flood->register('user.failed_login_ip', $this->userIpWindow);
-        }
-
-        if ($response->getStatusCode() === 200) {
-          $this->logAuthSuccess($body);
-        }
-
+      $refusal = $this->checkLogin($body, $response);
+      if ($refusal) {
+        $response = $this->httpMessageFactory->createResponse($refusal);
       }
-      else {
-        $this->logAuthFailure($body);
-      }
-
     }
-
     return $response;
+  }
+
+  /**
+   * Checks the account of a password login and records its result.
+   *
+   * An unknown account, a blocked account and an active account get the same
+   * answer for a wrong password, and the same flood control (Redmine
+   * #71357). A blocked account is told so only with its right password.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse|null
+   *   The refusal (blocked or flooded account), or NULL.
+   */
+  protected function checkLogin(array $body, ResponseInterface $response): ?JsonResponse {
+    $username = (string) $body['username'];
+    $account = $this->loginAccount($username);
+    $identifier = $account ? (string) $account->id() : $this->unknownAccountIdentifier($username);
+    $refusal = $this->floodRefusal($identifier);
+    if ($refusal) {
+      return $refusal;
+    }
+    if ($response->getStatusCode() === 200) {
+      $this->logAuthSuccess($body);
+      return NULL;
+    }
+    $refusal = $this->blockedRefusal($account, (string) $body['password']);
+    if (!$refusal) {
+      $this->logAuthFailure($body);
+      $limits = $this->floodLimits();
+      $this->flood->register('user.failed_login_user', $limits['user_window'], $identifier);
+      $this->flood->register('user.failed_login_ip', $limits['ip_window']);
+    }
+    return $refusal;
+  }
+
+  /**
+   * Response refusing a blocked account given its right password, or NULL.
+   */
+  protected function blockedRefusal(?UserInterface $account, string $password): ?JsonResponse {
+    if (!$account || !$account->isBlocked() || !$this->password->check($password, (string) $account->getPassword())) {
+      return NULL;
+    }
+    return new JsonResponse([
+      'error' => 'account_blocked',
+      'message' => 'This account is blocked. Please contact the administrator.',
+    ], 403);
+  }
+
+  /**
+   * Flood identifier of a login name that has no account.
+   *
+   * Failures on such a name are counted like those on an account, so that
+   * the flood answer does not tell which names have one. No "-" in the
+   * identifier: flood_control reads "<uid>-<ip>" as an account.
+   */
+  protected function unknownAccountIdentifier(string $username): string {
+    return 'name:' . hash('sha256', mb_strtolower(trim($username)));
+  }
+
+  /**
+   * The account of a login, by name or (with an "@") by email.
+   */
+  protected function loginAccount(string $username): ?UserInterface {
+    $property = str_contains($username, '@') ? 'mail' : 'name';
+    $accounts = $this->entityTypeManager->getStorage('user')->loadByProperties([$property => $username]);
+    return reset($accounts) ?: NULL;
+  }
+
+  /**
+   * Response refusing a flooded login, or NULL.
+   *
+   * @param string $identifier
+   *   Flood identifier: the uid, or that of an unknown name.
+   */
+  protected function floodRefusal(string $identifier): ?JsonResponse {
+    $limits = $this->floodLimits();
+    $allowed_ip = $this->flood->isAllowed('user.failed_login_ip', $limits['ip_limit'], $limits['ip_window']);
+    $allowed_user = $this->flood->isAllowed('user.failed_login_user', $limits['user_limit'], $limits['user_window'], $identifier);
+    if ($allowed_ip && $allowed_user) {
+      return NULL;
+    }
+    $display = $this->configFactory->get('vactory_flood_control.settings')->get('flood_message_display') ?? FALSE;
+    $message = 'The account information provided was invalid.';
+    if ($display) {
+      $message = $allowed_ip
+        ? sprintf('There have been more than %s failed login attempts for this account. It is temporarily blocked. Try again later or request a new password.', $limits['user_limit'])
+        : "Trop d'échecs de connexion à partir de votre adresse IP. Cette adresse IP est temporairement bloquée. Réessayer ultérieurement";
+    }
+    return new JsonResponse(['error' => 'flood_control_error', 'message' => $message], 400);
+  }
+
+  /**
+   * Flood limits of user.flood (core config, edited by flood_control).
+   *
+   * Read whether flood_control is enabled or not: without it, the limits
+   * were NULL and every password login was refused as flooded.
+   *
+   * @return array
+   *   Keys user_limit, user_window, ip_limit, ip_window.
+   */
+  protected function floodLimits(): array {
+    $flood = $this->configFactory->get('user.flood');
+    return [
+      'user_limit' => $flood->get('user_limit') ?? 5,
+      'user_window' => $flood->get('user_window') ?? 300,
+      'ip_limit' => $flood->get('ip_limit') ?? 50,
+      'ip_window' => $flood->get('ip_window') ?? 3600,
+    ];
   }
 
   /**
@@ -203,8 +207,10 @@ class DecoupledOauth2Token extends Oauth2Token {
    */
   protected function logAuthSuccess($body) {
     if (\Drupal::moduleHandler()->moduleExists('vactory_security_review')) {
-      $is_failed_login_log_enabled = \Drupal::config('security_review.checks')->get('failed_auth_log');
-      if ($is_failed_login_log_enabled) {
+      // Same setting as logAuthFailure(): "log_failed_auth" in
+      // vactory_security_review settings.
+      $is_auth_log_enabled = \Drupal::config('security_review.checks')->get('log_failed_auth');
+      if ($is_auth_log_enabled) {
         \Drupal::logger('user')->info("Session opened for {$body['username']} via Oauth2");
       }
     }

@@ -1,0 +1,8 @@
+vactory_decoupled_menu_api_test.admin_config:
+  title: 'Configuration link'
+  route_name: system.admin_config
+  menu_name: menu-api-test
+vactory_decoupled_menu_api_test.front:
+  title: 'Front page link'
+  route_name: '<front>'
+  menu_name: menu-api-test

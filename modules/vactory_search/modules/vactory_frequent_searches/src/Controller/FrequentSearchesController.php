@@ -9,7 +9,8 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\language\ConfigurableLanguageManager;
 
 /**
- * Class FrequentSearchesController.
+ * Lists, counts and updates the searches stored by vactory_frequent_searches.
+ *
  * @package Drupal\vactory_frequent_searches\Controller
  */
 class FrequentSearchesController extends ControllerBase {
@@ -29,6 +30,8 @@ class FrequentSearchesController extends ControllerBase {
   protected $langcode;
 
   /**
+   * The database connection.
+   *
    * @var \Drupal\Core\Database\Connection
    */
   protected $database;
@@ -43,7 +46,7 @@ class FrequentSearchesController extends ControllerBase {
    * Fetch Only Searches with results From the database.
    */
   public function fetchKeywordsWithResultsFromDatabase($limit = NULL) {
-    $query = "SELECT * FROM vactory_frequent_searches where total_results > 0 AND language = '" . $this->langcode ."' ORDER BY numfound DESC";
+    $query = "SELECT * FROM {vactory_frequent_searches} where total_results > 0 AND language = '" . $this->langcode . "' ORDER BY numfound DESC";
     if (isset($limit)) {
       $query = $query . " LIMIT " . $limit;
     }
@@ -72,7 +75,7 @@ class FrequentSearchesController extends ControllerBase {
    * Fetch Only Searches without results From the database.
    */
   public function fetchKeywordsWithNoResultsFromDatabase($limit = NULL) {
-    $query = "SELECT * FROM vactory_frequent_searches where total_results = 0 AND language = '" . $this->langcode ."' ORDER BY numfound DESC";
+    $query = "SELECT * FROM {vactory_frequent_searches} where total_results = 0 AND language = '" . $this->langcode . "' ORDER BY numfound DESC";
     if (isset($limit)) {
       $query = $query . " LIMIT " . $limit;
     }
@@ -126,14 +129,13 @@ class FrequentSearchesController extends ControllerBase {
     return $row_numbers;
   }
 
-
   /**
    * Delete all Unuseless Keywords.
    */
   public function deleteAllUnuselessKeywords() {
     $this->database->delete('vactory_frequent_searches')
       ->condition('total_results', 0, '=')
-      ->condition('language', $this->langcode , '=' )
+      ->condition('language', $this->langcode, '=')
       ->execute();
   }
 
@@ -149,7 +151,7 @@ class FrequentSearchesController extends ControllerBase {
   /**
    * Update keywords in database.
    */
-  public function updateKeywordById($id, $keyword, $num, $published ) {
+  public function updateKeywordById($id, $keyword, $num, $published) {
     $this->database->update('vactory_frequent_searches')
       ->fields([
         'keywords' => $keyword,
@@ -166,7 +168,7 @@ class FrequentSearchesController extends ControllerBase {
    */
   public function updateKeyword($output, $language, $total, $indexId) {
     $this->database->query(
-      "update vactory_frequent_searches set numfound = numfound + 1, total_results=:total where keywords= :keyword and language= :lang and i_name= :index",
+      "update {vactory_frequent_searches} set numfound = numfound + 1, total_results=:total where keywords= :keyword and language= :lang and i_name= :index",
       [
         ':keyword' => $output,
         ':lang' => $language,
@@ -181,7 +183,9 @@ class FrequentSearchesController extends ControllerBase {
    * Add keyword to database.
    */
   public function addKeywordToDatabase($keyword, $count, $lang, $index, $total_rows) {
-    if($count == 0) $count++;
+    if ($count == 0) {
+      $count++;
+    }
     $this->database->insert('vactory_frequent_searches')
       ->fields([
         'published' => '0',
@@ -220,21 +224,22 @@ class FrequentSearchesController extends ControllerBase {
   public function deleteUsedKeywords() {
     $this->database->delete('vactory_frequent_searches')
       ->condition('total_results', 0, '!=')
-      ->condition('language', $this->langcode , '=' )
+      ->condition('language', $this->langcode, '=')
       ->execute();
   }
 
   /**
-   * export keywords to csv file for cron job.
+   * Export keywords to csv file for cron job.
    */
-  public function exportToCsv ($results, $has_results){
+  public function exportToCsv($results, $has_results) {
     $current_time = new \DateTime('now');
     $date = $current_time->format('d-m-Y');
     $file_name = $has_results . '.csv';
-    if (!file_exists('private://frequently_searched_keywords/'. $date))
-      mkdir("private://frequently_searched_keywords/". $date, 0777, true);
+    if (!file_exists('private://frequently_searched_keywords/' . $date)) {
+      mkdir("private://frequently_searched_keywords/" . $date, 0777, TRUE);
+    }
 
-    $file = fopen('private://frequently_searched_keywords/' . $date ."/". $file_name, 'w');
+    $file = fopen('private://frequently_searched_keywords/' . $date . "/" . $file_name, 'w');
     fputcsv($file, [
       'keyword',
       'Number of times searches',
@@ -256,13 +261,13 @@ class FrequentSearchesController extends ControllerBase {
    * Fetch Only Searches with results From the database.
    */
   public function fetchFrequentSearches($limit = NULL, $language = NULL) {
-    $query = "SELECT * FROM vactory_frequent_searches where total_results > 0 AND published = 1 AND language = :lang ORDER BY numfound DESC";
+    $query = "SELECT * FROM {vactory_frequent_searches} where total_results > 0 AND published = 1 AND language = :lang ORDER BY numfound DESC";
     if (isset($limit) && filter_var($limit, FILTER_VALIDATE_INT)) {
       $query = $query . " LIMIT " . $limit;
     }
     $searches = $this->database->query($query, [
-      ':lang' => $language
-      ]);
+      ':lang' => $language,
+    ]);
     if (isset($searches) and !empty($searches)) {
       $result = [];
       foreach ($searches as $key => $search) {
@@ -283,16 +288,16 @@ class FrequentSearchesController extends ControllerBase {
   }
 
   /**
-   * Fetch Only Searches with results From the database filtered by search index
+   * Fetch searches with results from the database, by search index.
    */
   public function fetchFrequentSearchesBySearchIndex($search_index, $limit = NULL, $language = NULL) {
-    $query = "SELECT * FROM vactory_frequent_searches where total_results > 0 AND published = 1 AND language = :lang AND i_name = :s_index ORDER BY numfound DESC";
+    $query = "SELECT * FROM {vactory_frequent_searches} where total_results > 0 AND published = 1 AND language = :lang AND i_name = :s_index ORDER BY numfound DESC";
     if (isset($limit) && filter_var($limit, FILTER_VALIDATE_INT)) {
       $query = $query . " LIMIT " . $limit;
     }
     $searches = $this->database->query($query, [
       ':lang' => $language,
-      ':s_index' => $search_index
+      ':s_index' => $search_index,
     ]);
     if (isset($searches) and !empty($searches)) {
       $result = [];
@@ -307,7 +312,8 @@ class FrequentSearchesController extends ControllerBase {
         $result[$key]['total_results'] = $search->total_results;
       }
       return $result;
-    } else {
+    }
+    else {
       return [];
     }
   }
@@ -316,7 +322,7 @@ class FrequentSearchesController extends ControllerBase {
    * Add/Update frequent searches.
    */
   public function updateFrequentSearches($query, $results, $index, $language) {
-    //Add keywords to frequent_searches
+    // Add keywords to frequent_searches.
     $search_limit = 1000;
     $originalKeys = $query->getOriginalKeys();
     $lowerOriginalKeys = mb_strtolower($originalKeys);
@@ -333,17 +339,20 @@ class FrequentSearchesController extends ControllerBase {
           if ($this->getCountOfKeywords() >= $search_limit) {
             return;
           }
-        } else {
+        }
+        else {
           if ($this->getCountOfKeywordsWithoutResults() >= $search_limit) {
             return;
           }
         }
         $count = (count($results->getResultItems()) > 0) ? 1 : 0;
         $this->addKeywordToDatabase($output, $count, $language, $index->id(), (int) $results->getResultCount());
-      } else {
+      }
+      else {
         // In case of the existing of the keywords, we update the count.
         $this->updateKeyword($output, $language, (int) $results->getResultCount(), $index->id());
       }
     }
   }
+
 }

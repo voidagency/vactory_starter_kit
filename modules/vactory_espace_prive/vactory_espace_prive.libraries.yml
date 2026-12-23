@@ -14,12 +14,14 @@ script.auto_upload:
   dependencies:
     - core/jquery
     - core/drupalSettings
+    - core/drupal
 
 command.managed_file_upload_complete_event_command:
   js:
     js/managed_file_upload_complete_event_command.js: {}
   dependencies:
     - core/jquery
+    - core/drupal
 
 password_suggestion:
   js:

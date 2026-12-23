@@ -5,7 +5,7 @@ namespace Drupal\vactory_decoupled\Controller;
 use Drupal\Core\Controller\ControllerBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use League\OAuth2\Server\Grant\PasswordGrant;
+use Drupal\vactory_decoupled\OAuth2\OneTimeTokenGrant;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
@@ -22,27 +22,39 @@ use Drupal\simple_oauth\Entities\ClientEntity;
 use League\OAuth2\Server\Repositories\ScopeRepositoryInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Drupal\user\UserStorageInterface;
+use Drupal\vactory_core\CoreCompat;
 use Defuse\Crypto\Core;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * Issues an OAuth token from a one-time login link (decoupled front).
+ */
 class OneTimeToken extends ControllerBase {
 
   /**
+   * The user repository.
+   *
    * @var \League\OAuth2\Server\Repositories\UserRepositoryInterface
    */
   protected $userRepository;
 
   /**
+   * The refresh token repository.
+   *
    * @var \League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface
    */
   protected $refreshTokenRepository;
 
   /**
+   * The client repository.
+   *
    * @var \League\OAuth2\Server\Repositories\ClientRepositoryInterface
    */
   protected $clientRepository;
 
   /**
+   * The access token repository.
+   *
    * @var \League\OAuth2\Server\Repositories\AccessTokenRepositoryInterface
    */
   protected $accessTokenRepository;
@@ -55,6 +67,8 @@ class OneTimeToken extends ControllerBase {
   protected $configFactory;
 
   /**
+   * Path of the private key.
+   *
    * @var string
    */
   protected $privateKeyPath;
@@ -74,6 +88,8 @@ class OneTimeToken extends ControllerBase {
   protected $userStorage;
 
   /**
+   * The scope repository.
+   *
    * @var \League\OAuth2\Server\Repositories\ScopeRepositoryInterface
    */
   protected $scopeRepository;
@@ -88,8 +104,8 @@ class OneTimeToken extends ControllerBase {
     ClientRepositoryInterface $client_repository,
     ScopeRepositoryInterface $scope_repository,
     UserStorageInterface $user_storage,
-    ConfigFactoryInterface $config_factory)
-  {
+    ConfigFactoryInterface $config_factory,
+  ) {
     $this->userRepository = $user_repository;
     $this->refreshTokenRepository = $refresh_token_repository;
     $this->clientRepository = $client_repository;
@@ -104,10 +120,9 @@ class OneTimeToken extends ControllerBase {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container)
-  {
+  public static function create(ContainerInterface $container) {
     return new static(
-      $container->get('simple_oauth.repositories.user'),
+      $container->get('simple_oauth_password_grant.repositories.user'),
       $container->get('simple_oauth.repositories.access_token'),
       $container->get('simple_oauth.repositories.refresh_token'),
       $container->get('simple_oauth.repositories.client'),
@@ -122,16 +137,16 @@ class OneTimeToken extends ControllerBase {
    */
   public function token(ServerRequestInterface $request) {
     // Extract the grant type from the request body.
-    $body = $request->getParsedBody();
-    $client_id = $body['client_id'];
-    $client_secret = $body['client_secret'];
-    $uid = $body['uid'];
-    $timestamp = $body['timestamp'];
-    $hash = $body['hash'];
+    $body = (array) $request->getParsedBody();
+    $client_id = $body['client_id'] ?? NULL;
+    $client_secret = $body['client_secret'] ?? NULL;
+    $uid = $body['uid'] ?? NULL;
+    $timestamp = $body['timestamp'] ?? NULL;
+    $hash = $body['hash'] ?? NULL;
     $grant_type = 'implicit';
 
     // Check for client arguements.
-    if (empty($client_id) || empty($client_secret)) {
+    if (!is_string($client_id) || !is_string($client_secret) || $client_id === '' || $client_secret === '') {
       return OAuthServerException::invalidClient($request)
         ->generateHttpResponse(new Response());
     }
@@ -143,13 +158,13 @@ class OneTimeToken extends ControllerBase {
     }
 
     // Check if client exist.
-    $drupal_client = $this->clientRepository->getClientEntity($client_id)->getDrupalEntity();
+    $drupal_client = $this->clientRepository->getClientEntity($client_id)?->getDrupalEntity();
     if (empty($drupal_client)) {
       return OAuthServerException::invalidClient($request)
         ->generateHttpResponse(new Response());
     }
 
-    // Validate client id & secret
+    // Validate client id & secret.
     if (!$this->clientRepository->validateClient($client_id, $client_secret, $grant_type)) {
       return OAuthServerException::invalidClient($request)
         ->generateHttpResponse(new Response());
@@ -166,28 +181,15 @@ class OneTimeToken extends ControllerBase {
     $salt = Settings::getHashSalt();
     $encryptionKey = Core::ourSubstr($salt, 0, 32);
 
-    $grant = new PasswordGrant($this->userRepository, $this->refreshTokenRepository);
+    $grant = new OneTimeTokenGrant($this->userRepository, $this->refreshTokenRepository);
     $grant->setAccessTokenRepository($this->accessTokenRepository);
     $grant->setPrivateKey($crypt_key);
-    $settings = $this->configFactory->get('simple_oauth.settings');
-    $accessTokenTTL = new \DateInterval(sprintf('PT%dS', $settings->get('access_token_expiration')));
-
-    $abstractGrantReflection = new \ReflectionClass($grant);
-    $issueAccessTokenMethod = $abstractGrantReflection->getMethod('issueAccessToken');
-    $issueAccessTokenMethod->setAccessible(true);
+    // simple_oauth 6 stores the token lifetime on the client (consumer).
+    $access_ttl = $drupal_client->get('access_token_expiration')->isEmpty() ? 300 : (int) $drupal_client->get('access_token_expiration')->value;
+    $accessTokenTTL = new \DateInterval(sprintf('PT%dS', $access_ttl));
 
     $scope = $this->scopeRepository->getScopeEntityByIdentifier("authenticated");
-    $accessToken = $issueAccessTokenMethod->invoke(
-      $grant,
-      $accessTokenTTL,
-      $client,
-      $uid,
-      [$scope]
-    );
-
-    $issueRefreshTokenMethod = $abstractGrantReflection->getMethod('issueRefreshToken');
-    $issueRefreshTokenMethod->setAccessible(true);
-    $refreshToken = $issueRefreshTokenMethod->invoke($grant, $accessToken);
+    [$accessToken, $refreshToken] = $grant->issueTokens($accessTokenTTL, $client, (string) $uid, [$scope]);
 
     $responseType = new BearerTokenResponse();
     $responseType->setPrivateKey($crypt_key);
@@ -206,8 +208,7 @@ class OneTimeToken extends ControllerBase {
    * @param \Drupal\Core\Config\ImmutableConfig $settings
    *   The Simple OAuth settings configuration object.
    */
-  protected function setKeyPaths(ImmutableConfig $settings)
-  {
+  protected function setKeyPaths(ImmutableConfig $settings) {
     // $this->publicKeyPath = $settings->get('public_key');
     $this->privateKeyPath = $settings->get('private_key');
   }
@@ -218,13 +219,15 @@ class OneTimeToken extends ControllerBase {
    * @return \Drupal\Core\File\FileSystemInterface
    *   The file system service.
    */
-  protected function fileSystem(): FileSystemInterface
-  {
+  protected function fileSystem(): FileSystemInterface {
     if (!isset($this->fileSystem)) {
       $this->fileSystem = \Drupal::service('file_system');
     }
     return $this->fileSystem;
   }
+
+  // Route controller name kept: the routing of projects may reference it.
+  // phpcs:disable Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
 
   /**
    * Check one time login route.
@@ -243,62 +246,71 @@ class OneTimeToken extends ControllerBase {
     return new JsonResponse($check, 200);
   }
 
+  // phpcs:enable
+
   /**
    * Check one time login query params.
    */
   protected function checkOneTimeLoginQueryParams($uid, $hash, $timestamp) {
-    // Check for user arguments.
-    if (empty($uid) || empty($timestamp) || empty($hash)) {
-      return new JsonResponse([
-        'error' => 'invalid_user',
-        'error_description' => 'User authentication failed',
-        'message' => 'User authentication failed'
-      ], 401);
+    $error = $this->oneTimeLoginError($uid, $hash, $timestamp);
+    if ($error === NULL) {
+      return ['status' => 200];
     }
+    $messages = [
+      'invalid_user' => 'User authentication failed',
+      'one_time_login_expired' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
+      'one_time_login_failed' => 'One-time-login user authentication failed',
+    ];
+    return [
+      'status' => 401,
+      'error' => $error,
+      'error_description' => $messages[$error],
+      'message' => $messages[$error],
+    ];
+  }
 
-    $current = \Drupal::time()->getRequestTime();
-    /** @var \Drupal\user\UserInterface $user */
-    $user = $this->userStorage->load($uid);
-
+  /**
+   * Returns the error code of a one-time login link, NULL when it is valid.
+   *
+   * @param mixed $uid
+   *   The user ID of the link.
+   * @param mixed $hash
+   *   The hash of the link.
+   * @param mixed $timestamp
+   *   The timestamp of the link.
+   *
+   * @return string|null
+   *   invalid_user, one_time_login_expired, one_time_login_failed, or NULL.
+   */
+  protected function oneTimeLoginError($uid, $hash, $timestamp): ?string {
+    // Numeric uid and timestamp, string hash.
+    $user = NULL;
+    if (self::isPositiveInteger($uid) && self::isPositiveInteger($timestamp) && is_string($hash) && $hash !== '') {
+      /** @var \Drupal\user\UserInterface|null $user */
+      $user = $this->userStorage->load($uid);
+    }
     if ($user === NULL || !$user->isActive()) {
-      return [
-        'status' => 401,
-        'error' => 'invalid_user',
-        'error_description' => 'User authentication failed',
-        'message' => 'User authentication failed'
-      ];
+      return 'invalid_user';
     }
-
+    $timestamp = (int) $timestamp;
+    $current = \Drupal::time()->getRequestTime();
     // Time out, in seconds, until login URL expires.
     $timeout = $this->config('user.settings')->get('password_reset_timeout');
     if ($user->getLastLoginTime() && $current - $timestamp > $timeout) {
-      return [
-        'status' => 401,
-        'error' => 'one_time_login_expired',
-        'error_description' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
-        'message' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.'
-      ];
+      return 'one_time_login_expired';
     }
+    $valid = $user->isAuthenticated()
+      && $timestamp >= $user->getLastLoginTime()
+      && $timestamp <= $current
+      && hash_equals($hash, CoreCompat::userPassRehash($user, $timestamp));
+    return $valid ? NULL : 'one_time_login_failed';
+  }
 
-    if (
-      !($user->isAuthenticated() &&
-      ($timestamp >= $user->getLastLoginTime()) &&
-      ($timestamp <= $current) &&
-      hash_equals($hash, user_pass_rehash($user, $timestamp))
-      )
-      ) {
-      return [
-        'status' => 401,
-        'error' => 'one_time_login_failed',
-        'error_description' => 'One-time-login user authentication failed',
-        'message' => 'One-time-login user authentication failed'
-      ];
-    }
-
-    return [
-      'status' => 200,
-    ];
-
+  /**
+   * Whether a request value is a positive integer (int or digit string).
+   */
+  protected static function isPositiveInteger($value): bool {
+    return (is_int($value) && $value > 0) || (is_string($value) && ctype_digit($value) && (int) $value > 0);
   }
 
 }

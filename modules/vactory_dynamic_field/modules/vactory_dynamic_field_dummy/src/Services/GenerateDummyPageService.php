@@ -3,7 +3,10 @@
 namespace Drupal\vactory_dynamic_field_dummy\Services;
 
 use Drupal\Component\Utility\Random;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\file\Entity\File;
 use Drupal\file_entity\Entity\FileEntity;
 use Drupal\media\Entity\Media;
@@ -20,43 +23,54 @@ class GenerateDummyPageService {
   public static function prepareContent(array $settings): array {
     $multiple = $settings['multiple'] ?? FALSE;
     $limit = $multiple ? ($settings['limit'] ?? 3) : 1;
-    $fields = $settings['fields'] ?? [];
-    $extraFields = $settings['extra_fields'] ?? [];
     $examples = $settings['examples'] ?? [];
     $fieldsContent = [
-      'extra_field' => [],
+      'extra_field' => static::prepareExtraFields($settings['extra_fields'] ?? [], $examples['extra_fields'] ?? []),
       'pending_content' => [],
     ];
     // Prepare main content.
     for ($i = 0; $i < $limit; $i++) {
-      $item = [];
-      foreach ($fields as $key => $field) {
-        if (strpos($key, 'group_') === 0) {
-          unset($field['g_title']);
-          foreach ($field as $field_key => $value) {
-            $item[$key][$field_key] = static::prepareContentForField($value, $examples['fields'][$i][$key][$field_key]);
-          }
-        }
-        else {
-          $item[$key] = static::prepareContentForField($field, $examples['fields'][$i][$key]);
-        }
-      }
-      array_push($fieldsContent, $item);
+      array_push($fieldsContent, static::prepareItem($settings['fields'] ?? [], $examples['fields'][$i] ?? []));
     }
-    // Prepare extra fields.
-    foreach ($extraFields as $key => $extraField) {
+    return $fieldsContent;
+  }
+
+  /**
+   * Prepare one item of the main content; a field without example is random.
+   */
+  private static function prepareItem(array $fields, array $example): array {
+    $item = [];
+    foreach ($fields as $key => $field) {
       if (strpos($key, 'group_') === 0) {
         unset($field['g_title']);
-        foreach ($extraField as $field_key => $value) {
-          $fieldsContent['extra_field'][$key][$field_key] = static::prepareContentForField($value);
+        foreach ($field as $field_key => $value) {
+          $item[$key][$field_key] = static::prepareContentForField($value, $example[$key][$field_key] ?? NULL);
         }
       }
       else {
-        $fieldsContent['extra_field'][$key] = $examples['extra_fields'][$key] ?? static::prepareContentForField($extraField);
+        $item[$key] = static::prepareContentForField($field, $example[$key] ?? NULL);
       }
     }
+    return $item;
+  }
 
-    return $fieldsContent;
+  /**
+   * Prepare extra fields.
+   */
+  private static function prepareExtraFields(array $extraFields, array $examples): array {
+    $content = [];
+    foreach ($extraFields as $key => $extraField) {
+      if (strpos($key, 'group_') === 0) {
+        unset($extraField['g_title']);
+        foreach ($extraField as $field_key => $value) {
+          $content[$key][$field_key] = static::prepareContentForField($value);
+        }
+      }
+      else {
+        $content[$key] = $examples[$key] ?? static::prepareContentForField($extraField);
+      }
+    }
+    return $content;
   }
 
   /**
@@ -112,7 +126,7 @@ class GenerateDummyPageService {
         break;
 
       case 'remote_video':
-        $item = self::prepareRemoteVideoField($random, $example);
+        $item = self::prepareRemoteVideoField($example);
         break;
 
       case 'checkbox':
@@ -158,17 +172,16 @@ class GenerateDummyPageService {
    */
   private static function prepareImageField($random, $example) {
     try {
-      $random_number = random_int(1, 20);
-      $url = "https://picsum.photos/id/" . $random_number . "/650/650.jpg";
-      $filePath = "public://generated-media-for-dummy-content-{$random_number}.png";
-      if (!empty($example)) {
-        $fileName = basename(parse_url($example, PHP_URL_PATH));
-        $filePath = "public://generated-media-for-dummy-content-{$fileName}";
-        $url = $example;
+      $source = static::imageSource($example);
+      if ($source === NULL) {
+        // phpcs:ignore -- Back-office message, not a front string.
+        \Drupal::messenger()->addError(t('No dummy image in the assets/images folder of vactory_dynamic_field_dummy.'));
+        return NULL;
       }
-      $image_data = file_get_contents($url);
+      $filePath = 'public://generated-media-for-dummy-content-' . basename($source);
+      $image_data = file_get_contents($source);
       $file_repository = \Drupal::service('file.repository');
-      $image = $file_repository->writeData($image_data, $filePath, FileSystemInterface::EXISTS_REPLACE);
+      $image = $file_repository->writeData($image_data, $filePath, FileExists::Replace);
       $image_file = File::load($image->id());
       $image_info = getimagesize($image_file->getFileUri());
       $image_file->save();
@@ -179,7 +192,9 @@ class GenerateDummyPageService {
         'uid' => \Drupal::currentUser()->id(),
         'field_media_image' => [
           'target_id' => $image_file->id(),
+          // phpcs:ignore -- Back-office content, not a front string.
           'alt' => t('Generated Media for dummy content'),
+          // phpcs:ignore -- Back-office content, not a front string.
           'title' => t('Generated Media for dummy content'),
           'width' => $image_info[0] ?? 200,
           'height' => $image_info[1] ?? 200,
@@ -209,6 +224,37 @@ class GenerateDummyPageService {
   }
 
   /**
+   * Local file of a dummy image: the example, or an image of the module.
+   *
+   * No image is downloaded (Redmine #72981): a remote example is replaced by
+   * an image shipped by the module. NULL: the module ships no image.
+   */
+  private static function imageSource($example): ?string {
+    if (is_string($example) && $example !== '') {
+      if (static::isLocalPath($example) && is_readable($example)) {
+        return $example;
+      }
+      \Drupal::logger('vactory_dynamic_field_dummy')->warning('Example image @example is not a readable local file: an image shipped by the module is used instead.', ['@example' => $example]);
+    }
+    $images = glob(dirname(__DIR__, 2) . '/assets/images/*.jpg') ?: [];
+    return $images ? $images[array_rand($images)] : NULL;
+  }
+
+  /**
+   * Whether a path is local: no scheme, or a local Drupal stream wrapper.
+   *
+   * Allow list: every other scheme (http, ftp, data, phar…) is refused.
+   */
+  private static function isLocalPath(string $path): bool {
+    $scheme = StreamWrapperManager::getScheme($path);
+    if ($scheme === FALSE) {
+      return TRUE;
+    }
+    $local = \Drupal::service('stream_wrapper_manager')->getWrappers(StreamWrapperInterface::LOCAL);
+    return isset($local[$scheme]);
+  }
+
+  /**
    * Prepare file field.
    */
   private static function prepareFileField($random, $example) {
@@ -219,7 +265,7 @@ class GenerateDummyPageService {
       $directory = 'public://';
       $file_system = \Drupal::service('file_system');
       $file_system->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
-      $file_system->copy($filepath, $directory . '/' . basename($filepath), FileSystemInterface::EXISTS_REPLACE);
+      $file_system->copy($filepath, $directory . '/' . basename($filepath), FileExists::Replace);
       $file = File::create([
         'filename' => basename($filepath),
         'uri' => 'public://' . basename($filepath),
@@ -275,38 +321,18 @@ class GenerateDummyPageService {
   }
 
   /**
-   * Prepare remote video field.
+   * Prepare remote video field: left empty, no remote media is created.
+   *
+   * Saving a remote_video media fetches its oEmbed resource and thumbnail
+   * (oembed.com, then the provider): the generation depended on the network
+   * (Redmine #72981). The field stays empty, with a line in the log; the
+   * editor picks a video in the media library.
    */
-  private static function prepareRemoteVideoField($random, $example) {
-    try {
-      $video_media = Media::create([
-        'bundle' => 'remote_video',
-        'uid' => 1,
-        'name' => 'Remote video',
-        'field_media_oembed_video' => [
-          'value' => !empty($example) ? $example : 'https://www.youtube.com/watch?v=XrM-ZneIUPw',
-        ],
-      ]);
-      $video_media->save();
-      return [
-        $random->machineName(32) => [
-          "selection" => [
-            [
-              "remove_button" => "Remove",
-              "target_id" => $video_media->id(),
-              "weight" => 0,
-            ],
-          ],
-          "open_button" => "Add media",
-          "media_library_selection" => "",
-          "media_library_update_widget" => "Update widget",
-        ],
-      ];
-    }
-    catch (\Exception $e) {
-      \Drupal::messenger()->addError($e->getMessage());
-      return NULL;
-    }
+  private static function prepareRemoteVideoField($example): ?array {
+    \Drupal::logger('vactory_dynamic_field_dummy')->notice('Remote video field of the dummy content left empty (example: @example): saving a remote_video media calls oEmbed over the network.', [
+      '@example' => is_string($example) && $example !== '' ? $example : 'none',
+    ]);
+    return NULL;
   }
 
   /**

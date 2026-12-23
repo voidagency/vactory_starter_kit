@@ -210,8 +210,36 @@ class VactorySatisfactionResult extends FormBase {
    */
   public function exportToExcel(array &$form, FormStateInterface $form_state) {
     $filter = $form_state->getValue('filter');
-    list($header, $rows) = $this->prepareResult($filter);
+    [$header, $rows] = $this->prepareResult($filter);
+    $fileName = 'satisfaction_data.xlsx';
+    $temp_file = $this->writeExcelFile($header, $rows, $fileName);
 
+    // Prepare the file download response.
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $fileName . '"');
+    readfile($temp_file);
+
+    // Delete the temp file.
+    unlink($temp_file);
+
+    // Stop further Drupal execution (otherwise, the file will be corrupt).
+    exit;
+  }
+
+  /**
+   * Writes the result table to a temporary Excel file.
+   *
+   * @param array $header
+   *   The column labels.
+   * @param array $rows
+   *   The rows, each one a list of cell values.
+   * @param string $fileName
+   *   The prefix of the temporary file name.
+   *
+   * @return string
+   *   The path of the temporary file.
+   */
+  public function writeExcelFile(array $header, array $rows, string $fileName): string {
     // Create new Spreadsheet object.
     $spreadsheet = new Spreadsheet();
     $sheet = $spreadsheet->getActiveSheet();
@@ -227,20 +255,9 @@ class VactorySatisfactionResult extends FormBase {
 
     // Generate Excel file.
     $writer = new Xlsx($spreadsheet);
-    $fileName = 'satisfaction_data.xlsx';
     $temp_file = tempnam(sys_get_temp_dir(), $fileName);
     $writer->save($temp_file);
-
-    // Prepare the file download response.
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header('Content-Disposition: attachment; filename="' . $fileName . '"');
-    readfile($temp_file);
-
-    // Delete the temp file.
-    unlink($temp_file);
-
-    // Stop further Drupal execution (otherwise, the file will be corrupt).
-    exit;
+    return $temp_file;
   }
 
   /**

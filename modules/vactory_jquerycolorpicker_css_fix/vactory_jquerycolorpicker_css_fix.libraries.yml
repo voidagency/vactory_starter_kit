@@ -6,3 +6,4 @@ colorpicker-fix-css:
     ./assets/js/colorpicker-fix.js: {}
   dependencies:
     - core/jquery
+    - core/drupal

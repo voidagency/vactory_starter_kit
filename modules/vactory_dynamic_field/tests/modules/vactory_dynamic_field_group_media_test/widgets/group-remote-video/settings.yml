@@ -1,0 +1,28 @@
+name: "Group remote_video test"
+multiple: FALSE
+category: "Tests"
+enabled: TRUE
+fields:
+  before:
+    type: text
+    label: "Before"
+  group_media:
+    g_title: "Media"
+    media:
+      type: remote_video
+      label: "Media"
+    caption:
+      type: text
+      label: "Caption"
+  after:
+    type: text
+    label: "After"
+extra_fields:
+  group_extra:
+    g_title: "Extra media"
+    media:
+      type: remote_video
+      label: "Extra media"
+  title:
+    type: text
+    label: "Section title"

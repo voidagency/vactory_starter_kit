@@ -13,7 +13,7 @@ archive: false
 id: fiche_business
 title: 'Fiche business'
 description: ''
-category: ''
+categories: {  }
 elements: |-
   flexbox_1:
     '#type': webform_flexbox

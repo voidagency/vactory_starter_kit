@@ -18,7 +18,6 @@ selection_criteria:
     negate: false
     context_mapping:
       node: node
-    uuid: 3f2969b7-73f8-421c-ae12-e2dd892168e2
 selection_logic: and
 weight: -5
 relationships: {  }

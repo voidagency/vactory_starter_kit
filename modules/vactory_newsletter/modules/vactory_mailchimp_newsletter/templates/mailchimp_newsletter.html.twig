@@ -271,15 +271,7 @@
                             <tr>
                               <td>
 
-                                <span style="display:inline-block; padding: 5px 10px; color: #312D39; font-size: 12px; font-weight: 400;">
-                                  <img src="{{ base_url ~ '/sites/default/files/2023-07/icon-awb.png' }}" width="18" height="18" style="display: inline-block; margin-right: 7px; vertical-align: middle; border: 0;"/>
-                                  {{'Attijariwafa bank CIB' |t}}</span>
-
-                                <span style="display: inline-block; padding: 5px 10px; color: #312D39; font-size: 12px; font-weight: 400;"><img src="{{ base_url ~ '/sites/default/files/2023-07/icon-localisation.png' }}" width="18" height="18" style="display: inline-block; margin-right: 7px; vertical-align: middle; border: 0;"/>
-                                  {{'2 Bd My Youssef , Casablanca' |t}}</span>
-
-                                <span style="display:inline-block; padding: 5px 10px; color: #312D39; font-size: 12px; font-weight: 400;"><img src="{{ base_url ~ '/sites/default/files/2023-07/icon-phone.png' }}" width="18" height="18" style="display: inline-block; margin-right: 7px; vertical-align: middle; border:0;"/>
-                                  {{'Tél : 05 22 XX XX XX' |t}}</span>
+                                <span style="display:inline-block; padding: 5px 10px; color: #312D39; font-size: 12px; font-weight: 400;">{{ drupal_config('system.site', 'name') }}</span>
 
                               </td>
                             </tr>
@@ -298,14 +290,8 @@
                             <!-- Footer bottom -->
                             <tr>
                               <td style="padding-bottom: 10px;">
-                                <a href="https://www.youtube.com/@attijariwafabankcib3232" style="display:inline-block; margin: 5px 10px; width: 32px; height: 32px; border:0; text-decoration:none; font-size: 0;"><img src="{{ base_url ~ '/sites/default/files/2023-07/icon-youtube.png' }}" height="32" width="32"/></a>
-                                <a href="https://www.linkedin.com/company/attijari-cib" style="display:inline-block; margin: 5px 10px; width: 32px; height: 32px; border:0; text-decoration:none; font-size: 0;"><img src="{{ base_url ~ '/sites/default/files/2023-07/icon-linkedin.png' }}" height="32" width="32"/></a>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td style="padding-bottom: 10px;">
                                 <span style="font-family: Arial;font-style: normal;font-weight: 400;font-size: 12px;line-height: 18px;">
-                                  {{'@2023 Attijariwafa bank Tous droits réservés' |t}}
+                                  © {{ 'now'|date('Y') }} {{ drupal_config('system.site', 'name') }} {{ 'Tous droits réservés' |t }}
                                 </span>
                               </td>
                             </tr>
@@ -334,7 +320,7 @@
 
           <tr>
             <td style="padding: 20px; background-color: #F6F6F6; text-align: center;">
-              <a href="www.attijaricib.com" style="font-family: Arial;font-style: normal;font-weight: 400;font-size: 14px;line-height: 1.5;text-decoration:none;color: #9C939E;">{{'www.attijaricib.com' |t}}</a>
+              <a href="{{ base_url }}" style="font-family: Arial;font-style: normal;font-weight: 400;font-size: 14px;line-height: 1.5;text-decoration:none;color: #9C939E;">{{ base_url }}</a>
             </td>
           </tr>
 					<tr>

@@ -1,9 +1,10 @@
 name: Vactory Decoupled Cross Content
 description: 'Vactory Decoupled Cross Content'
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10.3 || ^11
 version: 8.x-1.0
 package: Vactory
 dependencies:
   - vactory_jsonapi_cross_bundles
   - vactory_cross_content
+  - vactory_decoupled

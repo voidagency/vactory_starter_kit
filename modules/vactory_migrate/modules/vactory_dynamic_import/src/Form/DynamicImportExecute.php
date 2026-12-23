@@ -6,13 +6,16 @@ use Drupal\Core\Form\ConfirmFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\file\Entity\File;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Render\Markup;
+use Drupal\vactory_migrate_ui\Form\CsvImportFormTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Migration import form.
  */
 class DynamicImportExecute extends ConfirmFormBase {
+
+  use CsvImportFormTrait;
 
   /**
    * Rollback service.
@@ -20,34 +23,6 @@ class DynamicImportExecute extends ConfirmFormBase {
    * @var \Drupal\vactory_migrate\Services\Rollback
    */
   protected $rollbackService;
-
-  /**
-   * Form step.
-   *
-   * @var int
-   */
-  protected $step = 1;
-
-  /**
-   * Import type (strategy).
-   *
-   * @var string
-   */
-  protected $type;
-
-  /**
-   * Migration to be processed.
-   *
-   * @var string
-   */
-  protected $migrationId = NULL;
-
-  /**
-   * Source file.
-   *
-   * @var string
-   */
-  protected $csv;
 
   /**
    * Migrate entity info.
@@ -94,64 +69,21 @@ class DynamicImportExecute extends ConfirmFormBase {
       return parent::buildForm($form, $form_state);
     }
 
-    $url_options = ['absolute' => TRUE];
-    $t_args = [
-      ':settings_url' => Url::fromUri('base:/admin/structure/file-types/manage/document/edit', $url_options)
-        ->toString(),
-    ];
-    $message = t('If you\'re having trouble uploading the csv file. Add <strong><em>text/csv</em></strong> <a target="_blank" href=":settings_url"> to the allowed <em>MIME types</em></a>.', $t_args);
-
-    $form['migration'] = [
-      '#type'         => 'select',
-      '#title'        => $this->t('Migration'),
-      '#options'      => $this->getMigrationsList(),
-      '#empty_option' => $this->t("-- Choose import --"),
-      '#description'  => t("Choose the import to perform."),
-      '#required'     => TRUE,
-      '#ajax'         => [
-        'callback' => '::promptCallback',
-        'wrapper'  => 'csv-container',
+    $description = $this->t("Load the csv file to import.<br>") . $this->csvUploadHelp();
+    $type_element = [
+      '#type'        => 'radios',
+      '#title'       => $this->t("Strategy"),
+      '#options'     => [
+        'rollback' => $this->t('Replace existing data associated with this migration (Rollback)'),
+        'full' => $this->t('Completely replace the existing data (all existing nodes of the same bundle).'),
       ],
-      '#default_value' => !is_null($this->migrationId) ? $this->migrationId : '',
-      '#disabled' => !is_null($this->migrationId),
+      '#required'    => TRUE,
+      '#default_value' => 'rollback',
     ];
 
-    $form['container'] = [
-      '#type'       => 'container',
-      '#attributes' => ['id' => 'csv-container'],
-    ];
-
-    $value = $form_state->getValue('migration');
-    if ($value !== NULL || isset($this->migrationId)) {
-      $form['container']['csv'] = [
-        '#type'              => 'managed_file',
-        '#title'             => $this->t('CSV file'),
-        '#name'              => 'csv',
-        '#upload_location'   => 'private://migrate-tmp',
-        '#upload_validators' => [
-          'file_validate_extensions' => ['csv'],
-        ],
-        '#description'       => t("Load the csv file to import.<br>") . $message,
-        '#required'          => TRUE,
-      ];
-      $form['container']['type'] = [
-        '#type'        => 'radios',
-        '#title'       => $this->t("Strategy"),
-        '#options'     => [
-          'rollback' => $this->t('Replace existing data associated with this migration (Rollback)'),
-          'full' => $this->t('Completely replace the existing data (all existing nodes of the same bundle).'),
-        ],
-        '#required'    => TRUE,
-        '#default_value' => 'rollback',
-      ];
-
-      $form['container']['submit'] = [
-        '#type'        => 'submit',
-        '#value'       => $this->t("Start process"),
-        '#button_type' => 'primary',
-      ];
-    }
-
+    $form = $this->buildUploadStep($form, $form_state, $description, $type_element);
+    $form['migration']['#default_value'] = !is_null($this->migrationId) ? $this->migrationId : '';
+    $form['migration']['#disabled'] = !is_null($this->migrationId);
     return $form;
   }
 
@@ -166,11 +98,7 @@ class DynamicImportExecute extends ConfirmFormBase {
    * {@inheritDoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
-    if ($this->step === 2) {
-      return;
-    }
-    $triggeringElement = $form_state->getTriggeringElement();
-    if ($triggeringElement['#name'] == 'csv_remove_button') {
+    if ($this->skipsUploadValidation($form_state)) {
       return;
     }
 
@@ -252,23 +180,14 @@ class DynamicImportExecute extends ConfirmFormBase {
     $delimiter = \Drupal::config('vactory_migrate.settings')->get('delimiter');
     $batch_size = \Drupal::config('vactory_migrate.settings')->get('batch_size');
     if ($this->step === 1) {
-      $type = $form_state->getValue('type');
-      $migration_id = $form_state->getValue('migration');
-      $csv = $form_state->getValue('csv');
-      $form_state->setRebuild();
-      $this->step = 2;
-      $this->migrationId = $migration_id;
-      $this->type = $type;
-      $this->csv = $csv;
+      $this->storeUploadStep($form_state);
       return;
     }
     $type = $this->type;
     $migration_id = $this->migrationId;
-    $csv = $this->csv;
 
     // Get new file.
-    $fid = (int) reset($csv);
-    $new_file = File::load($fid);
+    $new_file = $this->loadUploadedFile();
     $new_file_path = \Drupal::service('file_system')
       ->realpath($new_file->getFileUri());
     $migration_config = \Drupal::configFactory()->getEditable($migration_id);
@@ -375,103 +294,6 @@ class DynamicImportExecute extends ConfirmFormBase {
     else {
       \Drupal::messenger()->addError(t('An error occurred while deleting entities.'));
     }
-  }
-
-  /**
-   * Get migrations having csv as source plugin.
-   */
-  private function getMigrationsList() {
-    $migration_configs = \Drupal::configFactory()
-      ->listAll('migrate_plus.migration.');
-    $migrations = [];
-    foreach ($migration_configs as $migration_config) {
-      $config = \Drupal::configFactory()->get($migration_config);
-      $source = $config->get('source');
-      if (isset($source) && array_key_exists('plugin', $source)) {
-        if ($source['plugin'] == 'csv') {
-          $migrations[$migration_config] = $config->get('label');
-        }
-      }
-    }
-    return $migrations;
-  }
-
-  /**
-   * Check if csv line structure.
-   */
-  private function isValidCsvContent($path, $delimiter, $expected_columns) {
-    $index = 0;
-    $handle = fopen($path, 'r');
-    if ($handle === FALSE) {
-      return FALSE;
-    }
-
-    while (($row = fgetcsv($handle, 0, $delimiter)) !== FALSE) {
-      // Check if the row has the expected number of columns.
-      if (count($row) != $expected_columns) {
-        return ['status' => FALSE, 'line' => $index + 1];
-      }
-      $index++;
-    }
-
-    fclose($handle);
-    return ['status' => TRUE];
-  }
-
-  /**
-   * Get csv file header.
-   */
-  private function getCsvHeader($path, $delimiter) {
-    $csv = fopen($path, 'r');
-    if ($csv) {
-      $header = fgetcsv($csv, NULL, $delimiter);
-      return $header;
-    }
-    return [];
-  }
-
-  /**
-   * Get migration id column.
-   */
-  private function getMigrationId($migration_id) {
-    $migration_config = \Drupal::configFactory()->get($migration_id);
-    $source = $migration_config->get('source');
-    return $source['ids'];
-  }
-
-  /**
-   * Check duplicated lines.
-   */
-  private function isColumnDuplicated($file_path, $delimiter, $column_name) {
-    $handle = fopen($file_path, 'r');
-    if ($handle === FALSE) {
-      return FALSE;
-    }
-
-    $header = fgetcsv($handle, 0, $delimiter);
-    $column_index = array_search($column_name, $header);
-    if ($column_index === FALSE) {
-      fclose($handle);
-      return FALSE;
-    }
-
-    $values = [];
-    while (($row = fgetcsv($handle, 0, $delimiter)) !== FALSE) {
-      if (isset($row[$column_index])) {
-        $value = $row[$column_index];
-        if (in_array($value, $values)) {
-          fclose($handle);
-          return [
-            'status' => FALSE,
-            'value'  => $value,
-          ];
-        }
-        $values[] = $value;
-      }
-    }
-
-    fclose($handle);
-    return ['status' => TRUE];
   }
 
   /**

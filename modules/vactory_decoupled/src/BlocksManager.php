@@ -2,7 +2,6 @@
 
 namespace Drupal\vactory_decoupled;
 
-use Drupal\block\BlockRepositoryInterface;
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Block\BlockManagerInterface;
@@ -12,10 +11,17 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Executable\ExecutableManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Logger\LoggerChannelFactory;
+use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\CacheableDependencyInterface;
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Condition\ConditionInterface;
 use Drupal\node\Entity\Node;
+use Drupal\vactory_core\CoreCompat;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * {@inheritdoc}
@@ -23,6 +29,20 @@ use Drupal\node\Entity\Node;
 class BlocksManager {
 
   use ConditionAccessResolverTrait;
+
+  /**
+   * Query parameter carrying the router response status to JSON:API.
+   */
+  const RESPONSE_STATUS_QUERY_PARAMETER = 'routerStatus';
+
+  /**
+   * Response statuses supported by the "response_status" condition.
+   */
+  const RESPONSE_STATUSES = [
+    Response::HTTP_OK,
+    Response::HTTP_FORBIDDEN,
+    Response::HTTP_NOT_FOUND,
+  ];
 
   /**
    * Drupal\Core\Block\BlockManagerInterface definition.
@@ -53,7 +73,7 @@ class BlocksManager {
   protected $conditionPluginManager;
 
   /**
-   * The JSON:API version generator of an entity..
+   * The JSON:API version generator of an entity.
    *
    * @var \Drupal\vactory_decoupled\JsonApiClient
    */
@@ -88,6 +108,20 @@ class BlocksManager {
   protected $accountProxy;
 
   /**
+   * The request stack.
+   *
+   * @var \Symfony\Component\HttpFoundation\RequestStack
+   */
+  protected $requestStack;
+
+  /**
+   * Cacheability of the visibility of the blocks of the last call.
+   *
+   * @var \Drupal\Core\Cache\CacheableMetadata
+   */
+  protected CacheableMetadata $visibilityCacheability;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(
@@ -98,7 +132,8 @@ class BlocksManager {
     JsonApiClient $json_api_client,
     ModuleHandlerInterface $moduleHandler,
     LoggerChannelFactory $logger,
-    AccountProxyInterface $accountProxy
+    AccountProxyInterface $accountProxy,
+    ?RequestStack $requestStack = NULL,
   ) {
     $this->pluginManagerBlock = $block_manager;
     $this->themeManager = $theme_manager;
@@ -109,6 +144,21 @@ class BlocksManager {
     $this->moduleHandler = $moduleHandler;
     $this->logger = $logger;
     $this->accountProxy = $accountProxy;
+    $this->requestStack = $requestStack ?? \Drupal::requestStack();
+    $this->visibilityCacheability = new CacheableMetadata();
+  }
+
+  /**
+   * Cacheability of the visibility of the blocks of the last getBlocksByNode().
+   *
+   * The visibility conditions of every block, shown or not, are included: a
+   * block hidden for a role is shown to another one (Redmine #72850).
+   *
+   * @return \Drupal\Core\Cache\CacheableMetadata
+   *   The cache contexts, tags and max-age of the visibility conditions.
+   */
+  public function getVisibilityCacheability(): CacheableMetadata {
+    return $this->visibilityCacheability;
   }
 
   /**
@@ -162,6 +212,8 @@ class BlocksManager {
   protected function getVisibleBlocks($blocks, $nid) {
     $node = Node::load($nid);
     $path = '/node/' . $nid;
+    $status = $this->getResponseStatus();
+    $this->visibilityCacheability = new CacheableMetadata();
     $visible_blocks = [];
     foreach ($blocks as $block) {
       $conditions = [];
@@ -169,19 +221,29 @@ class BlocksManager {
         if ($condition_id === 'decoupled_request_path') {
           $condition->setContextValue('path', $path);
         }
+        elseif ($condition_id === 'response_status') {
+          // Core evaluates the current (JSON:API) request status, which is
+          // always 200 here, so evaluate against the router status instead.
+          $status_codes = array_map('intval', $condition->getConfiguration()['status_codes'] ?? []);
+          if (!empty($status_codes) && !in_array($status, $status_codes, TRUE)) {
+            continue 2;
+          }
+          continue;
+        }
         else {
           if (in_array($condition_id, ['entity_bundle:node', 'node_type'])) {
             $condition->setContextValue('node', $node);
           }
           else {
             if ($condition_id === 'user_role') {
-              $condition->setContextValue('user', $this->accountProxy->getAccount());
+              $condition->setContext('user', $this->currentUserContext($condition));
             }
           }
         }
 
         $conditions[$condition_id] = $condition;
       }
+      $this->addVisibilityCacheability($conditions);
 
       if ($this->resolveConditions($conditions, 'and') !== FALSE) {
         unset($block['visibilityConditions']);
@@ -192,20 +254,88 @@ class BlocksManager {
   }
 
   /**
+   * The current user as the "user" context of a condition.
+   *
+   * The context carries the "user" cache context, which the user_role
+   * condition reduces to "user.roles", as the context provider of core does.
+   *
+   * @see \Drupal\user\ContextProvider\CurrentUserContext
+   * @see \Drupal\user\Plugin\Condition\UserRole::getCacheContexts()
+   */
+  protected function currentUserContext(ConditionInterface $condition): Context {
+    $context = new Context($condition->getContextDefinition('user'), $this->accountProxy->getAccount());
+    $context->addCacheableDependency((new CacheableMetadata())->setCacheContexts(['user']));
+    return $context;
+  }
+
+  /**
+   * Adds the cacheability of the visibility conditions of a block.
+   *
+   * @param \Drupal\Core\Condition\ConditionInterface[] $conditions
+   *   The conditions of the block, their contexts set.
+   */
+  protected function addVisibilityCacheability(array $conditions): void {
+    foreach ($conditions as $condition) {
+      if ($condition instanceof CacheableDependencyInterface) {
+        $this->visibilityCacheability->addCacheableDependency($condition);
+      }
+    }
+  }
+
+  /**
+   * Response status resolved by the decoupled router.
+   *
+   * @see \Drupal\vactory_decoupled_router\Controller\PathTranslator::getEntityOutput()
+   */
+  protected function getResponseStatus() {
+    $request = $this->requestStack->getCurrentRequest();
+    $status = (int) ($request?->query->get(static::RESPONSE_STATUS_QUERY_PARAMETER) ?? Response::HTTP_OK);
+    return in_array($status, static::RESPONSE_STATUSES, TRUE) ? $status : Response::HTTP_OK;
+  }
+
+  /**
    * Block objects list.
+   *
+   * The content of a block comes from a JSON:API sub-request that carries the
+   * current page (route parameters, request): it is kept for the request and
+   * the page it was computed for, not for the whole PHP request. Another
+   * request (sub-request of the router, of a list) or another page computes
+   * its own (Redmine #72452).
    */
   protected function getThemeBlocks() {
     $name = __CLASS__ . '_' . __METHOD__;
-    $blocks = &drupal_static($name, []);
-
-    if ($blocks) {
-      return $blocks;
-    }
-
-    $blocksManager = $this->entityTypeManager->getStorage('block');
+    $cache = &drupal_static($name);
+    $request = $this->requestStack->getCurrentRequest();
     $theme = $this->themeManager->getActiveTheme()->getName();
+    // Requests are keys of a weak map: a request that ended takes its blocks
+    // away, and a new request never reuses them.
+    if (!$cache instanceof \WeakMap) {
+      $cache = new \WeakMap();
+    }
+    $holder = $request ?? $this;
+    $key = $theme . '|' . serialize($request?->attributes->get('_raw_variables')?->all() ?? []);
+    $per_request = $cache[$holder] ?? [];
+    if (isset($per_request[$key])) {
+      return $per_request[$key];
+    }
+    $per_request[$key] = $this->buildThemeBlocks($theme);
+    $cache[$holder] = $per_request;
+    return $per_request[$key];
+  }
+
+  /**
+   * Builds the blocks of a theme, with their content.
+   *
+   * @param string $theme
+   *   The theme name.
+   *
+   * @return array
+   *   The blocks.
+   */
+  protected function buildThemeBlocks(string $theme): array {
+    $blocksManager = $this->entityTypeManager->getStorage('block');
     $conditionPluginManager = $this->conditionPluginManager;
-    $regions = system_region_list($theme, BlockRepositoryInterface::REGIONS_VISIBLE);
+    $regions = CoreCompat::visibleRegions($theme);
 
     $blocks_list = [];
     foreach ($regions as $key => $region) {
@@ -227,7 +357,7 @@ class BlocksManager {
       return (strpos($block->getPluginId(), 'block_content:') !== FALSE || strpos($block->getPluginId(), 'vactory_cross_content') !== FALSE);
     });
 
-    $blocks = array_map(function ($block) use ($conditionPluginManager) {
+    return array_map(function ($block) use ($conditionPluginManager) {
       $visibility = $block->getVisibility();
 
       if (isset($visibility['request_path'])) {
@@ -249,6 +379,8 @@ class BlocksManager {
         'weight' => $block->getWeight(),
         'classification' => $classification,
         'content' => $block_content['block'] ?? '',
+        // Read by the internal_blocks field, then removed from the block.
+        'cacheability' => $this->contentCacheability($block_content['cache'] ?? []),
         'visibilityConditions' => $visibilityCollection,
         'classes' => $block->getThirdPartySetting('block_class', 'classes'),
         'body_classes' => $block->getThirdPartySetting('block_page_class', 'body_classes') ?? '',
@@ -264,8 +396,22 @@ class BlocksManager {
       $block_info['classification'] = $classification;
       return $block_info;
     }, $blocks_list);
+  }
 
-    return $blocks;
+  /**
+   * Cacheability of the content of a block.
+   *
+   * @param array $cache
+   *   The "cache" of getContent(): cache-tags, contexts, max-age.
+   *
+   * @return \Drupal\Core\Cache\CacheableMetadata
+   *   The cacheability, empty for a block without content.
+   */
+  protected function contentCacheability(array $cache): CacheableMetadata {
+    return (new CacheableMetadata())
+      ->setCacheTags($cache['cache-tags'] ?? [])
+      ->setCacheContexts($cache['contexts'] ?? [])
+      ->setCacheMaxAge($cache['max-age'] ?? Cache::PERMANENT);
   }
 
   /**
@@ -308,6 +454,10 @@ class BlocksManager {
           $response = $this->jsonApiClient->serializeIndividual($contentBlock, $filters);
           $response_cache_tags = $response['cache']['tags'] ?? [];
           $blockCache['cache-tags'] = Cache::mergeTags($blockCache['cache-tags'], $response_cache_tags);
+          // The lists of the block are computed by the sub-request: its
+          // contexts and max-age apply as well (Redmine #72279).
+          $blockCache['contexts'] = Cache::mergeContexts($blockCache['contexts'], $response['cache']['contexts'] ?? []);
+          $blockCache['max-age'] = Cache::mergeMaxAges($blockCache['max-age'], $response['cache']['max-age'] ?? Cache::PERMANENT);
 
           $client_data = json_decode($response['data'], TRUE);
 

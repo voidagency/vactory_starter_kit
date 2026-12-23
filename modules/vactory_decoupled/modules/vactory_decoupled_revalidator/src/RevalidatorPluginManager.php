@@ -5,11 +5,12 @@ namespace Drupal\vactory_decoupled_revalidator;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
+use Drupal\vactory_decoupled_revalidator\Attribute\Revalidator;
 
 /**
  * Revalidator plugin manager.
  */
-class RevalidatorPluginManager extends DefaultPluginManager implements RevalidatorManagerInterface{
+class RevalidatorPluginManager extends DefaultPluginManager implements RevalidatorManagerInterface {
 
   /**
    * Constructs RevalidatorPluginManager object.
@@ -23,11 +24,15 @@ class RevalidatorPluginManager extends DefaultPluginManager implements Revalidat
    *   The module handler to invoke the alter hook with.
    */
   public function __construct(\Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler) {
+    // Plugins are declared by attribute; the annotation, deprecated by the
+    // core, is still read: the plugins of the profile and of the projects use
+    // it (Redmine #73149).
     parent::__construct(
       'Plugin/Revalidator',
       $namespaces,
       $module_handler,
       'Drupal\vactory_decoupled_revalidator\RevalidatorInterface',
+      Revalidator::class,
       'Drupal\vactory_decoupled_revalidator\Annotation\Revalidator'
     );
     $this->alterInfo('revalidator_info');

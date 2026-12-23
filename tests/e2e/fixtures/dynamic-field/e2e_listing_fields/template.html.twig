@@ -1,0 +1,13 @@
+{#
+  Template de test des parcours e2e du champ dynamique (Redmine #73141).
+#}
+<div class="e2e-listing-fields">
+  {% for item in content %}
+    <p data-e2e="heading">{{ item.heading }}</p>
+    <ul data-e2e="collection">
+      {% for row in item.collection.data|default([]) %}
+        <li>{{ row.title|default(row.attributes.title|default('')) }}</li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</div>

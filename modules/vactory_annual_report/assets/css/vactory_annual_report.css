@@ -66,7 +66,6 @@
   bottom: -14px;
   bottom: -0.875rem;
   background-color: transparent;
-  background-image: url(../../../../themes/starter1/assets/images/corner-right.png);
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
@@ -77,7 +76,6 @@ html[dir=rtl] .annual-grid .item.awb-corner:before {
   right: auto;
   left: -23px;
   left: -1.4375rem;
-  background-image: url(../../../../themes/starter1/assets/images/corner-left.png);
 }
 
 .annual-grid .item-wrap {

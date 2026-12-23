@@ -2,7 +2,7 @@
   <h3> Extra Big Title</h3>
   <div class="row">
     {% for item in 0..1 %}
-      {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/90/97.jpg" %}
+      {% set placehold = vactory_placeholder_image(90, 97) %}
       <div class="col-md-12 t-boxed-parent">
         <div class="t-item-box">
           <div class="d-flex t-item flex-column flex-lg-row">

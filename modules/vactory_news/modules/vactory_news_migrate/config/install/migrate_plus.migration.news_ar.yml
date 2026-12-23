@@ -1,6 +1,10 @@
 id: news_ar
 migration_group: vactory
 label: 'News AR'
+dependencies:
+  enforced:
+    module:
+      - vactory_news_migrate
 
 source:
   plugin: csv

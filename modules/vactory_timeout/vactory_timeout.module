@@ -51,7 +51,6 @@ function vactory_timeout_page_attachments(array &$page) {
     $landing_page = Url::fromUserInput('/' . $language->getId() . $landing_page)->toString();
     $user = \Drupal::currentUser();
     $user_roles = $user->getRoles();
-    $roles_permissions = user_role_permissions($user_roles);
 
     // We attach the library to the page.
     $page['#attached']['library'][] = 'vactory_timeout/timeout';

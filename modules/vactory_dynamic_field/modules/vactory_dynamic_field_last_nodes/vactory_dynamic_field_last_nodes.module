@@ -11,52 +11,62 @@ use Drupal\Core\Form\FormStateInterface;
  * Implements hook_dynamic_field_content_alter().
  */
 function vactory_dynamic_field_last_nodes_dynamic_field_content_alter(&$content) {
-  if (isset($content['components'][0]['key'])) {
-    $key = $content['components'][0]['key'];
-    if ($key == 'last_nodes_listing') {
-      $query = \Drupal::entityQuery('node');
-      $query->accessCheck(TRUE);
-      $content_type = $content['components'][0]['group_content_type']['content_type'];
-      $node_ids = [];
-      if (!empty($content_type)) {
-        $entity_queue = $content['components'][0]['group_entity_queue']['entity_queue'];
-        $use_entity_queue_or_content = $content['components'][0]['content_type_or_entity_queue'];
-        if (!empty($entity_queue) && $use_entity_queue_or_content == 1) {
-          $entity_subqueue = \Drupal::entityTypeManager()->getStorage('entity_subqueue')->load($entity_queue);
-          if (isset($entity_subqueue) && !empty($entity_subqueue)) {
-            if (!empty($entity_subqueue->get('items')->getValue())) {
-              $items = $entity_subqueue->get('items')->getValue();
-              foreach ($items as $item) {
-                array_push($node_ids, $item['target_id']);
-              }
-            }
-          }
-        }
-        else {
-          $query->condition('type', $content_type);
-          $total_items_to_show = !empty($content['components'][0]['group_content_type']['total_items_to_show']) ? $content['components'][0]['group_content_type']['total_items_to_show'] : 3;
-          if (isset($content['components'][0]['group_taxonomy']['taxonomy_field_name']) && !empty($content['components'][0]['group_taxonomy']['taxonomy_field_name'])) {
-            if (!empty($content['components'][0]['group_taxonomy']['taxonomy_item'])) {
-              $taxonomy_field_name = $content['components'][0]['group_taxonomy']['taxonomy_field_name'];
-              $terms_ids = $content['components'][0]['group_taxonomy']['taxonomy_item'];
-              if (!empty($terms_ids)) {
-                $query->condition($taxonomy_field_name, $terms_ids, 'IN');
-              }
-            }
-            $current_lang = \Drupal::languageManager()->getCurrentLanguage()->getId();
-            $query->condition('langcode', $current_lang);
-            $query->sort('created', 'DESC');
-            $query->range(0, $total_items_to_show);
-          }
-        }
-        $resultats = $query->execute();
-        foreach ($resultats as $key => $value) {
-          array_push($node_ids, $value);
-        }
-      }
-      $content['components'][0]['node_ids'] = $node_ids;
+  if (($content['components'][0]['key'] ?? NULL) !== 'last_nodes_listing') {
+    return;
+  }
+  $component = $content['components'][0];
+  $entity_queue = $component['group_entity_queue']['entity_queue'] ?? '';
+  // Without entityqueue, an optional module, the content type is used
+  // (Redmine #73185). The queue is read with or without a content type
+  // (Redmine #73188).
+  $use_queue = !empty($entity_queue)
+    && ($component['content_type_or_entity_queue'] ?? NULL) == 1
+    && \Drupal::moduleHandler()->moduleExists('entityqueue');
+  $content['components'][0]['node_ids'] = $use_queue
+    ? _vactory_dynamic_field_last_nodes_queue_ids($entity_queue)
+    : _vactory_dynamic_field_last_nodes_content_type_ids($component);
+}
+
+/**
+ * The node ids of the items of a queue, in queue order.
+ */
+function _vactory_dynamic_field_last_nodes_queue_ids(string $entity_queue): array {
+  $node_ids = [];
+  $entity_subqueue = \Drupal::entityTypeManager()->getStorage('entity_subqueue')->load($entity_queue);
+  if ($entity_subqueue !== NULL) {
+    foreach ($entity_subqueue->get('items')->getValue() as $item) {
+      $node_ids[] = $item['target_id'];
     }
   }
+  return $node_ids;
+}
+
+/**
+ * The ids of the last nodes of the content type of the widget.
+ *
+ * Current language, latest first, limited to the number of items to show,
+ * with or without a taxonomy field: they applied only with one (Redmine
+ * #73188).
+ */
+function _vactory_dynamic_field_last_nodes_content_type_ids(array $component): array {
+  $content_type = $component['group_content_type']['content_type'] ?? '';
+  if (empty($content_type)) {
+    return [];
+  }
+  $query = \Drupal::entityQuery('node');
+  $query->accessCheck(TRUE);
+  $query->condition('type', $content_type);
+  $taxonomy_field_name = $component['group_taxonomy']['taxonomy_field_name'] ?? '';
+  $terms_ids = $component['group_taxonomy']['taxonomy_item'] ?? [];
+  if (!empty($taxonomy_field_name) && !empty($terms_ids)) {
+    $query->condition($taxonomy_field_name, $terms_ids, 'IN');
+  }
+  $total_items_to_show = $component['group_content_type']['total_items_to_show'] ?? NULL;
+  $total_items_to_show = !empty($total_items_to_show) ? $total_items_to_show : 3;
+  $query->condition('langcode', \Drupal::languageManager()->getCurrentLanguage()->getId());
+  $query->sort('created', 'DESC');
+  $query->range(0, $total_items_to_show);
+  return array_values($query->execute());
 }
 
 /**
@@ -91,6 +101,7 @@ function vactory_dynamic_field_last_nodes_form_alter(&$form, FormStateInterface 
 /**
  * Custom Form validation.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _node_types_form_validate(&$form, FormStateInterface $form_state) {
   $taxonomy_field = $form_state->getValues()['components'][0]['group_taxonomy']['taxonomy_field_name'];
   if (!empty($taxonomy_field)) {
@@ -98,14 +109,20 @@ function _node_types_form_validate(&$form, FormStateInterface $form_state) {
     // Check if content type has the taxonomy field.
     $has_field = does_bundle_have_field($content_type, $taxonomy_field, 'node');
     if (!($has_field)) {
+      // phpcs:ignore -- Back-office message, translation context unchanged.
       $form_state->setErrorByName('taxonomy_field_name', t("Taxonomy field name doesn't exist."));
     }
   }
   // Check if entity queue exist.
   $entity_queue = $form_state->getValues()['components'][0]['group_entity_queue']['entity_queue'];
   if (!empty($entity_queue)) {
-    $queues = \Drupal::entityQuery('entity_queue')->accessCheck(FALSE)->execute();
+    // Without entityqueue, an optional module, no queue exists (Redmine
+    // #73185).
+    $queues = \Drupal::moduleHandler()->moduleExists('entityqueue')
+      ? \Drupal::entityQuery('entity_queue')->accessCheck(FALSE)->execute()
+      : [];
     if (!in_array($entity_queue, $queues)) {
+      // phpcs:ignore -- Back-office message, translation context unchanged.
       $form_state->setErrorByName('entity_queue', t("Entity queue doesn't exist."));
     }
   }
@@ -114,6 +131,7 @@ function _node_types_form_validate(&$form, FormStateInterface $form_state) {
 /**
  * Function to check if bundle have field.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function does_bundle_have_field($bundle, $field_name, $entity_type = 'node') {
   $all_bundle_fields = \Drupal::service('entity_field.manager')->getFieldDefinitions($entity_type, $bundle);
   return isset($all_bundle_fields[$field_name]);

@@ -1,0 +1,13 @@
+vactory_login_token.settings:
+  type: config_object
+  label: 'Login link settings'
+  mapping:
+    expiration_time:
+      type: integer
+      label: 'Lifetime of a login link, in seconds (86400 at most)'
+    expirationStatus:
+      type: boolean
+      label: 'No longer used: a login link always expires'
+    destination:
+      type: string
+      label: 'Path opened after login'

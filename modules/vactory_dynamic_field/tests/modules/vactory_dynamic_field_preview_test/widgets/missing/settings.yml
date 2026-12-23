@@ -1,0 +1,8 @@
+name: "Preview test missing"
+multiple: FALSE
+category: "Content"
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: "Title"

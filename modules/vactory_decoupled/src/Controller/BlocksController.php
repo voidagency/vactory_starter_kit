@@ -2,14 +2,25 @@
 
 namespace Drupal\vactory_decoupled\Controller;
 
-use Drupal\block\BlockRepositoryInterface;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Url;
+use Drupal\vactory_core\CoreCompat;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
+/**
+ * Lists the blocks of the active theme for the decoupled front.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. The class has no route since vactory_decoupled
+ *   2.x: the front reads the blocks of a page in the "internal_blocks"
+ *   attribute of the node (BlocksManager::getBlocksByNode()).
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
+ */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class BlocksController extends ControllerBase {
 
   /**
@@ -30,6 +41,8 @@ class BlocksController extends ControllerBase {
    * {@inheritdoc}
    */
   public function __construct(BlockManagerInterface $block_manager, ThemeManagerInterface $theme_manager) {
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+    @trigger_error(__CLASS__ . ' is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. It has no route: the front reads the blocks of a page in the "internal_blocks" attribute of the node. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
     $this->pluginManagerBlock = $block_manager;
     $this->themeManager = $theme_manager;
   }
@@ -106,9 +119,13 @@ class BlocksController extends ControllerBase {
   }
 
   /**
+   * Content of a block plugin.
+   *
    * @param string $plugin
+   *   The block plugin id.
    *
    * @return array
+   *   The block content.
    *
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
@@ -117,7 +134,7 @@ class BlocksController extends ControllerBase {
     $data = [];
 
     if (strpos($plugin, ':') !== FALSE) {
-      list($plugin_type, $plugin_uuid) = explode(':', $plugin);
+      [$plugin_type, $plugin_uuid] = explode(':', $plugin);
       if ($plugin_type === 'block_content') {
         $data = $this->getContentBlock($plugin_uuid);
       }
@@ -165,7 +182,7 @@ class BlocksController extends ControllerBase {
     $blocksManager = $this->entityTypeManager()->getStorage('block');
     $theme = $this->themeManager->getActiveTheme()->getName();
 
-    $regions = system_region_list($theme, BlockRepositoryInterface::REGIONS_VISIBLE);
+    $regions = CoreCompat::visibleRegions($theme);
 
     $blocks = [];
     foreach ($regions as $key => $region) {

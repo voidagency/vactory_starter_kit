@@ -1,0 +1,7 @@
+vactory_google_map_field.settings_form:
+  path: '/admin/config/system/vactory-google-map-field'
+  defaults:
+    _title: 'Google Maps API key (map widgets)'
+    _form: 'Drupal\vactory_google_map_field\Form\SettingsForm'
+  requirements:
+    _permission: 'administer site configuration'

@@ -68,3 +68,22 @@ function vactory_form_autosave_schema() {
 
   return $schema;
 }
+
+/**
+ * Purge expired drafts and drafts of visitors without an account.
+ */
+function vactory_form_autosave_update_10001() {
+  $config = \Drupal::configFactory()->getEditable('vactory_form_autosave.settings');
+  $lifetime = $config->get('lifetime');
+  // The settings form saved an empty lifetime: back to the default, 3 days.
+  if ($lifetime === NULL || $lifetime === '') {
+    $lifetime = '3';
+    $config->set('lifetime', $lifetime)->save();
+  }
+  $expired = \Drupal::service('vactory_form_autosave.manager')->purgeFormDraft($lifetime);
+  // Drafts are kept for logged-in accounts only (Redmine #71360).
+  $anonymous = \Drupal::database()->delete('vactory_form_autosave_storage')
+    ->condition('uid', 0)
+    ->execute();
+  return sprintf('Form drafts deleted: %d expired, %d of visitors without an account. Draft lifetime: %s days.', $expired, $anonymous, $lifetime);
+}

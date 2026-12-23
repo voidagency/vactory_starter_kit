@@ -2,15 +2,34 @@
 
 namespace Drupal\vactory_sso\Form;
 
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\vactory_sso\ProtectedUserFields;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Class VactorySSOConfigForm.
+ * Settings form of the Keycloak attributes mapping.
  *
  * @package Drupal\vactory_sso\Form
  */
 class VactorySSOConfigForm extends ConfigFormBase {
+
+  /**
+   * The entity field manager.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected EntityFieldManagerInterface $entityFieldManager;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    $instance = parent::create($container);
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    return $instance;
+  }
 
   /**
    * Gets the configuration names that will be editable.
@@ -66,6 +85,29 @@ class VactorySSOConfigForm extends ConfigFormBase {
     }
 
     return parent::buildForm($form, $form_state);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A user field name must name a field of the user entity: an unknown name
+   * is only ignored, and logged, when a user logs in (Redmine #73038). The
+   * fields that identify the account or decide its access are refused too.
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state) {
+    parent::validateForm($form, $form_state);
+    $fields = $this->entityFieldManager->getFieldDefinitions('user', 'user');
+    $count = (int) $this->config('vactory_sso.settings')->get('max_attr_count');
+    for ($i = 1; $i <= $count; $i++) {
+      $name = 'vactory_sso_drupal_user_attr_' . $i;
+      $field_name = (string) $form_state->getValue($name);
+      if ($field_name !== '' && !isset($fields[$field_name])) {
+        $form_state->setErrorByName($name, $this->t('The user entity has no field %field.', ['%field' => $field_name]));
+      }
+      elseif (ProtectedUserFields::isProtected($field_name)) {
+        $form_state->setErrorByName($name, $this->t('The user field %field cannot be filled from the identity provider.', ['%field' => $field_name]));
+      }
+    }
   }
 
   /**

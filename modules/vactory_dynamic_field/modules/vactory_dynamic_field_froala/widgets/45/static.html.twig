@@ -9,7 +9,7 @@
         </div>
         <div class="row mt-5 align-items-center justify-content-center">
             {% for item in 0..2 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+            {% set placehold = vactory_placeholder_image(50, 50) %}
             {% if loop.index >= 2 %}
             <div class="col-md-8 col-lg-4 mt-4 mt-lg-0">
                 {% else %}
@@ -55,7 +55,7 @@
             data-arrows="true"
             data-mobile-centermode="false">
             {% for item in 0..6 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+            {% set placehold = vactory_placeholder_image(50, 50) %}
             <div class="p-2">
                 <div class="fdb-box shadow-sm qoute-right">
                     <div class="row no-gutters align-items-center mb-4">
@@ -91,7 +91,7 @@
             data-arrows="true"
             data-mobile-centermode="false">
             {% for item in 0..6 %}
-            {% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+            {% set placehold = vactory_placeholder_image(50, 50) %}
             <div class="p-2">
                 <div class="fdb-box shadow-sm qoute-right d-flex flex-column-reverse">
                     <div class="row no-gutters align-items-center">

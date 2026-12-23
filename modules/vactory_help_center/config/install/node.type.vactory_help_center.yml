@@ -5,7 +5,6 @@ dependencies:
     - menu_ui
     - scheduler
     - vactory_cross_content
-    - vactory_node_view_count
 third_party_settings:
   menu_ui:
     available_menus:
@@ -32,8 +31,6 @@ third_party_settings:
     more_link: ''
     more_link_label: ''
     content_type: {  }
-  vactory_node_view_count:
-    enabling_count_node: 0
 name: 'Help Center'
 type: vactory_help_center
 description: 'Help center content.'

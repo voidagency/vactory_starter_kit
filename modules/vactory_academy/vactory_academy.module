@@ -77,8 +77,9 @@ function vactory_academy_preprocess_node(&$variables) {
     $node->field_vactory_image[0]->alt = $node->label();
   }
 
-  $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
-  $instructor = User::load($instructor_id);
+  // Required in the form only: a course saved by code (import, migration,
+  // API) may have no instructor.
+  $instructor = $node->get('field_vactory_instructor')->entity;
   if (isset($instructor)) {
     $variables['instructor']['first_name'] = $instructor->get('field_first_name')->value;
     $variables['instructor']['last_name'] = $instructor->get('field_last_name')->value;
@@ -107,7 +108,7 @@ function vactory_academy_preprocess_node(&$variables) {
  */
 function vactory_academy_theme_suggestions_alter(array &$suggestions, array $variables, $hook) {
   if ($hook == 'user') {
-    $view_mode = isset($variables['elements']['#view_mode']) ? $variables['elements']['#view_mode'] : '';
+    $view_mode = $variables['elements']['#view_mode'] ?? '';
     if (is_instructor_profile() && $view_mode == 'full') {
       $suggestions[] = 'user__vactory_academy__' . $view_mode;
     }
@@ -131,8 +132,9 @@ function vactory_academy_preprocess_node__vactory_academy__full(&$variables) {
   }
 
   $node = $variables['node'];
-  $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
-  $instructor = User::load($instructor_id);
+  // Required in the form only: a course saved by code (import, migration,
+  // API) may have no instructor.
+  $instructor = $node->get('field_vactory_instructor')->entity;
   if (isset($instructor)) {
     $variables['instructor']['first_name'] = $instructor->get('field_first_name')->value;
     $variables['instructor']['last_name'] = $instructor->get('field_last_name')->value;
@@ -221,7 +223,7 @@ function vactory_academy_views_pre_render(ViewExecutable $view) {
     if (!empty($results)) {
       foreach ($results as $key => $result) {
         $node = $result->_entity;
-        $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
+        $instructor_id = $node->get('field_vactory_instructor')->target_id;
         if ($instructor_id !== $current_user->id()) {
           unset($results[$key]);
         }
@@ -236,13 +238,16 @@ function vactory_academy_views_pre_render(ViewExecutable $view) {
  */
 function vactory_academy_preprocess_node__vactory_academy__card_inline(&$variables) {
   $node = $variables['node'];
-  $instructor_id = $node->get('field_vactory_instructor')->getValue()[0]['target_id'];
-  $instructor = User::load($instructor_id);
+  // Required in the form only: a course saved by code (import, migration,
+  // API) may have no instructor.
+  $instructor = $node->get('field_vactory_instructor')->entity;
   if (isset($instructor)) {
     $variables['instructor']['first_name'] = $instructor->get('field_first_name')->value;
     $variables['instructor']['last_name'] = $instructor->get('field_last_name')->value;
   }
 }
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
 
 /**
  * Function to check if the visited account has role instructor.
@@ -258,6 +263,10 @@ function is_instructor_profile() {
 
   return FALSE;
 }
+
+// phpcs:enable
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonction publique ancienne : la renommer changerait l'API (Redmine #72709).
 
 /**
  * Provide total comments on an instructor courses .
@@ -290,6 +299,8 @@ function get_academy_instructor_statistics(User $user) {
 
   return $statistic;
 }
+
+// phpcs:enable
 
 /**
  * Implements hook_preprocess_HOOK().
@@ -325,7 +336,8 @@ function vactory_academy_preprocess_rate_widget(&$variables) {
  * Implements hook_json_api_collection_alter().
  */
 function vactory_academy_json_api_collection_alter(&$filters, &$context) {
-  $query = \Drupal::request()->query->all("q");
+  $query = \Drupal::request()->query->all()["q"] ?? [];
+  $query = is_array($query) ? $query : [];
   $is_avenir = $context['id'] === 'vactory_academy_list_a_venir' && isset($query["type"]) && $query["type"] == "avenir";
   $is_passe = $context['id'] === 'vactory_academy_list_passe' && isset($query["type"]) && $query["type"] == "passe";
   if ($context['id'] === 'next_academy') {

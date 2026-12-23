@@ -2,18 +2,14 @@
 
 namespace Drupal\vactory_core;
 
-use Drupal\Core\Access\AccessManagerInterface;
 use Drupal\Core\Access\AccessResult;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Menu\DefaultMenuLinkTreeManipulators;
 use Drupal\Core\Menu\MenuLinkInterface;
 use Drupal\Core\Routing\AdminContext;
-use Drupal\Core\Session\AccountInterface;
 use Drupal\menu_link_content\Plugin\Menu\MenuLinkContent;
 
 /**
- * MenuRoleLinkTreeManipulator service.
+ * Menu link tree manipulator that hides links restricted to other roles.
  *
  * @package Drupal\vactory_core
  */
@@ -27,16 +23,12 @@ class MenuRoleLinkTreeManipulator extends DefaultMenuLinkTreeManipulators {
   protected $adminContext;
 
   /**
-   * {@inheritDoc}
+   * Injects the admin context service.
+   *
+   * Setter injection (see VactoryCoreServiceProvider): the core constructor
+   * arguments are left untouched.
    */
-  public function __construct(
-    AccessManagerInterface $access_manager,
-    AccountInterface $account,
-    EntityTypeManagerInterface $entity_type_manager,
-    ModuleHandlerInterface $moduleHandler,
-    AdminContext $adminContext
-  ) {
-    parent::__construct($access_manager, $account, $entity_type_manager, $moduleHandler);
+  public function setAdminContext(AdminContext $adminContext): void {
     $this->adminContext = $adminContext;
   }
 
@@ -59,9 +51,13 @@ class MenuRoleLinkTreeManipulator extends DefaultMenuLinkTreeManipulators {
         $show_role = array_column($show_role, 'target_id');
 
         // Check whether this role has visibility access (must be present).
-        if ($show_role && count(array_intersect($show_role, $this->account->getRoles())) == 0 && !$this->adminContext->isAdminRoute()) {
-          $result = $result->andIf(AccessResult::forbidden()
-            ->addCacheContexts(['user.roles']));
+        // Allowed or not, the result varies by role: a menu cached for a
+        // role must not reach the other roles (Redmine #71389).
+        if ($show_role && !$this->adminContext->isAdminRoute()) {
+          $role_access = count(array_intersect($show_role, $this->account->getRoles())) == 0
+            ? AccessResult::forbidden()
+            : AccessResult::allowed();
+          $result = $result->andIf($role_access->addCacheContexts(['user.roles']));
         }
       }
 

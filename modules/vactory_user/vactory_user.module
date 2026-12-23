@@ -12,18 +12,48 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * Implements hook_preprocess_HOOK().
+ *
+ * Social_auth 3 passes social_networks (route, img_path) to login_with; this
+ * adds the network name. social_auth 4 passes networks (plugin objects): a
+ * social_networks variable is rebuilt from it for the templates written for
+ * social_auth 3 (route, img_path, name, and url), for the networks whose
+ * login route has no parameter (vactory_keycloak). Deprecated in
+ * vactory_starter_kit:3.4.0, removed in vactory_starter_kit:4.0.0: templates
+ * use networks (network.getRedirectUrl(options), network.getProviderLogoPath,
+ * network.getPluginDefinition.social_network).
  */
 function vactory_user_preprocess_login_with(&$variables) {
-  $moduleHandler = \Drupal::service('module_handler');
-
-  if ($moduleHandler->moduleExists('social_api')) {
-    $social_networks = $variables['social_networks'];
-    $social_networks_definitions = Drupal::service('plugin.network.manager')
-      ->getDefinitions();
-
-    foreach ($social_networks as $network_id => $data) {
-      $variables['social_networks'][$network_id]['name'] = $social_networks_definitions[$network_id]['social_network'];
+  if (!\Drupal::moduleHandler()->moduleExists('social_api')) {
+    return;
+  }
+  $definitions = \Drupal::service('plugin.network.manager')->getDefinitions();
+  if (!empty($variables['social_networks'])) {
+    foreach (array_keys($variables['social_networks']) as $network_id) {
+      $variables['social_networks'][$network_id]['name'] = $definitions[$network_id]['social_network'] ?? NULL;
     }
+    return;
+  }
+  $variables['social_networks'] = [];
+  foreach ($variables['networks'] ?? [] as $network_id => $network) {
+    $definition = $network->getPluginDefinition();
+    $url = $network->getRedirectUrl();
+    // path(route) of the social_auth 3 templates needs a route without
+    // parameter (vactory_keycloak); social_auth 4 networks (route with a
+    // {network} parameter) are only in networks.
+    if ($url->getRouteParameters()) {
+      continue;
+    }
+    $module_path = \Drupal::service('extension.list.module')->getPath($definition['provider']);
+    $variables['social_networks'][$network_id] = [
+      'route' => $url->getRouteName(),
+      'url' => $url->toString(),
+      'img_path' => $module_path . '/' . ($definition['img_path'] ?? ''),
+      'name' => $definition['social_network'] ?? NULL,
+    ];
+  }
+  if ($variables['social_networks']) {
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+    @trigger_error('The social_networks variable of the login_with template is deprecated in vactory_starter_kit:3.4.0 and is removed from vactory_starter_kit:4.0.0. Use networks (social_auth 4). See https://www.drupal.org/project/social_auth', E_USER_DEPRECATED);
   }
 }
 
@@ -89,18 +119,24 @@ function vactory_user_form_user_register_form_alter(&$form, FormStateInterface $
 /**
  * Form element validation handler for the user login form.
  *
- * Allows users to authenticate by username OR email.
+ * Allows users to authenticate by username OR email: an e-mail address is
+ * replaced by the username of its account. email_registration 1.x and core
+ * then find the account by username; email_registration 2.x finds it by
+ * username too because vactory_user turns "login_with_username" on (see
+ * _vactory_user_enable_login_with_username()).
  */
 function _vactory_user_login_validate($form, FormStateInterface $form_state) {
   $name_input = $form_state->getValue('name');
 
+  $user_storage = \Drupal::entityTypeManager()->getStorage('user');
   // Try loading by username.
-  if ($user = user_load_by_name($name_input)) {
+  if ($user_storage->loadByProperties(['name' => $name_input])) {
     return TRUE;
   }
 
   // Try loading by email.
-  if ($user = user_load_by_mail($name_input)) {
+  $users = $user_storage->loadByProperties(['mail' => $name_input]);
+  if ($user = reset($users)) {
     // Set the username for further validation.
     $form_state->setValue('name', $user->getAccountName());
     return TRUE;
@@ -137,4 +173,44 @@ function _vactory_user_pass_validate($form, FormStateInterface $form_state) {
     $response = new RedirectResponse($url->toString());
     $response->send();
   }
+}
+
+/**
+ * Implements hook_modules_installed().
+ */
+function vactory_user_modules_installed($modules, $is_syncing) {
+  if (!$is_syncing && array_intersect(['email_registration', 'vactory_user'], $modules)) {
+    _vactory_user_enable_login_with_username();
+  }
+}
+
+/**
+ * Lets users log in with their e-mail address or their username.
+ *
+ * The login form of the profile asks for "your e-mail address or username",
+ * and both worked up to 3.3.0 (email_registration 1.x). email_registration
+ * 2.x (from 2.0.0-rc10) replaces the user.auth service and finds the account
+ * by e-mail address only while its "login_with_username" setting is off, its
+ * default: no password login worked, since _vactory_user_login_validate()
+ * passes the username on. The setting is turned on, whatever its value: the
+ * default value of email_registration cannot be told apart from a choice of
+ * the site. Not with email_registration_username, which turns the setting off
+ * on purpose (usernames are not shown to users). Redmine #72633.
+ *
+ * @return bool
+ *   TRUE if the setting was changed.
+ *
+ * @internal
+ */
+function _vactory_user_enable_login_with_username(): bool {
+  $module_handler = \Drupal::moduleHandler();
+  if (!$module_handler->moduleExists('email_registration') || $module_handler->moduleExists('email_registration_username')) {
+    return FALSE;
+  }
+  $config = \Drupal::configFactory()->getEditable('email_registration.settings');
+  if ($config->isNew() || $config->get('login_with_username')) {
+    return FALSE;
+  }
+  $config->set('login_with_username', TRUE)->save();
+  return TRUE;
 }

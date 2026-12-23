@@ -1,4 +1,4 @@
-{% set placehold = "https://picsum.photos/id/" ~ random(1, 200) ~ "/50/50.jpg" %}
+{% set placehold = vactory_placeholder_image(50, 50) %}
 <div class="fdb-block">
     <div class="row align-items-center">
         <div class="col-12 col-md-7 col-lg-5 ml-md-auto">
@@ -21,7 +21,7 @@
                     data-src="{{ placehold }}">              
             </p>
         </div>
-        {% set placehold_1 = "https://picsum.photos/id/" ~ random(1, 200) ~ "/252/155.jpg" %}
+        {% set placehold_1 = vactory_placeholder_image(252, 155) %}
         <div class="col-10 col-sm-6 col-md-5 col-lg-4 m-auto pt-5 pt-md-0">
             <img alt="Image Alt"
                 class="img-fluid br-0 lazyload"

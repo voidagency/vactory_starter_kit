@@ -32,10 +32,7 @@ display:
         options: {  }
       query:
         type: views_query
-        options:
-          bypass_access: false
-          skip_access: false
-          preserve_facet_query_args: false
+        options: {  }
       exposed_form:
         type: input_required
         options:

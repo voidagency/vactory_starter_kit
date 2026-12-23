@@ -20,8 +20,8 @@ default_value_callback: ''
 settings:
   allowed_providers:
     vactory_unitegallery: vactory_unitegallery
-    vactory_bootstrap: 0
-    vactory_froala: 0
-    vactory_dynamic_sliders: 0
-    vactory_wysiwyg_templates: 0
+    vactory_bootstrap: '0'
+    vactory_froala: '0'
+    vactory_dynamic_sliders: '0'
+    vactory_wysiwyg_templates: '0'
 field_type: field_wysiwyg_dynamic

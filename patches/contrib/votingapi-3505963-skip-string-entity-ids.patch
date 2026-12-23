@@ -1,0 +1,26 @@
+Skip the vote cleanup for entities with a string ID.
+
+https://www.drupal.org/project/votingapi/issues/3505963 (open, not in
+8.x-3.0-beta6 nor 4.0.0-alpha1). votingapi_entity_delete() deletes the
+votes and results of every deleted content entity, with a condition on
+their integer entity_id column. For an entity with a string ID (entity
+subqueue of entityqueue), MySQL in strict mode refuses the DELETE
+("Truncated incorrect DOUBLE value"): deleting the subqueue, its queue,
+or uninstalling the module that ships the queue fails. Such an entity
+cannot have votes; the hook returns early.
+
+--- a/votingapi.module
++++ b/votingapi.module
+@@ -57,6 +57,12 @@
+   if (!($entity instanceof FieldableEntityInterface)) {
+     return;
+   }
++  // Votes store the ID of the voted entity in an integer column: an entity
++  // with a string ID (entity subqueue, config-like content) has no vote, and
++  // comparing the column with a string fails on MySQL (#3505963).
++  if (!ctype_digit((string) $entity->id())) {
++    return;
++  }
+   // Delete all votes and result entries for the deleted entities.
+   if (!($entity instanceof VoteInterface)) {
+     $vote_storage = \Drupal::entityTypeManager()->getStorage('vote');
