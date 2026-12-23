@@ -67,7 +67,7 @@ class QuizForm extends FormBase {
     ModuleHandlerInterface $moduleHandler,
     QueueFactory $queueFactory,
     VactoryDevTools $vactoryDevTools,
-    RendererInterface $renderer
+    RendererInterface $renderer,
   ) {
     $this->quizManager = $quizManager;
     $this->moduleHandler = $moduleHandler;
@@ -164,7 +164,7 @@ class QuizForm extends FormBase {
       if (isset($quiz['certificat'])) {
         $min_required_result = $quiz['certificat']['min_required_result'];
         $user_perfect_mark = (int) $results['perfect_mark'];
-        $user_result_percentage = intval(round(($user_perfect_mark*100)/(int) $perfect_mark));
+        $user_result_percentage = intval(round(($user_perfect_mark * 100) / (int) $perfect_mark));
         if ($user_result_percentage >= $min_required_result) {
           $generate_certificat_method = $this->quizCertificatSettings->get('method');
           if ($generate_certificat_method === 'html2pdf') {
@@ -256,7 +256,7 @@ class QuizForm extends FormBase {
         return $answer !== 0;
       });
       $user_answer = array_values($user_answer);
-      $user_score = isset($results['user_mark']) ? $results['user_mark'] : 0;
+      $user_score = $results['user_mark'] ?? 0;
       if (
         !empty($user_answer) &&
         count($user_answer) === count($correct_answers) &&
@@ -348,6 +348,11 @@ class QuizForm extends FormBase {
           'user_id' => \Drupal::currentUser()->id(),
           'user_mark' => $results['user_mark'],
           'user_answers' => $results['user_answers'],
+          // Links of the notification mail, built here, during the request
+          // of the user: the queue runs from the cron, often by Drush without
+          // the address of the site (Redmine #71473).
+          'certificat_url' => \Drupal::service('file_url_generator')->generateAbsoluteString($certificat_info['output_file']),
+          'quiz_url' => Url::fromRoute('entity.node.canonical', ['node' => $quiz['entity_id']], ['absolute' => TRUE])->toString(),
         ]);
         // 1 means certificate in progress.
         $results['certificat'] = 1;
