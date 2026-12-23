@@ -1,4 +1,16 @@
 // Unite Gallery, Version: 1.7.45, released 27 Feb 2017 
+// Patched by vactory_starter_kit for jQuery 4 (Drupal 11), which removed the
+// isNumeric, now, trim and type functions of jQuery: ugIsNumeric(),
+// Date.now(), String.prototype.trim() and Array.isArray() replace them
+// (Redmine #73174). Upstream is no longer maintained.
+
+/**
+ * Same test as the isNumeric function of jQuery 3.
+ */
+function ugIsNumeric(value){
+	var type = typeof value;
+	return (type === "number" || type === "string") && !isNaN(value - parseFloat(value));
+}
 
 
 
@@ -825,7 +837,7 @@ function UGFunctions(){
 	this.placeElement = function(element, left, top, offsetLeft, offsetTop, objParent){
 		
 		
-		if(jQuery.isNumeric(left) == false || jQuery.isNumeric(top) == false){
+		if(ugIsNumeric(left) == false || ugIsNumeric(top) == false){
 			
 			if(!objParent)
 				var objParent = element.parent();
@@ -835,7 +847,7 @@ function UGFunctions(){
 		}
 		
 		//select left position
-		if(jQuery.isNumeric(left) == false){
+		if(ugIsNumeric(left) == false){
 			
 			switch(left){
 				case "left":
@@ -857,7 +869,7 @@ function UGFunctions(){
 		}
 		
 		//select top position
-		if(jQuery.isNumeric(top) == false){
+		if(ugIsNumeric(top) == false){
 			
 			switch(top){
 				case "top":
@@ -1557,7 +1569,7 @@ function UGFunctions(){
 	this.storeEventData = function(event, id, addData){
 				
 		var mousePos = t.getMousePosition(event);
-		var time = jQuery.now();
+		var time = Date.now();
 		
 		var obj = {
 				startTime: time,
@@ -1593,7 +1605,7 @@ function UGFunctions(){
 		var obj = g_temp.dataCache[id];
 		
 		var mousePos = t.getMousePosition(event);
-		obj.lastTime = jQuery.now();
+		obj.lastTime = Date.now();
 		
 		if(mousePos.pageX !== undefined){
 			obj.lastMouseX = mousePos.pageX;
@@ -1772,7 +1784,7 @@ function UGFunctions(){
 	 * get css size parameter, like width. if % given, leave it, if number without px - add px.
 	 */
 	this.getCssSizeParam = function(sizeParam){
-		if(jQuery.isNumeric(sizeParam))
+		if(ugIsNumeric(sizeParam))
 			return(sizeParam + "px");
 			
 		return(sizeParam);
@@ -1845,7 +1857,7 @@ function UGFunctions(){
 	 * start time debug
 	 */
 	this.startTimeDebug = function(){
-		g_temp.starTime = jQuery.now();
+		g_temp.starTime = Date.now();
 	}
 	
 	/**
@@ -1853,7 +1865,7 @@ function UGFunctions(){
 	 */
 	this.showTimeDebug = function(){
 		
-		var endTime = jQuery.now();
+		var endTime = Date.now();
 		var diffTime = endTime - g_temp.starTime;
 		
 		debugLine({"Time Passed": diffTime},true);
@@ -1970,7 +1982,7 @@ function UGFunctions(){
 		if(!timeLimit)
 			var timeLimit = 100;
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		if(g_temp.timeCache.hasOwnProperty(handlerName) == false)
 			lastTime = 0;
 		else
@@ -2015,14 +2027,14 @@ function UGFunctions(){
 		
 		var returnVal = true;
 		
-		var diff = jQuery.now() - g_temp.lastEventTime;
+		var diff = Date.now() - g_temp.lastEventTime;
 		
 		//debugLine({lastType:g_temp.lastEventType, diff:diff},true, true);
 		
 		if(eventType == "click" && g_temp.lastEventType == "touchstart" && diff < 1000)
 			returnVal = false;
 		
-		g_temp.lastEventTime = jQuery.now();
+		g_temp.lastEventTime = Date.now();
 		g_temp.lastEventType = eventType;
 		
 		return(returnVal);
@@ -2109,7 +2121,7 @@ function UGFunctions(){
 				objElement.addClass("ug-nohover");
 							
 				g_temp.lastTouchStartElement = jQuery(this);
-				g_temp.lastEventTime = jQuery.now();
+				g_temp.lastEventTime = Date.now();
 			});
 			
 			objButton.on("touchend", function(event){
@@ -2123,7 +2135,7 @@ function UGFunctions(){
 				if(!g_temp.lastEventTime)
 					return(true);
 				
-				var timePassed = jQuery.now() - g_temp.lastEventTime;
+				var timePassed = Date.now() - g_temp.lastEventTime;
 				if(timePassed > g_temp.touchThreshold)
 					return(true);
 				
@@ -2361,9 +2373,11 @@ var g_ugFunctions = new UGFunctions();
 /** -------------- JQuery Color Animations ---------------------*/
 
 !function(r,n){
+	// jQuery 4 removed jQuery.type() (Redmine #73174).
+	function ugType(v){return null==v?v+"":Array.isArray(v)?"array":typeof v}
 	if(typeof r.cssHooks == "undefined")		//error protection
 		return(false);
-	function t(r,n,t){var e=f[n.type]||{};return null==r?t||!n.def?null:n.def:(r=e.floor?~~r:parseFloat(r),isNaN(r)?n.def:e.mod?(r+e.mod)%e.mod:0>r?0:e.max<r?e.max:r)}function e(n){var t=l(),e=t._rgba=[];return n=n.toLowerCase(),h(u,function(r,o){var a,s=o.re.exec(n),i=s&&o.parse(s),u=o.space||"rgba";return i?(a=t[u](i),t[c[u].cache]=a[c[u].cache],e=t._rgba=a._rgba,!1):void 0}),e.length?("0,0,0,0"===e.join()&&r.extend(e,a.transparent),t):a[n]}function o(r,n,t){return t=(t+1)%1,1>6*t?r+(n-r)*t*6:1>2*t?n:2>3*t?r+(n-r)*(2/3-t)*6:r}var a,s="backgroundColor borderBottomColor borderLeftColor borderRightColor borderTopColor color columnRuleColor outlineColor textDecorationColor textEmphasisColor",i=/^([\-+])=\s*(\d+\.?\d*)/,u=[{re:/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(\d?(?:\.\d+)?)\s*)?\)/,parse:function(r){return[r[1],r[2],r[3],r[4]]}},{re:/rgba?\(\s*(\d+(?:\.\d+)?)\%\s*,\s*(\d+(?:\.\d+)?)\%\s*,\s*(\d+(?:\.\d+)?)\%\s*(?:,\s*(\d?(?:\.\d+)?)\s*)?\)/,parse:function(r){return[2.55*r[1],2.55*r[2],2.55*r[3],r[4]]}},{re:/#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})/,parse:function(r){return[parseInt(r[1],16),parseInt(r[2],16),parseInt(r[3],16)]}},{re:/#([a-f0-9])([a-f0-9])([a-f0-9])/,parse:function(r){return[parseInt(r[1]+r[1],16),parseInt(r[2]+r[2],16),parseInt(r[3]+r[3],16)]}},{re:/hsla?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\%\s*,\s*(\d+(?:\.\d+)?)\%\s*(?:,\s*(\d?(?:\.\d+)?)\s*)?\)/,space:"hsla",parse:function(r){return[r[1],r[2]/100,r[3]/100,r[4]]}}],l=r.Color=function(n,t,e,o){return new r.Color.fn.parse(n,t,e,o)},c={rgba:{props:{red:{idx:0,type:"byte"},green:{idx:1,type:"byte"},blue:{idx:2,type:"byte"}}},hsla:{props:{hue:{idx:0,type:"degrees"},saturation:{idx:1,type:"percent"},lightness:{idx:2,type:"percent"}}}},f={"byte":{floor:!0,max:255},percent:{max:1},degrees:{mod:360,floor:!0}},p=l.support={},d=r("<p>")[0],h=r.each;d.style.cssText="background-color:rgba(1,1,1,.5)",p.rgba=d.style.backgroundColor.indexOf("rgba")>-1,h(c,function(r,n){n.cache="_"+r,n.props.alpha={idx:3,type:"percent",def:1}}),l.fn=r.extend(l.prototype,{parse:function(o,s,i,u){if(o===n)return this._rgba=[null,null,null,null],this;(o.jquery||o.nodeType)&&(o=r(o).css(s),s=n);var f=this,p=r.type(o),d=this._rgba=[];return s!==n&&(o=[o,s,i,u],p="array"),"string"===p?this.parse(e(o)||a._default):"array"===p?(h(c.rgba.props,function(r,n){d[n.idx]=t(o[n.idx],n)}),this):"object"===p?(o instanceof l?h(c,function(r,n){o[n.cache]&&(f[n.cache]=o[n.cache].slice())}):h(c,function(n,e){var a=e.cache;h(e.props,function(r,n){if(!f[a]&&e.to){if("alpha"===r||null==o[r])return;f[a]=e.to(f._rgba)}f[a][n.idx]=t(o[r],n,!0)}),f[a]&&r.inArray(null,f[a].slice(0,3))<0&&(f[a][3]=1,e.from&&(f._rgba=e.from(f[a])))}),this):void 0},is:function(r){var n=l(r),t=!0,e=this;return h(c,function(r,o){var a,s=n[o.cache];return s&&(a=e[o.cache]||o.to&&o.to(e._rgba)||[],h(o.props,function(r,n){return null!=s[n.idx]?t=s[n.idx]===a[n.idx]:void 0})),t}),t},_space:function(){var r=[],n=this;return h(c,function(t,e){n[e.cache]&&r.push(t)}),r.pop()},transition:function(r,n){var e=l(r),o=e._space(),a=c[o],s=0===this.alpha()?l("transparent"):this,i=s[a.cache]||a.to(s._rgba),u=i.slice();return e=e[a.cache],h(a.props,function(r,o){var a=o.idx,s=i[a],l=e[a],c=f[o.type]||{};null!==l&&(null===s?u[a]=l:(c.mod&&(l-s>c.mod/2?s+=c.mod:s-l>c.mod/2&&(s-=c.mod)),u[a]=t((l-s)*n+s,o)))}),this[o](u)},blend:function(n){if(1===this._rgba[3])return this;var t=this._rgba.slice(),e=t.pop(),o=l(n)._rgba;return l(r.map(t,function(r,n){return(1-e)*o[n]+e*r}))},toRgbaString:function(){var n="rgba(",t=r.map(this._rgba,function(r,n){return null==r?n>2?1:0:r});return 1===t[3]&&(t.pop(),n="rgb("),n+t.join()+")"},toHslaString:function(){var n="hsla(",t=r.map(this.hsla(),function(r,n){return null==r&&(r=n>2?1:0),n&&3>n&&(r=Math.round(100*r)+"%"),r});return 1===t[3]&&(t.pop(),n="hsl("),n+t.join()+")"},toHexString:function(n){var t=this._rgba.slice(),e=t.pop();return n&&t.push(~~(255*e)),"#"+r.map(t,function(r){return r=(r||0).toString(16),1===r.length?"0"+r:r}).join("")},toString:function(){return 0===this._rgba[3]?"transparent":this.toRgbaString()}}),l.fn.parse.prototype=l.fn,c.hsla.to=function(r){if(null==r[0]||null==r[1]||null==r[2])return[null,null,null,r[3]];var n,t,e=r[0]/255,o=r[1]/255,a=r[2]/255,s=r[3],i=Math.max(e,o,a),u=Math.min(e,o,a),l=i-u,c=i+u,f=.5*c;return n=u===i?0:e===i?60*(o-a)/l+360:o===i?60*(a-e)/l+120:60*(e-o)/l+240,t=0===l?0:.5>=f?l/c:l/(2-c),[Math.round(n)%360,t,f,null==s?1:s]},c.hsla.from=function(r){if(null==r[0]||null==r[1]||null==r[2])return[null,null,null,r[3]];var n=r[0]/360,t=r[1],e=r[2],a=r[3],s=.5>=e?e*(1+t):e+t-e*t,i=2*e-s;return[Math.round(255*o(i,s,n+1/3)),Math.round(255*o(i,s,n)),Math.round(255*o(i,s,n-1/3)),a]},h(c,function(e,o){var a=o.props,s=o.cache,u=o.to,c=o.from;l.fn[e]=function(e){if(u&&!this[s]&&(this[s]=u(this._rgba)),e===n)return this[s].slice();var o,i=r.type(e),f="array"===i||"object"===i?e:arguments,p=this[s].slice();return h(a,function(r,n){var e=f["object"===i?r:n.idx];null==e&&(e=p[n.idx]),p[n.idx]=t(e,n)}),c?(o=l(c(p)),o[s]=p,o):l(p)},h(a,function(n,t){l.fn[n]||(l.fn[n]=function(o){var a,s=r.type(o),u="alpha"===n?this._hsla?"hsla":"rgba":e,l=this[u](),c=l[t.idx];return"undefined"===s?c:("function"===s&&(o=o.call(this,c),s=r.type(o)),null==o&&t.empty?this:("string"===s&&(a=i.exec(o),a&&(o=c+parseFloat(a[2])*("+"===a[1]?1:-1))),l[t.idx]=o,this[u](l)))})})}),l.hook=function(n){var t=n.split(" ");h(t,function(n,t){r.cssHooks[t]={set:function(n,o){var a,s,i="";if("transparent"!==o&&("string"!==r.type(o)||(a=e(o)))){if(o=l(a||o),!p.rgba&&1!==o._rgba[3]){for(s="backgroundColor"===t?n.parentNode:n;(""===i||"transparent"===i)&&s&&s.style;)try{i=r.css(s,"backgroundColor"),s=s.parentNode}catch(u){}o=o.blend(i&&"transparent"!==i?i:"_default")}o=o.toRgbaString()}try{n.style[t]=o}catch(u){}}},r.fx.step[t]=function(n){n.colorInit||(n.start=l(n.elem,t),n.end=l(n.end),n.colorInit=!0),r.cssHooks[t].set(n.elem,n.start.transition(n.end,n.pos))}})},l.hook(s),r.cssHooks.borderColor={expand:function(r){var n={};return h(["Top","Right","Bottom","Left"],function(t,e){n["border"+e+"Color"]=r}),n}},a=r.Color.names={aqua:"#00ffff",black:"#000000",blue:"#0000ff",fuchsia:"#ff00ff",gray:"#808080",green:"#008000",lime:"#00ff00",maroon:"#800000",navy:"#000080",olive:"#808000",purple:"#800080",red:"#ff0000",silver:"#c0c0c0",teal:"#008080",white:"#ffffff",yellow:"#ffff00",transparent:[null,null,null,0],_default:"#ffffff"}}(jQuery);
+	function t(r,n,t){var e=f[n.type]||{};return null==r?t||!n.def?null:n.def:(r=e.floor?~~r:parseFloat(r),isNaN(r)?n.def:e.mod?(r+e.mod)%e.mod:0>r?0:e.max<r?e.max:r)}function e(n){var t=l(),e=t._rgba=[];return n=n.toLowerCase(),h(u,function(r,o){var a,s=o.re.exec(n),i=s&&o.parse(s),u=o.space||"rgba";return i?(a=t[u](i),t[c[u].cache]=a[c[u].cache],e=t._rgba=a._rgba,!1):void 0}),e.length?("0,0,0,0"===e.join()&&r.extend(e,a.transparent),t):a[n]}function o(r,n,t){return t=(t+1)%1,1>6*t?r+(n-r)*t*6:1>2*t?n:2>3*t?r+(n-r)*(2/3-t)*6:r}var a,s="backgroundColor borderBottomColor borderLeftColor borderRightColor borderTopColor color columnRuleColor outlineColor textDecorationColor textEmphasisColor",i=/^([\-+])=\s*(\d+\.?\d*)/,u=[{re:/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(\d?(?:\.\d+)?)\s*)?\)/,parse:function(r){return[r[1],r[2],r[3],r[4]]}},{re:/rgba?\(\s*(\d+(?:\.\d+)?)\%\s*,\s*(\d+(?:\.\d+)?)\%\s*,\s*(\d+(?:\.\d+)?)\%\s*(?:,\s*(\d?(?:\.\d+)?)\s*)?\)/,parse:function(r){return[2.55*r[1],2.55*r[2],2.55*r[3],r[4]]}},{re:/#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})/,parse:function(r){return[parseInt(r[1],16),parseInt(r[2],16),parseInt(r[3],16)]}},{re:/#([a-f0-9])([a-f0-9])([a-f0-9])/,parse:function(r){return[parseInt(r[1]+r[1],16),parseInt(r[2]+r[2],16),parseInt(r[3]+r[3],16)]}},{re:/hsla?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\%\s*,\s*(\d+(?:\.\d+)?)\%\s*(?:,\s*(\d?(?:\.\d+)?)\s*)?\)/,space:"hsla",parse:function(r){return[r[1],r[2]/100,r[3]/100,r[4]]}}],l=r.Color=function(n,t,e,o){return new r.Color.fn.parse(n,t,e,o)},c={rgba:{props:{red:{idx:0,type:"byte"},green:{idx:1,type:"byte"},blue:{idx:2,type:"byte"}}},hsla:{props:{hue:{idx:0,type:"degrees"},saturation:{idx:1,type:"percent"},lightness:{idx:2,type:"percent"}}}},f={"byte":{floor:!0,max:255},percent:{max:1},degrees:{mod:360,floor:!0}},p=l.support={},d=r("<p>")[0],h=r.each;d.style.cssText="background-color:rgba(1,1,1,.5)",p.rgba=d.style.backgroundColor.indexOf("rgba")>-1,h(c,function(r,n){n.cache="_"+r,n.props.alpha={idx:3,type:"percent",def:1}}),l.fn=r.extend(l.prototype,{parse:function(o,s,i,u){if(o===n)return this._rgba=[null,null,null,null],this;(o.jquery||o.nodeType)&&(o=r(o).css(s),s=n);var f=this,p=ugType(o),d=this._rgba=[];return s!==n&&(o=[o,s,i,u],p="array"),"string"===p?this.parse(e(o)||a._default):"array"===p?(h(c.rgba.props,function(r,n){d[n.idx]=t(o[n.idx],n)}),this):"object"===p?(o instanceof l?h(c,function(r,n){o[n.cache]&&(f[n.cache]=o[n.cache].slice())}):h(c,function(n,e){var a=e.cache;h(e.props,function(r,n){if(!f[a]&&e.to){if("alpha"===r||null==o[r])return;f[a]=e.to(f._rgba)}f[a][n.idx]=t(o[r],n,!0)}),f[a]&&r.inArray(null,f[a].slice(0,3))<0&&(f[a][3]=1,e.from&&(f._rgba=e.from(f[a])))}),this):void 0},is:function(r){var n=l(r),t=!0,e=this;return h(c,function(r,o){var a,s=n[o.cache];return s&&(a=e[o.cache]||o.to&&o.to(e._rgba)||[],h(o.props,function(r,n){return null!=s[n.idx]?t=s[n.idx]===a[n.idx]:void 0})),t}),t},_space:function(){var r=[],n=this;return h(c,function(t,e){n[e.cache]&&r.push(t)}),r.pop()},transition:function(r,n){var e=l(r),o=e._space(),a=c[o],s=0===this.alpha()?l("transparent"):this,i=s[a.cache]||a.to(s._rgba),u=i.slice();return e=e[a.cache],h(a.props,function(r,o){var a=o.idx,s=i[a],l=e[a],c=f[o.type]||{};null!==l&&(null===s?u[a]=l:(c.mod&&(l-s>c.mod/2?s+=c.mod:s-l>c.mod/2&&(s-=c.mod)),u[a]=t((l-s)*n+s,o)))}),this[o](u)},blend:function(n){if(1===this._rgba[3])return this;var t=this._rgba.slice(),e=t.pop(),o=l(n)._rgba;return l(r.map(t,function(r,n){return(1-e)*o[n]+e*r}))},toRgbaString:function(){var n="rgba(",t=r.map(this._rgba,function(r,n){return null==r?n>2?1:0:r});return 1===t[3]&&(t.pop(),n="rgb("),n+t.join()+")"},toHslaString:function(){var n="hsla(",t=r.map(this.hsla(),function(r,n){return null==r&&(r=n>2?1:0),n&&3>n&&(r=Math.round(100*r)+"%"),r});return 1===t[3]&&(t.pop(),n="hsl("),n+t.join()+")"},toHexString:function(n){var t=this._rgba.slice(),e=t.pop();return n&&t.push(~~(255*e)),"#"+r.map(t,function(r){return r=(r||0).toString(16),1===r.length?"0"+r:r}).join("")},toString:function(){return 0===this._rgba[3]?"transparent":this.toRgbaString()}}),l.fn.parse.prototype=l.fn,c.hsla.to=function(r){if(null==r[0]||null==r[1]||null==r[2])return[null,null,null,r[3]];var n,t,e=r[0]/255,o=r[1]/255,a=r[2]/255,s=r[3],i=Math.max(e,o,a),u=Math.min(e,o,a),l=i-u,c=i+u,f=.5*c;return n=u===i?0:e===i?60*(o-a)/l+360:o===i?60*(a-e)/l+120:60*(e-o)/l+240,t=0===l?0:.5>=f?l/c:l/(2-c),[Math.round(n)%360,t,f,null==s?1:s]},c.hsla.from=function(r){if(null==r[0]||null==r[1]||null==r[2])return[null,null,null,r[3]];var n=r[0]/360,t=r[1],e=r[2],a=r[3],s=.5>=e?e*(1+t):e+t-e*t,i=2*e-s;return[Math.round(255*o(i,s,n+1/3)),Math.round(255*o(i,s,n)),Math.round(255*o(i,s,n-1/3)),a]},h(c,function(e,o){var a=o.props,s=o.cache,u=o.to,c=o.from;l.fn[e]=function(e){if(u&&!this[s]&&(this[s]=u(this._rgba)),e===n)return this[s].slice();var o,i=ugType(e),f="array"===i||"object"===i?e:arguments,p=this[s].slice();return h(a,function(r,n){var e=f["object"===i?r:n.idx];null==e&&(e=p[n.idx]),p[n.idx]=t(e,n)}),c?(o=l(c(p)),o[s]=p,o):l(p)},h(a,function(n,t){l.fn[n]||(l.fn[n]=function(o){var a,s=ugType(o),u="alpha"===n?this._hsla?"hsla":"rgba":e,l=this[u](),c=l[t.idx];return"undefined"===s?c:("function"===s&&(o=o.call(this,c),s=ugType(o)),null==o&&t.empty?this:("string"===s&&(a=i.exec(o),a&&(o=c+parseFloat(a[2])*("+"===a[1]?1:-1))),l[t.idx]=o,this[u](l)))})})}),l.hook=function(n){var t=n.split(" ");h(t,function(n,t){r.cssHooks[t]={set:function(n,o){var a,s,i="";if("transparent"!==o&&("string"!==ugType(o)||(a=e(o)))){if(o=l(a||o),!p.rgba&&1!==o._rgba[3]){for(s="backgroundColor"===t?n.parentNode:n;(""===i||"transparent"===i)&&s&&s.style;)try{i=r.css(s,"backgroundColor"),s=s.parentNode}catch(u){}o=o.blend(i&&"transparent"!==i?i:"_default")}o=o.toRgbaString()}try{n.style[t]=o}catch(u){}}},r.fx.step[t]=function(n){n.colorInit||(n.start=l(n.elem,t),n.end=l(n.end),n.colorInit=!0),r.cssHooks[t].set(n.elem,n.start.transition(n.end,n.pos))}})},l.hook(s),r.cssHooks.borderColor={expand:function(r){var n={};return h(["Top","Right","Bottom","Left"],function(t,e){n["border"+e+"Color"]=r}),n}},a=r.Color.names={aqua:"#00ffff",black:"#000000",blue:"#0000ff",fuchsia:"#ff00ff",gray:"#808080",green:"#008000",lime:"#00ff00",maroon:"#800000",navy:"#000080",olive:"#808000",purple:"#800080",red:"#ff0000",silver:"#c0c0c0",teal:"#008080",white:"#ffffff",yellow:"#ffff00",transparent:[null,null,null,0],_default:"#ffffff"}}(jQuery);
 
 
 /** -------------- SOME GENERAL FUNCTIONS ---------------------*/
@@ -4613,7 +4627,7 @@ function UGTouchThumbsControl(){
 	 */
 	function getActionVars(){
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 
 		var obj = {};
 		obj.passedTime = g_temp.lastTime - g_temp.startTime;
@@ -4720,7 +4734,7 @@ function UGTouchThumbsControl(){
 		g_temp.lastDeltaPos = 0;
 		
 		//init position and time related variables
-		g_temp.startTime = jQuery.now();
+		g_temp.startTime = Date.now();
 		g_temp.startPos = g_temp.innerPos;
 		
 		g_temp.lastTime = g_temp.startTime;
@@ -4735,7 +4749,7 @@ function UGTouchThumbsControl(){
 	function storeTouchPortionData(){
 				
 		//calc speed
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		var deltaTime = currentTime - g_temp.lastTime;
 		
 		if(deltaTime >= g_serviceParams.touch_portion_time){
@@ -4768,7 +4782,7 @@ function UGTouchThumbsControl(){
 		
 		var currentInnerPos = g_parent.getInnerStripPos();
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		var deltaTime = currentTime - g_temp.lastTime;
 		var deltaPos = currentInnerPos - g_temp.lastPortionPos;
 		
@@ -4915,7 +4929,7 @@ function UGTouchThumbsControl(){
 		if(g_temp.isControlEnabled == false)
 			return(true);
 				
-		g_temp.buttonReleaseTime = jQuery.now();
+		g_temp.buttonReleaseTime = Date.now();
 		
 		if(g_temp.touch_active == false){
 			endStripTouchLoop(event);
@@ -15118,7 +15132,7 @@ function UGTextPanel(){
 		//place description
 		var textDesc = "";
 		if(g_objDesc)
-			textDesc = jQuery.trim(g_objDesc.text());
+			textDesc = g_objDesc.text().trim();
 		
 		if(textDesc != ""){
 			
@@ -15171,7 +15185,7 @@ function UGTextPanel(){
 		if(g_objDesc){
 			var textDesc = "";
 			if(g_objDesc)
-				textDesc = jQuery.trim(g_objDesc.text());
+				textDesc = g_objDesc.text().trim();
 			
 			if(textDesc != ""){
 				if(g_objTitle)
@@ -16489,7 +16503,7 @@ function UGTouchSliderControl(){
 			//return(false);
 				
 		//check time. Short time always move
-		var endTime = jQuery.now();
+		var endTime = Date.now();
 		var diffTime = endTime - g_temp.startTime;
 		
 		//debugLine("time: " + diffTime, true);
@@ -16528,7 +16542,7 @@ function UGTouchSliderControl(){
 		var diffY = Math.abs(g_temp.lastMouseY - g_temp.startMouseY);
 		
 		//check by time
-		var endTime = jQuery.now();
+		var endTime = Date.now();
 		var diffTime = endTime - g_temp.startTime;
 		
 		//combine move and time
@@ -16752,7 +16766,7 @@ function UGTouchSliderControl(){
 		
 		g_temp.lastMouseX = g_temp.startMouseX;
 		g_temp.lastMouseY = g_temp.startMouseY;
-		g_temp.startTime = jQuery.now();
+		g_temp.startTime = Date.now();
 		
 		var arrTouches = g_functions.getArrTouches(event);		
 		g_temp.startArrTouches = g_functions.getArrTouchPositions(arrTouches);
@@ -17054,7 +17068,7 @@ function UGZoomSliderControl(){
 	function storeCurrentImage(){		
 		
 		//prevent continious image storring
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		var diff = currentTime - g_temp.storeImageLastTime;
 		
 		if(diff < 20)
@@ -17077,7 +17091,7 @@ function UGZoomSliderControl(){
 		
 		g_temp.objFitImageSize = g_functions.getImageInsideParentDataByImage(g_temp.objImage, scaleMode, objPadding);
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		g_temp.storeImageLastTime = currentTime;
 		
 		return(true);
@@ -19849,7 +19863,7 @@ function UniteGalleryMain(){
 			 //throw new Error("Wrong theme function: " + g_options.theme.toString());
 		 
 		 //validate height and width
-		 if(jQuery.isNumeric(g_options.gallery_height) && g_options.gallery_height < g_options.gallery_min_height)
+		 if(ugIsNumeric(g_options.gallery_height) && g_options.gallery_height < g_options.gallery_min_height)
 			 throw new Error("The <b>gallery_height</b> option must be bigger then <b>gallery_min_height option</b>");
 		 
 		 if(g_options.gallery_width < g_options.gallery_min_width)
@@ -21180,7 +21194,7 @@ function UniteGalleryMain(){
 	 */
 	function advanceNextStep(){
 		
-		var timeNow = jQuery.now();
+		var timeNow = Date.now();
 		var timeDiff = timeNow - g_temp.playTimeLastStep;
 		g_temp.playTimeLastStep = timeNow;
 		
@@ -21219,7 +21233,7 @@ function UniteGalleryMain(){
 		g_temp.isPlayModePaused = false;
 		
 		g_temp.playTimePassed = 0;
-		g_temp.playTimeLastStep = jQuery.now();
+		g_temp.playTimeLastStep = Date.now();
 		
 		g_temp.playHandle = setInterval(advanceNextStep, g_temp.playStepInterval);
 		
@@ -21249,7 +21263,7 @@ function UniteGalleryMain(){
 			return(true);
 		
 		g_temp.playTimePassed = 0;
-		g_temp.playTimeLastStep = jQuery.now();
+		g_temp.playTimeLastStep = Date.now();
 	}
 	
 	
@@ -21277,7 +21291,7 @@ function UniteGalleryMain(){
 			return(true);
 		
 		g_temp.isPlayModePaused = false;
-		g_temp.playTimeLastStep = jQuery.now();
+		g_temp.playTimeLastStep = Date.now();
 		g_temp.playHandle = setInterval(advanceNextStep, g_temp.playStepInterval);
 		
 	}
@@ -21724,7 +21738,7 @@ function UniteGalleryMain(){
 		if(!arrParams)
 			g_objGallery.trigger(event);
 		else{
-			if(jQuery.type(arrParams) != "array")
+			if(!Array.isArray(arrParams))
 				arrParams = [arrParams];
 			
 			g_objGallery.trigger(event, arrParams);
@@ -24268,7 +24282,7 @@ function UGCarousel(){
 		
 		t.pauseAutoplay();
 		
-		g_temp.startTime = jQuery.now();	
+		g_temp.startTime = Date.now();	
 		g_temp.startMousePos = getMousePos(event);
 		g_temp.startInnerPos = getInnerPos();
 		g_temp.lastTime = g_temp.startTime;

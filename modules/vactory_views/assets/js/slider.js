@@ -33,7 +33,7 @@
           // Grab slider.
           var $slider = $(this);
           // Grab views slider settings.
-          var $settings_views = $.parseJSON($slider.attr('data-settings'));
+          var $settings_views = JSON.parse($slider.attr('data-settings'));
           // Default settings.
           var $settings_defaults = {
             rtl: rtlMode,
