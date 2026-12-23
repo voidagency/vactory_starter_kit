@@ -67,7 +67,7 @@ class QuizForm extends FormBase {
     ModuleHandlerInterface $moduleHandler,
     QueueFactory $queueFactory,
     VactoryDevTools $vactoryDevTools,
-    RendererInterface $renderer
+    RendererInterface $renderer,
   ) {
     $this->quizManager = $quizManager;
     $this->moduleHandler = $moduleHandler;
@@ -164,7 +164,7 @@ class QuizForm extends FormBase {
       if (isset($quiz['certificat'])) {
         $min_required_result = $quiz['certificat']['min_required_result'];
         $user_perfect_mark = (int) $results['perfect_mark'];
-        $user_result_percentage = intval(round(($user_perfect_mark*100)/(int) $perfect_mark));
+        $user_result_percentage = intval(round(($user_perfect_mark * 100) / (int) $perfect_mark));
         if ($user_result_percentage >= $min_required_result) {
           $generate_certificat_method = $this->quizCertificatSettings->get('method');
           if ($generate_certificat_method === 'html2pdf') {
@@ -256,7 +256,7 @@ class QuizForm extends FormBase {
         return $answer !== 0;
       });
       $user_answer = array_values($user_answer);
-      $user_score = isset($results['user_mark']) ? $results['user_mark'] : 0;
+      $user_score = $results['user_mark'] ?? 0;
       if (
         !empty($user_answer) &&
         count($user_answer) === count($correct_answers) &&
@@ -336,7 +336,11 @@ class QuizForm extends FormBase {
       (isset($results['certificat']) && $results['certificat'] !== 1)
     ) {
       // Certificate not yet generated so add item to quiz certificat.
-      // Queue processor so the certificat will be generated later.
+      // Queue processor so the certificat will be generated later, by
+      // vactory_quiz_certificat, which vactory_quiz does not require.
+      if (!\Drupal::hasService('vactory_quiz_certificat.manager')) {
+        return $certificat_url;
+      }
       $certificat_info = \Drupal::service('vactory_quiz_certificat.manager')->getCertificatInfos($quiz['entity_id']);
       if (is_array($certificat_info)) {
         $certificat_queue_processor = $this->queueFactory->get('quiz_certificat_queue_processor');
