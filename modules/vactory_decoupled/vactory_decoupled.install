@@ -14,6 +14,7 @@ use Drupal\link\LinkItemInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
+use Drupal\vactory_decoupled\OAuth2\FrontClientScopes;
 use Drupal\vactory_decoupled\OAuth2\UserGrantScopeRepository;
 use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
 
@@ -496,10 +497,7 @@ function _vactory_decoupled_add_grant_types(array $grant_types): int {
  *   Number of role scopes opened to the user grants.
  */
 function _vactory_decoupled_user_grant_scopes(): int {
-  $grants = array_diff(
-    array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions()),
-    ['client_credentials', 'authorization_code', 'implicit'],
-  );
+  $grants = FrontClientScopes::userGrants();
   $storage = \Drupal::entityTypeManager()->getStorage('oauth2_scope');
   $updated = 0;
   if (!$storage->loadByProperties(['name' => UserGrantScopeRepository::AUTHENTICATED_SCOPE])) {

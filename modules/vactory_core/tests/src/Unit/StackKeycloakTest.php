@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Unit;
 
 use Drupal\Tests\UnitTestCase;
+use Drupal\Tests\vactory_core\Traits\RequiresRepositoryFilesTrait;
 
 /**
  * Shared Keycloak of the scripts/stack instances (Redmine #71573).
@@ -18,10 +19,14 @@ use Drupal\Tests\UnitTestCase;
  */
 class StackKeycloakTest extends UnitTestCase {
 
+  use RequiresRepositoryFilesTrait;
+
   /**
-   * Directory of scripts/stack.
+   * Returns the directory of scripts/stack, absent from the Composer package.
    */
-  private const STACK = __DIR__ . '/../../../../../scripts/stack';
+  private function stack(): string {
+    return $this->requireRepositoryPath('scripts/stack');
+  }
 
   /**
    * Temporary directory.
@@ -56,7 +61,7 @@ class StackKeycloakTest extends UnitTestCase {
    */
   private function stackSettings(string $secrets): array {
     file_put_contents($this->dir . '/secrets.env', $secrets);
-    $template = file_get_contents(self::STACK . '/templates/settings.stack.php');
+    $template = file_get_contents($this->stack() . '/templates/settings.stack.php');
     $this->assertStringContainsString("'/var/www/stack/secrets.env'", $template);
     file_put_contents($this->dir . '/settings.stack.php', str_replace("'/var/www/stack/secrets.env'", var_export($this->dir . '/secrets.env', TRUE), $template));
     return (static function (string $file): array {
@@ -132,7 +137,7 @@ class StackKeycloakTest extends UnitTestCase {
    * with the secrets of the instance.
    */
   public function testRealmTemplateHasNoSecret(): void {
-    $realm = json_decode(file_get_contents(self::STACK . '/templates/keycloak-realm.json'), TRUE, 512, JSON_THROW_ON_ERROR);
+    $realm = json_decode(file_get_contents($this->stack() . '/templates/keycloak-realm.json'), TRUE, 512, JSON_THROW_ON_ERROR);
     $this->assertSame('vactory-test', $realm['realm']);
     foreach (['clients', 'users', 'roles'] as $key) {
       $this->assertArrayNotHasKey($key, $realm);
@@ -144,7 +149,7 @@ class StackKeycloakTest extends UnitTestCase {
    * Version pinned, memory guard, removal of the client by "stack rm".
    */
   public function testScriptPinsGuardsAndCleans(): void {
-    $script = file_get_contents(self::STACK . '/stack');
+    $script = file_get_contents($this->stack() . '/stack');
     $this->assertSame(1, preg_match('#^KC_IMAGE="\$\{VACTORY_STACK_KEYCLOAK_IMAGE:-quay\.io/keycloak/keycloak:(\d+\.\d+\.\d+)\}"$#m', $script), 'Keycloak image pinned to an exact version.');
     $this->assertStringContainsString('check_docker_memory "Démarrage de Keycloak" "$KC_MB"', $script, 'Keycloak memory counted by the memory guard.');
     $this->assertStringContainsString('need=$((need + extra))', $script);
@@ -158,14 +163,14 @@ class StackKeycloakTest extends UnitTestCase {
     // public address for the browser, container address for the site, secret
     // encrypted as oauth_login_oauth2 reads it (Utilities::decrypt).
     $this->assertStringContainsString('[ "$(meta_get "$1" KEYCLOAK)" != 1 ] || steps="$steps keycloak"', $script);
-    $setup = file_get_contents(self::STACK . '/lib/setup.php');
+    $setup = file_get_contents($this->stack() . '/lib/setup.php');
     $this->assertStringContainsString("'keycloak' => stack_setup_keycloak(),", $setup);
     $this->assertStringContainsString("\$utilities::encrypt(\$secrets['STACK_KC_CLIENT_SECRET'])", $setup);
     $this->assertStringContainsString("'miniorange_auth_client_authorize_endpoint' => \$public . '/auth'", $setup);
     $this->assertStringContainsString("'miniorange_auth_client_access_token_ep' => \$internal . '/token'", $setup);
     $this->assertStringContainsString("'miniorange_auth_client_user_info_ep' => \$internal . '/userinfo'", $setup);
     // Secrets never printed: the helper prints names and counts only.
-    $helper = file_get_contents(self::STACK . '/lib/keycloak.py');
+    $helper = file_get_contents($this->stack() . '/lib/keycloak.py');
     $this->assertDoesNotMatchRegularExpression("/print\\([^)]*(SECRET|PASSWORD|access_token)/", $helper);
     // Test accounts keep their id ("sub") across a new realm: the site
     // refuses another id for an account already linked (vactory_decoupled).

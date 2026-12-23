@@ -24,15 +24,23 @@ const TAMPERED = 'fields[user--user]=name,mail';
 test.use({ storageState });
 
 let nid: string | null = null;
+// Module activé par cette spec : remis dans son état d'avant à la fin, pour
+// que les specs suivantes tournent sur le même site (Redmine #73238).
+let newsInstalledHere = false;
 
 test.beforeAll(() => {
   test.skip(!process.env.E2E_DRUSH, 'E2E_DRUSH absent (lancer par run.sh)');
   const active = drush(['pm:list', '--status=enabled', '--type=module', '--field=name']).split('\n');
-  if (!active.includes('vactory_news')) drush(['pm:install', 'vactory_news', '-y']);
+  if (!active.includes('vactory_news')) {
+    drush(['pm:install', 'vactory_news', '-y']);
+    newsInstalledHere = true;
+  }
 });
 
 test.afterAll(() => {
-  if (nid && process.env.E2E_DRUSH) drush(['entity:delete', 'node', nid]);
+  if (!process.env.E2E_DRUSH) return;
+  if (nid) drush(['entity:delete', 'node', nid]);
+  if (newsInstalledHere) drush(['pm:uninstall', 'vactory_news', '-y']);
 });
 
 test('webmaster : les filtres JSON:API masqués ne sont pas enregistrés', async ({ page }) => {

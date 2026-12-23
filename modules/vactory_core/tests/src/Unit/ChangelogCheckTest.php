@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Unit;
 
 use Drupal\Tests\UnitTestCase;
+use Drupal\Tests\vactory_core\Traits\RequiresRepositoryFilesTrait;
 
 /**
  * Check of CHANGELOG.md run by the "pr-checks" pipeline (Redmine #72773).
@@ -15,6 +16,8 @@ use Drupal\Tests\UnitTestCase;
  * @group vactory_core
  */
 class ChangelogCheckTest extends UnitTestCase {
+
+  use RequiresRepositoryFilesTrait;
 
   /**
    * A well-formed CHANGELOG passes.
@@ -60,10 +63,10 @@ class ChangelogCheckTest extends UnitTestCase {
    *   Exit code and output.
    */
   private function check(string $changelog): array {
+    $script = $this->requireRepositoryPath('scripts/ci/changelog-check.sh');
     $dir = sys_get_temp_dir() . '/vsk-changelog-' . bin2hex(random_bytes(4));
     mkdir($dir);
     file_put_contents($dir . '/CHANGELOG.md', $changelog);
-    $script = dirname(__DIR__, 5) . '/scripts/ci/changelog-check.sh';
     $command = sprintf('cd %s && TODAY=2026-12-23 GIT_CEILING_DIRECTORIES=%s bash %s CHANGELOG.md 2>&1', escapeshellarg($dir), escapeshellarg(dirname($dir)), escapeshellarg($script));
     exec($command, $lines, $code);
     unlink($dir . '/CHANGELOG.md');
