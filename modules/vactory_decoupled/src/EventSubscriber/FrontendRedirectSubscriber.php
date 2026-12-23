@@ -3,12 +3,12 @@
 namespace Drupal\vactory_decoupled\EventSubscriber;
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Render\HtmlResponse;
 use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Site\Settings;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
@@ -18,7 +18,9 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * - The "not found" page (route system.404) redirects to the same path on
  *   the front.
  * - Any HTML page requested on the media domain (host of BASE_MEDIA_URL) or
- *   on an "api." domain redirects to the "not found" page of the front.
+ *   on an "api." domain redirects to the "not found" page of the front. The
+ *   media domain redirect can be turned off by a site:
+ *   vactory_decoupled.settings:redirect_media_domain set to FALSE.
  *
  * The redirect replaces the response: the page cache keeps the redirect, not
  * the page it replaces, and every request gets the same answer. It used to be
@@ -27,6 +29,10 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * #72273).
  */
 class FrontendRedirectSubscriber implements EventSubscriberInterface {
+
+  public function __construct(
+    protected ConfigFactoryInterface $configFactory,
+  ) {}
 
   /**
    * Replaces the "not found" page by the redirect to the same path.
@@ -55,11 +61,27 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
    */
   public function onFrontOnlyDomainPage(ResponseEvent $event): void {
     $frontend_url = $this->frontendUrl($event);
-    if ($frontend_url && $event->isMainRequest() && $this->isFrontOnlyDomain($event->getRequest())) {
+    if (!$frontend_url || !$event->isMainRequest()) {
+      return;
+    }
+    $host = $event->getRequest()->getHttpHost();
+    $redirect = str_starts_with($host, 'api.');
+    // Varies by the domain: the same route answers a page on the other
+    // domains, also in the dynamic page cache.
+    $cacheability = (new CacheableMetadata())->setCacheContexts(['url.site']);
+    if (!$redirect && $this->isMediaDomain($host)) {
+      $settings = $this->configFactory->get('vactory_decoupled.settings');
+      // A config without the key (exported before it existed) redirects.
+      $redirect = $settings->get('redirect_media_domain') !== FALSE;
+      // The page or the redirect follows the setting when it changes.
+      $cacheability->addCacheableDependency($settings);
+      if (!$redirect) {
+        $event->getResponse()->addCacheableDependency($cacheability);
+      }
+    }
+    if ($redirect) {
       $response = new TrustedRedirectResponse($frontend_url . '/not-found');
-      // Varies by the domain: the same route answers a page on the other
-      // domains, also in the dynamic page cache.
-      $response->addCacheableDependency((new CacheableMetadata())->setCacheContexts(['url.site']));
+      $response->addCacheableDependency($cacheability);
       $event->setResponse($response);
     }
   }
@@ -78,12 +100,11 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   * Whether the domain only serves the front: media domain or "api." domain.
+   * Whether the host is the media domain (host of BASE_MEDIA_URL).
    */
-  protected function isFrontOnlyDomain(Request $request): bool {
-    $host = $request->getHttpHost();
+  protected function isMediaDomain(string $host): bool {
     $media_host = parse_url(Settings::get('BASE_MEDIA_URL', ''), PHP_URL_HOST);
-    return ($media_host && $media_host === $host) || str_starts_with($host, 'api.');
+    return $media_host && $media_host === $host;
   }
 
   /**

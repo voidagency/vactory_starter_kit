@@ -137,6 +137,55 @@ class FrontendRedirectTest extends KernelTestBase {
   }
 
   /**
+   * An HTML page on the media domain redirects to the front, by default.
+   */
+  public function testMediaDomainRedirectsByDefault(): void {
+    $this->setSetting('BASE_MEDIA_URL', 'https://media.example.com');
+    $this->assertTrue($this->config('vactory_decoupled.settings')->get('redirect_media_domain'));
+    foreach ([1, 2] as $attempt) {
+      $response = $this->request('/user/password', 'media.example.com');
+      $this->assertSame(302, $response->getStatusCode(), "Request $attempt.");
+      $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'), "Request $attempt.");
+      $this->assertContains('config:vactory_decoupled.settings', $response->getCacheableMetadata()->getCacheTags());
+    }
+  }
+
+  /**
+   * A site turns the media domain redirect off: the page is served.
+   *
+   * The "api." domain and the "not found" page still redirect.
+   */
+  public function testMediaDomainRedirectOff(): void {
+    $this->setSetting('BASE_MEDIA_URL', 'https://media.example.com');
+    $this->config('vactory_decoupled.settings')->set('redirect_media_domain', FALSE)->save();
+
+    $response = $this->request('/user/password', 'media.example.com');
+    $this->assertSame(200, $response->getStatusCode());
+    $this->assertNull($response->headers->get('Location'));
+    // Turned on again, the cached page goes.
+    $this->assertContains('config:vactory_decoupled.settings', $response->getCacheableMetadata()->getCacheTags());
+
+    $this->assertSame(302, $this->request('/user/password', 'api.example.com')->getStatusCode());
+    $this->assertSame(302, $this->request('/fr/page-without-route', 'media.example.com')->getStatusCode());
+  }
+
+  /**
+   * The update turns the redirect on where the key is missing, keeps a value.
+   */
+  public function testUpdateSetsMediaDomainRedirect(): void {
+    $this->container->get('module_handler')->loadInclude('vactory_decoupled', 'install');
+    $config = $this->config('vactory_decoupled.settings');
+
+    $config->clear('redirect_media_domain')->save();
+    vactory_decoupled_update_10205();
+    $this->assertTrue($this->config('vactory_decoupled.settings')->get('redirect_media_domain'));
+
+    $config->set('redirect_media_domain', FALSE)->save();
+    vactory_decoupled_update_10205();
+    $this->assertFalse($this->config('vactory_decoupled.settings')->get('redirect_media_domain'));
+  }
+
+  /**
    * Sends a GET request through the HTTP kernel.
    */
   protected function request(string $path, string $host = 'localhost'): Response {

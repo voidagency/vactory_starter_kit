@@ -32,4 +32,7 @@ vactory_decoupled.settings:
       sequence:
         type: string
         label: 'Field name'
+    redirect_media_domain:
+      type: boolean
+      label: 'Redirect the HTML pages of the media domain to the front'
 
