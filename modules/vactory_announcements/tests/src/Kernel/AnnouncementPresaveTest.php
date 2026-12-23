@@ -5,7 +5,9 @@ namespace Drupal\Tests\vactory_announcements\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\taxonomy\Entity\Term;
+use Drupal\user\Entity\User;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Saving an announcement, with or without its display duration.
@@ -17,6 +19,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_announcements
  */
+#[RunTestsInSeparateProcesses]
 class AnnouncementPresaveTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
@@ -80,6 +83,49 @@ class AnnouncementPresaveTest extends KernelTestBase {
     $node->save();
 
     $this->assertEquals(1700000000 + 30 * 24 * 3600, $node->get('unpublish_on')->value);
+  }
+
+  /**
+   * Publishing a never approved announcement notifies its owner once.
+   *
+   * The notification message names the display duration ("!period_validity"):
+   * an announcement saved without it (import, migration, API) stopped on an
+   * error at its first publication. The presave hook also read
+   * field_already_approved without checking that it has a value
+   * (Redmine #73044).
+   */
+  public function testFirstPublicationNotifiesOwner(): void {
+    $this->config('system.mail')->set('interface.default', 'test_mail_collector')->save();
+    $owner = User::create(['name' => 'announcer', 'mail' => 'announcer@example.com']);
+    $owner->save();
+    $node = Node::create([
+      'type' => 'announcement',
+      'title' => 'Announcement to approve',
+      'uid' => $owner->id(),
+      'status' => 0,
+    ]);
+    $node->save();
+
+    // Warnings silenced with @ (Twig cache reads) are left to PHP.
+    set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
+      if (!(error_reporting() & $level)) {
+        return FALSE;
+      }
+      throw new \ErrorException($message, 0, $level, $file, $line);
+    }, E_WARNING);
+    try {
+      $node->setPublished()->save();
+      $node->setUnpublished()->save();
+      $node->setPublished()->save();
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    $this->assertEquals(1, $node->get('field_already_approved')->value);
+    $mails = $this->container->get('state')->get('system.test_mail_collector', []);
+    $this->assertCount(1, $mails);
+    $this->assertEquals('announcer@example.com', $mails[0]['to']);
   }
 
 }

@@ -4,12 +4,14 @@ namespace Drupal\Tests\vactory_dynamic_field\Kernel;
 
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Update hooks of vactory_dynamic_field enable paragraphs_edit when missing.
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class UpdateParagraphsEditTest extends KernelTestBase {
 
   /**
