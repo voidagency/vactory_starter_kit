@@ -50,6 +50,13 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
   protected $messenger;
 
   /**
+   * The entity field manager.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected $entityFieldManager;
+
+  /**
    * Vactory Content Package Service constructor.
    */
   public function __construct(FileSystemInterface $fileSystem, ArchiverManager $archiverManager, MessengerInterface $messenger, EntityTypeManagerInterface $entityTypeManager, EntityFieldManagerInterface $entityFieldManager) {
@@ -57,7 +64,6 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
     $this->archiverManager = $archiverManager;
     $this->messenger = $messenger;
     $this->entityTypeManager = $entityTypeManager;
-    $this->entityFieldManager = $entityFieldManager;
     $this->entityFieldManager = $entityFieldManager;
   }
 
@@ -332,7 +338,7 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
   /**
    * ExtractLinksInfo for Menu.
    */
-  public static function extractLinksInfo($tree, &$links_info, $menu_name = '', $languages = [], $parent_id = NULL, EntityFieldManagerInterface $entityFieldManager = NULL) {
+  public static function extractLinksInfo($tree, &$links_info, $menu_name = '', $languages = [], $parent_id = NULL, ?EntityFieldManagerInterface $entityFieldManager = NULL) {
     $contentPackageManager = \Drupal::service('vactory_content_package.manager');
 
     foreach ($tree as $element) {
