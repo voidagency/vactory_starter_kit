@@ -16,24 +16,23 @@
  */
 #}
 
-{% apply spaceless %}
-  <div class="accordion accordion--faq" id="{{ id }}">
-    {% for item in items %}
-      <div class="accordion-item">
-        <div class="accordion-header" id="heading{{id ~ loop.index}}">
-          <h3 class="mb-0">
-            <button type="button" class="btn btn-link" data-toggle="collapse" data-target="{{'#' ~ id ~ loop.index}}" aria-expanded="false" aria-controls="{{id ~ loop.index}}">
+<div class="accordion accordion--faq" id="{{ id }}">
+  {%- for item in items -%}
+    <div class="accordion-item">
+      {#- -#}<div class="accordion-header" id="heading{{id ~ loop.index}}">
+        {#- -#}<h3 class="mb-0">
+          {#- -#}<button type="button" class="btn btn-link" data-toggle="collapse" data-target="{{'#' ~ id ~ loop.index}}" aria-expanded="false" aria-controls="{{id ~ loop.index}}">
               {{ item.question }}
             </button>
-          </h3>
-        </div>
+        {#- -#}</h3>
+      {#- -#}</div>
 
-        <div id="{{id ~ loop.index}}" class="collapse" aria-labelledby="heading{{id ~ loop.index}}" data-parent="{{'#' ~ id}}">
-          <div class="accordion-body">
-            {{ item.answer|raw }}
-          </div>
+      {#- -#}<div id="{{id ~ loop.index}}" class="collapse" aria-labelledby="heading{{id ~ loop.index}}" data-parent="{{'#' ~ id}}">
+        {#- -#}<div class="accordion-body">
+          {{- item.answer|raw -}}
         </div>
-      </div>
-    {% endfor %}
-  </div>
-{% endapply %}
+      {#- -#}</div>
+    {#- -#}</div>
+  {%- endfor -%}
+</div>
+{#- Nothing after the markup. -#}

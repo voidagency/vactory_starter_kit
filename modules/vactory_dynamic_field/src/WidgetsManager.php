@@ -4,13 +4,14 @@ namespace Drupal\vactory_dynamic_field;
 
 use Drupal\Component\Plugin\Mapper\MapperInterface;
 use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Logger\LoggerChannelFactory;
 use Drupal\Core\Plugin\DefaultPluginManager;
-use Drupal\Component\Serialization\Yaml;
+use Drupal\vactory_dynamic_field\Attribute\PlatformProvider;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
 
@@ -51,8 +52,12 @@ class WidgetsManager extends DefaultPluginManager implements WidgetsManagerInter
     LoggerChannelFactory $logger,
     ConfigFactoryInterface $configFactory,
   ) {
+    // Plugins are declared by attribute; the annotation, deprecated by the
+    // core, is still read: the plugins of the profile and of the projects use
+    // it (Redmine #73149).
     parent::__construct('Plugin/vactory_dynamic_field/Platform', $namespaces, $module_handler,
       'Drupal\vactory_dynamic_field\VactoryDynamicFieldPluginInterface',
+      PlatformProvider::class,
       'Drupal\vactory_dynamic_field\Annotation\PlatformProvider'
     );
     $this->alterInfo('vactory_dynamic_field_info');

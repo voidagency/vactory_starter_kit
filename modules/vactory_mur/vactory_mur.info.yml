@@ -7,6 +7,6 @@ dependencies:
   - views_infinite_scroll
   - drupal:node
   - vactory_page
-version: 1.0
+version: '1.0'
 core_version_requirement: ^10.3 || ^11
 configure: vactory_mur.admin_settings
