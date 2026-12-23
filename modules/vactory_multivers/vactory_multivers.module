@@ -112,7 +112,11 @@ function vactory_multivers_node_internal_blocks_alter(&$value, $entity, ?Cacheab
   $dynamic_field_manager = \Drupal::service('vactory_decoupled.dynamic_field_manager');
   foreach ($blocks as $name => $block) {
     $field_value = $multivers_term->get($block['field'])->getValue();
-    $processed = $dynamic_field_manager->process(reset($field_value));
+    // process() reports the cacheability of a widget, and gives it to
+    // hook_df_jsonapi_output_alter(), only through the object it is given.
+    $block_cacheability = new CacheableMetadata();
+    $processed = $dynamic_field_manager->process(reset($field_value), $block_cacheability);
+    $cacheability->addCacheableDependency($block_cacheability);
     if (($processed['cacheability'] ?? NULL) instanceof CacheableDependencyInterface) {
       $cacheability->addCacheableDependency($processed['cacheability']);
     }

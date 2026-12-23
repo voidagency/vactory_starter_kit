@@ -27,20 +27,24 @@ class MultiversInternalBlocksCacheabilityTest extends ModuleInstallTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->container->get('module_installer')->install(['vactory_multivers']);
+    $this->container->get('module_installer')->install(['vactory_multivers', 'vactory_multivers_test']);
   }
 
   /**
    * The cacheability of the internal blocks field, through the real path.
    */
   public function testInternalBlocksCacheability(): void {
-    // A widget unknown to the site: process() gives an empty value that
-    // varies by the "q" query argument (DynamicFieldManager::process()).
+    // A widget of the site (vactory_multivers_test): process() gives its
+    // content, and its cacheability only through the object it is given;
+    // hook_df_jsonapi_output_alter() of the test module adds a tag to it. A
+    // widget unknown to the site: process() gives an empty value. Both vary by
+    // the "q" query argument (DynamicFieldManager::process()).
+    $known = ['widget_id' => 'vactory_multivers_test:simple', 'widget_data' => '{"0":{"title":"Header"}}'];
     $widget = ['widget_id' => 'unknown_module:unknown', 'widget_data' => '{"a":1}'];
     $term = Term::create([
       'vid' => 'multivers',
       'name' => 'Multivers',
-      'field_multivers_header' => $widget,
+      'field_multivers_header' => $known,
       'field_multivers_footer' => $widget,
       'field_multivers_toolbox' => $widget,
     ]);
@@ -60,13 +64,17 @@ class MultiversInternalBlocksCacheabilityTest extends ModuleInstallTestBase {
     $access = $field->access('view', NULL, TRUE);
     $blocks = $field->getValue()[0] ?? [];
 
+    $multivers_blocks = array_values(array_filter($blocks, fn($block) => str_starts_with($block['id'] ?? '', 'vactory_multivers_')));
+    $header = json_decode($multivers_blocks[0]['content']['widget_data'] ?? '', TRUE);
+    $this->assertSame('vactory_multivers_test:simple', $header['template'] ?? NULL, 'The header is processed.');
+    $this->assertSame('Header', $header['components'][0]['title'] ?? NULL);
     $empty = ['widget_id' => '', 'widget_data' => '{}'];
     $this->assertSame([
       [
         'id' => 'vactory_multivers_header',
         'label' => 'Vactory multivers header',
         'region' => 'header',
-        'content' => $empty,
+        'content' => $multivers_blocks[0]['content'] ?? NULL,
         'classes' => '',
         'body_classes' => '',
         'html_classes' => '',
@@ -97,10 +105,11 @@ class MultiversInternalBlocksCacheabilityTest extends ModuleInstallTestBase {
         'container' => 'narrow_width',
         'container_spacing' => 'small_space',
       ],
-    ], array_values(array_filter($blocks, fn($block) => str_starts_with($block['id'] ?? '', 'vactory_multivers_'))));
+    ], $multivers_blocks);
 
     $this->assertContains('url.query_args:q', $access->getCacheContexts(), 'The contexts of the processed dynamic fields.');
     $this->assertContains('taxonomy_term:' . $term->id(), $access->getCacheTags(), 'The multivers term.');
+    $this->assertContains('vactory_multivers_test_widget', $access->getCacheTags(), 'The tag a hook adds to the processed widget.');
     $this->assertContains('config:vactory_multivers.settings', $access->getCacheTags(), 'The settings of the module.');
   }
 
