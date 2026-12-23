@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Site\Settings;
@@ -18,7 +19,11 @@ use Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider;
 
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryDecoupledRequirements::runtime()
+ * instead; this function is kept for earlier versions (Redmine #73149).
  */
+#[LegacyRequirementsHook]
 function vactory_decoupled_requirements($phase) {
   $requirements = [];
   if ($phase === 'runtime') {

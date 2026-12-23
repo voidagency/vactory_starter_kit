@@ -104,7 +104,11 @@ class ProfileModuleCopiesTest extends KernelTestBase {
     $report = $this->statusReport();
     $this->assertArrayHasKey(static::KEY, $report);
     $line = $report[static::KEY];
-    $this->assertSame(REQUIREMENT_WARNING, $line['severity']);
+    // An enum from Drupal 11.2 (hook_runtime_requirements()), the integer
+    // before.
+    $severity = $line['severity'];
+    $this->assertSame(REQUIREMENT_WARNING, $severity instanceof \BackedEnum ? $severity->value : $severity);
+    $this->assertSame('Profile modules replaced by a copy', (string) $line['title']);
     $this->assertSame('1 module', (string) $line['value']);
     $description = (string) $this->container->get('renderer')->renderInIsolation($line['description']);
     $this->assertStringContainsString("vactory_banner: $loaded loaded instead of $profile/modules/vactory_banner", $description);
