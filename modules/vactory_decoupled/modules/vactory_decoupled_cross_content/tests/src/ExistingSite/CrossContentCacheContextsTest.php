@@ -72,6 +72,26 @@ class CrossContentCacheContextsTest extends CrossContentTestBase {
   }
 
   /**
+   * A node read after a collection of its type keeps its related contents.
+   *
+   * In the collection, the block of node C has no node to relate to and is
+   * empty. Node C read afterwards, by its own resource, lists its related
+   * contents: the empty value is not served again (Redmine #72666).
+   */
+  public function testNodeReadAfterItsCollection(): void {
+    $block_id = $this->placeCrossContentBlock();
+    $c = self::node($this->others[1]);
+    $expected_c = self::sorted($this->current, $this->others[0]);
+    // Node A only gives the URL of the resources of the type.
+    $this->blockNids(self::node($this->current), $block_id);
+
+    foreach (['cold', 'warm'] as $pass) {
+      $this->assertSame([[]], $this->collectionBlockNids($block_id), "Collection, $pass");
+      $this->assertSame($expected_c, $this->blockNids($c, $block_id), "C after its collection, $pass");
+    }
+  }
+
+  /**
    * Collections of the block in the nodes of a collection of the type.
    *
    * @param string $block_id
