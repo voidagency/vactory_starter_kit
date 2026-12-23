@@ -9,6 +9,7 @@ use Drupal\node\NodeInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The vote routes of vactory_rate, through the HTTP kernel.
@@ -18,6 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @group vactory_rate
  */
+#[RunTestsInSeparateProcesses]
 class VoteRouteTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Installing vactory_decoupled with jsonapi sets the JSON:API settings.
@@ -17,6 +18,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonapiSettingsInstallTest extends KernelTestBase {
 
   /**
