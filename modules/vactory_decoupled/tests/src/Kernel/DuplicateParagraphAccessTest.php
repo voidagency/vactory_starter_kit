@@ -86,4 +86,25 @@ class DuplicateParagraphAccessTest extends KernelTestBase {
     ], json_decode($response->getContent(), TRUE));
   }
 
+  /**
+   * Other errors of the deletion: the exception code, or 400 without one.
+   *
+   * Characterization of the status chosen in the catch (Redmine #73240).
+   */
+  public function testDeleteErrorStatus(): void {
+    // Account 1 has every permission.
+    $admin = User::create(['uid' => 1, 'name' => 'admin', 'status' => 1]);
+    $admin->save();
+    $this->container->get('current_user')->setAccount($admin);
+    $controller = DuplicateParagraphController::create($this->container);
+
+    $request = Request::create('/api/paragraph/delete', 'POST', [], [], [], [], '{not json');
+    $response = $controller->delete($request);
+    $this->assertSame(400, $response->getStatusCode());
+    $this->assertSame([
+      'status' => FALSE,
+      'message' => 'Invalid JSON payload.',
+    ], json_decode($response->getContent(), TRUE));
+  }
+
 }

@@ -10,7 +10,7 @@
       // a second call reads its own markup and throws "The item should not be
       // image type" (Redmine #73206).
       once('vactory-unitegallery', '#gallery-carousel', context).forEach(function (gallery) {
-        var $gallery = $(gallery);
+        const $gallery = $(gallery);
         $gallery.unitegallery({
           gallery_theme: "carousel",
         });
