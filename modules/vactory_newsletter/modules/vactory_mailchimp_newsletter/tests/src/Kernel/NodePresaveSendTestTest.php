@@ -9,6 +9,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\vactory_mailchimp_newsletter\Services\CampaignsService;
 use Mailchimp\MailchimpCampaigns;
 use Mailchimp\MailchimpLists;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Saving a newsletter with "send test" sends it to the tester.
@@ -19,6 +20,7 @@ use Mailchimp\MailchimpLists;
  *
  * @group vactory_mailchimp_newsletter
  */
+#[RunTestsInSeparateProcesses]
 class NodePresaveSendTestTest extends KernelTestBase {
 
   /**
