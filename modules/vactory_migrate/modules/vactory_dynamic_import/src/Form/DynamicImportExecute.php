@@ -318,25 +318,30 @@ class DynamicImportExecute extends ConfirmFormBase {
 
   /**
    * Helper function to trim the header of the CSV file.
+   *
+   * The file is written back with the delimiter it was read with. The escape
+   * character, passed since PHP 8.4 deprecates its default, stays the
+   * backslash: the other readers of the file (upload checks, CSV migration
+   * source) still use it.
    */
   protected function trimCsvHeader($file_uri, $delimiter = ',') {
     $trimmed_data = [];
     if (($handle = fopen($file_uri, 'r+')) !== FALSE) {
-      $header = fgetcsv($handle, NULL, $delimiter);
+      $header = fgetcsv($handle, NULL, $delimiter, '"', '\\');
       if ($header) {
         // Trim each header field.
         $trimmed_header = array_map('trim', $header);
         $trimmed_data[] = $trimmed_header;
 
         // Get the rest of the file content.
-        while (($data = fgetcsv($handle, NULL, $delimiter)) !== FALSE) {
+        while (($data = fgetcsv($handle, NULL, $delimiter, '"', '\\')) !== FALSE) {
           $trimmed_data[] = $data;
         }
 
         // Rewrite the trimmed data back to the file.
         rewind($handle);
         foreach ($trimmed_data as $row) {
-          fputcsv($handle, $row, $delimiter);
+          fputcsv($handle, $row, $delimiter, '"', '\\');
         }
         // Truncate the file to remove any extra content from the original.
         ftruncate($handle, ftell($handle));
