@@ -11,6 +11,7 @@ use Drupal\vactory_dynamic_field\Form\ModalForm;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Removing or adding a component of a multiple widget keeps the chosen order.
@@ -27,6 +28,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class ModalFormRemoveComponentTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

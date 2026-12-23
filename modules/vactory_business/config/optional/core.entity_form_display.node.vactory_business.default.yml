@@ -325,15 +325,5 @@ content:
     region: content
     settings: {  }
     third_party_settings: {  }
-  vcc:
-    type: vcc_entity_reference_autocomplete
-    weight: 11
-    region: content
-    settings:
-      match_operator: CONTAINS
-      size: '60'
-      placeholder: ''
-      match_limit: 10
-    third_party_settings: {  }
 hidden:
   machine_name: true
