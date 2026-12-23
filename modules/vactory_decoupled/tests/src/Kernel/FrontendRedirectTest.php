@@ -4,7 +4,10 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\PageCache\ChainRequestPolicy;
+use Drupal\Core\PageCache\RequestPolicy\NoSessionOpen;
 use Drupal\KernelTests\KernelTestBase;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -16,7 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  * hook_preprocess_page(): the first request got a 302, the page cache kept the
  * 404 page, and the next requests got the 404 (Redmine #72273). The requests
  * go through the HTTP kernel, as an anonymous visitor. The redirect is the
- * response itself: what a cache keeps is the redirect.
+ * response itself: what a cache keeps is the redirect. The page cache is
+ * allowed on the command line here (core refuses it there), so that a second
+ * request is served from it.
  *
  * @group vactory_decoupled
  */
@@ -66,6 +71,14 @@ class FrontendRedirectTest extends KernelTestBase {
       $container->register('cache.jsonapi_resource_types', NullBackend::class)
         ->addArgument('jsonapi_resource_types');
     }
+    // The page cache of core refuses the requests of the command line: here,
+    // only an open session prevents it, as for a visitor.
+    $container->getDefinition('page_cache_request_policy')
+      ->setClass(ChainRequestPolicy::class)
+      ->setArguments([]);
+    $container->register('vactory_decoupled_test.no_session_open', NoSessionOpen::class)
+      ->addArgument(new Reference('session_configuration'))
+      ->addTag('page_cache_request_policy');
   }
 
   /**
@@ -120,6 +133,39 @@ class FrontendRedirectTest extends KernelTestBase {
       $this->assertSame(302, $response->getStatusCode(), "Request $attempt.");
       $this->assertSame('https://front.example.com/fr/page-without-route', $response->headers->get('Location'), "Request $attempt.");
     }
+  }
+
+  /**
+   * The page cache keeps the redirect, not the "not found" page.
+   *
+   * Before, the first request got the redirect sent during rendering, and the
+   * page cache served the 404 page to the next ones.
+   */
+  public function testPageCacheKeepsTheRedirect(): void {
+    $this->container->get('module_installer')->install(['page_cache']);
+    // The messages of the module installs turned the page cache off for this
+    // request: a visitor starts without them.
+    $this->container->get('messenger')->deleteAll();
+    $this->container->get('kernel')->rebuildContainer();
+    $this->container = \Drupal::getContainer();
+    $redirect = ['302', 'https://front.example.com/fr/page-without-route'];
+    $this->assertSame([
+      ['MISS', ...$redirect],
+      ['HIT', ...$redirect],
+    ], [
+      $this->pageCacheAnswer('/fr/page-without-route'),
+      $this->pageCacheAnswer('/fr/page-without-route'),
+    ]);
+    $redirect = ['302', 'https://front.example.com/not-found'];
+    $this->assertSame([
+      ['MISS', ...$redirect],
+      ['HIT', ...$redirect],
+    ], [
+      $this->pageCacheAnswer('/user/password', 'api.example.com'),
+      $this->pageCacheAnswer('/user/password', 'api.example.com'),
+    ]);
+    // The page of the main domain is not the cached redirect.
+    $this->assertSame(200, $this->request('/user/password')->getStatusCode());
   }
 
   /**
@@ -186,10 +232,27 @@ class FrontendRedirectTest extends KernelTestBase {
   }
 
   /**
+   * Page cache header, status and location of the answer to a request.
+   */
+  protected function pageCacheAnswer(string $path, string $host = 'localhost'): array {
+    $response = $this->request($path, $host);
+    return [
+      (string) $response->headers->get('X-Drupal-Cache'),
+      (string) $response->getStatusCode(),
+      (string) $response->headers->get('Location'),
+    ];
+  }
+
+  /**
    * Sends a GET request through the HTTP kernel.
    */
   protected function request(string $path, string $host = 'localhost'): Response {
     $request = Request::create('http://' . $host . $path);
+    if ($this->container->has('http_middleware.page_cache')) {
+      // The page cache keeps the cache ID of its first request: each request
+      // of a site has its own.
+      (fn() => $this->cid = NULL)->call($this->container->get('http_middleware.page_cache'));
+    }
     $response = $this->container->get('http_kernel')->handle($request);
     $this->container->get('http_kernel')->terminate($request, $response);
     return $response;
