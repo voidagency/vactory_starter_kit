@@ -6,16 +6,24 @@
  */
 
 use Drupal\Core\Database\Database;
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 
 /**
  * Define the SFTP library location.
+ *
+ * Name kept as it is: a constant may be used by a project.
  */
 // phpcs:ignore Drupal.Semantics.ConstantName.ConstantStart
 define('SFTP_LIBRARY_URI', 'https://github.com/phpseclib/phpseclib');
 
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run
+ * VactoryWebformAutoExportRequirements::runtime() instead; this function is
+ * kept for earlier versions (Redmine #73173).
  */
+#[LegacyRequirementsHook]
 function vactory_webform_auto_export_requirements($phase) {
   $requirements = [];
   $downloadMessage = t('Please install the "PHP Secure Communications Library (phpseclib)" using "composer require phpseclib/phpseclib:^3.0" or check <a href="@link">@link</a> for more details, if you wish to enable SFTP transfer of generated CSV files.', ['@link' => SFTP_LIBRARY_URI]);

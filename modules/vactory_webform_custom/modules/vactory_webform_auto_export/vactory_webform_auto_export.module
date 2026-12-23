@@ -615,9 +615,7 @@ function vactory_webform_auto_export_update_csv_export_settings(&$form, FormStat
     $config->set('delimiter_single', $form_state->getValue('delimiter_single'));
     $config->set('delimiter_multiple', $form_state->getValue('delimiter_multiple'));
 
-    $dependencies = $config->get('dependencies');
-    $dependencies['enforced']['module'][] = 'vactory_webform_auto_export';
-    $config->set('dependencies', $dependencies)->save(TRUE);
+    $config->set('dependencies', ['enforced' => ['module' => ['vactory_webform_auto_export']]])->save();
 
     $connection = Database::getConnection();
     $query = $connection->select('webform_auto_exports', 'wex');
@@ -874,6 +872,12 @@ function vactory_webform_auto_export_cron() {
       $excluded_columns = explode(',', $export_options['excluded_columns']);
       $export_options['excluded_columns'] = array_combine($excluded_columns, $excluded_columns);
     }
+
+    // The cron runs as the anonymous user, who may not view the submissions:
+    // with the default access check, the exporter would find none. The export
+    // was set up by a user allowed to export the results of this webform
+    // (Redmine #73173).
+    $export_options['access_check'] = FALSE;
 
     $submission_exporter->setWebform($webform);
     $submission_exporter->setExporter($export_options);
