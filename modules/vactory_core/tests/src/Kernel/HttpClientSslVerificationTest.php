@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The http_client service built by vactory_core.
@@ -14,6 +15,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class HttpClientSslVerificationTest extends KernelTestBase {
 
   /**

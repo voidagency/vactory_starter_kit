@@ -7,6 +7,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The listing pages of the events list the published events.
@@ -19,6 +20,7 @@ use Drupal\views\Views;
  *
  * @group vactory_event
  */
+#[RunTestsInSeparateProcesses]
 class EventListingsTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
