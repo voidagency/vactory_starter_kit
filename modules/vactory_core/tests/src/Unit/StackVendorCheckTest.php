@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_core\Unit;
 
 use Composer\Semver\Semver;
 use Drupal\Tests\UnitTestCase;
+use Drupal\Tests\vactory_core\Traits\RequiresRepositoryFilesTrait;
 
 /**
  * Check of the Drupal source vendor/ by scripts/stack (Redmine #72198).
@@ -16,6 +17,8 @@ use Drupal\Tests\UnitTestCase;
  * @group vactory_core
  */
 class StackVendorCheckTest extends UnitTestCase {
+
+  use RequiresRepositoryFilesTrait;
 
   /**
    * Temporary source project.
@@ -108,7 +111,7 @@ class StackVendorCheckTest extends UnitTestCase {
       $packages[] = ['name' => $name, 'version' => $version, 'version_normalized' => $version];
     }
     file_put_contents($this->source . '/vendor/composer/installed.json', json_encode(['packages' => $packages]));
-    $script = dirname(__DIR__, 5) . '/scripts/stack/lib/vendor_check.php';
+    $script = $this->requireRepositoryPath('scripts/stack/lib/vendor_check.php');
     exec(sprintf('%s -d display_startup_errors=0 %s %s %s drupal/simple_oauth 2>/dev/null', escapeshellarg(PHP_BINARY), escapeshellarg($script), escapeshellarg($this->source . '/composer.json'), escapeshellarg($this->source)), $lines, $code);
     return [$code, $lines];
   }

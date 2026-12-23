@@ -11,6 +11,7 @@ use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\Tests\UnitTestCase;
+use Drupal\Tests\vactory_core\Traits\RequiresRepositoryFilesTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\RoleInterface;
 
@@ -29,10 +30,7 @@ use Drupal\user\RoleInterface;
  */
 class StackFrontScopesTest extends UnitTestCase {
 
-  /**
-   * Setup script of the stack.
-   */
-  private const SETUP = __DIR__ . '/../../../../../scripts/stack/lib/setup.php';
+  use RequiresRepositoryFilesTrait;
 
   /**
    * Install file of vactory_decoupled (user grants opened on role scopes).
@@ -64,11 +62,13 @@ class StackFrontScopesTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     if (!function_exists('stack_client_privileges')) {
+      // Setup script of the stack, absent from the Composer package.
+      $setup = $this->requireRepositoryPath('scripts/stack/lib/setup.php');
       // Read by setup.php: an unknown step, so that no step runs.
       // phpcs:ignore DrupalPractice.CodeAnalysis.VariableAnalysis.UnusedVariable
       $extra = ['--load-only'];
       try {
-        include self::SETUP;
+        include $setup;
       }
       catch (\InvalidArgumentException) {
         // Unknown step: the functions are declared, no step has run.

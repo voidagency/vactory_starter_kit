@@ -49,6 +49,7 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 
 - `TemplateSettingsKeysTest` (`vactory_dynamic_field`, Redmine #72854) : les `settings.yml` des templates du champ dynamique n'utilisent que les clés lues par la popin et la sortie JSON:API (`label`, `options`, `extra_fields`…) ; une clé mal écrite était ignorée sans erreur. Les `options` sont des propriétés d'élément de formulaire (`#…`).
 - `RequirementsHooksTest` (Redmine #73149) : tout `hook_requirements()` (ou `hook_requirements_alter()`) d'un `.install`, `.module` ou `.profile` du profil porte `#[LegacyRequirementsHook]` et a son pendant dans une classe de hook du module (`src/Hook`, `#[Hook('runtime_requirements')]` ou `#[Hook('update_requirements')]`) : sans l'attribut, dépréciation en Drupal 11.3 et hook plus lu en Drupal 13.
+- `RepositoryFilesInTestsTest` (Redmine #73256) : un test du profil qui lit un chemin `export-ignore` de `.gitattributes` (`scripts/stack`, `scripts/ci`…, absents du paquet composer) le passe à `$this->requireRepositoryPath()` de `RequiresRepositoryFilesTrait`, qui saute le test dans un projet et le lance dans le dépôt.
 Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas un cas) mérite son garde-fou ici.
 
 ## Lancer les tests en local
