@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\system\Entity\Menu;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Hook_vactory_menu_link_alter(), called by MenuItems (Redmine #72111).
@@ -18,6 +19,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class MenuLinkAlterHookTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

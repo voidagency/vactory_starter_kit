@@ -7,6 +7,7 @@ use Drupal\media\Entity\Media;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\vactory_dynamic_field_dummy\Fixtures\NetworkRecorder;
 use Drupal\vactory_dynamic_field_dummy\Services\GenerateDummyPageService;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 require_once __DIR__ . '/../../fixtures/NetworkRecorder.php';
 
@@ -20,6 +21,7 @@ require_once __DIR__ . '/../../fixtures/NetworkRecorder.php';
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class DummyImageWithoutNetworkTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;
