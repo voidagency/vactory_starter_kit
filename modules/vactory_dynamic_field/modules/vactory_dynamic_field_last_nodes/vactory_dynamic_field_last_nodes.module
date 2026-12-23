@@ -21,7 +21,10 @@ function vactory_dynamic_field_last_nodes_dynamic_field_content_alter(&$content)
       if (!empty($content_type)) {
         $entity_queue = $content['components'][0]['group_entity_queue']['entity_queue'];
         $use_entity_queue_or_content = $content['components'][0]['content_type_or_entity_queue'];
-        if (!empty($entity_queue) && $use_entity_queue_or_content == 1) {
+        // Without entityqueue, an optional module, the content type is used
+        // (Redmine #73185).
+        $has_entityqueue = \Drupal::moduleHandler()->moduleExists('entityqueue');
+        if (!empty($entity_queue) && $use_entity_queue_or_content == 1 && $has_entityqueue) {
           $entity_subqueue = \Drupal::entityTypeManager()->getStorage('entity_subqueue')->load($entity_queue);
           if (isset($entity_subqueue) && !empty($entity_subqueue)) {
             if (!empty($entity_subqueue->get('items')->getValue())) {
@@ -91,6 +94,7 @@ function vactory_dynamic_field_last_nodes_form_alter(&$form, FormStateInterface 
 /**
  * Custom Form validation.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _node_types_form_validate(&$form, FormStateInterface $form_state) {
   $taxonomy_field = $form_state->getValues()['components'][0]['group_taxonomy']['taxonomy_field_name'];
   if (!empty($taxonomy_field)) {
@@ -98,14 +102,20 @@ function _node_types_form_validate(&$form, FormStateInterface $form_state) {
     // Check if content type has the taxonomy field.
     $has_field = does_bundle_have_field($content_type, $taxonomy_field, 'node');
     if (!($has_field)) {
+      // phpcs:ignore -- Back-office message, translation context unchanged.
       $form_state->setErrorByName('taxonomy_field_name', t("Taxonomy field name doesn't exist."));
     }
   }
   // Check if entity queue exist.
   $entity_queue = $form_state->getValues()['components'][0]['group_entity_queue']['entity_queue'];
   if (!empty($entity_queue)) {
-    $queues = \Drupal::entityQuery('entity_queue')->accessCheck(FALSE)->execute();
+    // Without entityqueue, an optional module, no queue exists (Redmine
+    // #73185).
+    $queues = \Drupal::moduleHandler()->moduleExists('entityqueue')
+      ? \Drupal::entityQuery('entity_queue')->accessCheck(FALSE)->execute()
+      : [];
     if (!in_array($entity_queue, $queues)) {
+      // phpcs:ignore -- Back-office message, translation context unchanged.
       $form_state->setErrorByName('entity_queue', t("Entity queue doesn't exist."));
     }
   }
@@ -114,6 +124,7 @@ function _node_types_form_validate(&$form, FormStateInterface $form_state) {
 /**
  * Function to check if bundle have field.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function does_bundle_have_field($bundle, $field_name, $entity_type = 'node') {
   $all_bundle_fields = \Drupal::service('entity_field.manager')->getFieldDefinitions($entity_type, $bundle);
   return isset($all_bundle_fields[$field_name]);
