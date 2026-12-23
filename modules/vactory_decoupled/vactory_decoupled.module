@@ -1132,6 +1132,33 @@ function vactory_decoupled_taxonomy_term_presave(EntityInterface $entity) {
 }
 
 /**
+ * Implements hook_modules_installed().
+ *
+ * New site: when the install profile is installed, the client created at
+ * install (Default Consumer) gets the scopes of the editorial roles as
+ * default scopes, so that an editor logged in through the front gets the
+ * permissions of their roles (Redmine #73254). Done here because the profile
+ * ships these roles in its own config, installed after vactory_decoupled.
+ * Existing sites are left as they are: see the Drush command
+ * vactory-decoupled:front-client-scopes.
+ */
+function vactory_decoupled_modules_installed($modules, $is_syncing) {
+  if ($is_syncing || !in_array(\Drupal::installProfile(), $modules, TRUE)) {
+    return;
+  }
+  /** @var \Drupal\vactory_decoupled\OAuth2\FrontClientScopes $front_client_scopes */
+  $front_client_scopes = \Drupal::service('vactory_decoupled.front_client_scopes');
+  $roles = $front_client_scopes->editorialRoles();
+  if (!$roles) {
+    return;
+  }
+  $consumers = \Drupal::entityTypeManager()->getStorage('consumer')->loadByProperties(['is_default' => TRUE]);
+  foreach ($consumers as $consumer) {
+    $front_client_scopes->apply($consumer, $roles);
+  }
+}
+
+/**
  * Implements hook_ENTITY_TYPE_presave() for consumer.
  *
  * An OAuth client with a secret is saved confidential (Redmine #72407).

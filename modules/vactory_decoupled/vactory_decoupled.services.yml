@@ -104,6 +104,10 @@ services:
     public: false
     arguments: ['@vactory_decoupled.oauth_user_grant_scope_repository.inner']
 
+  vactory_decoupled.front_client_scopes:
+    class: Drupal\vactory_decoupled\OAuth2\FrontClientScopes
+    arguments: ['@entity_type.manager']
+
   cache.vactory_decoupled_oauth:
     class: Drupal\Core\Cache\CacheBackendInterface
     tags:
