@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_content_inline_edit\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_content_inline_edit\Controller\VactoryContentInlineEditController;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Vactory_content_inline_edit installs with its declared dependencies only.
@@ -16,6 +17,7 @@ use Drupal\vactory_content_inline_edit\Controller\VactoryContentInlineEditContro
  * @group vactory_content_inline_edit
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class InlineEditInstallTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

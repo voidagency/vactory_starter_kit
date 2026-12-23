@@ -9,8 +9,11 @@ use Drupal\vactory_decoupled\JsonApiClient;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Route;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * JSON:API sub-requests of JsonApiClient run with their own request current.
@@ -26,6 +29,7 @@ use Symfony\Component\Routing\Route;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiClientRequestStackTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -224,6 +228,73 @@ class JsonApiClientRequestStackTest extends KernelTestBase {
     );
     $result = $client->serializeIndividual($this->createUser());
     $this->assertSame([''], $result['cache']['tags']);
+  }
+
+  /**
+   * Each page gives its "q", cookies and session to its sub-requests.
+   *
+   * The client kept the request of its construction: in a process that serves
+   * several requests, the sub-requests of the second page left with the
+   * search, the cookies and the session of the first (Redmine #73153).
+   */
+  public function testSuccessivePages(): void {
+    $user = $this->createUser();
+    $request_stack = $this->container->get('request_stack');
+    $kernel = new class() implements HttpKernelInterface {
+
+      /**
+       * Query, cookies and session of each sub-request.
+       *
+       * @var array[]
+       */
+      public array $seen = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = TRUE): Response {
+        $this->seen[] = [
+          'q' => $request->query->all()['q'] ?? NULL,
+          'cookies' => $request->cookies->all(),
+          'session' => $request->hasSession() ? $request->getSession()->get('page') : NULL,
+        ];
+        return new Response('{}');
+      }
+
+    };
+    $pages = [];
+    foreach (['first', 'second'] as $name) {
+      $session = new Session(new MockArraySessionStorage());
+      $session->set('page', $name);
+      $cookies = [$session->getName() => $name, 'page' => $name];
+      $page = Request::create('/' . $name, 'GET', ['q' => ['search' => $name]], $cookies);
+      $page->setSession($session);
+      $pages[$name] = $page;
+    }
+
+    $kernel_main = $request_stack->pop();
+    $request_stack->push($pages['first']);
+    $client = new JsonApiClient(
+      $kernel,
+      $this->container->get('jsonapi.resource_type.repository'),
+      $this->container->get('session'),
+      $request_stack,
+      $this->container->get('current_route_match'),
+      $this->container->get('logger.factory'),
+    );
+    $client->serializeIndividual($user);
+    $request_stack->pop();
+    $request_stack->push($pages['second']);
+    $client->serializeIndividual($user);
+    $request_stack->pop();
+    $request_stack->push($kernel_main);
+
+    $this->assertSame('first', $kernel->seen[0]['q']['search'] ?? NULL);
+    $this->assertSame('first', $kernel->seen[0]['cookies']['page'] ?? NULL);
+    $this->assertSame('first', $kernel->seen[0]['session']);
+    $this->assertSame('second', $kernel->seen[1]['q']['search'] ?? NULL, 'The search of the second page.');
+    $this->assertSame('second', $kernel->seen[1]['cookies']['page'] ?? NULL, 'The cookies of the second page.');
+    $this->assertSame('second', $kernel->seen[1]['session'], 'The session of the second page.');
   }
 
 }

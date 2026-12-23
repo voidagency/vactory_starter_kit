@@ -5,6 +5,7 @@ dependencies:
   - search_api
   - ultimate_cron
   - language
+  - twig_tweak
 package: Vactory
 core_version_requirement: ^10.3 || ^11
 categorie: Vactory

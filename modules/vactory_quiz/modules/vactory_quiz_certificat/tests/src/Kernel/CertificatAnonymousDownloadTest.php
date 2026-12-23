@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the link of a certificate opened logged out (Redmine #71440).
@@ -29,6 +30,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatAnonymousDownloadTest extends KernelTestBase {
 
   use UserCreationTrait;

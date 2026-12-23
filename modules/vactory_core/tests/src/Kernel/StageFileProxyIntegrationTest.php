@@ -7,6 +7,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Stage File Proxy (vactory_devtools): files fetched from the origin.
@@ -17,6 +18,7 @@ use GuzzleHttp\Psr7\Response;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class StageFileProxyIntegrationTest extends KernelTestBase {
 
   /**
