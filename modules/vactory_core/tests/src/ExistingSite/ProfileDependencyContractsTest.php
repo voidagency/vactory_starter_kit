@@ -26,10 +26,7 @@ class ProfileDependencyContractsTest extends ExistingSiteBase {
   /**
    * Known broken components, with their ticket.
    */
-  const KNOWN_ISSUES = [
-    // #71163: widget that no longer exists.
-    'node.vactory_business.default:vcc',
-  ];
+  const KNOWN_ISSUES = [];
 
   /**
    * Returns the shipped config of the profile and of its enabled modules.

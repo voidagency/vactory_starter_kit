@@ -1,0 +1,7 @@
+# Services a module of the profile gets by \Drupal::service() although no
+# module it declares defines them (ModuleInstallsAloneTest, Redmine #73151).
+# Each is a call that only runs with an optional module, checked away from
+# the call (sorted in Redmine #73170). A new line needs a reason; a line
+# whose call no longer fails makes the test fail: remove it.
+# Format: module | service | ticket and reason.
+vactory_core | locale.config_manager | #73170: ViewTranslationSourceFixer::create(), called by vactory_core_update_*() only after moduleExists('locale')

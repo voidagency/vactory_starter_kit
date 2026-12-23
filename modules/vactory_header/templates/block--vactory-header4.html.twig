@@ -2,7 +2,7 @@
 
 {% set navigation_main = simplify_menu('main') %}
 
-{% macro navigationMainMacro(menu, level) -%}
+{% macro navigationMainMacro(menu, level = null) -%}
   {# Set our default level as an integer. #}
   {% set default_level = 1 %}
 

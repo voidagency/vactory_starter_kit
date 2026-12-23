@@ -64,13 +64,6 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
   protected $languageManager;
 
   /**
-   * Configs to be restored.
-   *
-   * @var array
-   */
-  private $cleanUpConfigs = [];
-
-  /**
    * Track created DF files for cleanup.
    *
    * @var array
@@ -149,6 +142,9 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     }
     $this->configFactory = $this->container->get('config.factory');
     $this->languageManager = $this->container->get('language_manager');
+    // Config left changed by a previous test whose setUp() or tearDown()
+    // failed before restoring it (Redmine #73031).
+    $this->restoreConfigs();
     $this->prepareRequiredModules();
     // No oEmbed call to the network unless the test mocks it (#72336).
     $guard = new OEmbedNetworkGuard();
@@ -370,9 +366,7 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
     }
     // Keep the value from before the test: a second change of the same key
     // must not replace it with the first change (Redmine #72187).
-    if (!array_key_exists($key, $this->cleanUpConfigs[$storage_key][$config_name] ?? [])) {
-      $this->cleanUpConfigs[$storage_key][$config_name][$key] = $config->get($key);
-    }
+    ConfigChangeRecorder::record($storage_key, $config_name, $key, $config->get($key));
 
     // Set new value.
     $config->set($key, $value);
@@ -583,35 +577,28 @@ abstract class VactoryExistingSiteBase extends ExistingSiteBase {
    * Restores all modified configuration values to their original state.
    */
   protected function tearDown(): void {
-    $this->restoreConfigs();
-    $this->restoreOembedServices();
-    $this->cleanupDfFiles();
+    // parent::tearDown() runs even if a cleanup step fails: it cleans the
+    // entities created by the test (Redmine #73031).
+    try {
+      $this->restoreConfigs();
+      $this->restoreOembedServices();
+      $this->cleanupDfFiles();
 
-    $this->cleanupEntitiesByType($this->cleanupWebforms);
-    $this->cleanupEntitiesByType($this->cleanupVocabularies);
-    $this->cleanupEntitiesByType($this->cleanupFileEntities);
-    $this->cleanupEntitiesByType($this->cleanupMediaEntities);
-
-    parent::tearDown();
+      $this->cleanupEntitiesByType($this->cleanupWebforms);
+      $this->cleanupEntitiesByType($this->cleanupVocabularies);
+      $this->cleanupEntitiesByType($this->cleanupFileEntities);
+      $this->cleanupEntitiesByType($this->cleanupMediaEntities);
+    }
+    finally {
+      parent::tearDown();
+    }
   }
 
   /**
    * Restores configuration values changed during the test.
    */
   private function restoreConfigs(): void {
-    foreach ($this->cleanUpConfigs as $storage_key => $configs) {
-      foreach ($configs as $config_name => $config_values) {
-        $config = $storage_key === 'default'
-          ? $this->configFactory->getEditable($config_name)
-          : $this->languageManager->getLanguageConfigOverride($storage_key, $config_name);
-
-        foreach ($config_values as $key => $value) {
-          $config->set($key, $value);
-        }
-        $config->save();
-      }
-    }
-    $this->cleanUpConfigs = [];
+    ConfigChangeRecorder::restore($this->configFactory, $this->languageManager);
   }
 
   /**

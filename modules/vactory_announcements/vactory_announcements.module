@@ -91,10 +91,17 @@ function on_typology_select_change(&$form, FormStateInterface $form_state) {
 function vactory_announcements_preprocess_node(&$variables) {
   $node = $variables['elements']['#node'] ?? NULL;
   $view_mode = $variables['elements']['#view_mode'] ?? '';
-  // Encrypting contact information.
-  if ($node->bundle() === 'announcement' && $view_mode === 'full') {
-    $variables['content']['encryptedPhone'] = base64_encode($node->get('field_vactory_phone')->getValue()[0]['value']);
-    $variables['content']['encryptedMail'] = base64_encode($node->get('field_vactory_email')->getValue()[0]['value']);
+  if (!$node || $node->bundle() !== 'announcement' || $view_mode !== 'full') {
+    return;
+  }
+  // Encrypting contact information; an empty field is not displayed.
+  $phone = $node->hasField('field_vactory_phone') ? $node->get('field_vactory_phone')->value : NULL;
+  $mail = $node->hasField('field_vactory_email') ? $node->get('field_vactory_email')->value : NULL;
+  if ($phone !== NULL && $phone !== '') {
+    $variables['content']['encryptedPhone'] = base64_encode($phone);
+  }
+  if ($mail !== NULL && $mail !== '') {
+    $variables['content']['encryptedMail'] = base64_encode($mail);
   }
 }
 
@@ -122,7 +129,8 @@ function vactory_announcements_node_presave($node) {
     if (isset($node->original)) {
       $status_original = isset($node->status) ? $node->status->getValue()[0]['value'] : '';
       $status_current = isset($node->original->status) ? $node->original->status->getValue()[0]['value'] : '';
-      $already_approved = $node->original->get('field_already_approved') <> NULL ? (($node->original->get('field_already_approved')->getValue()[0] <> NULL) ? $node->original->get('field_already_approved')->getValue()[0]['value'] : 0) : 0;
+      // An empty field (announcement never approved) reads as 0.
+      $already_approved = $node->original->hasField('field_already_approved') ? (int) $node->original->get('field_already_approved')->value : 0;
       // Check if node is been published for the first time.
       if ($status_original <> $status_current && $already_approved == 0) {
         // Send notifs to announcer.

@@ -11,9 +11,35 @@ vactory_otp.settings:
     api_key:
       type: text
       label: 'Api key'
+    cooldown:
+      type: integer
+      label: 'Cooldown (in seconds)'
     default_sms_body:
       type: text
       label: 'SMS body'
+    default_mail_subject:
+      type: label
+      label: 'Email subject'
     default_mail_body:
       type: text_format
       label: 'Email body'
+
+vactory_otp.login_settings:
+  type: config_object
+  label: 'Vactory OTP login settings'
+  mapping:
+    login_field:
+      type: string
+      label: 'User field used as login'
+    phone_field:
+      type: string
+      label: 'User field of the phone number'
+    email_field:
+      type: string
+      label: 'User field of the email'
+    expiration:
+      type: integer
+      label: 'Expiration of the code'
+    canal:
+      type: string
+      label: 'Delivery method (phone or email)'

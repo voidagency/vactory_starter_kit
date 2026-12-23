@@ -6,6 +6,7 @@ use Drupal\Component\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The attributes the profile configures for menu_link_attributes.
@@ -16,6 +17,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class MenuLinkAttributesConfigTest extends KernelTestBase {
 
   use UserCreationTrait;

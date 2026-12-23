@@ -83,3 +83,34 @@ function vactory_otp_df_jsonapi_output_alter(&$content, CacheableMetadata $cache
     }
   }
 }
+
+/**
+ * Whether settings.php gives the API key of the SMS sent by the module.
+ */
+function vactory_otp_api_key_is_overridden(): bool {
+  return \Drupal::config('vactory_otp.settings')->hasOverrides('api_key');
+}
+
+/**
+ * The API key of the SMS: settings.php first, then the config (deprecated).
+ */
+function vactory_otp_api_key(): string {
+  $config = \Drupal::config('vactory_otp.settings');
+  if ($config->hasOverrides('api_key')) {
+    return (string) $config->get('api_key');
+  }
+  $stored = (string) $config->getOriginal('api_key', FALSE);
+  if ($stored !== '') {
+    vactory_otp_api_key_deprecated();
+  }
+  return $stored;
+}
+
+/**
+ * Signals an API key stored in the config.
+ */
+function vactory_otp_api_key_deprecated(): void {
+  // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+  @trigger_error('Storing the API key of vactory_otp in the config vactory_otp.settings is deprecated in vactory_starter_kit:3.4.2 and is no longer read from vactory_starter_kit:3.6.0. Set $config[\'vactory_otp.settings\'][\'api_key\'] in settings.php instead. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
+  \Drupal::logger('vactory_otp')->warning("The API key of vactory_otp is stored in the config vactory_otp.settings, exported with the config of the site: set it in settings.php (\$config['vactory_otp.settings']['api_key']). Reading it from the config is deprecated and removed in vactory_starter_kit 3.6.0.");
+}

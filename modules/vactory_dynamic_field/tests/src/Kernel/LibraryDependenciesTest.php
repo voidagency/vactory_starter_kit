@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_dynamic_field\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The libraries of vactory_dynamic_field depend on libraries that exist.
@@ -15,6 +16,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  * @group vactory_dynamic_field
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class LibraryDependenciesTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
