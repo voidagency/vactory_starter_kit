@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * @file
+ * Records the context of hook_json_api_collection_alter() for the tests.
+ */
+
+/**
+ * Implements hook_json_api_collection_alter().
+ */
+function vactory_decoupled_collection_context_test_json_api_collection_alter(&$filters, &$context) {
+  \Drupal::state()->set('vactory_decoupled_collection_context_test.id', $context['id'] ?? NULL);
+}
