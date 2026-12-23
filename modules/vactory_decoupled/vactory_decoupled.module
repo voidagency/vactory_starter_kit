@@ -19,10 +19,12 @@ use Drupal\Core\Render\Element;
 use Drupal\jsonapi_extras\Entity\JsonapiResourceConfig;
 use Drupal\link\LinkItemInterface;
 use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Drupal\symfony_mailer\EmailInterface;
 use Drupal\system\Entity\Menu;
 use Drupal\user\UserInterface;
 use Drupal\vactory_core\CoreCompat;
+use Drupal\vactory_decoupled\JsonApiCollectionLock;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Drupal\simple_oauth\Entities\AccessTokenEntity;
 use Drupal\user\Entity\User;
@@ -1026,14 +1028,45 @@ function vactory_decoupled_preprocess_html(&$variables) {
   if (!in_array($route_name, $excluded_routes) && !$is_path_excluded) {
     $langcode = Drupal::languageManager()->getCurrentLanguage()->getId();
     $current_path = \Drupal::service('path.current')->getPath();
+    $query = '';
+    $revision = _vactory_decoupled_iframe_revision($route_name);
+    if ($revision) {
+      // The front shows a revision at the address of the page, with
+      // ?revision=: it has no page for the internal revision paths.
+      $current_path = '/node/' . $revision->id();
+      $query = '?revision=' . $revision->getRevisionId();
+    }
     $alias = \Drupal::service('path_alias.manager')->getAliasByPath($current_path);
     $frontend_url = Settings::get('BASE_FRONTEND_URL', '');
     if (!empty($frontend_url)) {
-      $frontend_url = trim($frontend_url, '/') . "/{$langcode}" . $alias;
+      $frontend_url = trim($frontend_url, '/') . "/{$langcode}" . $alias . $query;
     }
     $variables['iframe_url'] = $frontend_url;
     $variables['is_decoupled'] = TRUE;
   }
+}
+
+/**
+ * The node revision shown by the latest version or revision route.
+ *
+ * @param string|null $route_name
+ *   The current route name.
+ *
+ * @return \Drupal\node\NodeInterface|null
+ *   The revision, or NULL on another route.
+ */
+function _vactory_decoupled_iframe_revision(?string $route_name): ?NodeInterface {
+  $route_match = \Drupal::routeMatch();
+  $revision = match ($route_name) {
+    // Content moderation loads the latest revision in the parameter.
+    'entity.node.latest_version' => $route_match->getParameter('node'),
+    'entity.node.revision' => $route_match->getParameter('node_revision'),
+    default => NULL,
+  };
+  if (is_numeric($revision)) {
+    $revision = \Drupal::entityTypeManager()->getStorage('node')->loadRevision($revision);
+  }
+  return $revision instanceof NodeInterface ? $revision : NULL;
 }
 
 /**
@@ -1170,4 +1203,19 @@ function vactory_decoupled_page_attachments_alter(array &$attachments) {
     ],
     'robots_noindex',
   ];
+}
+
+/**
+ * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
+ *
+ * The settings of a JSON:API collection (Redmine #73134), of JSON:API cross
+ * bundles or of a view (Redmine #73144) that the account may not change are
+ * taken from the saved value or the template.
+ */
+function vactory_decoupled_field_widget_single_element_field_wysiwyg_dynamic_widget_form_alter(array &$element, FormStateInterface $form_state, array $context) {
+  if (JsonApiCollectionLock::lockedPaths(\Drupal::currentUser()) === []) {
+    return;
+  }
+  $element['#json_api_collection_saved'] = JsonApiCollectionLock::savedValue($context['items'], $context['delta']);
+  $element['#element_validate'][] = [JsonApiCollectionLock::class, 'validateWidget'];
 }

@@ -29,6 +29,18 @@ will be preconfigured accoding to Infobip SMS service provider.
 * Configure according to Twilio: By clicking this button the module
     will be preconfigured accoding to Twilio SMS service provider.
 
+The buttons write no credentials: enter the endpoint and the credentials of
+the account of the site.
+
+The secrets (API key / token, basic auth password) belong in settings.php
+rather than in this form, so that they are not exported with the config:
+
+    $config['vactory_sms_sender.settings']['api_access_token'] = getenv('SMS_API_TOKEN');
+    $config['vactory_sms_sender.settings']['basic_auth_password'] = getenv('SMS_API_PASSWORD');
+
+The form never shows a secret; a secret saved in the config is deprecated and
+will no longer be read in vactory_starter_kit 3.6.0.
+
 Of course you could configure the module according to another API provider
 settings by fillup the module settings form manually.
 

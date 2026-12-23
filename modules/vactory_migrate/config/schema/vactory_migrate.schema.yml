@@ -1,0 +1,13 @@
+vactory_migrate.settings:
+  type: config_object
+  label: 'Vactory migrate settings'
+  mapping:
+    delimiter:
+      type: string
+      label: 'CSV delimiter'
+    batch_size:
+      type: integer
+      label: 'Batch size'
+    group:
+      type: string
+      label: 'Migration group'

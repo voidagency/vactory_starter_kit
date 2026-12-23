@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_html2pdf\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_html2pdf\Services\VactoryHtml2PdfException;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests PDF generation with the default module settings.
@@ -11,6 +12,7 @@ use Drupal\vactory_html2pdf\Services\VactoryHtml2PdfException;
  * @coversDefaultClass \Drupal\vactory_html2pdf\Services\VactoryHtml2PdfManager
  * @group vactory_html2pdf
  */
+#[RunTestsInSeparateProcesses]
 class Html2PdfManagerTest extends KernelTestBase {
 
   /**

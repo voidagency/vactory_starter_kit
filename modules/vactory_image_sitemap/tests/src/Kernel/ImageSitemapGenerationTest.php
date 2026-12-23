@@ -11,6 +11,7 @@ use Drupal\media\Entity\Media;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 require_once __DIR__ . '/../../fixtures/drush_backend_batch_process.php';
 
@@ -19,6 +20,7 @@ require_once __DIR__ . '/../../fixtures/drush_backend_batch_process.php';
  *
  * @group vactory_image_sitemap
  */
+#[RunTestsInSeparateProcesses]
 class ImageSitemapGenerationTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;

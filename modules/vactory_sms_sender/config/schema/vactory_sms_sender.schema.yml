@@ -1,0 +1,40 @@
+vactory_sms_sender.settings:
+  type: config_object
+  label: 'Vactory SMS Sender settings'
+  mapping:
+    endpoint:
+      type: string
+      label: 'API endpoint'
+    from:
+      type: string
+      label: 'SMS from'
+    authorization:
+      type: string
+      label: 'Authorization type: no_auth, api_key, bearer or basic'
+    api_access_token:
+      type: string
+      label: 'API key or token (deprecated here: set it in settings.php)'
+    api_key_add_to:
+      type: string
+      label: 'Where the API key is added: header or query'
+    api_key_query_param_name:
+      type: string
+      label: 'API key query parameter name'
+    api_key_header_prefix:
+      type: string
+      label: 'API key header prefix'
+    basic_auth_username:
+      type: string
+      label: 'Basic auth username'
+    basic_auth_password:
+      type: string
+      label: 'Basic auth password (deprecated here: set it in settings.php)'
+    api_content_type:
+      type: string
+      label: 'Content type: json or form_params'
+    data_keys:
+      type: sequence
+      label: 'Keys of the API data, by SMS key (sms_from_key, sms_to_key, sms_body_key)'
+      sequence:
+        type: string
+        label: 'Key expected by the API'
