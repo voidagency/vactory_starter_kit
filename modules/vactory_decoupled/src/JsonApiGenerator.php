@@ -7,7 +7,6 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Utility\Token;
-use Drupal\entityqueue\Entity\EntitySubqueue;
 use Drupal\Core\Cache\Cache;
 use Drupal\jsonapi\ResourceType\ResourceType;
 
@@ -140,8 +139,13 @@ class JsonApiGenerator {
 
     // Add a filter for entity queue.
     $limit = NULL;
-    if (!empty($entity_queue)) {
-      $subqueue = EntitySubqueue::load($entity_queue);
+    // Without entityqueue, an optional module, or without the subqueue, a
+    // stored queue is not used (Redmine #73185).
+    $subqueue = NULL;
+    if (!empty($entity_queue) && $this->moduleHandler->moduleExists('entityqueue')) {
+      $subqueue = $this->entityTypeManager->getStorage('entity_subqueue')->load($entity_queue);
+    }
+    if ($subqueue !== NULL) {
       $subqueue_items = $subqueue->get('items')->getValue();
       $subqueue_items_ids = array_map(function ($item) {
         return $item['target_id'];
@@ -231,7 +235,7 @@ class JsonApiGenerator {
      *   then 50 as it harcoded in JSON:API max return list
      * we don't wanna mess with the order of the rest of the pages.
      */
-    if (!empty($entity_queue) && count($subqueue_items_ids) > 0) {
+    if (count($subqueue_items_ids) > 0) {
       $items = $client_data->data ?? [];
       $result = array_map(static fn($entity_queue_id) => current(array_values(
         array_filter($items, static fn($entity) => intval($entity->attributes->{$entity_queue_field_id}) === intval($entity_queue_id))

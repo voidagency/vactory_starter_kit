@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_webform_typesafe\Kernel;
 
 use Drupal\Core\Form\FormState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 require_once __DIR__ . '/TypeSafeKernelTestBase.php';
 
@@ -11,6 +12,7 @@ require_once __DIR__ . '/TypeSafeKernelTestBase.php';
  *
  * @group vactory_webform_typesafe
  */
+#[RunTestsInSeparateProcesses]
 class TypeSafeClassificationHandlerTest extends TypeSafeKernelTestBase {
 
   /**

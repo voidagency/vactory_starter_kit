@@ -288,6 +288,33 @@ function vactory_decoupled_update_10203() {
 }
 
 /**
+ * Adds the missing keys of the JSON:API settings (Redmine #72206).
+ *
+ * Only the keys that the site does not have: a value already set is kept.
+ */
+function vactory_decoupled_update_10204() {
+  $config_factory = \Drupal::configFactory();
+  $added = [];
+  foreach (_vactory_decoupled_jsonapi_settings_defaults() as $name => $defaults) {
+    $config = $config_factory->getEditable($name);
+    if ($config->isNew()) {
+      continue;
+    }
+    $missing = array_filter(array_keys($defaults), static fn(string $key) => $config->get($key) === NULL);
+    foreach ($missing as $key) {
+      $config->set($key, $defaults[$key]);
+      $added[] = $name . ':' . $key;
+    }
+    if ($missing) {
+      $config->save();
+    }
+  }
+  return t('JSON:API settings, keys added: @keys.', [
+    '@keys' => $added ? implode(', ', $added) : 'none',
+  ]);
+}
+
+/**
  * Returns the allowable fields that the registration form shows to visitors.
  *
  * Builds the user registration form as an anonymous visitor, as the site
@@ -373,8 +400,36 @@ function _vactory_decoupled_install_jsonapi_settings(): void {
   ];
   $config_factory = \Drupal::configFactory();
   foreach ($settings as $name => $data) {
+    $data += _vactory_decoupled_jsonapi_settings_defaults()[$name];
     $config_factory->getEditable($name)->setData($data)->save();
   }
+}
+
+/**
+ * Keys of the JSON:API settings that the shipped values left out.
+ *
+ * Without them, maintenance mode sent "Retry-After: 0" with a PHP warning
+ * (jsonapi), and jsonapi_extras read NULL (Redmine #72206). The values keep
+ * the behavior of the sites: the retry delay of jsonapi, resources enabled by
+ * default, no integrity check of the resource config on field changes (FALSE,
+ * as NULL behaved; the default of jsonapi_extras is TRUE).
+ *
+ * @return array
+ *   Keys and values, by config name.
+ */
+function _vactory_decoupled_jsonapi_settings_defaults(): array {
+  return [
+    'jsonapi.settings' => [
+      'maintenance_header_retry_seconds' => [
+        'min' => 5,
+        'max' => 10,
+      ],
+    ],
+    'jsonapi_extras.settings' => [
+      'default_disabled' => FALSE,
+      'validate_configuration_integrity' => FALSE,
+    ],
+  ];
 }
 
 /**

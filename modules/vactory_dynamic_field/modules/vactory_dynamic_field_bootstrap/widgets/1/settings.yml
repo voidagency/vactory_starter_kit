@@ -6,7 +6,7 @@ fields:
   title:
       type: text
       label: 'Title'
-      required: TRUE
+      # Not required: a 'required' key next to 'type' was never read (Redmine #72854).
   description:
         type: textarea
         label: 'Description'

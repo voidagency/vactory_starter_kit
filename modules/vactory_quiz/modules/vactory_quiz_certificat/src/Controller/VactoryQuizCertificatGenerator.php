@@ -3,8 +3,6 @@
 namespace Drupal\vactory_quiz_certificat\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -15,28 +13,28 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class VactoryQuizCertificatGenerator extends ControllerBase {
 
   /**
-   * Token service
+   * Token service.
    *
    * @var \Drupal\Core\Utility\Token
    */
   protected $token;
 
   /**
-   * Entity repository service
+   * Entity repository service.
    *
    * @var \Drupal\Core\Entity\EntityRepositoryInterface
    */
   protected $entityRepository;
 
   /**
-   * Entity Type Manager service
+   * Entity Type Manager service.
    *
    * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
   protected $entityTypeManager;
 
   /**
-   * Entity Type Manager service
+   * Entity Type Manager service.
    *
    * @var \Drupal\Core\Language\LanguageManagerInterface
    */
@@ -105,7 +103,9 @@ class VactoryQuizCertificatGenerator extends ControllerBase {
     $config_translation = !$config_translation ? $config : $config_translation;
     $certificat_body = $config_translation->get('certificat_body')['value'];
     $certificat_body = preg_replace('#\[current-date:custom:(.)*]#', $certificat_date, $certificat_body);
-    $output = $this->token->replace($certificat_body, ['quiz_title' => $quiz_translation->label()]);
+    $user = $this->entityTypeManager->getStorage('user')->load($user_id);
+    $name_tokens = $user ? \Drupal::service('vactory_quiz_certificat.manager')->userNameTokens($user) : [];
+    $output = $this->token->replace($certificat_body, ['quiz_title' => $quiz_translation->label()] + $name_tokens);
     return [
       '#theme' => 'vactory_quiz_certificat_generate',
       '#content' => $output,

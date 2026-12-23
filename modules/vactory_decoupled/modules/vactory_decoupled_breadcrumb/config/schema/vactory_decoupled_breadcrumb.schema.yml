@@ -4,3 +4,18 @@ vactory_decoupled_breadcrumb.settings:
     home_title:
       type: label
       label: 'Notification title'
+    show_home:
+      type: integer
+      label: 'Show the home link'
+    show_current_page:
+      type: integer
+      label: 'Show the current page'
+    show_current_langcode:
+      type: integer
+      label: 'Show the current language code'
+    enabled_menu:
+      type: sequence
+      label: 'Menus of the breadcrumb'
+      sequence:
+        type: string
+        label: 'Menu'
