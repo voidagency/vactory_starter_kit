@@ -34,6 +34,7 @@ class JsonApiCollectionEntityqueueTest extends KernelTestBase {
     'serialization',
     'jsonapi',
     'entityqueue',
+    'vactory_decoupled_collection_context_test',
   ];
 
   /**
@@ -94,6 +95,25 @@ class JsonApiCollectionEntityqueueTest extends KernelTestBase {
       ],
     ], $result['filters']['filter']);
     $this->assertArrayNotHasKey('page', $result['filters']);
+  }
+
+  /**
+   * The hook receives the id of the widget in its context.
+   *
+   * Characterization: with a queue, the loop over the queue items overwrote
+   * the id of the widget, and the hook received the last item id
+   * (Redmine #73187).
+   */
+  public function testHookContextIdWithQueue(): void {
+    $this->generator()->fetch([
+      'id' => 'news_list',
+      'resource' => 'node--news',
+      'filters' => ['page[limit]=3'],
+      'entity_queue' => 'featured',
+      'entity_queue_field_id' => 'drupal_internal__nid',
+    ]);
+
+    $this->assertSame('4', $this->container->get('state')->get('vactory_decoupled_collection_context_test.id'));
   }
 
   /**
