@@ -67,8 +67,11 @@ class SFTPController {
         $logger->error('SFTP export not sent: login failed on @host.', ['@host' => $sftp_details['host']]);
         return FALSE;
       }
-      $destination = rtrim((string) $sftp_details['destination'], '/\\');
-      $remote = $destination === '' ? $file_name : $destination . '/' . $file_name;
+      // Directory without its trailing separators; "/" stays the root, an
+      // empty destination is the login directory.
+      $destination = (string) $sftp_details['destination'];
+      $directory = rtrim($destination, '/\\');
+      $remote = ($directory !== '' || str_starts_with($destination, '/')) ? $directory . '/' . $file_name : $file_name;
       return (bool) $sftp->put($remote, $source_path, $mode);
     }
     catch (\Throwable $e) {

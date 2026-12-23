@@ -2,13 +2,13 @@
 
 namespace Drupal\Tests\vactory_webform_auto_export\Unit;
 
-use phpseclib3\Net\SFTP;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\vactory_webform_auto_export\Controller\SFTPController;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\AbstractLogger;
+use phpseclib3\Net\SFTP;
 
 /**
  * SFTP send of the webform exports, with phpseclib 3 or without phpseclib.
@@ -104,6 +104,24 @@ class SFTPControllerTest extends UnitTestCase {
       ['put', '/upload/export.csv', '/tmp/export.csv', 1],
     ], SFTP::$calls);
     $this->assertSame([], $this->logged);
+  }
+
+  /**
+   * The remote path, for the destinations of the settings.
+   */
+  public function testRemotePath(): void {
+    $this->definePhpseclib3Double();
+    $cases = [
+      '/upload' => '/upload/export.csv',
+      'upload\\' => 'upload/export.csv',
+      '/' => '/export.csv',
+      '' => 'export.csv',
+    ];
+    foreach ($cases as $destination => $expected) {
+      SFTP::$calls = [];
+      $this->assertTrue(SFTPController::send_file($this->details((string) $destination), '/tmp/export.csv', 'export.csv'));
+      $this->assertSame($expected, SFTP::$calls[2][1], "Destination \"$destination\"");
+    }
   }
 
   /**
