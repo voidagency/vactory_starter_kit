@@ -5,6 +5,7 @@ namespace Drupal\vactory_icon;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
+use Drupal\vactory_icon\Attribute\VactoryIconProvider;
 
 /**
  * A plugin manager for vactory icon provider plugins.
@@ -26,10 +27,11 @@ class VactoryIconProviderManager extends DefaultPluginManager {
     $subdir = 'Plugin/VactoryIconProvider';
     $plugin_interface = 'Drupal\vactory_icon\VactoryIconProviderInterface';
 
-    // The name of the annotation class that contains the plugin definition.
+    // Plugins are declared by attribute; the annotation, deprecated by the
+    // core, is still read for the plugins of the projects (Redmine #73034).
     $plugin_definition_annotation_name = 'Drupal\vactory_icon\Annotation\VactoryIconProvider';
 
-    parent::__construct($subdir, $namespaces, $module_handler, $plugin_interface, $plugin_definition_annotation_name);
+    parent::__construct($subdir, $namespaces, $module_handler, $plugin_interface, VactoryIconProvider::class, $plugin_definition_annotation_name);
 
     // This allows the plugin definitions to be altered by an alter hook.
     $this->alterInfo('vactory_icon_provider_info');
