@@ -68,4 +68,37 @@ class CertificatRequirementsTest extends KernelTestBase {
     $this->assertSame([], vactory_quiz_certificat_requirements('runtime'));
   }
 
+  /**
+   * The status report line, as /admin/reports/status reads it (#73149).
+   *
+   * Read through the requirements of the system manager: hook_requirements()
+   * before Drupal 11.3, hook_runtime_requirements() from 11.3.
+   */
+  public function testStatusReportLine(): void {
+    // The system module reads the info of the install profile, which a kernel
+    // test does not install.
+    $this->setInstallProfile('');
+    // The requirements of system load the anonymous user.
+    $this->installEntitySchema('user');
+    $this->setMethod('html2pdf');
+    $line = $this->container->get('system.manager')->listRequirements()['vactory_quiz_certificat_private_path'];
+    // An enum from Drupal 11.2 (hook_runtime_requirements()), the integer
+    // before.
+    $severity = $line['severity'];
+    $this->assertSame([
+      'title' => 'Quiz certificates',
+      'value' => 'Private file path not set',
+      'description' => "Quiz certificates are generated as PDF files in the private file directory, which is not configured: no certificate is generated. Set \$settings[&#039;file_private_path&#039;] in settings.php, to a directory the web server can write to, then rebuild the caches.",
+      'severity' => REQUIREMENT_ERROR,
+    ], [
+      'title' => (string) $line['title'],
+      'value' => (string) $line['value'],
+      'description' => (string) $line['description'],
+      'severity' => $severity instanceof \BackedEnum ? $severity->value : $severity,
+    ]);
+
+    $this->setMethod('browser_print');
+    $this->assertArrayNotHasKey('vactory_quiz_certificat_private_path', $this->container->get('system.manager')->listRequirements());
+  }
+
 }

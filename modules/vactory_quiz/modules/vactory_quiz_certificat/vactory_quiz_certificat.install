@@ -5,9 +5,15 @@
  * Module install/uninstall hooks.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryQuizCertificatRequirements::runtime()
+ * instead; this function is kept for earlier versions (Redmine #73149).
  */
+#[LegacyRequirementsHook]
 function vactory_quiz_certificat_requirements($phase) {
   $requirements = [];
   if ($phase !== 'runtime') {
