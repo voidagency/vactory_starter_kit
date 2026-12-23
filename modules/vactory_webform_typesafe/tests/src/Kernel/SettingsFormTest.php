@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_webform_typesafe\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\vactory_webform_typesafe\Form\SettingsForm;
 use Drupal\vactory_webform_typesafe\Service\ApiKeyStore;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 require_once __DIR__ . '/TypeSafeKernelTestBase.php';
 
@@ -13,6 +14,7 @@ require_once __DIR__ . '/TypeSafeKernelTestBase.php';
  *
  * @group vactory_webform_typesafe
  */
+#[RunTestsInSeparateProcesses]
 class SettingsFormTest extends TypeSafeKernelTestBase {
 
   /**
