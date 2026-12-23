@@ -2373,7 +2373,7 @@ var g_ugFunctions = new UGFunctions();
 /** -------------- JQuery Color Animations ---------------------*/
 
 !function(r,n){
-	// jQuery 4 removed jQuery.type() (Redmine #73174).
+	// jQuery 4 removed the static type function of jQuery (Redmine #73174).
 	function ugType(v){return null==v?v+"":Array.isArray(v)?"array":typeof v}
 	if(typeof r.cssHooks == "undefined")		//error protection
 		return(false);
