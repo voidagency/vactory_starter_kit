@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Route;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the attribute mapping through the whole SSO callback.
@@ -26,6 +27,7 @@ use Symfony\Component\Routing\Route;
  *
  * @group vactory_sso
  */
+#[RunTestsInSeparateProcesses]
 class SsoCallbackMappingTest extends KernelTestBase {
 
   use UserCreationTrait;

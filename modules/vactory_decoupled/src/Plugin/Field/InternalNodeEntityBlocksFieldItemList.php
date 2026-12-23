@@ -104,7 +104,9 @@ class InternalNodeEntityBlocksFieldItemList extends FieldItemList {
     }
     unset($block);
     $this->moduleHandler->alter('internal_blocks_cacheability', $this->cacheMetadata, $entity, $value);
-    $this->moduleHandler->alter('node_internal_blocks', $value, $entity);
+    // The cacheability of the blocks a module adds applies to the field too
+    // (Redmine #73145).
+    $this->moduleHandler->alter('node_internal_blocks', $value, $entity, $this->cacheMetadata);
     $this->list[0] = $this->createItem(0, $value);
   }
 

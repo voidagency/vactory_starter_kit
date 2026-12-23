@@ -5,12 +5,14 @@ namespace Drupal\Tests\vactory_security_review\Kernel;
 use Drupal\Core\Site\Settings;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\security_review\CheckResult;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The Vactory checks run through security_review.
  *
  * @group vactory_security_review
  */
+#[RunTestsInSeparateProcesses]
 class VactorySecurityChecksTest extends KernelTestBase {
 
   /**

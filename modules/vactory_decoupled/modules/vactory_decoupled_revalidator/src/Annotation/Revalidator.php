@@ -7,6 +7,11 @@ use Drupal\Component\Annotation\Plugin;
 /**
  * Defines revalidator annotation object.
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_decoupled_revalidator\Attribute\Revalidator.
+ *
+ * @see \Drupal\vactory_decoupled_revalidator\Attribute\Revalidator
+ *
  * @Annotation
  */
 class Revalidator extends Plugin {

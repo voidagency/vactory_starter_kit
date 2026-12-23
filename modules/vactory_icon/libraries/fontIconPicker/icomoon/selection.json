@@ -10679,7 +10679,7 @@
 		"showGlyphs": true,
 		"showQuickUse": true,
 		"fontPref": {
-			"prefix": "icomoon-",
+			"prefix": "icon-",
 			"metadata": {
 				"fontFamily": "icomoon",
 				"majorVersion": 1,

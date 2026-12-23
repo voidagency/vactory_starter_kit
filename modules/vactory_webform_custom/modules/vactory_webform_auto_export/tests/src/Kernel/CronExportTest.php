@@ -130,6 +130,19 @@ class CronExportTest extends KernelTestBase {
   }
 
   /**
+   * Returns the requirements of the status report.
+   *
+   * @return array
+   *   The requirements, by key.
+   */
+  protected function listRequirements(): array {
+    // The system module reads the info of the install profile, which a kernel
+    // test does not install.
+    $this->setInstallProfile('');
+    return $this->container->get('system.manager')->listRequirements();
+  }
+
+  /**
    * The status report warning comes from hook_runtime_requirements().
    */
   public function testStatusReport(): void {
@@ -140,17 +153,32 @@ class CronExportTest extends KernelTestBase {
       $this->assertTrue($module_handler->hasImplementations('runtime_requirements', 'vactory_webform_auto_export'));
       $legacy = new \ReflectionFunction('vactory_webform_auto_export_requirements');
       $this->assertNotEmpty($legacy->getAttributes(LegacyRequirementsHook::class));
-      $requirements = $module_handler->invoke('vactory_webform_auto_export', 'runtime_requirements');
     }
-    else {
-      $requirements = vactory_webform_auto_export_requirements('runtime');
-    }
-    if (class_exists('phpseclib\Net\SFTP')) {
+    $requirements = $this->listRequirements();
+    if (class_exists('phpseclib3\Net\SFTP') || class_exists('phpseclib\Net\SFTP')) {
       $this->assertArrayNotHasKey('vactory_webform_auto_export_dependencies', $requirements);
     }
     else {
-      $this->assertEquals('Vactory Webform Auto Exports', (string) $requirements['vactory_webform_auto_export_dependencies']['title']);
+      $requirement = $requirements['vactory_webform_auto_export_dependencies'];
+      $this->assertEquals('Vactory Webform Auto Exports', (string) $requirement['title']);
+      $this->assertStringContainsString('composer require phpseclib/phpseclib:^3.0', (string) $requirement['description']);
     }
+  }
+
+  /**
+   * With phpseclib 3, the status report has no phpseclib warning.
+   *
+   * The warning checked phpseclib 2 only (Redmine #71572).
+   */
+  public function testStatusReportWithPhpseclib3(): void {
+    if (class_exists('phpseclib\Net\SFTP')) {
+      $this->markTestSkipped('phpseclib 2 is installed.');
+    }
+    if (!class_exists('phpseclib3\Net\SFTP')) {
+      require_once dirname(__DIR__, 2) . '/fixtures/phpseclib3/SFTP.php';
+    }
+    $requirements = $this->listRequirements();
+    $this->assertArrayNotHasKey('vactory_webform_auto_export_dependencies', $requirements);
   }
 
 }

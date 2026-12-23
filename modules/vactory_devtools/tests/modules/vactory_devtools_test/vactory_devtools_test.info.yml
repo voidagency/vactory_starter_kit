@@ -1,0 +1,7 @@
+name: 'Vactory Dev Tools test'
+description: 'A site module that needs a module installed by Dev Tools, for the tests of vactory_devtools.'
+type: module
+package: Testing
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - devel:devel
