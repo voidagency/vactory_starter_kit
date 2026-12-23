@@ -11,9 +11,11 @@ use Psr\Log\LoggerInterface;
  * Cleans a site of the modules removed from the profile.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
- * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342). A
- * site that still lists one of them in core.extension, with its code gone,
- * fails the updates that install a module ("The module ... does not exist").
+ * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342),
+ * and so did vactory_decoupled_search_ai, whose search could not work anymore
+ * (Redmine #71102). A site that still lists one of them in core.extension,
+ * with its code gone, fails the updates that install a module ("The module
+ * ... does not exist").
  * The module installer cannot uninstall a module whose code is missing, so the
  * cleanup is done here on the stored data: core.extension, the installed schema
  * versions, the settings, the view and the text format filter of the removed
@@ -26,7 +28,11 @@ use Psr\Log\LoggerInterface;
  * is not touched: its package stays in the profile until the sites that enabled
  * it are surveyed, and a site may use it in a view of its own.
  *
- * Nothing is done on a site that lists none of the three modules.
+ * The contrib modules that vactory_decoupled_search_ai needed (packages
+ * drupal/openai and voidagency/search_api_ai, no longer required by the
+ * profile) are not touched here: SearchAiPackagesRemover handles them.
+ *
+ * Nothing is done on a site that lists none of the removed modules.
  *
  * @internal
  */
@@ -39,6 +45,7 @@ final class RemovedModulesCleaner {
     'vactory_redirect',
     'vactory_seo_noindex',
     'vactory_wysiwyg_301to200',
+    'vactory_decoupled_search_ai',
   ];
 
   /**

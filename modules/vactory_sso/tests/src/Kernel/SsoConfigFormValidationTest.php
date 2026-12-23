@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_sso\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_sso\Form\VactorySSOConfigForm;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -61,14 +62,15 @@ class SsoConfigFormValidationTest extends KernelTestBase {
     $errors = $this->submit([
       'vactory_sso_drupal_user_attr_1' => 'init',
       'vactory_sso_keycloak_user_attr_1' => 'email',
-      'vactory_sso_drupal_user_attr_2' => '',
-      'vactory_sso_keycloak_user_attr_2' => '',
+      'vactory_sso_drupal_user_attr_2' => 'mail',
+      'vactory_sso_keycloak_user_attr_2' => 'email',
       'vactory_sso_drupal_user_attr_3' => 'timezone',
       'vactory_sso_keycloak_user_attr_3' => 'zoneinfo',
     ]);
     $this->assertSame([], $errors);
     $config = $this->config('vactory_sso.settings');
     $this->assertSame('init', $config->get('vactory_sso_drupal_user_attr_1'));
+    $this->assertSame('mail', $config->get('vactory_sso_drupal_user_attr_2'));
     $this->assertSame('timezone', $config->get('vactory_sso_drupal_user_attr_3'));
   }
 
@@ -90,6 +92,36 @@ class SsoConfigFormValidationTest extends KernelTestBase {
     ], $errors);
     // The previous mapping is kept.
     $this->assertSame('timezone', $this->config('vactory_sso.settings')->get('vactory_sso_drupal_user_attr_1'));
+  }
+
+  /**
+   * Fields that identify the account or decide its access are refused.
+   *
+   * The e-mail address stays mappable (testExistingFieldsSaved()); Redmine
+   * #73038.
+   */
+  #[DataProvider('providerProtectedFields')]
+  public function testProtectedFieldRefused(string $field): void {
+    $errors = $this->submit([
+      'vactory_sso_drupal_user_attr_1' => 'init',
+      'vactory_sso_keycloak_user_attr_1' => 'email',
+      'vactory_sso_drupal_user_attr_2' => $field,
+      'vactory_sso_keycloak_user_attr_2' => 'claim',
+      'vactory_sso_drupal_user_attr_3' => '',
+      'vactory_sso_keycloak_user_attr_3' => '',
+    ]);
+    $this->assertSame([
+      'vactory_sso_drupal_user_attr_2' => 'The user field <em class="placeholder">' . $field . '</em> cannot be filled from the identity provider.',
+    ], $errors);
+    $this->assertSame('timezone', $this->config('vactory_sso.settings')->get('vactory_sso_drupal_user_attr_1'));
+  }
+
+  /**
+   * Protected user fields.
+   */
+  public static function providerProtectedFields(): array {
+    $fields = ['uid', 'uuid', 'name', 'pass', 'roles', 'status'];
+    return array_combine($fields, array_map(fn($field) => [$field], $fields));
   }
 
 }

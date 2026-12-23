@@ -9,6 +9,7 @@ use Drupal\user\UserInterface;
 use Drupal\user\Entity\User;
 use Drupal\vactory_sso\HttpClientMiddleware\UserinfoCaptureMiddleware;
 use Drupal\vactory_sso\NestedAttribute;
+use Drupal\vactory_sso\ProtectedUserFields;
 
 /**
  * Implements hook_user_login().
@@ -32,6 +33,15 @@ function vactory_sso_user_login(UserInterface $account) {
     if (!$user->hasField($user_field_name)) {
       // A wrong field name in the settings must not block the login.
       Drupal::logger('vactory_sso')->warning('SSO attribute mapping @index ignored: the user entity has no field %field.', [
+        '@index' => $index,
+        '%field' => $user_field_name,
+      ]);
+      continue;
+    }
+    if (ProtectedUserFields::isProtected($user_field_name)) {
+      // Fields that identify the account or decide its access are never
+      // written from the identity provider, even by an existing mapping.
+      Drupal::logger('vactory_sso')->warning('SSO attribute mapping @index ignored: the user field %field cannot be filled from the identity provider.', [
         '@index' => $index,
         '%field' => $user_field_name,
       ]);

@@ -5,6 +5,7 @@ namespace Drupal\vactory_sso\Form;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\vactory_sso\ProtectedUserFields;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -90,7 +91,8 @@ class VactorySSOConfigForm extends ConfigFormBase {
    * {@inheritdoc}
    *
    * A user field name must name a field of the user entity: an unknown name
-   * is only ignored, and logged, when a user logs in (Redmine #73038).
+   * is only ignored, and logged, when a user logs in (Redmine #73038). The
+   * fields that identify the account or decide its access are refused too.
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
     parent::validateForm($form, $form_state);
@@ -101,6 +103,9 @@ class VactorySSOConfigForm extends ConfigFormBase {
       $field_name = (string) $form_state->getValue($name);
       if ($field_name !== '' && !isset($fields[$field_name])) {
         $form_state->setErrorByName($name, $this->t('The user entity has no field %field.', ['%field' => $field_name]));
+      }
+      elseif (ProtectedUserFields::isProtected($field_name)) {
+        $form_state->setErrorByName($name, $this->t('The user field %field cannot be filled from the identity provider.', ['%field' => $field_name]));
       }
     }
   }
