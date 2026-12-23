@@ -16,7 +16,9 @@ use Twig\TwigFunction;
  *
  * The filter, removed in Twig 4, took out the whitespace between the tags of
  * four templates; whitespace control now does it (Redmine #73148). The markup
- * expected here is the one the filter produced.
+ * expected here is the one the filter produced, but for the answer of a FAQ
+ * item, now rendered as given: the filter also took out the spaces between
+ * the tags of the answer ("<b>x</b> <i>y</i>" became "<b>x</b><i>y</i>").
  *
  * @group vactory_core
  */
@@ -83,16 +85,15 @@ class SpacelessTemplatesOutputTest extends UnitTestCase {
               Q 1 ?
             </button></h3></div><div id="faq1" class="collapse" aria-labelledby="headingfaq1" data-parent="#faq"><div class="accordion-body"><p>A <b>1</b></p></div></div></div><div class="accordion-item"><div class="accordion-header" id="headingfaq2"><h3 class="mb-0"><button type="button" class="btn btn-link" data-toggle="collapse" data-target="#faq2" aria-expanded="false" aria-controls="faq2">
               Q2
-            </button></h3></div><div id="faq2" class="collapse" aria-labelledby="headingfaq2" data-parent="#faq"><div class="accordion-body">
-            A2
-          </div></div></div></div>',
+            </button></h3></div><div id="faq2" class="collapse" aria-labelledby="headingfaq2" data-parent="#faq"><div class="accordion-body">A2</div></div></div></div>',
       ],
       'faq, spaces between the tags of an answer' => [
         'vactory_faq/templates/accordion.html.twig',
         ['id' => 'f', 'items' => [['question' => 'Q', 'answer' => "<p>a</p>\n<p><b>x</b> <i>y</i></p>"]]],
         "\n" . '<div class="accordion accordion--faq" id="f"><div class="accordion-item"><div class="accordion-header" id="headingf1"><h3 class="mb-0"><button type="button" class="btn btn-link" data-toggle="collapse" data-target="#f1" aria-expanded="false" aria-controls="f1">
               Q
-            </button></h3></div><div id="f1" class="collapse" aria-labelledby="headingf1" data-parent="#f"><div class="accordion-body"><p>a</p><p><b>x</b><i>y</i></p></div></div></div></div>',
+            </button></h3></div><div id="f1" class="collapse" aria-labelledby="headingf1" data-parent="#f"><div class="accordion-body"><p>a</p>
+<p><b>x</b> <i>y</i></p></div></div></div></div>',
       ],
       'locator' => [
         'vactory_locator/templates/locator-entity-content-add-list.html.twig',
