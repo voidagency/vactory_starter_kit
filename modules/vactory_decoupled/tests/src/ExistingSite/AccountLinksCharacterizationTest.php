@@ -182,7 +182,8 @@ class AccountLinksCharacterizationTest extends VactoryExistingSiteBase {
 
     $valid = $this->otpValidate($account, $otp);
     $this->assertSame(200, $valid['status'], 'OTP validated.');
-    $this->assertSame(['timestamp', 'hash'], array_keys($valid['body']));
+    $this->assertSame(['uid', 'timestamp', 'hash'], array_keys($valid['body']));
+    $this->assertSame((int) $account->id(), $valid['body']['uid']);
     $link = [
       'uid' => (string) $account->id(),
       'timestamp' => (string) $valid['body']['timestamp'],

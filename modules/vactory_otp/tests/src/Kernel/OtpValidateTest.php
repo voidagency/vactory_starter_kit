@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Code check of POST /api/otp/validate, through the routes of the module.
+ * Codes asked by /api/otp/generate and checked by /api/otp/validate.
  *
  * @group vactory_otp
  */
@@ -38,6 +38,11 @@ class OtpValidateTest extends KernelTestBase {
    * The account the codes are asked for.
    */
   private UserInterface $account;
+
+  /**
+   * The "uid" given by the last call to /api/otp/generate.
+   */
+  private string $handle = '';
 
   /**
    * {@inheritdoc}
@@ -83,7 +88,8 @@ class OtpValidateTest extends KernelTestBase {
 
     $valid = $this->validate(['uid' => $this->uid(), 'otp' => $code]);
     $this->assertSame(200, $valid['status']);
-    $this->assertSame(['timestamp', 'hash'], array_keys($valid['body']));
+    $this->assertSame(['uid', 'timestamp', 'hash'], array_keys($valid['body']));
+    $this->assertSame((int) $this->account->id(), $valid['body']['uid']);
     $account = User::load($this->account->id());
     $this->assertTrue(hash_equals(CoreCompat::userPassRehash($account, $valid['body']['timestamp']), $valid['body']['hash']));
 
@@ -165,15 +171,91 @@ class OtpValidateTest extends KernelTestBase {
   }
 
   /**
+   * The "uid" given by generate is checked with the code, as the front does.
+   */
+  public function testHandleFromGenerate(): void {
+    $code = $this->generate();
+    $this->assertNotSame($this->uid(), $this->handle, 'generate does not give the account id.');
+    $valid = $this->validate(['uid' => $this->handle, 'otp' => $code]);
+    $this->assertSame(200, $valid['status']);
+    $this->assertSame((int) $this->account->id(), $valid['body']['uid']);
+    $account = User::load($this->account->id());
+    $this->assertTrue(hash_equals(CoreCompat::userPassRehash($account, $valid['body']['timestamp']), $valid['body']['hash']));
+    $this->assertSame(400, $this->validate(['uid' => str_repeat('a', 32), 'otp' => $code])['status']);
+  }
+
+  /**
+   * Generate answers the same, whether an account matches or not.
+   */
+  public function testGenerateSameResponseForAnyValue(): void {
+    User::create(['name' => 'blocked', 'mail' => 'blocked@example.com', 'status' => 0])->save();
+    $responses = [];
+    foreach (['otp@example.com', 'nobody@example.com', 'blocked@example.com'] as $value) {
+      $response = $this->get('/api/otp/generate/' . $value);
+      $responses[$value] = [$response['status'], array_keys($response['body'])];
+      $this->assertArrayNotHasKey('error_message', $response['body'], $value);
+      $this->assertNotSame($this->uid(), (string) ($response['body']['uid'] ?? ''), $value);
+    }
+    $this->assertSame([200, ['uid']], $responses['otp@example.com']);
+    $this->assertSame($responses['otp@example.com'], $responses['nobody@example.com']);
+    $this->assertSame($responses['otp@example.com'], $responses['blocked@example.com']);
+    $this->assertCount(1, $this->getMails(), 'Only the active account gets a code.');
+  }
+
+  /**
+   * Codes asked for a login value are limited.
+   */
+  public function testGenerateLimitedPerValue(): void {
+    for ($i = 0; $i < 5; $i++) {
+      $this->assertSame(200, $this->get('/api/otp/generate/otp@example.com')['status']);
+    }
+    $response = $this->get('/api/otp/generate/otp@example.com');
+    $this->assertSame(429, $response['status']);
+    $this->assertCount(5, $this->getMails());
+  }
+
+  /**
+   * Codes asked from an IP address are limited, whatever the value.
+   */
+  public function testGenerateLimitedPerIp(): void {
+    for ($i = 0; $i < 20; $i++) {
+      $this->assertSame(200, $this->get('/api/otp/generate/nobody' . $i . '@example.com')['status']);
+    }
+    $this->assertSame(429, $this->get('/api/otp/generate/otp@example.com')['status']);
+    $this->assertCount(0, $this->getMails());
+  }
+
+  /**
+   * Codes are drawn with random_int().
+   */
+  public function testCodesUseRandomInt(): void {
+    $source = file_get_contents($this->root . '/' . $this->container->get('extension.list.module')->getPath('vactory_otp') . '/src/Services/VactoryOtpService.php');
+    $this->assertDoesNotMatchRegularExpression('/(?<![\w>:])(mt_)?rand\s*\(/', $source);
+    $this->assertStringContainsString('random_int(', $source);
+  }
+
+  /**
    * Asks a code through the route and returns the code of the mail.
    */
   private function generate(): string {
-    $response = $this->container->get('http_kernel')->handle(Request::create('/api/otp/generate/otp@example.com?_format=json'));
-    $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $response = $this->get('/api/otp/generate/otp@example.com');
+    $this->assertSame(200, $response['status'], json_encode($response['body']));
+    $this->handle = (string) ($response['body']['uid'] ?? '');
     $mails = $this->getMails();
     $this->assertMatchesRegularExpression('/Code: (\d{5})/', (string) end($mails)['body']);
     preg_match('/Code: (\d{5})/', (string) end($mails)['body'], $match);
     return $match[1];
+  }
+
+  /**
+   * Gets a path of the module, as the front does.
+   */
+  private function get(string $path): array {
+    $response = $this->container->get('http_kernel')->handle(Request::create($path . '?_format=json'));
+    return [
+      'status' => $response->getStatusCode(),
+      'body' => (array) json_decode((string) $response->getContent(), TRUE),
+    ];
   }
 
   /**

@@ -57,6 +57,23 @@ class OtpController extends ControllerBase {
   const IP_ATTEMPTS = 50;
 
   /**
+   * Codes asked per login value, per hour.
+   */
+  const GENERATE_VALUE_REQUESTS = 5;
+
+  /**
+   * Codes asked per IP address, per hour.
+   */
+  const GENERATE_IP_REQUESTS = 20;
+
+  /**
+   * The expirable key-value factory: request handles.
+   *
+   * @var \Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface
+   */
+  protected $keyValueExpirable;
+
+  /**
    * Constructs a new ApiFlagging object.
    */
   public function __construct(TimeInterface $time, ConfigManager $config_manager, LoggerChannelFactoryInterface $logger) {
@@ -75,79 +92,102 @@ class OtpController extends ControllerBase {
       $container->get('logger.factory'),
     );
     $instance->flood = $container->get('flood');
+    $instance->keyValueExpirable = $container->get('keyvalue.expirable');
     return $instance;
   }
 
   /**
    * Generate OTP.
+   *
+   * Answers a request handle, in the same way for any value; the front
+   * sends it back to /api/otp/validate as "uid". Validate answers the
+   * account id with the one-time login.
    */
   public function generateOtp(Request $request, $value) {
+    $value = trim((string) $value);
+    $value_key = hash('sha256', mb_strtolower($value));
+    if (!$this->flood->isAllowed('vactory_otp.generate_ip', static::GENERATE_IP_REQUESTS, 3600)
+      || !$this->flood->isAllowed('vactory_otp.generate_value', static::GENERATE_VALUE_REQUESTS, 3600, $value_key)) {
+      return new JsonResponse([
+        'error_message' => $this->t('Too many requests, please try again later.', [], ['context' => '_FRONTEND']),
+      ], 429);
+    }
+    $this->flood->register('vactory_otp.generate_ip', 3600);
+    $this->flood->register('vactory_otp.generate_value', 3600, $value_key);
+
+    $handle = bin2hex(random_bytes(16));
+    $user = $this->loadAccount($value);
+    if ($user instanceof UserInterface && $this->sendCode($user)) {
+      $this->keyValueExpirable->get('vactory_otp.request')
+        ->setWithExpire(hash('sha256', $handle), (int) $user->id(), max((int) $this->config->get('expiration'), 60));
+    }
+    return new JsonResponse([
+      'uid' => $handle,
+    ]);
+  }
+
+  /**
+   * The only active account matching the login value, if any.
+   */
+  protected function loadAccount(string $value): ?UserInterface {
     $login_field = $this->config->get('login_field');
-    $phone_field = $this->config->get('phone_field');
-    $email_field = $this->config->get('email_field');
-    $canal = $this->config->get('canal');
-
-    $this->logger->get('vactory_otp')->info("OTP requested for : {$value}");
-
+    if (!$login_field || $value === '') {
+      return NULL;
+    }
     $query = \Drupal::entityTypeManager()->getStorage('user')->getQuery();
     $query->accessCheck(FALSE);
-    $query->condition($login_field, trim($value));
+    $query->condition($login_field, $value);
     $ids = $query->execute();
     if (!is_array($ids) || count($ids) !== 1) {
-      return new JsonResponse([
-        'error_message' => 'Invalid user',
-      ], 400);
+      return NULL;
     }
-    $user_id = reset($ids);
-    $user = User::load($user_id);
-    if (!$user instanceof UserInterface) {
-      return new JsonResponse([
-        'error_message' => 'Invalid user',
-      ], 400);
-    }
-    // Check cooldown.
-    $old_otp = $user->get('otp')->value;
-    if ($old_otp) {
-      $old_otp = json_decode($old_otp, TRUE);
-      $timestamp = $old_otp['timestamp'];
-      $cooldown = \Drupal::config('vactory_otp.settings')->get('cooldown');
-      if ($this->time->getRequestTime() - $timestamp < $cooldown) {
-        return new JsonResponse([
-          'error_message' => $this->t('You have to wait @seconds seconds before you can request another OTP.', ['@seconds' => $cooldown]),
-        ], 400);
+    $user = User::load(reset($ids));
+    return $user instanceof UserInterface && $user->isActive() ? $user : NULL;
+  }
+
+  /**
+   * Sends a code to the account and stores it; FALSE if none was sent.
+   */
+  protected function sendCode(UserInterface $user): bool {
+    $logger = $this->logger->get('vactory_otp');
+    // Cooldown between two codes of an account.
+    $old_otp = json_decode((string) $user->get('otp')->value, TRUE);
+    if (is_array($old_otp) && isset($old_otp['timestamp'])) {
+      $cooldown = (int) \Drupal::config('vactory_otp.settings')->get('cooldown');
+      if ($this->time->getRequestTime() - (int) $old_otp['timestamp'] < $cooldown) {
+        $logger->info('OTP not sent to account @uid: cooldown.', ['@uid' => $user->id()]);
+        return FALSE;
       }
     }
+    $canal = $this->config->get('canal');
     $otp = '';
     if ($canal == 'phone') {
-      $sms_phone = $user->get($phone_field)->value;
+      $sms_phone = $user->get($this->config->get('phone_field'))->value;
       $otp = \Drupal::service('vactory_otp.send_otp')->sendSmsOtp($sms_phone);
     }
     if ($canal == 'email') {
-      $email = $user->get($email_field)->value;
+      $email = $user->get($this->config->get('email_field'))->value;
       $otp = \Drupal::service('vactory_otp.send_otp')->sendMailOtp($email);
     }
     if (!$otp) {
-      return new JsonResponse([
-        'error_message' => 'Cannot send SMS',
-      ], 400);
+      $logger->error('OTP could not be sent to account @uid.', ['@uid' => $user->id()]);
+      return FALSE;
     }
-    $user_otp = [
-      'otp' => $otp,
-      'timestamp' => time(),
-    ];
-    $user->set('otp', json_encode($user_otp));
+    $user->set('otp', json_encode([
+      'otp' => (string) $otp,
+      'timestamp' => $this->time->getRequestTime(),
+    ]));
     try {
       $user->save();
     }
     catch (\Exception $e) {
-      return new JsonResponse([
-        'error_message' => 'Error occurred',
-      ], 400);
+      $logger->error('OTP of account @uid not saved: @message', [
+        '@uid' => $user->id(),
+        '@message' => $e->getMessage(),
+      ]);
+      return FALSE;
     }
-    return new JsonResponse([
-      'uid' => $user->id(),
-    ]);
-
+    return TRUE;
   }
 
   /**
@@ -158,7 +198,21 @@ class OtpController extends ControllerBase {
     $uid = is_array($body) ? $this->scalarString($body['uid'] ?? NULL) : NULL;
     $otp = is_array($body) ? $this->scalarString($body['otp'] ?? NULL) : NULL;
     // The uid and the code are strings (an integer is accepted).
-    if ($uid === NULL || !ctype_digit($uid) || $otp === NULL || $otp === '') {
+    if ($uid === NULL || $otp === NULL || $otp === '') {
+      return new JsonResponse([
+        'message' => $this->t('error occurred'),
+      ], 400);
+    }
+    if (preg_match('/^[0-9a-f]{32}$/', $uid)) {
+      // The handle given by /api/otp/generate.
+      $uid = (string) ($this->keyValueExpirable->get('vactory_otp.request')->get(hash('sha256', $uid)) ?? '');
+      if ($uid === '') {
+        return new JsonResponse([
+          'message' => $this->t('OTP incorrect or expired'),
+        ], 400);
+      }
+    }
+    elseif (!ctype_digit($uid)) {
       return new JsonResponse([
         'message' => $this->t('error occurred'),
       ], 400);
@@ -189,6 +243,7 @@ class OtpController extends ControllerBase {
       $this->clearCode($user);
       $request_time = $this->time->getRequestTime();
       return new JsonResponse([
+        'uid' => (int) $user->id(),
         'timestamp' => $request_time,
         'hash' => CoreCompat::userPassRehash($user, $request_time),
       ]);
