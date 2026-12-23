@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_satisfaction\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_satisfaction\Form\VactorySatisfactionResult;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Writes the satisfaction results to an Excel file.
@@ -15,6 +16,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  *
  * @group vactory_satisfaction
  */
+#[RunTestsInSeparateProcesses]
 class SatisfactionExcelExportTest extends KernelTestBase {
 
   /**

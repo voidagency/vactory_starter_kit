@@ -6,6 +6,7 @@ use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Archiver\ArchiveTar;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Features exports the translations of a config (patch of the profile).
@@ -23,6 +24,7 @@ use Drupal\language\Entity\ConfigurableLanguage;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class FeaturesConfigTranslationExportTest extends KernelTestBase {
 
   /**

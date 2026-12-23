@@ -16,7 +16,7 @@ extra_fields:
         label: Delay in seconds before the popover is shown
         options:
           # '#default_value': "0"
-        '#description': set to 0 to show the popover once the page is ready
+          '#description': set to 0 to show the popover once the page is ready
     auto_hide_after:
         type: number
         label: Number of seconds after which the popover hides automatically
@@ -43,7 +43,7 @@ fields:
     type: text
     label: "Selector"
     options:
-      required: true
+      '#required': TRUE
       '#description': <b>Heads up!</b> Make sure the selector exists in the page at 
                       the moment the popover will be shown.
   content:
@@ -52,4 +52,4 @@ fields:
     options:
       '#format': 'full_html'
       # description: Contenu type WYSIWYG.
-      required: true
+      '#required': TRUE

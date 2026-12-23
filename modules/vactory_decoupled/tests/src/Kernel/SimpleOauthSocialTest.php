@@ -19,6 +19,7 @@ use Psr\Log\AbstractLogger;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Google and Facebook paths of the Simple OAuth provider (Redmine #71366).
@@ -32,6 +33,7 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  * @coversDefaultClass \Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class SimpleOauthSocialTest extends KernelTestBase {
 
   /**
