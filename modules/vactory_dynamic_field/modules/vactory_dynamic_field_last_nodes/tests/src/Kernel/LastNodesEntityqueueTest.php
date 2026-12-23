@@ -12,9 +12,8 @@ use Drupal\node\Entity\NodeType;
 /**
  * The "last nodes" widget in queue mode, on a site with entityqueue.
  *
- * Characterization: the node query also ran in queue mode, without any
- * condition, and all the visible nodes were added to the queue items
- * (Redmine #73187).
+ * The node query also ran in queue mode, without any condition, and all the
+ * visible nodes were added to the queue items (Redmine #73187).
  *
  * @group vactory_dynamic_field
  */
@@ -84,9 +83,21 @@ class LastNodesEntityqueueTest extends KernelTestBase {
     $this->container->get('module_handler')->alter('dynamic_field_content', $content);
 
     $node_ids = array_map('intval', $content['components'][0]['node_ids']);
-    // The queue items, then all the visible nodes.
-    $this->assertSame([$ids[1], $ids[0]], array_slice($node_ids, 0, 2));
-    $this->assertEqualsCanonicalizing($ids, array_slice($node_ids, 2));
+    // The queue items only, in queue order.
+    $this->assertSame([$ids[1], $ids[0]], $node_ids);
+  }
+
+  /**
+   * Enabling the module enables the modules its code needs.
+   *
+   * Its plugin extends a class of vactory_dynamic_field and its hook queries
+   * nodes: both were missing from its dependencies (Redmine #73187).
+   */
+  public function testDependencies(): void {
+    $requires = $this->container->get('extension.list.module')->get('vactory_dynamic_field_last_nodes')->requires;
+
+    $this->assertArrayHasKey('vactory_dynamic_field', $requires);
+    $this->assertArrayHasKey('node', $requires);
   }
 
 }

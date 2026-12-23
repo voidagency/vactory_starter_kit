@@ -51,10 +51,12 @@ function vactory_dynamic_field_last_nodes_dynamic_field_content_alter(&$content)
             $query->sort('created', 'DESC');
             $query->range(0, $total_items_to_show);
           }
-        }
-        $resultats = $query->execute();
-        foreach ($resultats as $key => $value) {
-          array_push($node_ids, $value);
+          // The query runs only in content type mode: in queue mode, it had
+          // no condition and added all the visible nodes (Redmine #73187).
+          $resultats = $query->execute();
+          foreach ($resultats as $value) {
+            array_push($node_ids, $value);
+          }
         }
       }
       $content['components'][0]['node_ids'] = $node_ids;
