@@ -7,7 +7,16 @@
 
 /**
  * Implements hook_json_api_collection_alter().
+ *
+ * Records the context and the filters received; adds the filters stored in
+ * the state "vactory_decoupled_collection_context_test.add", as a project
+ * hook does (Redmine #73188).
  */
 function vactory_decoupled_collection_context_test_json_api_collection_alter(&$filters, &$context) {
-  \Drupal::state()->set('vactory_decoupled_collection_context_test.id', $context['id'] ?? NULL);
+  $state = \Drupal::state();
+  $state->set('vactory_decoupled_collection_context_test.id', $context['id'] ?? NULL);
+  $state->set('vactory_decoupled_collection_context_test.filters', array_keys($filters));
+  foreach ($state->get('vactory_decoupled_collection_context_test.add', []) as $name => $value) {
+    $filters[$name] = $value;
+  }
 }
