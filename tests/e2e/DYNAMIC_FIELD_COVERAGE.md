@@ -19,6 +19,9 @@ Templates de test : `tests/e2e/fixtures/dynamic-field/` (« E2E all fields »,
 la popin ; un type dont l'élément de formulaire n'existe pas sur le site est
 retiré à la copie et signalé dans le rapport.
 
+Parcours ajoutés par Redmine #73160 : `video`, `dynamic-views`, `limit`,
+`excluded-disable-all` (templates de test `e2e_video`, `e2e_views`, `e2e_limit`).
+
 PR en cours (pas encore sur 3.x) : #1241 (`multiple-lifecycle`, Redmine #73020 :
 template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 #73136 : retrait d'un élément qui garde l'ordre). Elles ne sont pas dupliquées ici.
@@ -43,14 +46,14 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 | `entity_autocomplete` (nœud, terme) | `all-field-types` | — | — |
 | `image` (médiathèque) | `all-field-types`, `page-dynamic-field`, `add-one-more` | ES `DynamicFieldEmptyMediaJsonApiTest`, F `DynamicFieldMediaTest` | — |
 | `file` (médiathèque, document) | `all-field-types` (dans un groupe) | ES `EmptyFileFieldRenderTest` | — |
-| `video` (fichier mp4) | — | — | Pas de fichier mp4 de test dans le dépôt ; à ajouter (petit mp4 en fixture). Ticket à créer. |
+| `video` (fichier mp4) | `video` (fixture `e2e-video.mp4`, mire de 1 s générée par ffmpeg) | — | — |
 | `remote_video` (oEmbed) | — | K `DummyVideoWithoutNetworkTest` (page factice) | Demande un appel réseau (oEmbed YouTube/Vimeo) : hors parcours sans réseau. |
 | `hidden` | — | — | Un seul template l'utilise ; valeur jamais saisie. |
 | groupes `group_*` (`g_title`, détails repliés) | `all-field-types` (groupe avec un fichier puis un texte, suivi d'une image hors groupe) | — | — |
 | champs communs `extra_fields` (et leurs groupes) | `all-field-types`, `add-one-more`, `translation` | — | — |
 | `json_api_collection` | `all-field-types` (« E2E listing fields ») | U `JsonApiCollectionOptionalFiltersTest`, ES `DynamicFieldTemplatesJsonCharacterizationTest` | Filtres optionnels exposés (`optional_filters`) : unitaire seulement. |
 | `decoupled_entity_reference` | `all-field-types` (« E2E listing fields ») | — | — |
-| `dynamic_views` | `core-replacements` (vues intégrées par `vactory_render`, pas l'élément) | — | Élément `dynamic_views` de la popin : demande une vue à champs de nœud livrée par un module actif ; ticket à créer. |
+| `dynamic_views` | `dynamic-views` (vue du cœur `content_recent`, limite saisie, rendu Drupal et front) ; `core-replacements` (vues intégrées par `vactory_render`) | — | Filtres par taxonomie (`args_filters`) et file d'entités (`entity_queue`) : non couverts. Parcours rouge : avertissements PHP de l'élément (voir les défauts). |
 | `vactory_icon_picker` | `vactory-icon-icomoon` | — | — |
 | `webform_decoupled` | — | — | Demande webform et `vactory_decoupled_webform` actifs. Ticket à créer. |
 | `node_queue`, `json_api_cross_bundles`, `json_api_cross_content`, `dynamic_api_fetch` | — | ES `CrossContentEntityIdTest`, `CrossContentResponseTest` (cross content) | Éléments des sous-modules décorrélés (entityqueue, cross content) ; un parcours par module si on les juge critiques. |
@@ -65,10 +68,10 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 | « Next » sans template : message | `modal-settings` | — | — |
 | Catégorie « All » (réglage) | `modal-settings` | — | — |
 | Mode liste déroulante (réglage) | `modal-settings` | — | — |
-| Templates exclus (`excluded_widgets`, YAML) | `modal-settings` | K `DynamicFieldSettingsSchemaTest` | Variante `disable_all` + `except` : non couverte. |
+| Templates exclus (`excluded_widgets`, YAML) | `modal-settings` (`widgets`), `excluded-disable-all` (`disable_all`, avec et sans `except`) | K `DynamicFieldSettingsSchemaTest` | — |
 | Fournisseurs autorisés du champ (`allowed_providers`) | `modal-settings` (paragraphe), `block-component` (bloc, aucun coché) | — | — |
 | Captures des templates (formulaire des captures) | `modal-settings` | — | — |
-| Template multiple : « Add one more », limite, « Remove », poids | `add-one-more`, `wysiwyg`, #1241, #1242 | ES `ModalFormAddOneMoreTest`, K `ModalFormRemoveComponentTest` (#1242) | Limite (`limit`) : non couverte. |
+| Template multiple : « Add one more », limite, « Remove », poids | `add-one-more`, `wysiwyg`, `limit` (`limit: 2`), #1241, #1242 | ES `ModalFormAddOneMoreTest`, K `ModalFormRemoveComponentTest` (#1242) | — |
 | Glisser-déposer des éléments | #1241 (dashboard) | — | Glisser-déposer dans la popin Drupal (jQuery UI sortable) : non couvert. |
 | Validation (requis) dans la popin | `all-field-types`, `add-one-more` | — | — |
 | Réédition : valeurs reprises | `all-field-types`, `page-dynamic-field`, `wysiwyg`, #1241 | — | — |
@@ -126,6 +129,7 @@ Chaque défaut garde son parcours rouge jusqu'au correctif (tickets à créer) :
 | Un champ `file` (ou `remote_video`) dans un groupe laisse les `#parents` du formulaire de la popin pointer sur lui : tous les champs construits ensuite sont rangés sous `components[0][<groupe>][<fichier>]`, et leurs valeurs ne sont pas enregistrées à leur place. | `all-field-types` › « fichier dans un groupe » | `ModalForm::buildWidgetForm()`, `src/Form/ModalForm.php:586` (la remise des parents ne traite que `image`, alors que la ligne 548 les change aussi pour `file` et `remote_video`) |
 | Mode « liste déroulante » des réglages : la popin ne s'ouvre plus (`TypeError: ksort(): Argument #1 ($array) must be of type array, null given`, `Drupal.AjaxError`). | `modal-settings` › « réglages … liste déroulante » | `ModalForm::buildWidgetSelectorForm()`, `src/Form/ModalForm.php:934` (`$form['templates_tabs']` n'existe pas dans ce mode) |
 | Export des pages (`/admin/structure/vactory_page/export`) : `RuntimeException: Fetch mode FETCH_KEY_PAIR is not supported` en Drupal 11.4, liste vide. | `page-import` | `vactory_page_import/src/Form/Export.php:61` |
+| Élément `dynamic_views` d'un template qui ne déclare pas `args`, `entity_queue` ou `vocabularies` (cas des exemples livrés) : trois avertissements PHP à chaque construction de la popin, `Undefined array key "args"` et `"entity_queue"`, et `foreach() argument must be of type array\|object, string given` (cases des vocabulaires, valeur par défaut `''`). | `dynamic-views` | `DynamicViews::processElement()`, `src/Element/DynamicViews.php:143` et `:155` (lecture sans `??`), `:180` (`#default_value` à `''` au lieu de `[]`) ; avertissement levé dans `Checkboxes::valueCallback()` |
 | Templates volatils (et importés) avec un `file_private_path` absolu hors de la racine du site : listés dans la popin mais non rendus (« Template ".../volatile-df/<id>/template.html.twig" is not defined »). | `all-field-types` › « collection JSON:API … » sur une pile au chemin privé absolu | `VactoryDynamicFieldVolatile::widgetsDirectory()` (#73138) et `VactoryPageImport::widgetsDirectory()` (#73020) ; inclusion par `templates/main.html.twig:14` |
 
 Le parcours des captures n'attend plus le message « The configuration options
