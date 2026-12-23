@@ -379,7 +379,7 @@ class PathTranslatorTest extends ExistingSiteBase {
       }
     }
     try {
-      // Anonymous: the node is returned with a redirect to the login page.
+      // Anonymous: only a redirect to the login page (Redmine #71454).
       // Called in-process: the /api/router route itself needs the revoked
       // permission.
       $data = $this->translateAs(new AnonymousUserSession(), $alias);
@@ -391,7 +391,8 @@ class PathTranslatorTest extends ExistingSiteBase {
           'from' => $alias,
         ],
       ], $data['redirect']);
-      $this->assertSame($node->uuid(), $data['entity']['uuid']);
+      $this->assertArrayNotHasKey('entity', $data);
+      $this->assertArrayNotHasKey('jsonapi', $data);
 
       // A logged-in user without access: the error page with a 403.
       $data = $this->translateAs($viewer, $alias);

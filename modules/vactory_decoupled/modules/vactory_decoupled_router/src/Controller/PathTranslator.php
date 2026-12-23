@@ -332,7 +332,12 @@ class PathTranslator extends ControllerBase {
     }
 
     $redirects_trace = [];
-    $this->applyViewAccess($entity, $path, $output, $error_match_info, $info, $redirects_trace);
+    if ($this->applyViewAccess($entity, $path, $output, $error_match_info, $info, $redirects_trace)) {
+      // Only the way to the login page: neither the title, nor the IDs, nor
+      // the alias of an entity this visitor may not view (Redmine #71454).
+      $this->response->addCacheableDependency($entity);
+      return $output;
+    }
 
     $output = array_merge($this->getEntityOutput($entity, $output['status']), $output);
 
@@ -534,14 +539,17 @@ class PathTranslator extends ControllerBase {
    * An anonymous user is redirected to the login page; another user, or an
    * anonymous user without the account_login system route, gets the error
    * page with a 403.
+   *
+   * @return bool
+   *   TRUE when the output is complete: only a redirect to the login page.
    */
-  private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): void {
+  private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): bool {
     // Every entity, a config entity of the page entity types too.
     $access = $entity->access('view', NULL, TRUE);
     // The answer depends on the view access of the entity.
     $this->response->addCacheableDependency($access);
     if ($access->isAllowed()) {
-      return;
+      return FALSE;
     }
     $login_route = $this->systemRoutes['account_login'] ?? NULL;
     if ($this->currentUser()->isAnonymous() && $login_route) {
@@ -553,7 +561,7 @@ class PathTranslator extends ControllerBase {
         'from' => $path,
       ];
       $output['redirect'] = $redirects_trace;
-      return;
+      return TRUE;
     }
     if ($this->currentUser()->isAnonymous()) {
       $this->logger->error('System route account_login is not found. Create one at /admin/config/system/vactory_router');
@@ -564,6 +572,7 @@ class PathTranslator extends ControllerBase {
     ];
     $output['status'] = 403;
     $output['message'] = "User is not allowed to view $path";
+    return FALSE;
   }
 
   /**
