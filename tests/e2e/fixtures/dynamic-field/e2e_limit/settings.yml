@@ -1,0 +1,12 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# template multiple limité à deux éléments (réglage « limit »). Copié dans les
+# templates volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E limit'
+multiple: TRUE
+limit: 2
+category: 'E2E'
+enabled: TRUE
+fields:
+  label:
+    type: text
+    label: 'E2E limited item'

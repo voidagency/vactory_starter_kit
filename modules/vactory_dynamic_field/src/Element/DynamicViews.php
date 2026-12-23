@@ -129,14 +129,17 @@ class DynamicViews extends FormElement {
       ],
     ];
 
+    // The entity queues of entityqueue, an optional module (Redmine #73183).
+    $has_entityqueue = \Drupal::moduleHandler()->moduleExists('entityqueue');
     $element['entity_queue'] = [
       '#type' => 'select',
+      '#access' => $has_entityqueue,
       // The string is kept as it is translated.
       // phpcs:ignore Drupal.Semantics.FunctionT.WhiteSpace
       '#description' => t('Use an already made queue or prefiltered one to load the nodes you need. <em>Choosing a queue will ignore the filters above.</em> '),
       '#title' => t('Entity Queue'),
       '#empty_option' => t('- Select -'),
-      '#options' => self::getEntityQueues(),
+      '#options' => $has_entityqueue ? self::getEntityQueues() : [],
       '#default_value' => $default_value['entity_queue'] ?? '',
       '#wrapper_attributes' => [
         'style' => $has_access_administer_entityqueue ? NULL : 'display:none',
@@ -199,8 +202,9 @@ class DynamicViews extends FormElement {
       $view->initDisplay();
     }
 
-    // Check if the view has an entity queue relationship.
-    if (!empty($views_entity_queue)) {
+    // Check if the view has an entity queue relationship. Without
+    // entityqueue, a stored queue is not used (Redmine #73183).
+    if (!empty($views_entity_queue) && \Drupal::moduleHandler()->moduleExists('entityqueue')) {
       $views_relationships = $view->getDisplay()->getOption('relationships');
       $views_relationships = array_map(function ($relationship) {
         return $relationship['plugin_id'] === 'entity_queue';

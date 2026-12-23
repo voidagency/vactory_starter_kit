@@ -3,3 +3,6 @@ description: "Dynamic field - Display last nodes per content type filtered by ta
 type: module
 core_version_requirement: ^10.3 || ^11
 package: Vactory
+dependencies:
+  - 'drupal:node'
+  - 'vactory_dynamic_field:vactory_dynamic_field'

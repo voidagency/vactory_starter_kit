@@ -65,7 +65,7 @@
     "drupal/views_data_export": "^1.0.0",
     "drupal/admin_toolbar": "^3.7",
     "drupal/redirect": "^1.6",
-    "drupal/path_redirect_import": "^2.0",
+    "drupal/path_redirect_import": "2.1.1",
     "drupal/migrate_plus": "^6.0",
     "drupal/migrate_tools": "^6.0",
     "drupal/migrate_source_csv": "^3.1.0",
@@ -160,7 +160,6 @@
     "drupal/merge_translations": "^2.0.1",
     "voidagency/easy_install": "^10.7",
     "voidagency/shortcode": "^2.2",
-    "voidagency/yaml_editor": "^2.1",
     "voidagency/mobile_native_share": "^2.1",
     "voidagency/amptheme": "^3.1.1",
     "voidagency/cloudinary": "^4.0.3",
@@ -231,6 +230,9 @@
       },
       "drupal/social_auth": {
         "Guard the {user} route parameter in _social_auth_can_grant_permission() (#3406889)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/7e6424a1cbf4991da6d2b26ca0adafb5eb64d449/patches/contrib/social_auth-3406889-route-user-parameter-guard.patch"
+      },
+      "drupal/path_redirect_import": {
+        "Drush commands without MigrateToolsCommands, removed in migrate_tools 6.1.5 (Redmine #72410)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/d829946bc99e326e604bfac0df884cd5f4838285/patches/contrib/path_redirect_import-72410-drush-commands-migrate-tools-6-1-5.patch"
       },
       "drupal/simple_oauth_password_grant": {
         "Per-user flood control for any name (Redmine #73030)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/2441c65e4c0a78aafd025f79b1a311dc873db6ac/patches/contrib/simple_oauth_password_grant-73030-flood-unknown-name.patch"

@@ -434,8 +434,9 @@ function vactory_decoupled_entity_type_alter(array &$entity_types) {
  */
 function get_oauth_user_infos(UserInterface $user) {
   $full_name = $user->getDisplayName();
-  $first_name = $user->get('field_first_name')->getString();
-  $last_name = $user->get('field_last_name')->getString();
+  // Fields of vactory_user, optional (Redmine #73183).
+  $first_name = $user->hasField('field_first_name') ? $user->get('field_first_name')->getString() : '';
+  $last_name = $user->hasField('field_last_name') ? $user->get('field_last_name')->getString() : '';
   if (!empty($first_name) && !empty($last_name)) {
     $full_name = $first_name . ' ' . $last_name;
   }
@@ -753,10 +754,10 @@ function vactory_decoupled_entity_update(EntityInterface $entity) {
   // Updating a node will also update menu ?
   if ($entity instanceof Node && !$entity->isNew()) {
     $query = get_node_info($entity);
-    clear_next_cache($query);
+    clear_next_cache($query, $entity);
     // Need to remove router cache when a page is unpublished.
     $router_query = get_node_router_info($entity);
-    clear_next_cache($router_query);
+    clear_next_cache($router_query, $entity);
     clear_next_nginx_cache($router_query['slug']);
   }
 
@@ -783,7 +784,7 @@ function vactory_decoupled_entity_update(EntityInterface $entity) {
 function vactory_decoupled_entity_predelete(EntityInterface $entity) {
   if ($entity instanceof Node) {
     $query = get_node_info($entity);
-    clear_next_cache($query);
+    clear_next_cache($query, $entity);
   }
 }
 
@@ -831,13 +832,54 @@ function vactory_decoupled_entity_delete(EntityInterface $entity) {
 
 /**
  * Clears frontend cache (redis).
+ *
+ * Then invokes hook_next_cache_cleared(), so that a module of the project
+ * purges another cache (CDN...) without patching the profile (Redmine
+ * #72009).
+ *
+ * @param array $query
+ *   What to clear, sent to the front: empty for the whole cache; else
+ *   "invalidate" (node, router, menu, translation...) and its keys ("id" and
+ *   "langcode" of a node, "slug" of a path, "menu").
+ * @param \Drupal\Core\Entity\EntityInterface|null $entity
+ *   The entity saved or deleted, if the purge comes from one.
+ *
+ * @return bool
+ *   Whether the front cleared its cache.
+ *
  * @phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
  */
-function clear_next_cache($query = []) {
+function clear_next_cache($query = [], ?EntityInterface $entity = NULL) {
   if (getenv('APP_SKIP_ON_UPDATE_CACHE_CLEAR') === 'true') {
     return TRUE;
   }
+  $cleared = _vactory_decoupled_clear_next_cache($query);
+  // A failing implementation (CDN unreachable...) is logged: it does not stop
+  // the save or the deletion of the entity, as a failed purge of the front.
+  \Drupal::moduleHandler()->invokeAllWith('next_cache_cleared', function (callable $hook, string $module) use ($query, $cleared, $entity) {
+    try {
+      $hook($query, $cleared, $entity);
+    }
+    catch (\Throwable $e) {
+      \Drupal::logger('clear_next_cache')->error('@module: hook_next_cache_cleared() failed: @message', [
+        '@module' => $module,
+        '@message' => $e->getMessage(),
+      ]);
+    }
+  });
+  return $cleared;
+}
 
+/**
+ * Asks the front to clear its cache.
+ *
+ * @param array $query
+ *   What to clear, see clear_next_cache().
+ *
+ * @return bool
+ *   Whether the front cleared its cache.
+ */
+function _vactory_decoupled_clear_next_cache(array $query): bool {
   $front_end_url = Settings::get('BASE_FRONTEND_URL');
   $cache_secret = Settings::get('FRONTEND_CACHE_KEY');
 

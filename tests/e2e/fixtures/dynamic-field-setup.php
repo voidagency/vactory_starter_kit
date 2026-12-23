@@ -47,7 +47,8 @@ $source = dirname(__FILE__) . '/dynamic-field';
 $target = VactoryDynamicFieldVolatile::widgetsDirectory($file_system);
 $widgets = [];
 $removed = [];
-foreach (['e2e_all_fields', 'e2e_listing_fields', 'e2e_group_file'] as $name) {
+// Every template of fixtures/dynamic-field.
+foreach (array_map('basename', glob("$source/*", GLOB_ONLYDIR)) as $name) {
   $settings = Yaml::decode(file_get_contents("$source/$name/settings.yml"));
   foreach (['fields', 'extra_fields'] as $section) {
     foreach ($settings[$section] ?? [] as $key => $field) {
