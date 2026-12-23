@@ -69,6 +69,13 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
   protected UserInterface $otherAccount;
 
   /**
+   * Passwords of the accounts, generated for each test, keyed by name.
+   *
+   * @var string[]
+   */
+  protected array $passwords = [];
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -98,17 +105,21 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
     Role::load(RoleInterface::ANONYMOUS_ID)->grantPermission('access content')->save();
     // The admin account (uid 1) is kept out of the way.
     User::create(['name' => 'admin', 'mail' => 'admin@example.com', 'status' => 1])->save();
+    $this->passwords = [
+      'account' => $this->randomMachineName(32),
+      'other' => $this->randomMachineName(32),
+    ];
     $this->account = User::create([
       'name' => 'account',
       'mail' => 'account@example.com',
-      'pass' => 'account-pass',
+      'pass' => $this->passwords['account'],
       'status' => 1,
     ]);
     $this->account->save();
     $this->otherAccount = User::create([
       'name' => 'other',
       'mail' => 'other@example.com',
-      'pass' => 'other-pass',
+      'pass' => $this->passwords['other'],
       'status' => 1,
     ]);
     $this->otherAccount->save();
@@ -193,14 +204,14 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
    * @return string
    *   The second factor form address the browser is sent to.
    */
-  protected function passwordLogin(string $name, string $pass): string {
+  protected function passwordLogin(string $name): string {
     $this->drupalGet('/espace-prive/login');
     $build_id = $this->getSession()->getPage()->find('css', 'input[name="form_build_id"]')->getValue();
     // The module sends its redirect itself, before the login form's own.
     ob_start();
     $this->getSession()->getDriver()->getClient()->request('POST', '/espace-prive/login', [
       'name' => $name,
-      'pass' => $pass,
+      'pass' => $this->passwords[$name],
       'form_build_id' => $build_id,
       'form_id' => 'user_login_form',
       'op' => 'Log in',
@@ -245,7 +256,7 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
       $this->assertSession()->statusCodeEquals(404);
     }
     // With a login in progress, only its own address opens the form.
-    $own_path = $this->passwordLogin('account', 'account-pass');
+    $own_path = $this->passwordLogin('account');
     foreach ($paths as $path) {
       $this->drupalGet('/espace-prive/verify-user/' . $path);
       $this->assertSession()->statusCodeEquals(404);
@@ -258,10 +269,10 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
    * The address of a login opens the form only in the session of that login.
    */
   public function testAddressIsTiedToItsLogin(): void {
-    $first_path = $this->passwordLogin('account', 'account-pass');
+    $first_path = $this->passwordLogin('account');
     // Another browser: a new session, then a login with a second account.
     $this->browserSession->clear();
-    $own_path = $this->passwordLogin('other', 'other-pass');
+    $own_path = $this->passwordLogin('other');
     $this->assertNotSame($first_path, $own_path);
     $this->drupalGet($first_path);
     $this->assertSession()->statusCodeEquals(404);
@@ -276,7 +287,7 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
    * Password, then the mailed six digit code, opens the session once.
    */
   public function testPasswordThenCodeOpensSession(): void {
-    $path = $this->passwordLogin('account', 'account-pass');
+    $path = $this->passwordLogin('account');
     // The address carries a random token of the login.
     $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', basename($path));
     $this->requestCode($path);
@@ -291,7 +302,7 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
    * After too many wrong codes, the right code no longer works.
    */
   public function testWrongCodesEndTheLogin(): void {
-    $path = $this->passwordLogin('account', 'account-pass');
+    $path = $this->passwordLogin('account');
     $this->requestCode($path);
     $code = $this->lastMailedCode('account@example.com');
     $wrong = $code === '999999' ? '999998' : '999999';
@@ -313,7 +324,7 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
    */
   public function testWrongCodesAreFloodControlled(): void {
     for ($login = 0; $login < 2; $login++) {
-      $path = $this->passwordLogin('account', 'account-pass');
+      $path = $this->passwordLogin('account');
       $this->requestCode($path);
       $code = $this->lastMailedCode('account@example.com');
       $wrong = $code === '999999' ? '999998' : '999999';
@@ -321,7 +332,7 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
         $this->enterCode($path, $wrong);
       }
     }
-    $path = $this->passwordLogin('account', 'account-pass');
+    $path = $this->passwordLogin('account');
     $this->requestCode($path);
     $this->enterCode($path, $this->lastMailedCode('account@example.com'));
     $this->assertSame(0, $this->sessionUid(), 'Blocked by flood control.');
@@ -332,7 +343,7 @@ class TwoFactorsOtpFormTest extends KernelTestBase {
    * An expired code does not open the session.
    */
   public function testExpiredCodeIsRejected(): void {
-    $path = $this->passwordLogin('account', 'account-pass');
+    $path = $this->passwordLogin('account');
     $this->requestCode($path);
     $code = $this->lastMailedCode('account@example.com');
     $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
