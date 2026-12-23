@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_user\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Login_with_username is turned on when email_registration is installed.
@@ -14,6 +15,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_user
  */
+#[RunTestsInSeparateProcesses]
 class LoginWithUsernameSettingTest extends KernelTestBase {
 
   /**

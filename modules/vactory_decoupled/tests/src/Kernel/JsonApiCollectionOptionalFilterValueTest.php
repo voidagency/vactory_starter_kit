@@ -7,6 +7,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\vactory_decoupled\Element\JsonApiCollectionElement;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The value of an optional filter shows only an entity the widget allows.
@@ -17,6 +18,7 @@ use Drupal\vactory_decoupled\Element\JsonApiCollectionElement;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiCollectionOptionalFilterValueTest extends KernelTestBase {
 
   /**

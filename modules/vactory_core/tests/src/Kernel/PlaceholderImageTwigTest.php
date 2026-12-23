@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_core\TwigExtension\PlaceholderImageExtension;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Placeholder images of the templates are built by the profile.
@@ -17,6 +18,7 @@ use Drupal\vactory_core\TwigExtension\PlaceholderImageExtension;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class PlaceholderImageTwigTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

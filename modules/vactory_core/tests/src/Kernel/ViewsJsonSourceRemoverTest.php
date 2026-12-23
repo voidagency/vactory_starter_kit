@@ -9,6 +9,7 @@ use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 use Psr\Log\AbstractLogger;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Update 10006 of vactory_core uninstalls views_json_source if no view uses it.
@@ -27,6 +28,7 @@ use Psr\Log\AbstractLogger;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class ViewsJsonSourceRemoverTest extends KernelTestBase {
 
   /**
