@@ -2,9 +2,10 @@
 
 namespace Drupal\vactory_checklist;
 
-use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Plugin\DefaultPluginManager;
+use Drupal\vactory_checklist\Attribute\ChecklistPlugin;
 
 /**
  * Plugin manager for Checklist plugins.
@@ -23,11 +24,15 @@ class ChecklistPluginManager extends DefaultPluginManager {
    *   The module handler to invoke the alter hook with.
    */
   public function __construct(\Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler) {
+    // Plugins are declared by attribute; the annotation, deprecated by the
+    // core, is still read: the plugins of the profile and of the projects use
+    // it (Redmine #73149).
     parent::__construct(
       'Plugin/Checklist',
       $namespaces,
       $module_handler,
       'Drupal\vactory_checklist\Plugin\Checklist\ChecklistInterface',
+      ChecklistPlugin::class,
       'Drupal\vactory_checklist\Annotation\ChecklistPlugin'
     );
 

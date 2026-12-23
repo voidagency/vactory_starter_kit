@@ -120,6 +120,11 @@ class PageExportService {
           }
         }
         else {
+          // Common fields of a template that is not multiple (Redmine
+          // #73169): exported as for a multiple template.
+          foreach ($this->normalizeExtraFields($widget_data, $widget_settings) as $extra_key => $extra_value) {
+            $node_array['paragraphs'][$paragraph_identifier][$extra_key] = $extra_value;
+          }
           $widget_data = $widget_data[0];
           foreach ($widget_data as $key => $value) {
             if (str_starts_with($key, 'group_')) {
@@ -229,6 +234,9 @@ class PageExportService {
               }
             }
             else {
+              foreach ($this->normalizeExtraFields($widget_data, $widget_settings) as $extra_key => $extra_value) {
+                $normalized_tab_templates[$widget_id . '|' . $extra_key] = $extra_value;
+              }
               $widget_data = $widget_data[0];
               foreach ($widget_data as $key => $value) {
                 if (str_starts_with($key, 'group_')) {
@@ -425,6 +433,41 @@ class PageExportService {
     }
 
     return $value;
+  }
+
+  /**
+   * Returns the common fields (extra_field) of a widget, as exported.
+   *
+   * Keys are those of the common fields of a multiple template:
+   * <field>|<type>, or g_<group>|<field>|<type> for a field of a group.
+   *
+   * @param array $widget_data
+   *   The data of the widget.
+   * @param array $widget_settings
+   *   The settings of its template.
+   *
+   * @return array
+   *   The exported values, keyed by column.
+   */
+  public function normalizeExtraFields(array $widget_data, array $widget_settings): array {
+    $row = [];
+    $extra_settings = $widget_settings['extra_fields'] ?? [];
+    foreach ($widget_data['extra_field'] ?? [] as $field_key => $field_value) {
+      if (str_starts_with($field_key, 'group_') && is_array($field_value)) {
+        foreach ($field_value as $sub_key => $sub_value) {
+          $field_settings = $extra_settings[$field_key][$sub_key] ?? [];
+          if (isset($field_settings['type'])) {
+            $row[$this->replaceGroup($field_key) . '|' . $sub_key . '|' . $field_settings['type']] = $this->normalizeDfData($sub_value, $field_settings);
+          }
+        }
+        continue;
+      }
+      $field_settings = $extra_settings[$field_key] ?? [];
+      if (isset($field_settings['type'])) {
+        $row[$field_key . '|' . $field_settings['type']] = $this->normalizeDfData($field_value, $field_settings);
+      }
+    }
+    return $row;
   }
 
   /**
