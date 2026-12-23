@@ -1,6 +1,6 @@
 name: 'Vactory Decoupled hook_json_api_collection_alter() context test'
 type: module
-description: 'Records the context given to hook_json_api_collection_alter(), for the tests of vactory_decoupled.'
+description: 'Records the context and the filters given to hook_json_api_collection_alter(), and adds filters, for the tests of vactory_decoupled.'
 package: Testing
 hidden: true
 core_version_requirement: ^10.3 || ^11
