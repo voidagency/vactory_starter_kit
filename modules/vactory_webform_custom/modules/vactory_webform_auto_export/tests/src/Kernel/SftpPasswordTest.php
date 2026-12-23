@@ -83,7 +83,7 @@ class SftpPasswordTest extends KernelTestBase {
   }
 
   /**
-   * Reads the password the cron sends to the SFTP server.
+   * Reads the SFTP password of the export, as the cron does.
    */
   protected function password(): string {
     $this->deprecations = [];
