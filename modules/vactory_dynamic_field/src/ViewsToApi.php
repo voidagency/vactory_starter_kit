@@ -70,7 +70,9 @@ class ViewsToApi {
     $views_items_per_page = $config['limit'] ?? NULL;
     $views_args = $config['args'] ?? [];
     $exposed_vocabularies = $config['vocabularies'] ?? [];
-    $entity_queue = $config['entity_queue'] ?? [];
+    // Without entityqueue, an optional module, a stored queue is not used
+    // (Redmine #73183).
+    $entity_queue = \Drupal::moduleHandler()->moduleExists('entityqueue') ? $config['entity_queue'] ?? [] : [];
     $entityRepository = \Drupal::service('entity.repository');
 
     // Override args using filters.

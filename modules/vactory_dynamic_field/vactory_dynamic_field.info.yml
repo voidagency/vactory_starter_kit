@@ -6,6 +6,8 @@ core_version_requirement: ^10.3 || ^11
 configure: vactory_dynamic_field.settings_form
 dependencies:
   - 'drupal:block_content'
+  - 'drupal:taxonomy'
+  - 'drupal:views'
   - twig_tweak
   - jquery_colorpicker
   - field_group
