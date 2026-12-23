@@ -12,6 +12,7 @@ use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use Drupal\vactory_espace_prive\Services\EspacePriveManager;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Password given by the cron to webmasters whose password has expired.
@@ -24,6 +25,7 @@ use Drupal\vactory_espace_prive\Services\EspacePriveManager;
  *
  * @group vactory_espace_prive
  */
+#[RunTestsInSeparateProcesses]
 class WebmasterPasswordResetCronTest extends KernelTestBase {
 
   /**

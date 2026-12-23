@@ -8,6 +8,7 @@ use Drupal\vactory_decoupled\MediaFilesManager;
 use Drupal\vactory_notifications\Services\VactoryNotificationsService;
 use Drupal\vactory_points\Services\VactoryPointsManager;
 use Drupal\vactory_sondage\Services\SondageManager;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Services of the profile that receive the event dispatcher are built.
@@ -19,6 +20,7 @@ use Drupal\vactory_sondage\Services\SondageManager;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class EventDispatcherConsumersTest extends KernelTestBase {
 
   /**

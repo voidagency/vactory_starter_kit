@@ -1,0 +1,14 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) : une
+# vidéo (fichier mp4 par la médiathèque, type de média « video ») et un titre.
+# Copié dans les templates volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E video'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E video title'
+  video:
+    type: video
+    label: 'E2E video file'

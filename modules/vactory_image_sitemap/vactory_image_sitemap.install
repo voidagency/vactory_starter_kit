@@ -5,6 +5,7 @@
  * Module install hooks.
  */
 
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\vactory_image_sitemap\Services\ImageSitemapGenerator;
 
@@ -25,6 +26,6 @@ function vactory_image_sitemap_install($is_syncing) {
   \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
   foreach ($languages as $langcode => $language) {
     $filename = $langcode . '_image_sitemap.xml';
-    $file = \Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileSystemInterface::EXISTS_REPLACE);
+    $file = \Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileExists::Replace);
   }
 }
