@@ -5,3 +5,7 @@ services:
   vactory_decoupled_router.page_rules:
     class: Drupal\vactory_decoupled_router\PageRules
     arguments: ['@config.factory', '@module_handler', '@path_alias.manager', '@transliteration', '@language_manager', '@path_processor_manager']
+  vactory_decoupled_router.page_cache_expiry_subscriber:
+    class: Drupal\vactory_decoupled_router\EventSubscriber\PageCacheExpirySubscriber
+    tags:
+      - { name: event_subscriber }
