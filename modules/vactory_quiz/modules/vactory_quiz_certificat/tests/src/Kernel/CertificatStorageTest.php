@@ -7,6 +7,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\Core\StreamWrapper\PrivateStream;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_quiz\Form\QuizForm;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests where certificates are stored and how they are linked.
@@ -17,6 +18,7 @@ use Drupal\vactory_quiz\Form\QuizForm;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatStorageTest extends KernelTestBase {
 
   /**

@@ -129,10 +129,11 @@ class DuplicateParagraphController extends ControllerBase {
       ], 200);
     }
     catch (\Exception $e) {
+      // A refused access stays a 403; the body is unchanged.
       return new JsonResponse([
         'status' => FALSE,
         'message' => $e->getMessage(),
-      ], $e->getCode() ?: 400);
+      ], $e instanceof AccessDeniedHttpException ? 403 : ($e->getCode() ?: 400));
     }
   }
 
@@ -140,8 +141,9 @@ class DuplicateParagraphController extends ControllerBase {
    * Get list of widgets.
    */
   public function list(Request $request) {
+    // Outside the try: a refused access stays a 403.
+    $this->checkUserPermission();
     try {
-      $this->checkUserPermission();
       $vactoryProviderManager = \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
       $widgets_list = $vactoryProviderManager->getModalWidgetsList([]);
       $widgets_list = array_map(function ($widgets) {
@@ -169,8 +171,9 @@ class DuplicateParagraphController extends ControllerBase {
    * Create new paragraph.
    */
   public function new(Request $request) {
+    // Outside the try: a refused access stays a 403.
+    $this->checkUserPermission();
     try {
-      $this->checkUserPermission();
       $body = $this->parseRequestBody($request);
       $nid = $body['nid'] ?? NULL;
       $widget_id = $body['widget_id'] ?? NULL;
@@ -232,8 +235,9 @@ class DuplicateParagraphController extends ControllerBase {
    * Reorder the paragraphs.
    */
   public function reorder(Request $request) {
+    // Outside the try: a refused access stays a 403.
+    $this->checkUserPermission();
     try {
-      $this->checkUserPermission();
       $body = $this->parseRequestBody($request);
       $nid = $body['nid'] ?? NULL;
       $bundle = $body['bundle'] ?? 'node--vactory_page';

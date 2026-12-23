@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_quiz_certificat\Kernel;
 
 use Drupal\Core\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the certificate link of the notification mail (Redmine #71440).
@@ -14,6 +15,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatMailTokenTest extends KernelTestBase {
 
   /**
