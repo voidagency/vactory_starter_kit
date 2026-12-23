@@ -5,6 +5,7 @@ namespace Drupal\Tests\module_audit\Kernel;
 use Drupal\Core\Config\UnmetDependenciesException;
 use Drupal\KernelTests\KernelTestBase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Dependency probe of module-audit (Kernel, fresh prefixed tables).
@@ -21,6 +22,7 @@ use Symfony\Component\Yaml\Yaml;
  * Run by scripts/module-audit/lib/kprobe.py in a disposable stack instance,
  * never by the CI (outside the modules' tests/ directories).
  */
+#[RunTestsInSeparateProcesses]
 class DepProbeTest extends KernelTestBase {
 
   // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema

@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_reminder\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_reminder\Form\VactoryReminderSettingsForm;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the settings of vactory_reminder against their schema.
@@ -13,6 +14,7 @@ use Drupal\vactory_reminder\Form\VactoryReminderSettingsForm;
  *
  * @group vactory_reminder
  */
+#[RunTestsInSeparateProcesses]
 class ReminderSettingsTest extends KernelTestBase {
 
   /**

@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_dynamic_field\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Vactory_dynamic_field installs with its declared dependencies only.
@@ -15,6 +16,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  * @group vactory_dynamic_field
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class DynamicFieldInstallTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
