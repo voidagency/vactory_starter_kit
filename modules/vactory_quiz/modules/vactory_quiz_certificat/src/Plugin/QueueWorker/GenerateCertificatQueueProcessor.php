@@ -106,7 +106,7 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
     MailManagerInterface $mailManager,
     LanguageManagerInterface $languageManager,
     ConfigFactoryInterface $configFactory,
-    EntityRepositoryInterface $entityRepository
+    EntityRepositoryInterface $entityRepository,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->html2PdfManager = $html2PdfManager;
@@ -145,6 +145,16 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
    * failed item: such an item is retried by a following cron run.
    */
   protected const RETRY_DELAY = 60;
+
+  /**
+   * Seconds before a notification mail that could not be sent is retried.
+   */
+  protected const MAIL_RETRY_DELAY = 900;
+
+  /**
+   * Seconds during which a notification mail is retried, then given up.
+   */
+  protected const MAIL_RETRY_PERIOD = 86400;
 
   /**
    * Logs why an item is not processed and builds the exception to throw.
@@ -196,8 +206,12 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
       'user_answers',
       'user_mark',
     ];
+    if (is_array($data) && !empty($data['mail_only'])) {
+      // Notification of a certificate already generated.
+      $required = ['certificat_uri', 'quiz_id', 'user_id', 'mail_since'];
+    }
     if (!is_array($data) || array_diff($required, array_keys(array_filter($data, static fn($value) => $value !== NULL)))) {
-      $reason = 'Insufficient item data missing one of html_output|output_file|quiz_id|user_id|user_answers|user_mark';
+      $reason = 'Insufficient item data missing one of ' . implode('|', $required);
     }
     elseif (!is_numeric($data['quiz_id']) || !is_numeric($data['user_id'])) {
       $reason = 'Invalid type for user_id|quiz_id data, needs to be numeric';
@@ -228,9 +242,13 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
       $this->drop($reason);
       return;
     }
+    if (!empty($data['mail_only'])) {
+      $this->retryNotification($user, $quiz, $data);
+      return;
+    }
     $html_output = $data['html_output'];
     $output_file = $data['output_file'];
-    $mpdf_options = isset($data['mpdf_options']) ? $data['mpdf_options'] : [];
+    $mpdf_options = $data['mpdf_options'] ?? [];
     try {
       $file_infos = $this->html2PdfManager->html2Pdf($html_output, $output_file, $mpdf_options);
       if ($file_infos && is_array($file_infos)) {
@@ -244,27 +262,20 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
             $file_infos['uri']
           );
 
-          // Send email notification.
-          $enable_email = $this->quizCertificatConfig->get('enable_email');
-          if ($enable_email) {
-            $user_email = $user->getEmail();
-            $translated_quiz = $this->entityRepository->getTranslationFromContext($quiz, $this->languageManager->getCurrentLanguage()->getId());
-            $file_url = Url::fromUri(\Drupal::service('file_url_generator')->generateAbsoluteString($file_infos['uri']), ['absolute' => TRUE])->toString();
-            $node_url_options = [
-              'absolute' => TRUE,
-              'language' => $this->languageManager->getCurrentLanguage(),
-            ];
-            $quiz_url = Url::fromRoute('entity.node.canonical', ['node' => $quiz->id()], $node_url_options)->toString();
-            $params = [
-              'tokens' => [
-                'quiz_node_url' => $quiz_url,
-                'quiz_user_first_name' => $user->get('field_first_name')->value,
-                'quiz_user_last_name' => $user->get('field_last_name')->value,
-                'quiz_certificat_url' => $file_url,
-                'quiz_title' => $translated_quiz->label(),
-              ],
-            ];
-            $this->mailManager->mail('vactory_quiz_certificat', 'quiz_certificate_mail', $user_email, $this->defaultLangcode, $params, NULL, TRUE);
+          // The PDF and the history are written: the item is done. A mail
+          // that could not be sent gets its own item, retried later; until
+          // 3.4.1 it was lost (Redmine #71473).
+          if (!$this->sendNotification($user, $quiz, $file_infos['uri'], $data)) {
+            \Drupal::service('queue')->get($this->getPluginId())->createItem([
+              'mail_only' => TRUE,
+              'certificat_uri' => $file_infos['uri'],
+              'certificat_url' => $data['certificat_url'] ?? NULL,
+              'quiz_url' => $data['quiz_url'] ?? NULL,
+              'quiz_id' => $data['quiz_id'],
+              'user_id' => $data['user_id'],
+              'mail_since' => \Drupal::time()->getRequestTime(),
+            ]);
+            \Drupal::logger('vactory_quiz_certificat')->warning('Certificate notification not sent to user @uid, retried later.', ['@uid' => $user->id()]);
           }
         }
       }
@@ -275,6 +286,69 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
     catch (VactoryHtml2PdfException $e) {
       throw $this->retryLater($e->getMessage());
     }
+  }
+
+  /**
+   * Sends the notification mail of a certificate, if enabled.
+   *
+   * The links come from the item, built during the request of the user. For
+   * items queued before 3.4.2, they are built here; by Drush without --uri,
+   * hook_mail() then takes the domain from $settings['site_domain'].
+   *
+   * @return bool
+   *   FALSE if the mail is enabled and could not be sent.
+   */
+  protected function sendNotification(UserInterface $user, NodeInterface $quiz, string $uri, array $data): bool {
+    if (!$this->quizCertificatConfig->get('enable_email')) {
+      return TRUE;
+    }
+    $language = $this->languageManager->getCurrentLanguage();
+    $translated_quiz = $this->entityRepository->getTranslationFromContext($quiz, $language->getId());
+    $file_url = $data['certificat_url'] ?? Url::fromUri(\Drupal::service('file_url_generator')->generateAbsoluteString($uri), ['absolute' => TRUE])->toString();
+    $quiz_url = $data['quiz_url'] ?? Url::fromRoute('entity.node.canonical', ['node' => $quiz->id()], [
+      'absolute' => TRUE,
+      'language' => $language,
+    ])->toString();
+    $params = [
+      'tokens' => [
+        'quiz_node_url' => $quiz_url,
+        'quiz_certificat_url' => $file_url,
+        'quiz_title' => $translated_quiz->label(),
+      ] + \Drupal::service('vactory_quiz_certificat.manager')->userNameTokens($user),
+    ];
+    try {
+      $result = $this->mailManager->mail('vactory_quiz_certificat', 'quiz_certificate_mail', $user->getEmail(), $this->defaultLangcode, $params, NULL, TRUE);
+    }
+    catch (\Exception $e) {
+      // A mail transport may throw instead of returning a failure.
+      \Drupal::logger('vactory_quiz_certificat')->error('Certificate notification to user @uid failed: @message', [
+        '@uid' => $user->id(),
+        '@message' => $e->getMessage(),
+      ]);
+      return FALSE;
+    }
+    return !empty($result['result']);
+  }
+
+  /**
+   * Sends again the notification of a certificate already generated.
+   *
+   * @throws \Drupal\Core\Queue\DelayedRequeueException
+   *   When the mail could not be sent, during MAIL_RETRY_PERIOD.
+   */
+  protected function retryNotification(UserInterface $user, NodeInterface $quiz, array $data): void {
+    if ($this->sendNotification($user, $quiz, $data['certificat_uri'], $data)) {
+      return;
+    }
+    if (\Drupal::time()->getRequestTime() - (int) $data['mail_since'] < static::MAIL_RETRY_PERIOD) {
+      $reason = 'Certificate notification not sent to user ' . $user->id() . ', retried later.';
+      \Drupal::logger('vactory_quiz_certificat')->warning($reason);
+      throw new DelayedRequeueException(static::MAIL_RETRY_DELAY, $reason);
+    }
+    \Drupal::logger('vactory_quiz_certificat')->error('Certificate notification not sent to user @uid since @since, given up and removed from the queue. The certificate is in the quiz history of the user.', [
+      '@uid' => $user->id(),
+      '@since' => date('c', (int) $data['mail_since']),
+    ]);
   }
 
 }

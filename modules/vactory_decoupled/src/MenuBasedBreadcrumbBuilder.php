@@ -22,7 +22,6 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Url;
-use Drupal\language\Plugin\LanguageNegotiation\LanguageNegotiationUrl;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
@@ -149,7 +148,7 @@ class MenuBasedBreadcrumbBuilder {
     InboundPathProcessorInterface $path_processor,
     RequestMatcherInterface $router,
     TitleResolverInterface $title_resolver,
-    RouteMatchInterface $route_match
+    RouteMatchInterface $route_match,
   ) {
     $this->stringTranslation = $string_translation;
     $this->menuLinkManager = $menu_link_manager;
@@ -180,14 +179,12 @@ class MenuBasedBreadcrumbBuilder {
 
     $language = $this->languageManager->getLanguage($langcode);
     $breadcrumb = new Breadcrumb();
-//    $breadcrumb->addCacheContexts(['languages:language_content']);
-//    $breadcrumb->addCacheContexts(['url.path']);
 
     // Add home.
     $breadcrumb->addLink(Link::createFromRoute($this->t('Home', [], ['langcode' => $langcode])
       ->render(), '<front>', [], [
-      'language' => $language,
-    ]));
+        'language' => $language,
+      ]));
 
     // Look for links from menu.
     $menuLinks = $this->getMenuLinks($langcode);
@@ -221,14 +218,13 @@ class MenuBasedBreadcrumbBuilder {
         $plugin = $this->menuLinkManager->createInstance($id);
         $definition = $plugin->getPluginDefinition();
         $entity_id = $definition['metadata']['entity_id'];
-        /* @var \Drupal\menu_item_extras\Entity\MenuItemExtrasMenuLinkContent $menuLink */
+        /** @var \Drupal\menu_item_extras\Entity\MenuItemExtrasMenuLinkContent $menuLink */
         $menuLink = $this->menuLinkContentStorage->load($entity_id);
         $menuLink = $this->entityRepository->getTranslationFromContext($menuLink, $langcode);
-        /* @var \Drupal\Core\Url $link */
+        /** @var \Drupal\Core\Url $link */
         $link = $menuLink->getUrlObject();
         $link->setOption('language', $language);
-        // @todo: homepage link > compare with site settings node and remove /hompage.
-
+        // @todo homepage link > compare with site settings node and remove /hompage.
         $links[] = Link::fromTextAndUrl($menuLink->label(), $link);
       }
     }
@@ -239,7 +235,7 @@ class MenuBasedBreadcrumbBuilder {
   /**
    * {@inheritdoc}
    */
-  private function getPathLinks($path = '', $langcode) {
+  private function getPathLinks($path, $langcode) {
     $links = [];
     $path = urldecode($path);
     $path_elements = explode('/', $path);
@@ -293,11 +289,14 @@ class MenuBasedBreadcrumbBuilder {
     try {
       $request->attributes->add($this->router->matchRequest($request));
       return $request;
-    } catch (ResourceNotFoundException $e) {
+    }
+    catch (ResourceNotFoundException $e) {
       return NULL;
-    } catch (MethodNotAllowedException $e) {
+    }
+    catch (MethodNotAllowedException $e) {
       return NULL;
-    } catch (AccessDeniedHttpException $e) {
+    }
+    catch (AccessDeniedHttpException $e) {
       return NULL;
     }
 
@@ -315,7 +314,7 @@ class MenuBasedBreadcrumbBuilder {
    *   Either the current title string or NULL if unable to determine it.
    */
   private function getTitleString(Request $route_request, RouteMatchInterface $route_match) {
-    // @todo: IOC
+    // @todo IOC
     $title = $this->titleResolver
       ->getTitle($route_request, $route_match->getRouteObject());
 

@@ -41,6 +41,9 @@ class JsonApiCollectionElement extends FormElement {
   public static function processElement(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $element['#tree'] = TRUE;
 
+    // The settings hidden from an account are also disabled; their value is
+    // controlled when the dynamic field is saved, by
+    // \Drupal\vactory_decoupled\JsonApiCollectionLock (Redmine #73134).
     $has_access = \Drupal::currentUser()
       ->hasPermission('administer field views dynamic field settings');
     $has_access_administer_entityqueue = \Drupal::currentUser()
@@ -70,6 +73,7 @@ class JsonApiCollectionElement extends FormElement {
     }
 
     $element['resource'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'select',
       '#required'           => TRUE,
       '#description'        => t('Select a JSON:API resource'),
@@ -86,6 +90,7 @@ class JsonApiCollectionElement extends FormElement {
     ];
 
     $element['filters'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'textarea',
       '#title'              => t('JSON:API Fields'),
       '#placeholder'        => 'fields[node--vactory_news]=drupal_internal__nid,title,field_vactory_news_theme,field_vactory_media' . "\n" . 'fields[taxonomy_term--vactory_news_theme]=tid,name' . "\n" . 'fields[media--image]=name,thumbnail' . "\n" . 'fields[file--image]=filename,uri' . "\n" . 'include=field_vactory_news_theme,field_vactory_media,field_vactory_media.thumbnail' . "\n" . 'filter[category][condition][path]=field_vactory_news_theme.drupal_internal__tid' . "\n" . 'filter[category][condition][operator]=%3D  <- encoded "=" symbol' . "\n" . 'filter[category][condition][value]=3',
@@ -96,12 +101,16 @@ class JsonApiCollectionElement extends FormElement {
       ],
     ];
 
+    // The entity queues of entityqueue, an optional module (Redmine #73185).
+    $has_entityqueue = \Drupal::moduleHandler()->moduleExists('entityqueue');
     $element['entity_queue'] = [
+      '#disabled'           => !$has_access_administer_entityqueue,
       '#type'               => 'select',
+      '#access'             => $has_entityqueue,
       '#description'        => t('Use an already made queue or prefiltered one to load the nodes you need. <em>Choosing a queue will ignore the filters above.</em>'),
       '#title'              => t('Entity Queue'),
       '#empty_option'       => t('- Select -'),
-      '#options'            => self::getEntityQueues(),
+      '#options'            => $has_entityqueue ? self::getEntityQueues() : [],
       '#default_value'      => $element['#default_value']['entity_queue'] ?? '',
       '#wrapper_attributes' => [
         'style' => $has_access_administer_entityqueue ? NULL : 'display:none',
@@ -113,7 +122,9 @@ class JsonApiCollectionElement extends FormElement {
     ];
 
     $element['entity_queue_field_id'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'textfield',
+      '#access'             => $has_entityqueue,
       '#title'              => t('Entity Queue - Field ID'),
       '#placeholder'        => 'drupal_internal__nid',
       '#description'        => t('The selected entity queue will return IDs as a result. Use this field match against them. Example: drupal_internal__nid'),
@@ -132,6 +143,7 @@ class JsonApiCollectionElement extends FormElement {
     ];
 
     $element['vocabularies'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'checkboxes',
       '#title'              => t('Exposed Vocabularies'),
       '#description'        => t('Terms in these vocabularies will be exposed by the API.'),
@@ -148,6 +160,7 @@ class JsonApiCollectionElement extends FormElement {
     $uuid_service = \Drupal::service('uuid');
 
     $element['id'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'textfield',
       '#title'              => t('ID'),
       '#placeholder'        => 'drupal_internal__nid',
@@ -159,6 +172,7 @@ class JsonApiCollectionElement extends FormElement {
     ];
 
     $element['cache_tags'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'textarea',
       '#title'              => t('Cache Tags'),
       '#placeholder'        => 'Cache tags',
@@ -170,6 +184,7 @@ class JsonApiCollectionElement extends FormElement {
     ];
 
     $element['cache_contexts'] = [
+      '#disabled'           => !$has_access,
       '#type'               => 'textarea',
       '#title'              => t('Cache Contexts'),
       '#placeholder'        => 'Cache Contexts',

@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * @file
+ * Records the purges of the Next cache, for the tests.
+ */
+
+use Drupal\Core\Entity\EntityInterface;
+
+/**
+ * Implements hook_next_cache_cleared().
+ */
+function vactory_decoupled_next_cache_test_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $entity) {
+  $calls = \Drupal::state()->get('vactory_decoupled_next_cache_test.calls', []);
+  $calls[] = [$query, $cleared, $entity?->id()];
+  \Drupal::state()->set('vactory_decoupled_next_cache_test.calls', $calls);
+  if (\Drupal::state()->get('vactory_decoupled_next_cache_test.fail')) {
+    throw new \RuntimeException('CDN unreachable');
+  }
+}

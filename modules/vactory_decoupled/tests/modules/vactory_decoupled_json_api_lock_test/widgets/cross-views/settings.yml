@@ -1,0 +1,32 @@
+name: 'Cross bundles and view'
+multiple: TRUE
+category: 'Test'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'Title'
+  cross:
+    type: json_api_cross_bundles
+    label: 'Cross bundles'
+    options:
+      '#default_value':
+        id: template_cross
+        resource:
+          entity_type: node
+          bundle:
+            - page
+        filters:
+          - fields[node--page]=title
+extra_fields:
+  group_more:
+    g_title: 'More'
+    views:
+      type: dynamic_views
+      label: 'View'
+      options:
+        '#default_value':
+          views_id: content
+          views_display_id: page_1
+          fields:
+            nid: id
