@@ -36,6 +36,17 @@ use Drupal\vactory_decoupled_router\PageRules;
 class PathTranslator extends ControllerBase {
 
   /**
+   * Seconds a "not found" answer is kept in the caches (Redmine #71454).
+   *
+   * A path that becomes a page refreshes the answer at once, by its cache
+   * tags: this duration does not delay a new page. It bounds the life of the
+   * answers to paths that are not pages, requested in number by crawlers and
+   * rarely twice: without it, each one would stay in the page cache until the
+   * next edit of a page.
+   */
+  const NOT_FOUND_MAX_AGE = 300;
+
+  /**
    * The response.
    *
    * @var \Drupal\Core\Cache\CacheableJsonResponse
@@ -186,6 +197,9 @@ class PathTranslator extends ControllerBase {
     $output = $redirect
       ? $this->redirectOutput($redirect, $path, $output)
       : $this->resolveOutput($request, $path, $output, $error_match_info);
+    if ($output['status'] === 404) {
+      $this->response->addCacheableDependency((new CacheableMetadata())->setCacheMaxAge(static::NOT_FOUND_MAX_AGE));
+    }
     $this->response->headers->add(['Content-Type' => 'application/json']);
     $this->response->setData($output);
 
@@ -203,7 +217,6 @@ class PathTranslator extends ControllerBase {
    */
   private function baseCacheability(Request $request): CacheableMetadata {
     $tags = [
-      'path_alias_list',
       'redirect_list',
       'routes',
       'config:redirect.settings',
@@ -212,7 +225,8 @@ class PathTranslator extends ControllerBase {
       'config:language.negotiation',
       'config:system.site',
     ];
-    foreach ($this->getPageRules()->getPageEntityTypes() as $entity_type_id) {
+    // The list tag of the aliases is "route_match", not "path_alias_list".
+    foreach (['path_alias', ...$this->getPageRules()->getPageEntityTypes()] as $entity_type_id) {
       $definition = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
       $tags = array_merge($tags, $definition ? $definition->getListCacheTags() : []);
     }
@@ -404,7 +418,8 @@ class PathTranslator extends ControllerBase {
     }
     $entity = $this->findEntity($match_info, $preview);
     if (!$entity) {
-      $this->logger->notice('A route has been found but it has no entity information.');
+      // Not logged: any visitor can request such paths (forms, files), and the
+      // message is in the answer (Redmine #71454).
       $output['message'] = "A route has been found for $path , but it has no entity information!";
       // $this->response->setStatusCode(500);
     }
