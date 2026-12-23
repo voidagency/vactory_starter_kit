@@ -4,9 +4,9 @@ namespace Drupal\Tests\vactory_login_token\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\vactory_login_token\Traits\LoginLinkTrait;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Characterization of the login link of vactory_login_token.
@@ -20,6 +20,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[RunTestsInSeparateProcesses]
 class LoginLinkCharacterizationTest extends KernelTestBase {
 
+  use LoginLinkTrait;
   use UserCreationTrait;
 
   /**
@@ -58,12 +59,17 @@ class LoginLinkCharacterizationTest extends KernelTestBase {
   }
 
   /**
-   * Opens the login link as an anonymous visitor.
+   * Opens the login link as an anonymous visitor; returns the logged-in uid.
+   *
+   * Since Redmine #71850 the link shows a confirmation page, which logs nobody
+   * in; its button logs in.
    */
   protected function openLink(int|string $id, string $token): int {
-    $this->setCurrentUser(User::getAnonymousUser());
-    $request = Request::create("/tokengenerate/login/$id/$token");
-    $response = $this->container->get('http_kernel')->handle($request);
+    $response = $this->getLink($id, $token);
+    if ($response->getStatusCode() === 200) {
+      $this->assertSame(0, (int) $this->container->get('current_user')->id());
+      $response = $this->pressButton($id, $token, (string) $response->getContent());
+    }
     $this->assertSame(302, $response->getStatusCode());
     return (int) $this->container->get('current_user')->id();
   }
