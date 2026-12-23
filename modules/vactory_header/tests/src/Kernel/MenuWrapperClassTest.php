@@ -7,6 +7,7 @@ use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The "Wrapper Class" of menu links in the menu templates (Redmine #71732).
@@ -17,6 +18,7 @@ use Twig\TwigFunction;
  *
  * @group vactory_header
  */
+#[RunTestsInSeparateProcesses]
 class MenuWrapperClassTest extends KernelTestBase {
 
   /**

@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_google_places\Plugin\views\filter\VactoryGooglePlacesString;
 use Drupal\views\Plugin\views\filter\StringFilter;
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A site where views_autocomplete_filters was never enabled (Redmine #71714).
@@ -18,6 +19,7 @@ use Drupal\views\Views;
  *
  * @group vactory_google_places
  */
+#[RunTestsInSeparateProcesses]
 class AutocompleteDependencyUpdateTest extends KernelTestBase {
 
   /**

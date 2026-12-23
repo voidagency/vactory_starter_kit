@@ -1,0 +1,112 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73141).
+# Copié dans les templates volatils (private://volatile-df) par
+# fixtures/dynamic-field-setup.php, retiré par dynamic-field-cleanup.php.
+# Un champ de chaque type géré par la popin ; les types dont l'élément de
+# formulaire n'existe pas sur le site sont retirés à la copie (et listés).
+name: 'E2E all fields'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E title'
+    options:
+      '#required': TRUE
+      '#maxlength': 40
+  subtitle:
+    type: textfield
+    label: 'E2E subtitle'
+  summary:
+    type: textarea
+    label: 'E2E summary'
+  body:
+    type: text_format
+    label: 'E2E body'
+    options:
+      '#format': 'full_html'
+  count:
+    type: number
+    label: 'E2E count'
+    options:
+      '#min': 1
+      '#max': 10
+  choice:
+    type: select
+    label: 'E2E choice'
+    options:
+      '#empty_option': '- None -'
+      '#options':
+        alpha: 'Alpha'
+        beta: 'Beta'
+  layout:
+    type: radios
+    label: 'E2E layout'
+    options:
+      '#options':
+        left: 'Left'
+        right: 'Right'
+  show_more:
+    type: checkbox
+    label: 'E2E show more'
+  more_text:
+    type: text
+    label: 'E2E more text'
+    conditions:
+      visible:
+        'components[0][show_more]':
+          checked: TRUE
+  day:
+    type: date
+    label: 'E2E day'
+  moment:
+    type: datetime
+    label: 'E2E moment'
+  color:
+    type: jquery_colorpicker
+    label: 'E2E color'
+  link:
+    type: url_extended
+    label: 'E2E link'
+  node_ref:
+    type: entity_autocomplete
+    label: 'E2E node'
+    options:
+      '#target_type': node
+  term_ref:
+    type: entity_autocomplete
+    label: 'E2E term'
+    options:
+      '#target_type': taxonomy_term
+      '#selection_settings':
+        target_bundles:
+          - tags
+  document:
+    type: file
+    label: 'E2E document'
+  group_media:
+    g_title: 'E2E media group'
+    group_image:
+      type: image
+      label: 'E2E image'
+    group_caption:
+      type: text
+      label: 'E2E caption'
+  image_alt:
+    type: text
+    label: 'E2E image alt'
+  after_group:
+    type: text
+    label: 'E2E after group'
+extra_fields:
+  extra_title:
+    type: text
+    label: 'E2E extra title'
+  group_extra:
+    g_title: 'E2E extra group'
+    extra_link:
+      type: url_extended
+      label: 'E2E extra link'
+    extra_flag:
+      type: checkbox
+      label: 'E2E extra flag'

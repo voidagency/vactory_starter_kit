@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_field\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\field\Entity\FieldStorageConfig;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Color fields install together with colorapi (Redmine #72199).
@@ -19,6 +20,7 @@ use Drupal\field\Entity\FieldStorageConfig;
  *
  * @group vactory_field
  */
+#[RunTestsInSeparateProcesses]
 class ColorapiFieldInstallTest extends KernelTestBase {
 
   /**
