@@ -5,10 +5,14 @@
  * Vactory OTP .module file.
  */
 
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Session\AccountInterface;
 
 /**
  * Implements hook_theme().
@@ -61,6 +65,19 @@ function vactory_otp_entity_base_field_info(EntityTypeInterface $entity_type) {
       ->setDisplayConfigurable('view', FALSE);
   }
   return $fields;
+}
+
+/**
+ * Implements hook_entity_field_access().
+ *
+ * The stored code is read by the module only: never shown nor edited
+ * (JSON:API, REST, forms), whatever the account.
+ */
+function vactory_otp_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  if ($field_definition->getTargetEntityTypeId() === 'user' && $field_definition->getName() === 'otp') {
+    return AccessResult::forbidden();
+  }
+  return AccessResult::neutral();
 }
 
 /**

@@ -40,6 +40,23 @@ class OtpController extends ControllerBase {
   protected $logger;
 
   /**
+   * The flood service.
+   *
+   * @var \Drupal\Core\Flood\FloodInterface
+   */
+  protected $flood;
+
+  /**
+   * Wrong codes allowed per account, within the expiration time of a code.
+   */
+  const ACCOUNT_ATTEMPTS = 5;
+
+  /**
+   * Wrong codes allowed per IP address, per hour.
+   */
+  const IP_ATTEMPTS = 50;
+
+  /**
    * Constructs a new ApiFlagging object.
    */
   public function __construct(TimeInterface $time, ConfigManager $config_manager, LoggerChannelFactoryInterface $logger) {
@@ -52,11 +69,13 @@ class OtpController extends ControllerBase {
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
-    return new static(
+    $instance = new static(
       $container->get('datetime.time'),
       $container->get('config.manager'),
       $container->get('logger.factory'),
     );
+    $instance->flood = $container->get('flood');
+    return $instance;
   }
 
   /**
@@ -135,42 +154,86 @@ class OtpController extends ControllerBase {
    * Validate OTP.
    */
   public function validateOtp(Request $request) {
-    // Get body.
     $body = json_decode($request->getContent(), TRUE);
-
-    // Validate body.
-    if (!isset($body['otp']) || !isset($body['uid'])) {
+    $uid = is_array($body) ? $this->scalarString($body['uid'] ?? NULL) : NULL;
+    $otp = is_array($body) ? $this->scalarString($body['otp'] ?? NULL) : NULL;
+    // The uid and the code are strings (an integer is accepted).
+    if ($uid === NULL || !ctype_digit($uid) || $otp === NULL || $otp === '') {
       return new JsonResponse([
         'message' => $this->t('error occurred'),
       ], 400);
     }
 
     // Load user.
-    $user = User::load($body['uid']);
-    if (!$user instanceof UserInterface) {
+    $user = User::load($uid);
+    if (!$user instanceof UserInterface || !$user->isActive()) {
       return new JsonResponse([
         'message' => $this->t('error occurred'),
       ], 400);
     }
 
-    // Check OTP.
-    $user_otp = $user->get('otp')->value;
-    if ($user_otp) {
-      $otp_expiration = $this->config->get('expiration');
-      $user_otp = json_decode($user_otp, TRUE);
-      $request_time = $this->time->getRequestTime();
-      $otp_time = $user_otp['timestamp'];
-      if ($user_otp['otp'] == $body['otp'] && $request_time - $otp_time <= $otp_expiration) {
-        return new JsonResponse([
-          'timestamp' => $request_time,
-          'hash' => CoreCompat::userPassRehash($user, $request_time),
-        ]);
-      }
+    $expiration = (int) $this->config->get('expiration');
+    $window = max($expiration, 60);
+    if (!$this->flood->isAllowed('vactory_otp.validate_ip', static::IP_ATTEMPTS, 3600)
+      || !$this->flood->isAllowed('vactory_otp.validate_account', static::ACCOUNT_ATTEMPTS, $window, $uid)) {
+      // The code of the account can no longer be used: a new one is needed.
+      $this->clearCode($user);
+      return new JsonResponse([
+        'message' => $this->t('Too many attempts, please request a new code.', [], ['context' => '_FRONTEND']),
+      ], 429);
     }
 
+    if ($this->codeMatches($user, $otp, $expiration)) {
+      // A code is used once.
+      $this->flood->clear('vactory_otp.validate_account', $uid);
+      $this->clearCode($user);
+      $request_time = $this->time->getRequestTime();
+      return new JsonResponse([
+        'timestamp' => $request_time,
+        'hash' => CoreCompat::userPassRehash($user, $request_time),
+      ]);
+    }
+
+    $this->flood->register('vactory_otp.validate_ip', 3600);
+    $this->flood->register('vactory_otp.validate_account', $window, $uid);
     return new JsonResponse([
       'message' => $this->t('OTP incorrect or expired'),
     ], 400);
+  }
+
+  /**
+   * Whether the code is the unexpired code stored on the account.
+   */
+  protected function codeMatches(UserInterface $user, string $otp, int $expiration): bool {
+    $stored = json_decode((string) $user->get('otp')->value, TRUE);
+    $code = is_array($stored) ? $this->scalarString($stored['otp'] ?? NULL) : NULL;
+    if ($code === NULL || $code === '' || !isset($stored['timestamp']) || !is_numeric($stored['timestamp'])) {
+      return FALSE;
+    }
+    $age = $this->time->getRequestTime() - (int) $stored['timestamp'];
+    return $age >= 0 && $age <= $expiration && hash_equals($code, $otp);
+  }
+
+  /**
+   * Removes the code of the account, keeps its time for the cooldown.
+   */
+  protected function clearCode(UserInterface $user): void {
+    $stored = json_decode((string) $user->get('otp')->value, TRUE);
+    if (!is_array($stored) || !array_key_exists('otp', $stored)) {
+      return;
+    }
+    $user->set('otp', json_encode(['timestamp' => $stored['timestamp'] ?? 0]));
+    $user->save();
+  }
+
+  /**
+   * A string, or an integer as a string; NULL for any other type.
+   */
+  protected function scalarString($value): ?string {
+    if (is_int($value)) {
+      return (string) $value;
+    }
+    return is_string($value) ? $value : NULL;
   }
 
 }
