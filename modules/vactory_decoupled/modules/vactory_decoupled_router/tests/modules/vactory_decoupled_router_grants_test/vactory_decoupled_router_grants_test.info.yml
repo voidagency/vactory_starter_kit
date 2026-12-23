@@ -1,0 +1,8 @@
+name: 'Vactory Decoupled Router node grants test'
+type: module
+description: 'Node grants that keep a page from the anonymous visitors, cacheable, for the tests of vactory_decoupled_router.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node

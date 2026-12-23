@@ -63,6 +63,7 @@ class PathTranslatorPageCacheTest extends KernelTestBase {
     'page_cache',
     'dynamic_page_cache',
     'vactory_decoupled_router',
+    'vactory_decoupled_router_grants_test',
   ];
 
   /**
@@ -217,6 +218,41 @@ class PathTranslatorPageCacheTest extends KernelTestBase {
     $visitor = $this->translate($other_path);
     $this->assertSame('MISS', $visitor['cache']);
     $this->assertArrayHasKey('redirect', $visitor['data']);
+  }
+
+  /**
+   * The login redirect kept for the visitors never reaches a member.
+   *
+   * A page kept from the visitors by node grants: the visitor only gets the
+   * redirect to the login page, served by the page cache with the tag of the
+   * page and the contexts of its access; an account that may view the page
+   * gets the page, at every request.
+   */
+  public function testLoginRedirectIsNotServedToMember(): void {
+    $page = Node::create(['type' => 'page', 'title' => 'Members page', 'status' => 1]);
+    $page->save();
+    $path = '/node/' . $page->id();
+
+    $visitor = $this->translate($path);
+    $this->assertSame('MISS', $visitor['cache']);
+    $this->assertSame('/en/account/login', $visitor['data']['redirect'][0]['to'] ?? NULL);
+    $this->assertArrayNotHasKey('entity', $visitor['data']);
+    $cacheability = $visitor['response']->getCacheableMetadata();
+    $this->assertContains('node:' . $page->id(), $cacheability->getCacheTags());
+    $this->assertContains('user.roles:anonymous', $cacheability->getCacheContexts());
+    $this->assertContains('user.node_grants:view', $cacheability->getCacheContexts());
+    $this->assertSame(Cache::PERMANENT, $cacheability->getCacheMaxAge());
+    $this->assertSame($visitor['data'], $this->translate($path)['data']);
+    $this->assertSame('HIT', $this->translate($path)['cache']);
+
+    $this->createUser();
+    $this->setCurrentUser($this->createUser(['access content', 'view router test members pages']));
+    foreach ([1, 2] as $attempt) {
+      $member = $this->translate($path, 'en', TRUE);
+      $this->assertNotSame('HIT', $member['cache'], "Request $attempt.");
+      $this->assertArrayNotHasKey('redirect', $member['data'], "Request $attempt.");
+      $this->assertSame($page->uuid(), $member['data']['entity']['uuid'] ?? NULL, "Request $attempt.");
+    }
   }
 
   /**
