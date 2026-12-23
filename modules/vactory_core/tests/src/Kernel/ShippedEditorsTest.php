@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\editor\Entity\Editor;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The text editors shipped by the profile are saved as on a new site.
@@ -15,6 +16,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class ShippedEditorsTest extends KernelTestBase {
 
   /**

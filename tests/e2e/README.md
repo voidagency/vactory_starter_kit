@@ -91,8 +91,9 @@ alternatif, description, lien par élément ; « Cards » n'a pas de gabarit ren
 
 1. Back-office Drupal : popin, templates de plusieurs plateformes et aperçus de
    l'onglet chargés ; trois éléments (image envoyée dans la médiathèque, texte
-   alternatif, description, lien) ; « Remove » du premier, valeurs des autres
-   gardées ; ordre inversé par les poids ; page enregistrée publiée.
+   alternatif, description, lien) ; ordre changé par les poids, puis
+   « Remove » du premier : valeurs et ordre choisi gardés (Redmine #73136) ;
+   page enregistrée publiée.
 2. En base : deux éléments dans l'ordre des poids, image, texte, lien.
 3. Page rendue : éléments dans l'ordre, image et lien ; élément retiré absent.
 4. Réédition : ordre et valeurs repris dans la popin ; un élément modifié,
@@ -241,13 +242,44 @@ templates sur un site sans `sites/default/private` (Redmine #73020).
    au moins un template listé. Avant #73020 : 500 (dossier des pages importées
    absent).
 
+### Champ dynamique : parcours complets (Redmine #73141)
+
+Matrice fonctionnalité → test → manque : `DYNAMIC_FIELD_COVERAGE.md`. Aides
+communes : `lib/dynamic-field.ts` (erreurs JS, avertissements PHP à l'écran,
+dans les réponses et dans le journal, drush, popin, médiathèque, JSON:API).
+Templates de test « E2E all fields » et « E2E listing fields »
+(`fixtures/dynamic-field/`), copiés dans les templates volatils par
+`fixtures/dynamic-field-setup.php` et retirés par `dynamic-field-cleanup.php` ;
+`fixtures/dynamic-field-modules.php` active le temps d'un parcours un module qui
+ne l'était pas. Sans `E2E_DRUSH`, ces parcours sont sautés.
+
+- `specs/dynamic-field-all-field-types.spec.ts` : chaque type de champ de la
+  popin (texte, compteur, texte formaté, nombre, liste, radios, case et champ
+  conditionnel, date, date et heure, couleur, lien, autocomplete nœud et terme,
+  groupe avec document, image, champs communs), validation d'un champ requis,
+  base, rendu Drupal, JSON:API anonyme, réédition, rapport d'usage ;
+  collection JSON:API et référence d'entités.
+- `specs/dynamic-field-translation.spec.ts` : traduction française d'une page,
+  une valeur par langue en base, au rendu et en JSON:API.
+- `specs/dynamic-field-modal-settings.spec.ts` : catégories, recherche, aucun
+  template choisi ; réglages « All », templates exclus, liste déroulante ;
+  fournisseurs autorisés du champ ; captures des templates.
+- `specs/dynamic-field-pending-content.spec.ts` : contenu en attente (case de
+  la popin, base, tableau de bord, JSON:API).
+- `specs/dynamic-field-paragraph-clipboard.spec.ts` : copier-coller d'un
+  paragraphe à champ dynamique entre deux pages.
+- `specs/dynamic-field-page-import.spec.ts` : export puis import Excel d'une
+  page (`vactory_page_import`).
+- `specs/dynamic-field-multi-template-paragraph.spec.ts` : champ à plusieurs
+  valeurs (paragraphe multi templates, onglet avec deux templates).
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
   que le front lit, pas la page du front.
-- Les autres langues (fr, ar), la traduction, les autres templates et types de
-  champs du Dynamic Field (vidéo, fichier, vues), le glisser-déposer des
-  éléments dans la popin du back-office (tabledrag ; l'ordre y est changé par
-  les poids).
+- L'arabe (RTL) ; les types de champs et fonctionnalités listés en « Manque »
+  dans `DYNAMIC_FIELD_COVERAGE.md` (vidéo, vidéo distante, vues dynamiques,
+  webform…), le glisser-déposer des éléments dans la popin du back-office
+  (tabledrag ; l'ordre y est changé par les poids).
 - Les autres thèmes d'administration que celui de l'instance (gin ou claro), et
   les autres navigateurs que Chromium.

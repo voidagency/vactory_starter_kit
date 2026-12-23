@@ -2,3 +2,8 @@ services:
   plugin.manager.vactory_icon:
     class: Drupal\vactory_icon\VactoryIconProviderManager
     parent: default_plugin_manager
+  vactory_icon.provider_library_cache_subscriber:
+    class: Drupal\vactory_icon\EventSubscriber\ProviderLibraryCacheSubscriber
+    arguments: ['@cache_tags.invalidator']
+    tags:
+      - { name: event_subscriber }
