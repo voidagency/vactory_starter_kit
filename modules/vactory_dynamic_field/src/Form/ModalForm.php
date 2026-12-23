@@ -372,6 +372,10 @@ class ModalForm extends FormBase {
           }
 
           foreach ($field as $field_key => $field_info) {
+            // The keys of the group (g_title, g_name) are not fields.
+            if (!is_array($field_info)) {
+              continue;
+            }
             $element_type = $field_info['type'] ?? NULL;
             $label = $field_info['label'] ?? '';
             $element_label = t('@field_label', ['@field_label' => $label]);
@@ -428,7 +432,7 @@ class ModalForm extends FormBase {
         }
         else {
           $element_type = $field['type'];
-          $element_label = t('@field_label', ['@field_label' => $field['label']]);
+          $element_label = t('@field_label', ['@field_label' => $field['label'] ?? '']);
           $element_default_value = (isset($this->widgetData['extra_field'][$field_id])) ? $this->widgetData['extra_field'][$field_id] : NULL;
           $element_options = $field['options'] ?? [];
 
@@ -533,7 +537,8 @@ class ModalForm extends FormBase {
           }
 
           foreach ($field as $field_key => $field_info) {
-            if ($field_key == 'g_title') {
+            // The keys of the group (g_title, g_name) are not fields.
+            if (!is_array($field_info)) {
               continue;
             }
             $element_type = $field_info['type'];
@@ -592,7 +597,7 @@ class ModalForm extends FormBase {
         }
         else {
           $element_type = $field['type'];
-          $element_label = t('@field_label', ['@field_label' => $field['label']]);
+          $element_label = t('@field_label', ['@field_label' => $field['label'] ?? '']);
 
           $element_default_value = isset($this->widgetData[$i][$field_id]) && !isset($user_input['components']) ? $this->widgetData[$i][$field_id] : NULL;
           $element_default_value = $user_input['components'][$i][$field_id] ?? $element_default_value;
