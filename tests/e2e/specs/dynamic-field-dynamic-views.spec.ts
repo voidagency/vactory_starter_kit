@@ -33,7 +33,9 @@ test.beforeAll(() => {
   setup = fixtureScript('dynamic-field-setup.php');
   for (const i of [1, 2, 3]) {
     const r = phpJson<{ nid: string }>(
-      `$n = \\Drupal\\node\\Entity\\Node::create(['type' => 'vactory_page', 'title' => 'E2E DF views ${RUN} ${i}', 'status' => 1, 'langcode' => 'en']);`
+      // « changed » distinct (une minute avant le parcours, une seconde
+      // d'écart) : la vue trie sur cette seule date, pas d'ex æquo.
+      `$n = \\Drupal\\node\\Entity\\Node::create(['type' => 'vactory_page', 'title' => 'E2E DF views ${RUN} ${i}', 'status' => 1, 'langcode' => 'en', 'changed' => \\Drupal::time()->getRequestTime() - 60 + ${i}]);`
       + ` if ($n->hasField('moderation_state')) { $n->set('moderation_state', 'published'); }`
       + ` $n->save(); echo json_encode(['nid' => (string) $n->id()]);`,
     );
@@ -58,7 +60,7 @@ test.afterEach(({}, testInfo) => {
 /** Les nœuds publiés les plus récemment modifiés (ordre de content_recent). */
 function latestPublished(count: number): { nid: string; title: string }[] {
   return phpJson(
-    `$ids = \\Drupal::entityQuery('node')->accessCheck(FALSE)->condition('status', 1)->sort('changed', 'DESC')->sort('nid', 'DESC')->range(0, ${count})->execute();`
+    `$ids = \\Drupal::entityQuery('node')->accessCheck(FALSE)->condition('status', 1)->sort('changed', 'DESC')->range(0, ${count})->execute();`
     + ` $out = []; foreach (\\Drupal\\node\\Entity\\Node::loadMultiple($ids) as $n) { $out[] = ['nid' => (string) $n->id(), 'title' => $n->label()]; }`
     + ` usort($out, fn($a, $b) => array_search($a['nid'], array_values($ids)) <=> array_search($b['nid'], array_values($ids))); echo json_encode($out);`,
   );
