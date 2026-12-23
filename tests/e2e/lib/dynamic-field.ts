@@ -246,7 +246,10 @@ export async function newPage(page: Page, title: string, paraTitle: string, lang
   await page.goto(`${langPrefix}/node/add/vactory_page`);
   await expect(page.locator('[name="title[0][value]"]')).toBeVisible();
   await page.locator('[name="title[0][value]"]').fill(title);
-  const desc = page.getByLabel('Page description', { exact: true });
+  // « Page description » (node_summary, requis, vactory_field), par son nom :
+  // son libellé accessible varie selon le thème d'administration (« * » des
+  // champs requis), et un compte webmaster ne le trouvait pas (Redmine #73215).
+  const desc = page.locator('[name="node_summary[0][value]"]');
   if (await desc.count()) await desc.fill(`E2E description ${title}`);
   const paraTitleInput = page.locator('[name="field_vactory_paragraphs[0][subform][field_vactory_title][0][value]"]');
   if (!(await paraTitleInput.count())) {
