@@ -56,19 +56,10 @@ class VactoryFormAutosaveController extends ControllerBase {
     if (!is_string($form_id) || $session_id === NULL) {
       return new JsonResponse([]);
     }
-    if (!is_string($data)) {
-      return new JsonResponse(['error' => 'Bad type of data param, expected string type'], 400);
-    }
-    if (strlen($data) > self::MAX_DATA_LENGTH) {
-      return new JsonResponse(['error' => 'Draft too large'], 413);
-    }
     $current_user = $this->currentUser();
-    if (!$this->formAutosaveManager->isConcerned($form_id, $current_user)) {
-      return new JsonResponse(['error' => 'No autosave for this form'], 403);
-    }
-    if ($this->formAutosaveManager->getFormDraft($form_id, $current_user, $session_id) === FALSE
-      && $this->formAutosaveManager->countDrafts($current_user) >= self::MAX_DRAFTS) {
-      return new JsonResponse(['error' => 'Too many drafts'], 429);
+    $refusal = $this->updateRefusal($form_id, $data, $session_id);
+    if ($refusal !== NULL) {
+      return new JsonResponse(['error' => $refusal[0]], $refusal[1]);
     }
     $code = $this->formAutosaveManager->updateFormDraft($data, $form_id, $current_user, $session_id);
     $messages = [
@@ -76,6 +67,31 @@ class VactoryFormAutosaveController extends ControllerBase {
       2 => 'Draft has been successfully updated',
     ];
     return new JsonResponse(['message' => $messages[$code] ?? '']);
+  }
+
+  /**
+   * Why a draft update is refused, checks in their order.
+   *
+   * @return array|null
+   *   The error message and the HTTP status, or NULL if the update goes on.
+   */
+  private function updateRefusal(string $form_id, mixed $data, string $session_id): ?array {
+    $current_user = $this->currentUser();
+    $refusal = NULL;
+    if (!is_string($data)) {
+      $refusal = ['Bad type of data param, expected string type', 400];
+    }
+    elseif (strlen($data) > self::MAX_DATA_LENGTH) {
+      $refusal = ['Draft too large', 413];
+    }
+    elseif (!$this->formAutosaveManager->isConcerned($form_id, $current_user)) {
+      $refusal = ['No autosave for this form', 403];
+    }
+    elseif ($this->formAutosaveManager->getFormDraft($form_id, $current_user, $session_id) === FALSE
+      && $this->formAutosaveManager->countDrafts($current_user) >= self::MAX_DRAFTS) {
+      $refusal = ['Too many drafts', 429];
+    }
+    return $refusal;
   }
 
   /**

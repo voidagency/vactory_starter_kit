@@ -138,10 +138,7 @@ class FrequentSearchesBlock extends BlockBase {
    *   The index, or NULL.
    */
   protected function getIndex() {
-    $id = $this->getDerivativeId();
-    $result = Index::load($id);
-
-    return $result;
+    return Index::load($this->getDerivativeId());
   }
 
   /**

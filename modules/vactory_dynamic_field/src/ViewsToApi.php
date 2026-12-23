@@ -167,6 +167,14 @@ class ViewsToApi {
         array_push($nodes, $normalized_node);
       }
       catch (EntityMalformedException $e) {
+        // The node stays out of the answer; say which one and why.
+        \Drupal::logger('vactory_dynamic_field')
+          ->warning('Node @nid left out of the view %view (display %display): @message', [
+            '@nid' => $node->id(),
+            '%view' => $views_name,
+            '%display' => $view->current_display,
+            '@message' => $e->getMessage(),
+          ]);
       }
     }
 
