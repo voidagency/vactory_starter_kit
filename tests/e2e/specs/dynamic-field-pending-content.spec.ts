@@ -39,6 +39,8 @@ test.afterAll(() => {
   const ids = createdNids.filter((n) => /^\d+$/.test(n)).join(',');
   if (ids) phpJson(`\\Drupal::database()->delete('content_progress')->condition('entity_id', [${ids}], 'IN')->execute(); echo json_encode([]);`);
   cleanupContent(createdNids, PREFIX);
+  // Remet vactory_dynamic_field.settings tel que dynamic-field-setup.php l'a
+  // gardé avant le parcours (réglages de la popin, contenu en attente).
   fixtureScript('dynamic-field-cleanup.php');
 });
 

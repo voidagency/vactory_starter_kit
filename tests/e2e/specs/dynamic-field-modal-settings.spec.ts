@@ -53,6 +53,8 @@ test.afterAll(() => {
     + ` $fs = \\Drupal::entityTypeManager()->getStorage('file');`
     + ` foreach ($fs->getQuery()->accessCheck(FALSE)->condition('filename', 'e2e-df-shot-${RUN}%', 'LIKE')->execute() as $fid) { $fs->load($fid)?->delete(); } echo json_encode([]);`,
   );
+  // Remet vactory_dynamic_field.settings tel que dynamic-field-setup.php l'a
+  // gardé avant le parcours (réglages de la popin, contenu en attente).
   fixtureScript('dynamic-field-cleanup.php');
 });
 
