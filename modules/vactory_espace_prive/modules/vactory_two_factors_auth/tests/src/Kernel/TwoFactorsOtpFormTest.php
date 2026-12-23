@@ -15,6 +15,7 @@ use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
 use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -28,6 +29,7 @@ use Symfony\Component\HttpKernel\HttpKernelBrowser;
  *
  * @group vactory_two_factors_auth
  */
+#[RunTestsInSeparateProcesses]
 class TwoFactorsOtpFormTest extends KernelTestBase {
 
   use AssertMailTrait;
