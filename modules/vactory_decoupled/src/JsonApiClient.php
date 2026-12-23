@@ -42,15 +42,26 @@ class JsonApiClient {
   /**
    * A Session object.
    *
+   * The session of the page, when it has one, is read at each sub-request.
+   *
    * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
    */
   protected $session;
 
+  // phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
+
   /**
-   * The current request.
+   * The request when the client was built.
    *
    * @var \Symfony\Component\HttpFoundation\Request|null
+   *
+   * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+   *   vactory_starter_kit:3.5.0. The sub-requests read the page from the
+   *   request stack when they are created (Redmine #73153); use
+   *   $this->requestStack.
+   * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
    */
+  // phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   protected $currentRequest;
 
   /**
@@ -89,9 +100,7 @@ class JsonApiClient {
     $this->resourceTypeRepository = $resource_type_repository;
     $this->requestStack = $request_stack;
     $this->currentRequest = $request_stack->getCurrentRequest();
-    $this->session = $this->currentRequest->hasPreviousSession()
-      ? $this->currentRequest->getSession()
-      : $session;
+    $this->session = $session;
     $this->routeMatch = $routeMatch;
     $this->logger = $logger;
   }
@@ -208,10 +217,14 @@ class JsonApiClient {
    *   The sub-request.
    */
   protected function createSubRequest(string $jsonapi_url, array $query): Request {
+    // The page: the main request now, not the one of the client's
+    // construction, which a process serving several requests keeps
+    // (Redmine #73153).
+    $page = $this->requestStack->getMainRequest() ?? $this->requestStack->getCurrentRequest() ?? new Request();
     // Get current page informations and pass them through the next request.
     $params = $this->routeMatch->getParameters();
     if ($params) {
-      $params_query = $this->currentRequest->query->all()["q"] ?? [];
+      $params_query = $page->query->all()["q"] ?? [];
       // Only an array "q" is passed on: a string (?q=abc) is dropped.
       $params_query = is_array($params_query) ? $params_query : [];
       if ($resource_type_param = $params->get('resource_type')) {
@@ -230,12 +243,13 @@ class JsonApiClient {
       $jsonapi_url,
       'GET',
       $query,
-      $this->currentRequest->cookies->all(),
+      $page->cookies->all(),
       [],
-      $this->currentRequest->server->all()
+      $page->server->all()
     );
-    if ($this->session) {
-      $request->setSession($this->session);
+    $session = $page->hasPreviousSession() ? $page->getSession() : $this->session;
+    if ($session) {
+      $request->setSession($session);
     }
 
     // This is used to retrieve Cacheability Metadata from JSON:API.

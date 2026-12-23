@@ -3,13 +3,13 @@
 namespace Drupal\vactory_migrate_plugin\Form;
 
 use Drupal\Core\Entity\ContentEntityType;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Drupal\Core\File\FileSystem;
 
 /**
  * Configure Vactory Migrate Plugin settings for this site.
@@ -897,7 +897,7 @@ class VactoryMigratePluginForm extends FormBase {
       mkdir($destination, 0777);
     }
 
-    $copied_file = $this->fileSystemService->copy($path, $destination, FileSystem::EXISTS_RENAME);
+    $copied_file = $this->fileSystemService->copy($path, $destination, FileExists::Rename);
     $filename = explode('/', $path);
     $file = File::create([
       'uid'      => 1,

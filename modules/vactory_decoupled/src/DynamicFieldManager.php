@@ -215,11 +215,11 @@ class DynamicFieldManager {
    * Process.
    */
   public function process($data, $cacheability = NULL) {
+    // Without second argument, the cacheability gathered while processing is
+    // returned all the same (Redmine #73032): the output hook and the end of
+    // this method read the local variable.
+    $cacheability ??= new CacheableMetadata();
     $this->cacheability = $cacheability;
-
-    if (is_null($cacheability)) {
-      $this->cacheability = CacheableMetadata::createFromRenderArray([]);
-    }
 
     if (isset($data['widget_data']) && !empty($data['widget_data'])) {
       $widget_id = $data['widget_id'];
@@ -639,8 +639,11 @@ class DynamicFieldManager {
             $cacheContexts = Cache::mergeContexts($this->cacheability->getCacheContexts(), ['user']);
             $this->cacheability->setCacheContexts($cacheContexts);
             // Service invoked statically because vactory_decoupled_webform.
-            // Module depends on vactory_decoupled.
-            $value['elements'] = \Drupal::service('vactory.webform.normalizer')->normalize($webform_id);
+            // Module depends on vactory_decoupled. Without it, the elements
+            // are not normalized (Redmine #73170).
+            if (\Drupal::hasService('vactory.webform.normalizer')) {
+              $value['elements'] = \Drupal::service('vactory.webform.normalizer')->normalize($webform_id);
+            }
 
             $value['autosave'] = FALSE;
             // Check webform autosave module is enabled and add its settings.

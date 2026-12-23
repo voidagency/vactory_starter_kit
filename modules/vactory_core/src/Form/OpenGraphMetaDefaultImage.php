@@ -6,7 +6,7 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 
 /**
- * Class OpenGraphMetaDefaultImage.
+ * Settings form of the default Open Graph image of each content type.
  *
  * @package Drupal\vactory_core\Form
  */
@@ -44,8 +44,11 @@ class OpenGraphMetaDefaultImage extends ConfigFormBase {
     $form = parent::buildForm($form, $form_state);
     $node_types = \Drupal::service('entity_type.manager')->getStorage('node_type')
       ->loadMultiple();
-    // Add the token browser at the top.
-    $form += \Drupal::service('metatag.token')->tokenBrowser(['node']);
+    // Add the token browser at the top, given by metatag, which vactory_core
+    // does not require (Redmine #73170).
+    if (\Drupal::hasService('metatag.token')) {
+      $form += \Drupal::service('metatag.token')->tokenBrowser(['node']);
+    }
     $form['#tree'] = TRUE;
     $form['content_types'] = [
       '#type' => 'fieldset',

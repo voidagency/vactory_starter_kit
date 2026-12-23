@@ -315,6 +315,38 @@ PY
 }
 
 # Copie du site Drupal et sa config ddev.
+
+# vendor/ du projet Drupal source (VACTORY_DRUPAL_SRC) confronté aux
+# contraintes « require » du profil monté (Redmine #72198). Un paquet bloquant
+# hors contrainte arrête avant toute copie : sinon l'échec arrivait bien plus
+# tard, pendant « drush updb » (simple_oauth 6 contre une source en
+# simple_oauth 5). Les autres écarts (3.x souvent en avance sur la source)
+# sont seulement signalés.
+STACK_BLOCKING_PACKAGES="drupal/simple_oauth"
+check_source_vendor() {
+  local profile="$1" log="$2" out code=0
+  if ! have php; then
+    warn "php absent de l'hôte : contrôle du vendor/ source non fait (Redmine #72198)."
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  out="$(php -d display_startup_errors=0 "$STACK_LIB/vendor_check.php" "$profile/composer.json" "$DRUPAL_SRC" $STACK_BLOCKING_PACKAGES 2>>"$log")" || code=$?
+  [ -z "$out" ] || printf '%s\n' "$out" >>"$log"
+  case "$code" in
+    0)
+      if [ -n "$out" ]; then
+        warn "vendor/ de $DRUPAL_SRC hors des contraintes du profil pour $(printf '%s\n' "$out" | wc -l | tr -d ' ') paquet(s), non bloquant (détail : $log) :"
+        printf '%s\n' "$out" | sed 's/^/    /' >&2
+      else
+        ok "vendor/ source : contraintes du profil respectées"
+      fi ;;
+    1)
+      printf '%s\n' "$out" | sed 's/^/    /' >&2
+      die "vendor/ de $DRUPAL_SRC incompatible avec ce profil (lignes BLOCKING ci-dessus). Prendre un projet source à jour : VACTORY_DRUPAL_SRC vers un projet dont « composer install » suit le composer.json de cette branche du profil (vactory8 develop pour 3.x), voir docs/dev-stack.md." ;;
+    *) die "contrôle du vendor/ source impossible (journal : $log)." ;;
+  esac
+}
+
 prepare_drupal() {
   local name="$1" project="$2" dest="$3" profile="$4" inst="$5" front_url="$6"
   clone_tree "$DRUPAL_SRC" "$dest" .git .ddev
@@ -521,6 +553,7 @@ cmd_doctor() {
   check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else warn "$1 : $3"; bad=1; fi; }
   check "bash $BASH_VERSION" "true" ""
   for v in ddev docker git curl python3 openssl; do check "$v" "have $v" "absent"; done
+  check "php (contrôle du vendor/ source)" "have php" "absent : stack up ne vérifie pas le vendor/ source"
   check "docker répond" "docker info" "démarrer Docker / OrbStack"
   check "ddev $(ddev --version 2>/dev/null | awk '{print $3}')" "ddev --version" "absent"
   check "configuration $STACK_CONFIG" "[ -f '$STACK_CONFIG' ]" "lancer stack init"
@@ -605,6 +638,7 @@ PY
   lock_take git 300
   run_logged "$log" git -C "$PROFILE_REPO" worktree add --detach "$build/profile" "$commit"
   lock_release git
+  check_source_vendor "$build/profile" "$log"
 
   step "copie du site et démarrage de $BASE_PROJECT"
   prepare_drupal baseline "$BASE_PROJECT" "$build/drupal" "$build/profile" "$build" ""
@@ -997,6 +1031,7 @@ cmd_up() {
     lock_release git
   fi
   ok "profil : $(meta_get "$inst" PROFILE_PATH) ($(git -C "$(meta_get "$inst" PROFILE_PATH)" rev-parse --short HEAD), $(since "$t"))"
+  check_source_vendor "$(meta_get "$inst" PROFILE_PATH)" "$log"
 
   # 2. Site Drupal (clones APFS) et 3. projet ddev.
   t="$(now)"

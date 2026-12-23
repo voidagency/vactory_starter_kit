@@ -12,3 +12,8 @@ services:
     arguments: ['@config.factory', '@current_route_match', '@vactory_sso.userinfo_collector', '@vactory_sso.unverified_email_tracker']
     tags:
       - { name: http_client_middleware }
+  vactory_sso.idp_attributes_config_subscriber:
+    class: Drupal\vactory_sso\EventSubscriber\IdpAttributesConfigSubscriber
+    arguments: ['@config.factory']
+    tags:
+      - { name: event_subscriber }
