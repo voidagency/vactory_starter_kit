@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_paragraphs\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The vactory_paragraphs module installs with the modules it declares.
@@ -16,6 +17,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_paragraphs
  */
+#[RunTestsInSeparateProcesses]
 class ParagraphsDependenciesInstallTest extends KernelTestBase {
 
   /**

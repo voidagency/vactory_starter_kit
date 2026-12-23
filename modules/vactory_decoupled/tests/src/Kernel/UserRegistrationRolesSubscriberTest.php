@@ -16,6 +16,7 @@ use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber;
 use Symfony\Component\DependencyInjection\Reference;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the subscriber that drops roles from JSON:API registrations.
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\Reference;
  * @coversDefaultClass \Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class UserRegistrationRolesSubscriberTest extends KernelTestBase {
 
   /**
