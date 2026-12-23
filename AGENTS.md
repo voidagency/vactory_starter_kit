@@ -44,6 +44,7 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 - `DisplayPluginsExistTest` (Redmine #71163) : les formulaires et affichages livrés (`core.entity_form_display.*`, `core.entity_view_display.*`) citent des widgets et des formateurs déclarés dans le code (cœur, modules, profils), pour tous les modules du profil, activés ou non.
 - `InfoDuplicateEntriesTest` (Redmine #73057) : aucune extension listée deux fois dans `install`, `dependencies`, `test_dependencies` ou `themes` d'un `.info.yml` du profil.
 - `CompileTimeDeprecationsTest` (Redmine #73166) : aucun fichier PHP du profil ne lève de dépréciation à la compilation (`php -l` ; par exemple un paramètre optionnel avant un obligatoire).
+- `ComposerInstallPathCollisionTest` (Redmine #73012) : deux paquets Drupal du lock du profil ne s'installent pas dans le même dossier (un projet drupal.org et son fork : l'un écrase l'autre, retirer l'un efface le code de l'autre).
 
 - `TemplateSettingsKeysTest` (`vactory_dynamic_field`, Redmine #72854) : les `settings.yml` des templates du champ dynamique n'utilisent que les clés lues par la popin et la sortie JSON:API (`label`, `options`, `extra_fields`…) ; une clé mal écrite était ignorée sans erreur. Les `options` sont des propriétés d'élément de formulaire (`#…`).
 Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas un cas) mérite son garde-fou ici.

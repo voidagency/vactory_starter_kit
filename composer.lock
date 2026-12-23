@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f68e86f879653f92278bd25b9b928f96",
+    "content-hash": "a2cb7829825e0f2c05e1abb45fcb1058",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -19794,33 +19794,6 @@
                 "source": "https://cgit.drupalcode.org/shortcode"
             },
             "time": "2026-12-04T23:05:35+00:00"
-        },
-        {
-            "name": "voidagency/yaml_editor",
-            "version": "2.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/voidagency/yaml_editor.git",
-                "reference": "11f836c89674610a0db16f6bf684c4c4602987ac"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/yaml_editor/zipball/11f836c89674610a0db16f6bf684c4c4602987ac",
-                "reference": "11f836c89674610a0db16f6bf684c4c4602987ac",
-                "shasum": ""
-            },
-            "require": {
-                "drupal/core": "^10.3 || ^11"
-            },
-            "type": "drupal-module",
-            "notification-url": "https://packagist.org/downloads/",
-            "description": "Adds an editor for YAML configuration textareas",
-            "homepage": "https://www.drupal.org/project/yaml_editor",
-            "support": {
-                "issues": "https://www.drupal.org/project/issues/yaml_editor",
-                "source": "https://cgit.drupalcode.org/yaml_editor"
-            },
-            "time": "2026-12-04T23:05:45+00:00"
         },
         {
             "name": "webflo/drupal-finder",

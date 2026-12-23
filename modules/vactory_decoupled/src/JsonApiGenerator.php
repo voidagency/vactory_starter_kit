@@ -156,9 +156,11 @@ class JsonApiGenerator {
         $filters[] = "filter[_subqueue][condition][path]=" . $entity_queue_field_id;
         $filters[] = "filter[_subqueue][condition][operator]=IN";
 
+        // A distinct variable: $id is the id of the widget, given to
+        // hook_json_api_collection_alter() (Redmine #73187).
         $i = 1;
-        foreach ($subqueue_items_ids as $id) {
-          $filters[] = 'filter[_subqueue][condition][value][' . $i . ']=' . $id;
+        foreach ($subqueue_items_ids as $item_id) {
+          $filters[] = 'filter[_subqueue][condition][value][' . $i . ']=' . $item_id;
           $i++;
         }
         $filters = array_filter($filters, function ($value) {
