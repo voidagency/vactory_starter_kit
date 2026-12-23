@@ -65,8 +65,9 @@ class VactoryNodeAccessCheck {
     // call without user still checks the current user.
     $account = $user ?? $this->currentUserObject;
     $current_user_id = isset($user) ? $user->id() : $this->currentUserId;
-    // Grant access to the user having uid = 1.
-    if ($current_user_id === '1') {
+    // Grant access to the user having uid = 1, whether its ID is an integer
+    // (entity just created) or a string (loaded) (Redmine #73033).
+    if ((int) $current_user_id === 1) {
       return TRUE;
     }
     $node_groups = $this->targetIds($node->get($fieldUserGroupName)->getValue());
@@ -107,7 +108,9 @@ class VactoryNodeAccessCheck {
     if (empty($node_allowed_roles)) {
       return $no_other_rule;
     }
-    $is_negate_roles = $node->get("field_content_access_negate_roles")->value === "1";
+    // TRUE, 1 or "1": the value depends on whether the node was reloaded
+    // (Redmine #73033).
+    $is_negate_roles = (bool) $node->get("field_content_access_negate_roles")->value;
     $role_intersect = count(array_intersect($user_roles, $node_allowed_roles)) > 0;
     return $role_intersect ? !$is_negate_roles : $is_negate_roles;
   }
