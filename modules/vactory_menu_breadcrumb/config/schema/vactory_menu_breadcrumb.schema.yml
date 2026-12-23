@@ -78,3 +78,12 @@ vactory_menu_breadcrumb.settings:
     remove_repeated_segments:
       type: integer
       label: 'Remove repeated identical segments'
+    language_path_prefix_as_segment:
+      type: integer
+      label: 'Make the language path prefix a segment'
+    include_views_taxonomy_filter:
+      type: boolean
+      label: 'Include the taxonomy filter of views'
+    include_domain:
+      type: boolean
+      label: 'Include the domain'

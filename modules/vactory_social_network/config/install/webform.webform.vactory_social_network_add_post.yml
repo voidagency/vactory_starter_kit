@@ -10,7 +10,7 @@ archive: false
 id: vactory_social_network_add_post
 title: 'Vactory Social Network - Add Post'
 description: ''
-category: ''
+categories: {  }
 elements: "post_title:\n  '#type': textfield\n  '#title': Title\n  '#required': true\npost_description:\n  '#type': textarea\n  '#title': Description\n  '#required': true\npost_image:\n  '#type': webform_image_file\n  '#title': Image\n  '#uri_scheme': public\n  '#max_filesize': '5'\n  '#file_extensions': 'gif jpg png jpeg'"
 css: ''
 javascript: ''

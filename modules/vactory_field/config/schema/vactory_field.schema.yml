@@ -1,3 +1,9 @@
+# Formatter vactory_field_excerpt_formatter: the settings of the core
+# text_trimmed formatter it extends (trim_length).
+field.formatter.settings.vactory_field_excerpt_formatter:
+  type: field.formatter.settings.text_trimmed
+  label: 'Excerpt format settings'
+
 # Appearance settings that vactory_field adds to the block form (Redmine #72864).
 block.block.*.third_party.vactory_field:
   type: mapping

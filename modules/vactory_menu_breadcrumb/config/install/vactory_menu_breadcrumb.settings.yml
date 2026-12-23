@@ -13,9 +13,9 @@ vactory_menu_breadcrumb_menus:
   main:
     enabled: 1
     weight: -10
-include_home_segment: TRUE
+include_home_segment: 1
 home_segment_title: 'Home'
-include_title_segment: TRUE
-language_path_prefix_as_segment: FALSE
-use_menu_title_as_fallback: FALSE
-remove_repeated_segments: TRUE
+include_title_segment: 1
+language_path_prefix_as_segment: 0
+use_menu_title_as_fallback: 0
+remove_repeated_segments: 1
