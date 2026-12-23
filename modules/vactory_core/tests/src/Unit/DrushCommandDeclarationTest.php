@@ -9,7 +9,9 @@ use Drupal\Tests\UnitTestCase;
  *
  * Drush 12 and 13 no longer read the drush.command tag of a service in a
  * module *.services.yml file: such a command is "not defined". Commands are
- * declared in src/Drush/Commands (static create()).
+ * declared in src/Drush/Commands (static create()). Drush 9 and later no
+ * longer read a *.drush.inc file (hook_drush_command(), format of Drush 8):
+ * its commands do not exist (Redmine #72862, #73150).
  *
  * @group vactory_core
  */
@@ -35,6 +37,25 @@ class DrushCommandDeclarationTest extends UnitTestCase {
       }
     }
     $this->assertSame([], $found, 'Declare Drush commands in src/Drush/Commands, not with the drush.command tag.');
+  }
+
+  /**
+   * No module of the profile declares a command in a *.drush.inc file.
+   */
+  public function testNoDrushIncFile(): void {
+    $profile = dirname(__DIR__, 5);
+    $found = [];
+    $files = new \RegexIterator(
+      new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($profile . '/modules', \FilesystemIterator::SKIP_DOTS)),
+      '/\.drush\.inc$/'
+    );
+    foreach ($files as $file) {
+      $found[] = substr($file->getPathname(), strlen($profile) + 1);
+    }
+    sort($found);
+    // Removed by PR #1278 (Redmine #72862).
+    $found = array_values(array_diff($found, ['modules/vactory_core/vactory_core.drush.inc']));
+    $this->assertSame([], $found, 'Drush 9 and later do not read *.drush.inc: declare the command in src/Drush/Commands, or remove it.');
   }
 
 }
