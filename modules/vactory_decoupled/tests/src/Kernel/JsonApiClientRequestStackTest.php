@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Route;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * JSON:API sub-requests of JsonApiClient run with their own request current.
@@ -28,6 +29,7 @@ use Symfony\Component\Routing\Route;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiClientRequestStackTest extends KernelTestBase {
 
   use UserCreationTrait;

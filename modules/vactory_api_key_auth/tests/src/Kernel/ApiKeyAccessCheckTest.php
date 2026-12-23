@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_api_key_auth\Entity\ApiKey;
 use Symfony\Component\HttpFoundation\Request;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Characterizes the _route_api_key_auth__access_check requirement.
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group vactory_api_key_auth
  */
+#[RunTestsInSeparateProcesses]
 class ApiKeyAccessCheckTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -15,6 +15,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\Request;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The cached header follows the access to the links of its menu.
@@ -30,6 +31,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group vactory_header
  */
+#[RunTestsInSeparateProcesses]
 class MenuAccessCacheabilityTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
