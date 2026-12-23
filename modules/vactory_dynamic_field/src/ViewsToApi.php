@@ -21,10 +21,25 @@ class ViewsToApi {
 
   const RESERVED_FIELDS = ['url', 'id'];
 
+  /**
+   * The config of the site.
+   *
+   * @var \Drupal\Core\Config\ImmutableConfig
+   */
   protected $siteConfig;
 
+  /**
+   * The date formatter.
+   *
+   * @var \Drupal\Core\Datetime\DateFormatterInterface
+   */
   protected $dateFormatter;
 
+  /**
+   * The date formats.
+   *
+   * @var array
+   */
   protected $dateFormats;
 
   /**
@@ -46,15 +61,15 @@ class ViewsToApi {
    *
    * @return array
    *   The JSON structure of the requested resource.
-   *
    */
   public function normalize(array $config) {
     $nodes = [];
-    $views_name = $config['views_id'];
-    $views_display = $config['views_display_id'];
-    $views_items_per_page = $config['limit'];
-    $views_args = $config['args'];
-    $exposed_vocabularies = $config['vocabularies'];
+    // A template may declare only some keys (Redmine #73181).
+    $views_name = $config['views_id'] ?? '';
+    $views_display = $config['views_display_id'] ?? NULL;
+    $views_items_per_page = $config['limit'] ?? NULL;
+    $views_args = $config['args'] ?? [];
+    $exposed_vocabularies = $config['vocabularies'] ?? [];
     $entity_queue = $config['entity_queue'] ?? [];
     $entityRepository = \Drupal::service('entity.repository');
 
@@ -75,17 +90,13 @@ class ViewsToApi {
             $entity_ids = array_map(function (array $item) {
               return $item['target_id'];
             }, $filter);
-            // @todo: Saisir plusieurs valeurs sous la forme 1+2+3 (pour OR) ou 1,2,3 (pour AND).
-            // @todo: need OR & AND between two filters or more. > https://www.drupal.org/project/views_contextual_filters_or
-            $condition = "+"; // OR by default.
-            //            if (
-            //              isset($config['condition_filters'][$key]) &&
-            //              !empty($config['condition_filters'][$key])
-            //            ) {
-            //              $condition = $config['condition_filters'][$key] === 'AND' ? ',' : '+';
-            //            }
-
-            $rule = join($condition, $entity_ids);
+            // @todo Saisir plusieurs valeurs sous la forme 1+2+3 (pour OR) ou
+            //   1,2,3 (pour AND).
+            // @todo need OR & AND between two filters or more, see
+            //   https://www.drupal.org/project/views_contextual_filters_or
+            // OR by default.
+            $condition = "+";
+            $rule = implode($condition, $entity_ids);
             array_push($args_filters, $rule);
           }
           else {
@@ -101,11 +112,10 @@ class ViewsToApi {
     }
 
     $view = Views::getView($views_name);
-    $view->get_total_rows = TRUE;
-
     if (!$view || !$view->access($views_display)) {
       return $nodes;
     }
+    $view->get_total_rows = TRUE;
 
     $view->setDisplay($views_display);
 
@@ -146,14 +156,15 @@ class ViewsToApi {
     $result = $view->result;
 
     foreach ($result as $row) {
-      /** @var NodeInterface $node */
+      /** @var \Drupal\node\NodeInterface $node */
       $node = $row->_entity;
       $node = $entityRepository
         ->getTranslationFromContext($node);
       try {
         $normalized_node = $this->normalizeNode($node, $config);
         array_push($nodes, $normalized_node);
-      } catch (EntityMalformedException $e) {
+      }
+      catch (EntityMalformedException $e) {
       }
     }
 
@@ -165,15 +176,17 @@ class ViewsToApi {
   }
 
   /**
-   * @param NodeInterface $node
-   *    The Node.
+   * Normalizes a node.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   The Node.
    * @param array $config
-   *    Views form element config.
+   *   Views form element config.
    *
    * @return array
-   *    Normalized data.
+   *   Normalized data.
    *
-   * @throws EntityMalformedException
+   * @throws \Drupal\Core\Entity\EntityMalformedException
    */
   public function normalizeNode(NodeInterface $node, array $config = []) {
     $fields = $config['fields'];
@@ -269,7 +282,7 @@ class ViewsToApi {
             $media &&
             $media->bundle() === 'document' &&
             isset($media->get('field_media_document')
-                ->getValue()[0]['target_id'])
+              ->getValue()[0]['target_id'])
           ) {
             $fid = $media->get('field_media_document')
               ->getValue()[0]['target_id'];
@@ -292,7 +305,7 @@ class ViewsToApi {
 
       if ($field_type === 'entity_reference' && $field_storage_definition->getSettings()['target_type'] == 'taxonomy_term') {
         $result[$output_field_name] = NULL;
-        if (!empty($node->get($field_name)->getString()) && $node->get($field_name)->entity ) {
+        if (!empty($node->get($field_name)->getString()) && $node->get($field_name)->entity) {
           $result[$output_field_name] = [
             'id' => intval($node->get($field_name)->entity->id()),
             'label' => $node->get($field_name)->entity->label(),
@@ -327,7 +340,6 @@ class ViewsToApi {
 
         continue;
       }
-
 
       if ($field_type === 'datetime') {
         $result[$output_field_name] = NULL;
@@ -385,10 +397,12 @@ class ViewsToApi {
       $result[$output_field_name] = $node->get($field_name)->getString();
     }
 
-
     return $result;
   }
 
+  /**
+   * The terms of the exposed vocabularies.
+   */
   protected function getExposedTerms(array $vocabularies) {
     $result = [];
 
