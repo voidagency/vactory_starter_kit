@@ -1,0 +1,9 @@
+{# Gabarit AMP du template de test (Redmine #73160) : rendu à la place de template.html.twig sur une page AMP. #}
+<div class="e2e-multiple" data-e2e-variant="amp">
+  <p data-e2e="intro">{{ extra_fields.intro }}</p>
+  <ol>
+    {% for item in content %}
+      <li data-e2e="item"><span data-e2e="title">{{ item.title }}</span></li>
+    {% endfor %}
+  </ol>
+</div>

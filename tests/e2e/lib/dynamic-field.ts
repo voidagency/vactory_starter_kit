@@ -106,12 +106,18 @@ export type KnownIssue = { id: string; message: RegExp; path?: RegExp };
 
 /**
  * Erreurs connues, chacune avec son ticket Redmine. Le parcours les note
- * (annotations, sortie) sans échouer. Aucune à ce jour pour les écrans du
- * champ dynamique hors dashboard ; celles de l'éditeur du dashboard (#73137)
- * sont dans la spec de #73020, qui seule l'ouvre.
+ * (annotations, sortie) sans échouer. Celles de l'éditeur du dashboard
+ * (#73137) sont dans la spec de #73020, qui seule l'ouvre.
  */
 export const KNOWN_JS_ERRORS: KnownIssue[] = [];
-export const KNOWN_PHP_MESSAGES: KnownIssue[] = [];
+export const KNOWN_PHP_MESSAGES: KnownIssue[] = [
+  // NodeQueueElement::processElement() : à chaque reconstruction AJAX de la
+  // popin (« Add one more », enregistrement), la valeur saisie des pages est
+  // la chaîne de l'autocomplétion, parcourue comme un tableau : « foreach()
+  // argument must be of type array|object, string given ». Trouvé par
+  // dynamic-field-node-queue (Redmine #73160), ticket à créer.
+  { id: '#73160 (node_queue, ticket à créer)', message: /NodeQueueElement::processElement\(\) \(line 85 /, path: /^journal php$/ },
+];
 
 /** Message PHP rendu dans une page ou une réponse AJAX (error_level verbose ou some). */
 const PHP_MESSAGE = /(?:<em class="placeholder">|\b)(Warning|Deprecated|Notice|User warning|User notice|User deprecated|Fatal error|TypeError|Error)<\/em>: (.{0,300})|\b(Warning|Deprecated|Notice): ([^<\n]{0,300}) in [^<\n]+ \(line \d+/g;
@@ -369,8 +375,13 @@ export async function pickAutocomplete(page: Page, input: Locator, typed: string
 // ---------------------------------------------------------------------------
 // Lecture comme le front (vactory_next) : routeur puis ressource JSON:API.
 // ---------------------------------------------------------------------------
+/**
+ * Contexte de requêtes anonyme. Sans `storageState` vide, `request.newContext()`
+ * reprend celui de `test.use({ storageState })` : la session de
+ * l'administrateur (constaté par Redmine #73160).
+ */
 export async function anonymousApi(baseURL: string | undefined): Promise<APIRequestContext> {
-  return request.newContext({ baseURL, ignoreHTTPSErrors: true });
+  return request.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
 }
 
 /**
@@ -403,3 +414,27 @@ export function requireDrush() {
 }
 
 export const storageState = process.env.E2E_STORAGE_STATE ? JSON.parse(process.env.E2E_STORAGE_STATE) : undefined;
+
+// ---------------------------------------------------------------------------
+// État du site des parcours de Redmine #73160 (fixtures/dynamic-field-extra.php).
+// ---------------------------------------------------------------------------
+export type ExtraCase = 'ar' | 'oembed' | 'views' | 'amp' | 'cross_content';
+
+/** Prépare le site pour un cas (langue, fournisseur oEmbed local, vue, AMP…). */
+export function extraSetup<T = any>(name: ExtraCase): T {
+  return fixtureScript<T>('dynamic-field-extra.php', ['setup', name]);
+}
+
+/** Remet le site comme avant `extraSetup`. */
+export function extraRestore(name: ExtraCase) {
+  return fixtureScript('dynamic-field-extra.php', ['restore', name]);
+}
+
+/** « Add one more » d'un template multiple : un élément de plus dans la popin. */
+export async function addOneMore(page: Page) {
+  const df = topDialog(page);
+  const before = await df.locator('input[name^="components["][name$="][_weight]"]').count();
+  await df.getByRole('button', { name: 'Add one more' }).click();
+  await waitAjax(page);
+  await expect(topDialog(page).locator('input[name^="components["][name$="][_weight]"]')).toHaveCount(before + 1);
+}

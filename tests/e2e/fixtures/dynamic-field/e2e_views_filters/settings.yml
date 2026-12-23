@@ -1,0 +1,27 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# élément dynamic_views sur la vue de test e2e_df_views (créée par
+# fixtures/dynamic-field-extra.php) : filtre par étiquette (args_filters,
+# argument de la vue) sur l'affichage block_terms. Copié dans les templates
+# volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E views filters'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  views:
+    type: dynamic_views
+    label: 'E2E views filters'
+    options:
+      '#required': TRUE
+      # Lu par DynamicViews::processElement() dans $element['args_filters'].
+      args_filters:
+        tags:
+          type: taxonomy
+          label: 'E2E tags filter'
+          bundle: tags
+      '#default_value':
+        views_id: e2e_df_views
+        views_display_id: block_terms
+        fields:
+          id: id
+          title: title

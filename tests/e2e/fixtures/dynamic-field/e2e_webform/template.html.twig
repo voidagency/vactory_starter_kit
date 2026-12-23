@@ -1,0 +1,6 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73160). #}
+<ul class="e2e-webform">
+  {% for item in content %}
+    <li data-e2e="item" data-webform="{{ item.webform.id }}" data-elements="{{ item.webform.elements|length }}">{{ item.title }}</li>
+  {% endfor %}
+</ul>

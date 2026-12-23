@@ -1,0 +1,9 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73160). #}
+<div class="e2e-multiple" data-e2e-variant="html">
+  <p data-e2e="intro">{{ extra_fields.intro }}</p>
+  <ol>
+    {% for item in content %}
+      <li data-e2e="item"><span data-e2e="title">{{ item.title }}</span> <span data-e2e="description">{{ item.description }}</span></li>
+    {% endfor %}
+  </ol>
+</div>

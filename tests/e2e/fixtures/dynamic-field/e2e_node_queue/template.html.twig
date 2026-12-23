@@ -1,0 +1,10 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73160) : rendu Drupal des réglages enregistrés. #}
+<ul class="e2e-node-queue">
+  {% for item in content %}
+    <li data-e2e="item">
+      <span data-e2e="title">{{ item.title }}</span>
+      <span data-e2e="resource">{{ item.collection.resource }}</span>
+      {% for node in item.collection.nodes %}<span data-e2e="nid">{{ node.target_id }}</span>{% endfor %}
+    </li>
+  {% endfor %}
+</ul>

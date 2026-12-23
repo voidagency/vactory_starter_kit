@@ -20,7 +20,12 @@ la popin ; un type dont l'élément de formulaire n'existe pas sur le site est
 retiré à la copie et signalé dans le rapport.
 
 Parcours ajoutés par Redmine #73160 : `video`, `dynamic-views`, `limit`,
-`excluded-disable-all` (templates de test `e2e_video`, `e2e_views`, `e2e_limit`).
+`excluded-disable-all` (templates de test `e2e_video`, `e2e_views`, `e2e_limit`) ;
+puis `webform`, `node-queue`, `remote-video`, `rtl`, `edit-live`, `amp`,
+`drag-drop`, `dynamic-views-filters` (templates `e2e_multiple`, `e2e_webform`,
+`e2e_node_queue`, `e2e_cross_content`, `e2e_remote_video`, `e2e_views_filters`,
+`e2e_views_queue` ; état du site préparé et remis par
+`fixtures/dynamic-field-extra.php`).
 
 PR en cours (pas encore sur 3.x) : #1241 (`multiple-lifecycle`, Redmine #73020 :
 template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
@@ -47,16 +52,18 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 | `image` (médiathèque) | `all-field-types`, `page-dynamic-field`, `add-one-more` | ES `DynamicFieldEmptyMediaJsonApiTest`, F `DynamicFieldMediaTest` | — |
 | `file` (médiathèque, document) | `all-field-types` (dans un groupe) | ES `EmptyFileFieldRenderTest` | — |
 | `video` (fichier mp4) | `video` (fixture `e2e-video.mp4`, mire de 1 s générée par ffmpeg) | — | — |
-| `remote_video` (oEmbed) | — | K `DummyVideoWithoutNetworkTest` (page factice) | Demande un appel réseau (oEmbed YouTube/Vimeo) : hors parcours sans réseau. |
+| `remote_video` (oEmbed) | `remote-video` (template multiple ; fournisseur oEmbed local nommé YouTube, aucun appel réseau ; vignette, rendu, front) | K `DummyVideoWithoutNetworkTest` (page factice) | — |
 | `hidden` | — | — | Un seul template l'utilise ; valeur jamais saisie. |
 | groupes `group_*` (`g_title`, détails repliés) | `all-field-types` (groupe avec un fichier puis un texte, suivi d'une image hors groupe) | — | — |
 | champs communs `extra_fields` (et leurs groupes) | `all-field-types`, `add-one-more`, `translation` | — | — |
 | `json_api_collection` | `all-field-types` (« E2E listing fields ») | U `JsonApiCollectionOptionalFiltersTest`, ES `DynamicFieldTemplatesJsonCharacterizationTest` | Filtres optionnels exposés (`optional_filters`) : unitaire seulement. |
 | `decoupled_entity_reference` | `all-field-types` (« E2E listing fields ») | — | — |
-| `dynamic_views` | `dynamic-views` (vue du cœur `content_recent`, limite saisie, rendu Drupal et front) ; `core-replacements` (vues intégrées par `vactory_render`) | — | Filtres par taxonomie (`args_filters`) et file d'entités (`entity_queue`) : non couverts. Parcours rouge : avertissements PHP de l'élément (voir les défauts). |
+| `dynamic_views` | `dynamic-views` (vue du cœur `content_recent`, limite saisie, rendu Drupal et front) ; `dynamic-views-filters` (file d'entités `entity_queue` choisie dans la popin, ordre de la file ; argument saisi `args` ; `args_filters`) ; `core-replacements` (vues intégrées par `vactory_render`) | — | `args_filters` : la popin ne s'ouvre pas, défaut (voir les défauts) ; test attendu en échec. |
 | `vactory_icon_picker` | `vactory-icon-icomoon` | — | — |
-| `webform_decoupled` | — | — | Demande webform et `vactory_decoupled_webform` actifs. Ticket à créer. |
-| `node_queue`, `json_api_cross_bundles`, `json_api_cross_content`, `dynamic_api_fetch` | — | ES `CrossContentEntityIdTest`, `CrossContentResponseTest` (cross content) | Éléments des sous-modules décorrélés (entityqueue, cross content) ; un parcours par module si on les juge critiques. |
+| `webform_decoupled` | `webform` (template multiple, un webform par élément ; schéma lu par le front) | F `WebformParagraphTest` (non lancé) | — |
+| `node_queue` | `node-queue` (template multiple, pages choisies par élément, rendu, front, réédition) | — | Avertissement PHP connu à chaque reconstruction AJAX (voir les défauts). |
+| `json_api_cross_content` | `node-queue` (contenus croisés des pages par leur étiquette, lus par le front) | ES `CrossContent*Test` (cache, entité, imbrication, requête, réponse) | — |
+| `json_api_cross_bundles`, `dynamic_api_fetch` | — | — | Non couverts : hors des huit points de Redmine #73160 ; `dynamic_api_fetch` appelle une API externe depuis PHP (un parcours demanderait un faux service local, comme pour oEmbed). |
 | éléments propres à un module (`vactory_satisfaction`, `vactory_help_center*`, `vactory_seo_search`, `mailchimp_decoupled`, `dynamic_video_ask`, `media_video`, `vactory_dynamic_block_select`, `tokens_tree`) | — | K par module (installation, rendu) | Hors champ dynamique au sens strict : à couvrir par le module qui les livre. |
 
 ## 2. Popin : choix et édition d'un template
@@ -72,7 +79,7 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 | Fournisseurs autorisés du champ (`allowed_providers`) | `modal-settings` (paragraphe), `block-component` (bloc, aucun coché) | — | — |
 | Captures des templates (formulaire des captures) | `modal-settings` | — | — |
 | Template multiple : « Add one more », limite, « Remove », poids | `add-one-more`, `wysiwyg`, `limit` (`limit: 2`), #1241, #1242 | ES `ModalFormAddOneMoreTest`, K `ModalFormRemoveComponentTest` (#1242) | — |
-| Glisser-déposer des éléments | #1241 (dashboard) | — | Glisser-déposer dans la popin Drupal (jQuery UI sortable) : non couvert. |
+| Glisser-déposer des éléments | `drag-drop` (popin Drupal, SortableJS : poids recalculés, ordre enregistré, rendu, front, repris) ; #1241 (dashboard) | — | — |
 | Validation (requis) dans la popin | `all-field-types`, `add-one-more` | — | — |
 | Réédition : valeurs reprises | `all-field-types`, `page-dynamic-field`, `wysiwyg`, #1241 | — | — |
 | Accès à la popin | — | ES `ModalFormAccessTest` | — |
@@ -97,10 +104,12 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 
 | Fonctionnalité | e2e | PHP | Manque |
 |---|---|---|---|
-| Rendu Drupal (Twig du template, `template.html.twig`) | `all-field-types`, `page-dynamic-field`, `wysiwyg`, `block-component`, #1241 | K `NonMultipleWidgetRenderTest` | Gabarit AMP (`template.amp.html.twig`) : non couvert. |
-| Rendu découplé (JSON:API, enhancer, `DynamicFieldManager`) | `all-field-types`, `page-dynamic-field`, `wysiwyg`, `translation`, `pending-content`, `multi-template-paragraph` | ES `DynamicFieldTemplatesJsonCharacterizationTest`, `DynamicFieldLinksNormalizerTest`, `DynamicFieldEmptyMediaJsonApiTest`, K `NodeNormalizerTest` | Mode « edit live » (`decoupled_edit_live_mode`) : non couvert. |
+| Rendu Drupal (Twig du template, `template.html.twig`) | `all-field-types`, `page-dynamic-field`, `wysiwyg`, `block-component`, #1241 | K `NonMultipleWidgetRenderTest` | — |
+| Gabarit AMP (`template.amp.html.twig`) | `amp` (page `?amp` connectée et anonyme, réédition) | ES `AmpIntegrationTest` (`vactory_amp`) | — |
+| Rendu découplé (JSON:API, enhancer, `DynamicFieldManager`) | `all-field-types`, `page-dynamic-field`, `wysiwyg`, `translation`, `pending-content`, `multi-template-paragraph` | ES `DynamicFieldTemplatesJsonCharacterizationTest`, `DynamicFieldLinksNormalizerTest`, `DynamicFieldEmptyMediaJsonApiTest`, K `NodeNormalizerTest` | — |
+| Édition en direct (`decoupled_edit_live_mode`, marqueurs `{LiveMode}`, `POST /api/edit_live_mode`) | `edit-live` (marqueurs pour l'éditeur, aucun en anonyme, endpoint refusé en anonyme, texte modifié en base, au rendu et au front) | ES `TranslationsEndpointCacheTest` (i18n) | Réglage changé après coup : défaut (voir les défauts) ; test attendu en échec. Image en direct (`/api/edit_live_mode_image`) : non couverte. |
 | Bloc de contenu (`vactory_block_component`) | `block-component` | — | — |
-| Traduction d'une page multilingue | `translation` | — | Arabe (RTL) : non couvert. |
+| Traduction d'une page multilingue | `translation` ; `rtl` (arabe : formulaire, popin et page de droite à gauche, élément ajouté dans la traduction, front) | — | — |
 | Copier-coller de paragraphes | `paragraph-clipboard` | K `PasteRouteTest` | — |
 | Éditeur de page du dashboard (`vactory_dashboard`, hors profil) | #1241 | — | Erreurs JS connues : Redmine #73137. |
 | Contenus Google Sheets (`tx:`, `img:`, `cta:`) | — | — | Demande `vactory_content_sheets` et un accès réseau. |
@@ -115,8 +124,16 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
   dans une réponse HTML ou AJAX, entrée `php` ou `vactory_dynamic_field` de
   niveau avertissement ou plus grave dans le journal pendant le test. Liste
   des cas connus : `KNOWN_JS_ERRORS` et `KNOWN_PHP_MESSAGES` de
-  `lib/dynamic-field.ts`, chacun avec son ticket (vide à ce jour ; l'éditeur du
-  dashboard, #73137, n'est ouvert que par la spec de #1241).
+  `lib/dynamic-field.ts`, chacun avec son ticket (l'éditeur du dashboard,
+  #73137, n'est ouvert que par la spec de #1241).
+- Un défaut du profil trouvé par un parcours et pas encore corrigé : test
+  attendu en échec (`test.fail`, raison dans la spec) ou entrée de
+  `KNOWN_PHP_MESSAGES` ; il passe au rouge quand le défaut est corrigé.
+- Lecture « comme le front » en anonyme : `anonymousApi()` part d'une session
+  vide. Avant Redmine #73160, il reprenait la session de l'administrateur
+  (`test.use({ storageState })`) : les lectures dites anonymes des parcours
+  étaient faites connecté (corrigé, ainsi que dans `wysiwyg` et
+  `page-dynamic-field`).
 - Chaque spec crée, enregistre, vérifie en base (`E2E_DRUSH`), vérifie le rendu
   et nettoie ce qu'elle a créé ; les réglages changés sont remis.
 
@@ -130,8 +147,13 @@ Chaque défaut garde son parcours rouge jusqu'au correctif (tickets à créer) :
 | Mode « liste déroulante » des réglages : la popin ne s'ouvre plus (`TypeError: ksort(): Argument #1 ($array) must be of type array, null given`, `Drupal.AjaxError`). | `modal-settings` › « réglages … liste déroulante » | `ModalForm::buildWidgetSelectorForm()`, `src/Form/ModalForm.php:934` (`$form['templates_tabs']` n'existe pas dans ce mode) |
 | Export des pages (`/admin/structure/vactory_page/export`) : `RuntimeException: Fetch mode FETCH_KEY_PAIR is not supported` en Drupal 11.4, liste vide. | `page-import` | `vactory_page_import/src/Form/Export.php:61` |
 | Élément `dynamic_views` d'un template qui ne déclare pas `args`, `entity_queue` ou `vocabularies` (cas des exemples livrés) : trois avertissements PHP à chaque construction de la popin, `Undefined array key "args"` et `"entity_queue"`, et `foreach() argument must be of type array\|object, string given` (cases des vocabulaires, valeur par défaut `''`). | `dynamic-views` | `DynamicViews::processElement()`, `src/Element/DynamicViews.php:143` et `:155` (lecture sans `??`), `:180` (`#default_value` à `''` au lieu de `[]`) ; avertissement levé dans `Checkboxes::valueCallback()` |
+| `args_filters` de `dynamic_views` (filtres déclarés par le template) : la popin ne s'ouvre pas, `InvalidArgumentException: "type" is an invalid render array key` (500, `Drupal.AjaxError`). Aucun template livré ne s'en sert. | `dynamic-views-filters` › « args_filters » (attendu en échec) | `DynamicViews::processElement()`, `src/Element/DynamicViews.php` : lit `$element['args_filters']` et l'y laisse ; le constructeur de formulaires le prend pour des éléments enfants (`Element::children()`) |
+| Édition en direct : la valeur du champ dynamique dans le JSON:API du nœud ne porte pas le tag de cache de `vactory_dynamic_field.settings` ; `decoupled_edit_live_mode` changé, l'éditeur garde l'ancien état (marqueurs ou non) jusqu'à un vidage des caches. | `edit-live` › « réglage coupé après coup » (attendu en échec) | `DynamicFieldManager::handleEditLiveModeFormat()` et `EditLiveModeHelper::checkAccess()` (`vactory_decoupled`) : config lue sans ajouter sa cacheabilité |
+| `node_queue` : à chaque reconstruction AJAX de la popin (« Add one more », enregistrement), `foreach() argument must be of type array\|object, string given` : la valeur des pages est la chaîne saisie dans l'autocomplétion. | `node-queue` (entrée de `KNOWN_PHP_MESSAGES`) | `NodeQueueElement::processElement()`, `modules/vactory_dynamic_field_decoupled/src/Element/NodeQueueElement.php:85` |
 | Templates volatils (et importés) avec un `file_private_path` absolu hors de la racine du site : listés dans la popin mais non rendus (« Template ".../volatile-df/<id>/template.html.twig" is not defined »). | `all-field-types` › « collection JSON:API … » sur une pile au chemin privé absolu | `VactoryDynamicFieldVolatile::widgetsDirectory()` (#73138) et `VactoryPageImport::widgetsDirectory()` (#73020) ; inclusion par `templates/main.html.twig:14` |
 
-Le parcours des captures n'attend plus le message « The configuration options
-have been saved. » : `DynamicFieldScreenshot::submitForm()` n'appelle pas
-`parent::submitForm()`. L'enregistrement est vérifié dans la config.
+Le parcours des captures n'attend pas le message « The configuration options
+have been saved. » : `DynamicFieldScreenshot::submitForm()` n'appelait pas
+`parent::submitForm()` (corrigé par Redmine #73160, PR #1353, avec le schéma
+de `vactory_dynamic_field.screenshot_settings` ; test Kernel
+`ScreenshotSettingsSubmitTest`). L'enregistrement est vérifié dans la config.

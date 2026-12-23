@@ -1,0 +1,15 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# template multiple, une vidéo distante (remote_video, oEmbed) et un titre par
+# élément. Le parcours sert un fournisseur oEmbed local : aucun appel réseau.
+# Copié dans les templates volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E remote video'
+multiple: TRUE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E remote video title'
+  video:
+    type: remote_video
+    label: 'E2E remote video'
