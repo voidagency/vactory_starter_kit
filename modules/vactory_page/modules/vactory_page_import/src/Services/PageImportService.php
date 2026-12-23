@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Exception;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\vactory_dynamic_field\WidgetsManager;
 
 /**
  * Contains page import services.
@@ -28,13 +29,24 @@ class PageImportService {
   protected $logger;
 
   /**
+   * The manager of the Dynamic Field templates.
+   *
+   * @var \Drupal\vactory_dynamic_field\WidgetsManager|null
+   */
+  protected ?WidgetsManager $widgetsManager;
+
+  /**
    * Constructs a new EventFormMailService.
    *
    * @param \Drupal\Core\Logger\LoggerChannelFactoryInterface $logger
    *   The logger channel factory.
+   * @param \Drupal\vactory_dynamic_field\WidgetsManager|null $widgets_manager
+   *   The manager of the Dynamic Field templates. Taken from the container
+   *   when not given (code that builds the service itself).
    */
-  public function __construct(LoggerChannelFactoryInterface $logger) {
+  public function __construct(LoggerChannelFactoryInterface $logger, ?WidgetsManager $widgets_manager = NULL) {
     $this->logger = $logger;
+    $this->widgetsManager = $widgets_manager;
   }
 
   /**
@@ -456,7 +468,8 @@ class PageImportService {
     if ($widget_id === NULL || $is_multiple) {
       return [];
     }
-    $settings = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($widget_id);
+    $this->widgetsManager ??= \Drupal::service('vactory_dynamic_field.vactory_provider_manager');
+    $settings = $this->widgetsManager->loadSettings($widget_id);
     $extra_fields = array_keys($settings['extra_fields'] ?? []);
     return array_values(array_diff($extra_fields, array_keys($settings['fields'] ?? [])));
   }
