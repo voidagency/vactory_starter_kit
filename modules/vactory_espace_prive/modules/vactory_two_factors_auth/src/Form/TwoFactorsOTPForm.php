@@ -13,11 +13,46 @@ use Drupal\Core\TempStore\PrivateTempStoreFactory;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Class TwoFactorsOTPForm.
+ * Second factor form: sends a code to the account, then checks it.
  *
  * @package Drupal\vactory_two_factors_auth\Form
  */
 class TwoFactorsOTPForm extends FormBase {
+
+  /**
+   * Session key of the login waiting for its second factor.
+   */
+  const SESSION_KEY = 'vactory_two_factors_auth';
+
+  /**
+   * Time to enter the second factor after the password, in seconds.
+   */
+  const PENDING_LIFETIME = 900;
+
+  /**
+   * Code lifetime when the setting is empty, in seconds.
+   */
+  const DEFAULT_OTP_LIFETIME = 300;
+
+  /**
+   * Wrong codes allowed for one login, before the password is asked again.
+   */
+  const MAX_ATTEMPTS = 5;
+
+  /**
+   * Wrong codes allowed per account in the flood window.
+   */
+  const FLOOD_THRESHOLD = 10;
+
+  /**
+   * Flood window, in seconds.
+   */
+  const FLOOD_WINDOW = 3600;
+
+  /**
+   * Flood event name.
+   */
+  const FLOOD_EVENT = 'vactory_two_factors_auth.failed_otp';
 
   /**
    * The entityTypeManager service injection.
@@ -104,14 +139,17 @@ class TwoFactorsOTPForm extends FormBase {
    *   The form structure.
    */
   public function buildForm(array $form, FormStateInterface $form_state) {
-    $uid = vactory_two_factors_decrypt($this->currentRouteMatch->getParameter('uid'));
-    if ($uid) {
+    $pending = $this->getPendingLogin();
+    if ($pending) {
       if ($this->currentUser()->isAuthenticated()) {
         throw new NotFoundHttpException();
       }
 
       $this->currentUserObject = $this->entityTypeManager->getStorage('user')
-        ->load($uid);
+        ->load($pending['uid']);
+      if (!$this->currentUserObject || $this->currentUserObject->isBlocked()) {
+        throw new NotFoundHttpException();
+      }
       if (empty($form_state->get('current_step'))) {
         $form_state->set('current_step', 0);
       }
@@ -135,6 +173,44 @@ class TwoFactorsOTPForm extends FormBase {
       return $form;
     }
     throw new NotFoundHttpException();
+  }
+
+  /**
+   * The login waiting for its second factor, opened by the password step.
+   *
+   * It lives in the session of the browser that gave the password, and the
+   * address must carry its random token.
+   *
+   * @return array|null
+   *   The pending login (uid, token, created, and once sent: otp,
+   *   otp_created, attempts), or NULL.
+   */
+  protected function getPendingLogin(): ?array {
+    $pending = $this->getRequest()->getSession()->get(static::SESSION_KEY);
+    $token = (string) $this->currentRouteMatch->getRawParameter('uid');
+    if (!is_array($pending) || empty($pending['token']) || empty($pending['uid'])
+      || !hash_equals((string) $pending['token'], $token)) {
+      return NULL;
+    }
+    if (\Drupal::time()->getRequestTime() - (int) $pending['created'] > static::PENDING_LIFETIME) {
+      $this->getRequest()->getSession()->remove(static::SESSION_KEY);
+      return NULL;
+    }
+    return $pending;
+  }
+
+  /**
+   * Saves the pending login.
+   */
+  protected function setPendingLogin(array $pending): void {
+    $this->getRequest()->getSession()->set(static::SESSION_KEY, $pending);
+  }
+
+  /**
+   * Ends the pending login: the password must be given again.
+   */
+  protected function dropPendingLogin(): void {
+    $this->getRequest()->getSession()->remove(static::SESSION_KEY);
   }
 
   /**
@@ -177,7 +253,12 @@ class TwoFactorsOTPForm extends FormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Code de vérification'),
       '#required' => TRUE,
-      '#size' => 5,
+      '#size' => 6,
+      '#maxlength' => 6,
+      '#attributes' => [
+        'autocomplete' => 'one-time-code',
+        'inputmode' => 'numeric',
+      ],
     ];
     $form['wrapper']['submit'] = [
       '#type' => 'submit',
@@ -200,8 +281,7 @@ class TwoFactorsOTPForm extends FormBase {
     $otp_method = $form_state->getValue('otp_method');
     $result = NULL;
     $otp_method_label = '';
-    $otp = rand(1000, 9999);
-    $form_state->set('otp', $otp);
+    $otp = (string) random_int(100000, 999999);
     if ($otp_method == 'email') {
       $mail_subject = !empty($config->get('mail_message_subject')) ? $config->get('mail_message_subject') : $this->t("Code de vérification d'identité");
       $mail_body = [];
@@ -216,10 +296,13 @@ class TwoFactorsOTPForm extends FormBase {
       $user_phone = $this->currentUserObject->get('field_telephone')->value;
       $result = $this->vactoryOTPManager->sendOtpBySms($user_phone, $sms_message, $otp);
     }
-    if ($result) {
-      $session_manager = $this->privateTempStoreFactory->get('vactory_two_factors_auth');
-      $session_manager->set('otp', $otp);
-      $session_manager->set('otp_generate_date', (new \DateTime())->getTimestamp());
+    $pending = $this->getPendingLogin();
+    if ($result && $pending) {
+      $pending['otp'] = $otp;
+      $pending['otp_created'] = \Drupal::time()->getRequestTime();
+      // A new code does not reset the wrong attempts of this login.
+      $pending['attempts'] = $pending['attempts'] ?? 0;
+      $this->setPendingLogin($pending);
       $message = $this->t("Le code de verification est envoyé, merci de vérifier votre boîte @otp_mmehtod_label et de saisir le code ci-dessous.", ['@otp_mmehtod_label' => $otp_method_label]);
       \Drupal::messenger()->addMessage($message);
       $form_state->set('current_step', 1);
@@ -238,27 +321,42 @@ class TwoFactorsOTPForm extends FormBase {
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
     parent::validateForm($form, $form_state);
-    if ($form_state->get('current_step') === 1) {
-      $config = $this->config('vactory_two_factors_auth.settings');
-      $submitted_otp = $form_state->getValue('otp_code');
-      $session_manager = $this->privateTempStoreFactory->get('vactory_two_factors_auth');
-      $generated_otp = $session_manager->get('otp');
-      if ($generated_otp != $submitted_otp) {
-        $form_state->setErrorByName('otp_code', $this->t('Le code saisi est incorrecte'));
+    if ($form_state->get('current_step') !== 1) {
+      return;
+    }
+    $pending = $this->getPendingLogin();
+    $flood = \Drupal::flood();
+    $flood_id = 'uid:' . $this->currentUserObject->id();
+    if (!$pending || empty($pending['otp'])) {
+      $form_state->setErrorByName('otp_code', $this->t("Le code saisi n'est plus valide, merci de vous reconnecter."));
+      return;
+    }
+    if (!$flood->isAllowed(static::FLOOD_EVENT, static::FLOOD_THRESHOLD, static::FLOOD_WINDOW, $flood_id)) {
+      $this->dropPendingLogin();
+      $form_state->setErrorByName('otp_code', $this->t('Trop de tentatives, merci de réessayer plus tard.'));
+      return;
+    }
+    $config = $this->config('vactory_two_factors_auth.settings');
+    $otp_lifetime = (int) $config->get('otp_lifetime') ?: static::DEFAULT_OTP_LIFETIME;
+    if (\Drupal::time()->getRequestTime() - (int) $pending['otp_created'] > $otp_lifetime) {
+      unset($pending['otp']);
+      $this->setPendingLogin($pending);
+      $link = Link::createFromRoute($this->t('Essayer avec un autre code'), 'vactory_two_factors_auth.otp_form', ['uid' => $pending['token']]);
+      $form_state->setErrorByName('otp_code', $this->t("Le code saisi n'est plus valide, @link", ['@link' => $link->toString()]));
+      return;
+    }
+    $submitted_otp = trim((string) $form_state->getValue('otp_code'));
+    if (!hash_equals((string) $pending['otp'], $submitted_otp)) {
+      $flood->register(static::FLOOD_EVENT, static::FLOOD_WINDOW, $flood_id);
+      $pending['attempts'] = ($pending['attempts'] ?? 0) + 1;
+      if ($pending['attempts'] >= static::MAX_ATTEMPTS) {
+        // The login ends: the password must be given again.
+        $this->dropPendingLogin();
       }
       else {
-        $otp_lifetime = $config->get('otp_lifetime');
-        if ($otp_lifetime > 0) {
-          $otp_generate_date = $session_manager->get('otp_generate_date');
-          $current_date = (new \DateTime())->getTimestamp();
-          if ($current_date - $otp_generate_date > $otp_lifetime) {
-            $uid = vactory_two_factors_encrypt($this->currentUserObject->id());
-            $link = Link::createFromRoute($this->t('Essayer avec un autre code'), 'vactory_two_factors_auth.otp_form', ['uid' => $uid]);
-            $form_state->setErrorByName('otp_code', $this->t("Le code saisi n'est plus valide, @link", ['@link' => $link->toString()]));
-          }
-        }
-        $session_manager->delete('otp');
+        $this->setPendingLogin($pending);
       }
+      $form_state->setErrorByName('otp_code', $this->t('Le code saisi est incorrecte'));
     }
   }
 
@@ -271,6 +369,8 @@ class TwoFactorsOTPForm extends FormBase {
    *   The current state of the form.
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
+    $this->dropPendingLogin();
+    \Drupal::flood()->clear(static::FLOOD_EVENT, 'uid:' . $this->currentUserObject->id());
     $message = $this->t("Félicitaion votre identité a bien été vérifiée.");
     \Drupal::messenger()->addMessage($message);
     $form_state->setRedirect('vactory_espace_prive.cleaned_profile');
