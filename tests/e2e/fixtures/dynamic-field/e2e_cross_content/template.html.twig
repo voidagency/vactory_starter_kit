@@ -1,0 +1,7 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73160) : rendu Drupal des réglages enregistrés. #}
+<div class="e2e-cross-content">
+  {% for item in content %}
+    <p data-e2e="title">{{ item.title }}</p>
+    <p data-e2e="resource">{{ item.cross.resource }}</p>
+  {% endfor %}
+</div>

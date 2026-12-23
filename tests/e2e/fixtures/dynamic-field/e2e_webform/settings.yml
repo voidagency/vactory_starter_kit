@@ -1,0 +1,17 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# template multiple, un webform découplé (webform_decoupled, module
+# vactory_decoupled_webform) et un titre par élément. Copié dans les templates
+# volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E webform'
+multiple: TRUE
+category: 'E2E'
+enabled: TRUE
+fields:
+  title:
+    type: text
+    label: 'E2E form title'
+  webform:
+    type: webform_decoupled
+    label: 'E2E webform'
+    options:
+      '#required': TRUE
