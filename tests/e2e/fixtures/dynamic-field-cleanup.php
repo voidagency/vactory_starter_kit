@@ -28,8 +28,8 @@ if (!empty($saved['entities']['term']) && ($term = Term::load($saved['entities']
 }
 
 $file_system = \Drupal::service('file_system');
-foreach (['e2e_all_fields', 'e2e_listing_fields', 'e2e_group_file'] as $name) {
-  $file_system->deleteRecursive('private://volatile-df/' . $name);
+foreach (glob(__DIR__ . '/dynamic-field/*', GLOB_ONLYDIR) as $dir) {
+  $file_system->deleteRecursive('private://volatile-df/' . basename($dir));
 }
 
 \Drupal::configFactory()->getEditable('vactory_dynamic_field.settings')
