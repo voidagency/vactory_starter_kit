@@ -25,13 +25,6 @@ class CertificatRequirementsTest extends KernelTestBase {
   ];
 
   /**
-   * The schema of the module settings does not describe every key.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {

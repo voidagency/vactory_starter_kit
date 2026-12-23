@@ -25,7 +25,13 @@ class CertificatInstallTest extends KernelTestBase {
   protected static $modules = ['system', 'user', 'path_alias'];
 
   /**
-   * {@inheritdoc}
+   * The install pulls modules whose config has no complete schema yet.
+   *
+   * For example vactory_quiz.settings, or the metatag defaults of the
+   * dependencies. The schema of this module is checked by the other tests of
+   * the module (Redmine #71442).
+   *
+   * @var bool
    */
   protected $strictConfigSchema = FALSE;
 

@@ -28,13 +28,6 @@ class CertificatMailTokenTest extends KernelTestBase {
   ];
 
   /**
-   * The schema of the module settings does not describe every key.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * URL of the certificate given to the mail.
    */
   protected const URL = 'https://example.com/system/files/quiz_certificat/2026-11/a.pdf';
