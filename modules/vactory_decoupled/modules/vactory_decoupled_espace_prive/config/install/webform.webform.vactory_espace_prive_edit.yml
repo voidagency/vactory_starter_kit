@@ -10,7 +10,6 @@ archive: false
 id: vactory_espace_prive_edit
 title: 'Vactory Decoupled Espace prive - Edit Account'
 description: ''
-category: ''
 elements: |-
   personnal_infos:
     '#type': webform_section

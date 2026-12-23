@@ -64,8 +64,7 @@ content:
     type: jquery_colorpicker
     weight: 8
     region: content
-    settings:
-      color: FFFFFF
+    settings: {  }
     third_party_settings: {  }
   field_banner_image_mobile:
     type: media_library_widget
