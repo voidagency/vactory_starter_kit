@@ -896,6 +896,8 @@ write_ddev_config() {
   render "$STACK_TPL/docker-compose.stack.yaml" "$d/.ddev/docker-compose.stack.yaml" \
     PROFILE="$(meta_get "$inst" PROFILE_PATH)" INST="$inst" TOOL="$inst/tool"
   cp "$STACK_LIB/setup.php" "$inst/tool/setup.php"
+  mkdir -p "$d/.ddev/nginx"
+  cp "$STACK_TPL/nginx-private-files.conf" "$d/.ddev/nginx/stack-private-files.conf"
   if [ -n "$port" ]; then
     render "$STACK_TPL/docker-compose.front.yaml" "$d/.ddev/docker-compose.front.yaml" \
       NODE_IMAGE="$(instance_node_image "$inst/logs/up.log")" REDIS_IMAGE="$REDIS_IMAGE" FRONT_APP="$FRONT_APP" \
@@ -977,6 +979,21 @@ cache_label() {
   else
     printf 'actifs, comme en CI (rendu, page, page dynamique)'
   fi
+}
+
+check_private_files() {
+  # Les fichiers privés ne sont pas servis par le serveur web (Redmine #73205) :
+  # un fichier témoin du dossier privé doit répondre 403 ou 404 en anonyme.
+  local name="$1" probe code
+  probe="$(inst_dir "$name")/drupal/sites/default/private/stack-probe.png"
+  printf 'stack\n' >"$probe"
+  code="$(in_drupal "$name" ddev exec curl -s -o /dev/null -w '%{http_code}' \
+    http://127.0.0.1/sites/default/private/stack-probe.png </dev/null || true)"
+  rm -f "$probe"
+  case "$code" in
+    403|404) ok "fichiers privés refusés par le serveur web ($code)" ;;
+    *) die "fichiers privés servis par le serveur web (HTTP ${code:-?} sur /sites/default/private/) : voir .ddev/nginx/stack-private-files.conf de l'instance." ;;
+  esac
 }
 
 drupal_setup() {
@@ -1067,6 +1084,7 @@ cmd_up() {
     write_drupal_settings "$name"
     [ "$(meta_get "$inst" FRONT)" = 1 ] && write_front_env "$name"
     run_logged "$inst/logs/up.log" ddev_start_locked in_drupal "$name"
+    check_private_files "$name"
     # Conteneur de services et caches refaits : réglage de cache appliqué.
     run_logged "$inst/logs/up.log" in_drupal "$name" ddev drush cr
     ok "caches : $(cache_label "$name")"
@@ -1159,6 +1177,7 @@ cmd_up() {
   step "démarrage de $project (ddev)"
   run_logged "$log" ddev_start_locked in_drupal "$name"
   ok "ddev démarré en $(since "$t")"
+  check_private_files "$name"
 
   # 5-6. Mises à jour, mail, OAuth.
   drupal_setup "$name"
