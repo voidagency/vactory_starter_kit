@@ -1,0 +1,28 @@
+# Services a module of the profile gets by \Drupal::service() although no
+# module it declares defines them (ModuleInstallsAloneTest, Redmine #73151).
+# Each is either a call that only runs with an optional module (a hook or a
+# widget of that module), or a missing dependency: to sort, each with its
+# ticket. A new line needs a reason.
+# Format: module | service | ticket or reason.
+vactory_academy | vactory_academy.flag | #73151, to sort: no module defines this service
+vactory_blog | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_content_localizer | vactory | #73151, to sort
+vactory_content_sheets | file.repository | #73151, to sort
+vactory_core | metatag.token | #73151, to sort
+vactory_core | locale.config_manager | #73151, to sort
+vactory_decoupled | vactory.webform.normalizer | #73151, to sort
+vactory_decoupled_cross_content | vactory_decoupled.jsonapi.generator | #73151, to sort
+vactory_dynamic_field | vactory_decoupled.jsonapi.generator | #73151, to sort
+vactory_dynamic_field | vactory.webform.normalizer | #73151, to sort
+vactory_event | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_frequent_searches | twig_tweak.twig_extension | #73151, to sort
+vactory_header | vactory_decoupled.dynamic_field_manager | #73151, to sort
+vactory_help_center | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_news | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_points | vactory_notifications.manager | #73151, to sort
+vactory_quiz | vactory_quiz_certificat.manager | #73151, to sort
+vactory_satisfaction | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_skeleton | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_user_migrate | file.repository | #73151, to sort
+vactory_video_ask | vacory_decoupled.media_file_manager | #73151, to sort
+vactory_views_pretty_path | vactory_core.tools | #73151, to sort

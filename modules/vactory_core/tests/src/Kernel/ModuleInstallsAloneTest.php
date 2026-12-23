@@ -21,7 +21,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * does, on a site with only the required core modules, and catches what
  * the code needs too (Redmine #71392, #73043). After the install, it builds
  * the services, route controllers and forms, and plugins of the module, which
- * a missing module breaks only at run time (Redmine #72855).
+ * a missing module breaks only at run time (Redmine #72855), and checks the
+ * services its code gets by \Drupal::service() (Redmine #73151).
  *
  * @group vactory_core
  * @group dependencies
@@ -77,6 +78,7 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
     $this->buildServices($this->yaml($directory . '/' . $module . '.services.yml')['services'] ?? []);
     $this->buildRoutes($this->yaml($directory . '/' . $module . '.routing.yml'));
     $this->buildPlugins($module);
+    $this->checkServiceCalls($module, $directory);
     return $this->failures;
   }
 
@@ -109,6 +111,81 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
           : fn() => $class_resolver->getInstanceFromDefinition(explode('::', $definition)[0]));
       }
     }
+  }
+
+  /**
+   * Checks the services the code of the module gets by \Drupal::service().
+   *
+   * A form or a hook that gets a service of an undeclared module this way is
+   * built without error and fails only when it runs: the form of
+   * vactory_dynamic_field_dummy asked for a service of vactory_dynamic_field
+   * without declaring it (Redmine #73151). The literal identifiers of
+   * \Drupal::service() in the code of the module (submodules and tests left
+   * out) are looked up in the container. A call just after a check of a
+   * module or a service (moduleExists(), hasService(), in the five lines
+   * before) uses an optional module: left out. The calls known before this
+   * check are listed in fixtures/module-service-calls-known.txt.
+   */
+  protected function checkServiceCalls(string $module, string $directory): void {
+    $known = $this->knownServiceCalls()[$module] ?? [];
+    foreach ($this->codeFiles($directory) as $file) {
+      $lines = file($file);
+      foreach ($lines as $index => $line) {
+        if (!preg_match_all('/\\\\?Drupal::service\(\s*([\'"])([\w.\-]+)\1\s*\)/', $line, $calls)) {
+          continue;
+        }
+        $before = implode('', array_slice($lines, max(0, $index - 5), min($index, 5) + 1));
+        foreach ($calls[2] as $id) {
+          if (!$this->container->has($id) && !in_array($id, $known, TRUE) && !preg_match('/(moduleExists|hasService)\(/', $before)) {
+            $this->failures[] = 'service ' . $id . ', got in ' . substr($file, strlen($directory) + 1) . ':' . ($index + 1) . ': not defined.';
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Services got by \Drupal::service() without a declared module, known.
+   *
+   * @return string[][]
+   *   Service identifiers, keyed by module.
+   */
+  protected function knownServiceCalls(): array {
+    $known = [];
+    foreach (file(dirname(__DIR__, 2) . '/fixtures/module-service-calls-known.txt') as $line) {
+      $line = trim($line);
+      if ($line !== '' && !str_starts_with($line, '#')) {
+        [$module, $id] = array_map('trim', explode('|', $line));
+        $known[$module][] = $id;
+      }
+    }
+    return $known;
+  }
+
+  /**
+   * The PHP files of a module, without those of its submodules and tests.
+   *
+   * @return string[]
+   *   Paths.
+   */
+  protected function codeFiles(string $directory): array {
+    $files = [];
+    foreach (scandir($directory) as $name) {
+      $path = $directory . '/' . $name;
+      if (in_array($name, ['.', '..', 'tests', 'node_modules', 'vendor'], TRUE)) {
+        continue;
+      }
+      if (is_dir($path)) {
+        if (!glob($path . '/*.info.yml')) {
+          array_push($files, ...$this->codeFiles($path));
+        }
+      }
+      // *.api.php documents hooks: never run.
+      elseif (preg_match('/\.(php|module|inc|install|theme)$/', $name) && !str_ends_with($name, '.api.php')) {
+        $files[] = $path;
+      }
+    }
+    return $files;
   }
 
   /**
