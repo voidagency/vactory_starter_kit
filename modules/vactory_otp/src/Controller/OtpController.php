@@ -67,6 +67,11 @@ class OtpController extends ControllerBase {
   const GENERATE_IP_REQUESTS = 20;
 
   /**
+   * Request handles accepted with one code (as many as codes asked per value).
+   */
+  const HANDLES_PER_CODE = 5;
+
+  /**
    * The expirable key-value factory: request handles.
    *
    * @var \Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface
@@ -125,13 +130,67 @@ class OtpController extends ControllerBase {
 
     $handle = bin2hex(random_bytes(16));
     $user = $this->loadAccount($value);
-    if ($user instanceof UserInterface && $this->sendCode($user)) {
-      $this->keyValueExpirable->get('vactory_otp.request')
-        ->setWithExpire(hash('sha256', $handle), (int) $user->id(), max((int) $this->config->get('expiration'), 60));
+    if ($user instanceof UserInterface) {
+      $this->issueHandle($user, $handle);
     }
     return new JsonResponse([
       'uid' => $handle,
     ]);
+  }
+
+  /**
+   * Sends a code, or keeps the code in progress, and accepts the handle.
+   *
+   * During the delay between two codes, no code is sent: the handle of the
+   * request is accepted with the code in progress, as the front keeps the
+   * last handle it received.
+   */
+  protected function issueHandle(UserInterface $user, string $handle): void {
+    // Same lock as the validation: the stored code is read and written once
+    // at a time.
+    $lock_name = 'vactory_otp.validate:' . $user->id();
+    if (!$this->lock->acquire($lock_name)) {
+      return;
+    }
+    try {
+      $user = $this->entityTypeManager()->getStorage('user')->loadUnchanged($user->id());
+      if (!$user instanceof UserInterface) {
+        return;
+      }
+      $expiration = (int) $this->config->get('expiration');
+      if (!$this->sendCode($user) && !$this->hasValidCode($user, $expiration)) {
+        return;
+      }
+      $stored = json_decode((string) $user->get('otp')->value, TRUE);
+      $handles = is_array($stored['handles'] ?? NULL) ? $stored['handles'] : [];
+      $handles[] = hash('sha256', $handle);
+      $stored['handles'] = array_slice($handles, -static::HANDLES_PER_CODE);
+      $user->set('otp', json_encode($stored));
+      $user->save();
+      $this->keyValueExpirable->get('vactory_otp.request')
+        ->setWithExpire(hash('sha256', $handle), (int) $user->id(), max($expiration, 60));
+    }
+    catch (\Exception $e) {
+      $this->logger->get('vactory_otp')->error('Request of account @uid not saved: @message', [
+        '@uid' => $user->id(),
+        '@message' => $e->getMessage(),
+      ]);
+    }
+    finally {
+      $this->lock->release($lock_name);
+    }
+  }
+
+  /**
+   * Whether the account has an unexpired code.
+   */
+  protected function hasValidCode(UserInterface $user, int $expiration): bool {
+    $stored = json_decode((string) $user->get('otp')->value, TRUE);
+    if (!is_array($stored) || ($stored['otp'] ?? '') === '' || !is_numeric($stored['timestamp'] ?? NULL)) {
+      return FALSE;
+    }
+    $age = $this->time->getRequestTime() - (int) $stored['timestamp'];
+    return $age >= 0 && $age <= $expiration;
   }
 
   /**
@@ -213,9 +272,11 @@ class OtpController extends ControllerBase {
         'message' => $this->t('error occurred'),
       ], 400);
     }
+    $handle_hash = NULL;
     if (preg_match('/^[0-9a-f]{32}$/', $uid)) {
       // The handle given by /api/otp/generate.
-      $uid = (string) ($this->keyValueExpirable->get('vactory_otp.request')->get(hash('sha256', $uid)) ?? '');
+      $handle_hash = hash('sha256', $uid);
+      $uid = (string) ($this->keyValueExpirable->get('vactory_otp.request')->get($handle_hash) ?? '');
       if ($uid === '') {
         return new JsonResponse([
           'message' => $this->t('OTP incorrect or expired'),
@@ -236,7 +297,7 @@ class OtpController extends ControllerBase {
       ], 400);
     }
     try {
-      return $this->validateLocked($uid, $otp);
+      return $this->validateLocked($uid, $otp, $handle_hash);
     }
     finally {
       $this->lock->release($lock_name);
@@ -246,7 +307,7 @@ class OtpController extends ControllerBase {
   /**
    * Checks the code of the account, under the lock of the account.
    */
-  protected function validateLocked(string $uid, string $otp): JsonResponse {
+  protected function validateLocked(string $uid, string $otp, ?string $handle_hash = NULL): JsonResponse {
     // Read again: another validation may have used the code.
     $user = $this->entityTypeManager()->getStorage('user')->loadUnchanged($uid);
     if (!$user instanceof UserInterface || !$user->isActive()) {
@@ -268,7 +329,7 @@ class OtpController extends ControllerBase {
     // The attempt counts before the check; a right code clears the count.
     $this->flood->register('vactory_otp.validate_account', $window, $uid);
 
-    if ($this->codeMatches($user, $otp, $expiration)) {
+    if ($this->codeMatches($user, $otp, $expiration, $handle_hash)) {
       // A code is used once.
       $this->clearCode($user);
       $this->flood->clear('vactory_otp.validate_account', $uid);
@@ -288,11 +349,16 @@ class OtpController extends ControllerBase {
 
   /**
    * Whether the code is the unexpired code stored on the account.
+   *
+   * With a request handle, the handle must be one given with this code.
    */
-  protected function codeMatches(UserInterface $user, string $otp, int $expiration): bool {
+  protected function codeMatches(UserInterface $user, string $otp, int $expiration, ?string $handle_hash = NULL): bool {
     $stored = json_decode((string) $user->get('otp')->value, TRUE);
     $code = is_array($stored) ? $this->scalarString($stored['otp'] ?? NULL) : NULL;
     if ($code === NULL || $code === '' || !isset($stored['timestamp']) || !is_numeric($stored['timestamp'])) {
+      return FALSE;
+    }
+    if ($handle_hash !== NULL && !in_array($handle_hash, (array) ($stored['handles'] ?? []), TRUE)) {
       return FALSE;
     }
     $age = $this->time->getRequestTime() - (int) $stored['timestamp'];

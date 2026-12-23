@@ -281,6 +281,57 @@ class OtpValidateTest extends KernelTestBase {
   }
 
   /**
+   * During the cooldown, the request handle of a second request is accepted.
+   */
+  public function testHandleOfRequestDuringCooldown(): void {
+    $this->setCooldown(60);
+    $code = $this->generate();
+    $first = $this->handle;
+    $second = $this->get('/api/otp/generate/otp@example.com');
+    $this->assertSame(200, $second['status']);
+    $this->assertCount(1, $this->getMails(), 'No second code during the cooldown.');
+    $handle = (string) ($second['body']['uid'] ?? '');
+    $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $handle);
+    $this->assertNotSame($first, $handle);
+
+    $valid = $this->validate(['uid' => $handle, 'otp' => $code]);
+    $this->assertSame(200, $valid['status'], json_encode($valid['body']));
+    $this->assertSame((int) $this->account->id(), $valid['body']['uid']);
+    // The code is used: no handle of this code is accepted any more.
+    $this->assertSame(400, $this->validate(['uid' => $first, 'otp' => $code])['status']);
+  }
+
+  /**
+   * The account id is still accepted as "uid", during the cooldown too.
+   */
+  public function testAccountIdAcceptedDuringCooldown(): void {
+    $this->setCooldown(60);
+    $code = $this->generate();
+    $this->assertSame(200, $this->get('/api/otp/generate/otp@example.com')['status']);
+    $valid = $this->validate(['uid' => $this->uid(), 'otp' => $code]);
+    $this->assertSame(200, $valid['status'], json_encode($valid['body']));
+    $this->assertSame((int) $this->account->id(), $valid['body']['uid']);
+  }
+
+  /**
+   * During the cooldown, the response has the same form for any value.
+   */
+  public function testRequestDuringCooldownSameResponseForAnyValue(): void {
+    $this->setCooldown(60);
+    $handles = [];
+    foreach (['otp@example.com', 'nobody@example.com'] as $value) {
+      for ($i = 0; $i < 2; $i++) {
+        $response = $this->get('/api/otp/generate/' . $value);
+        $this->assertSame(200, $response['status'], $value);
+        $this->assertSame(['uid'], array_keys($response['body']), $value);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', (string) $response['body']['uid'], $value);
+        $handles[] = $response['body']['uid'];
+      }
+    }
+    $this->assertCount(4, array_unique($handles), 'A new handle for each request.');
+  }
+
+  /**
    * Codes asked for a login value are limited.
    */
   public function testGenerateLimitedPerValue(): void {
