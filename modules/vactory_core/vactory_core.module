@@ -994,3 +994,32 @@ function _vactory_core_attach_pending_updates(array &$page): void {
   $page['#attached']['library'][] = 'vactory_core/pending_database_updates';
   $page['#attached']['drupalSettings']['vactoryPendingDatabaseUpdates'] = $context;
 }
+
+/**
+ * Implements hook_config_schema_info_alter().
+ *
+ * Declares the settings that auto_entityqueue adds to the selection handler
+ * of an entity queue (entity_settings.handler_settings.auto_entityqueue).
+ * The module ships no schema (3.0.x), and the queues of the profile set them
+ * (Redmine #73257).
+ */
+function vactory_core_config_schema_info_alter(array &$definitions): void {
+  if (!isset($definitions['entity_reference_selection'])) {
+    return;
+  }
+  $definitions['entity_reference_selection']['mapping']['auto_entityqueue'] = [
+    'type' => 'mapping',
+    'label' => 'Automatic entity queue',
+    'requiredKey' => FALSE,
+    'mapping' => [
+      'auto_add' => [
+        'type' => 'boolean',
+        'label' => 'Add the new entities to the queue',
+      ],
+      'insert_front' => [
+        'type' => 'boolean',
+        'label' => 'Add them at the front of the queue',
+      ],
+    ],
+  ];
+}

@@ -61,22 +61,6 @@ display:
               autosubmit: true
               autosubmit_exclude_textfield: false
               autosubmit_hide: true
-            field_ar_thematic_target_id:
-              bef_format: default
-              more_options:
-                bef_select_all_none: false
-                bef_collapsible: false
-                is_secondary: false
-                rewrite:
-                  filter_rewrite_values: ''
-            field_ar_media_type_target_id:
-              bef_format: default
-              more_options:
-                bef_select_all_none: false
-                bef_collapsible: false
-                is_secondary: false
-                rewrite:
-                  filter_rewrite_values: ''
           text_input_required_format: basic_html
       pager:
         type: some

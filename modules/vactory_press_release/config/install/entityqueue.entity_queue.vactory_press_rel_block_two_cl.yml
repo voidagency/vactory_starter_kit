@@ -21,10 +21,10 @@ entity_settings:
     auto_create: false
     auto_create_bundle: ''
     auto_entityqueue:
-      auto_add: 1
-      insert_front: 0
+      auto_add: true
+      insert_front: false
 queue_settings:
   min_size: 0
   max_size: 0
   act_as_queue: false
-  reverse_in_admin: false
+  reverse: false

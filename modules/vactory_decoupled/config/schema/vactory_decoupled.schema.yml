@@ -36,3 +36,26 @@ vactory_decoupled.settings:
       type: boolean
       label: 'Redirect the HTML pages of the media domain to the front'
 
+
+# Access by role to a JSON:API resource, set on its jsonapi_extras resource
+# config (vactory_decoupled_jsonapi_resource_config_builder(), read by
+# \Drupal\vactory_decoupled\Routing\RouteSubscriber). The values are those of
+# checkboxes: the role ID when checked, 0 otherwise; kept as they are.
+jsonapi_extras.jsonapi_resource_config.third_party.vactory_decoupled:
+  type: mapping
+  label: 'Access by role'
+  mapping:
+    collection_roles:
+      type: sequence
+      label: 'Roles allowed on the collection'
+      requiredKey: false
+      sequence:
+        type: ignore
+        label: 'Role ID, or 0'
+    individual_roles:
+      type: sequence
+      label: 'Roles allowed on an individual resource'
+      requiredKey: false
+      sequence:
+        type: ignore
+        label: 'Role ID, or 0'

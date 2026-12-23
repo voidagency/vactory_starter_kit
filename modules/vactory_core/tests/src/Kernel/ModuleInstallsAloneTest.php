@@ -4,7 +4,11 @@ namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Cache\NullBackend;
+use Drupal\Core\Config\InstallStorage;
 use Drupal\Core\Config\Schema\SchemaCheckTrait;
+use Drupal\Core\Config\TypedConfigManager;
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\views\FieldAPIHandlerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -72,8 +76,13 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
    *
    * ShippedConfigSchemaTest checks the modules enabled on the site of the CI
    * only; here every module is checked, with the schema of the modules it
-   * declares (Redmine #73028). Only the files of config/install, and those of
-   * config/optional that were installed.
+   * declares (Redmine #73028). The files of config/install, and those of
+   * config/optional that were installed, with the schema of the site. The
+   * files of config/optional that were not installed (their modules are not
+   * declared: smart_trim, jsonapi_defaults…) are installed by the sites that
+   * have these modules, and the CI of the profile does not enable them all:
+   * they are checked with the schema of every module of the codebase
+   * (Redmine #73257).
    *
    * @return string[][]
    *   The new failures ("file | key | error", the path relative to the
@@ -81,22 +90,24 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
    */
   protected function configSchemaFailures(string $directory): array {
     $typed_config = $this->container->get('config.typed');
+    $all_schemas = NULL;
     $root = dirname(__DIR__, 5);
     $failures = [];
     $files = [];
     foreach (['install', 'optional'] as $sub) {
       foreach (glob($directory . '/config/' . $sub . '/*.yml') ?: [] as $file) {
         $name = basename($file, '.yml');
+        $schemas = $typed_config;
         if ($sub === 'optional' && $this->config($name)->isNew()) {
-          continue;
+          $schemas = $all_schemas ??= $this->allSchemas();
         }
         $relative = substr($file, strlen($root) + 1);
         $files[$relative] = TRUE;
-        if (!$typed_config->hasConfigSchema($name)) {
+        if (!$schemas->hasConfigSchema($name)) {
           $failures[] = $relative . ' | (no schema) | missing schema';
           continue;
         }
-        $result = $this->checkConfigSchema($typed_config, $name, Yaml::decode(file_get_contents($file)) ?: []);
+        $result = $this->checkConfigSchema($schemas, $name, Yaml::decode(file_get_contents($file)) ?: []);
         foreach (is_array($result) ? $result : [] as $key => $error) {
           $failures[] = $relative . ' | ' . $key . ' | ' . $error;
         }
@@ -109,6 +120,25 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
       fn(string $line) => isset($files[strstr($line, ' | ', TRUE)]),
     ));
     return [$new, $stale];
+  }
+
+  /**
+   * The config schema of every module and theme of the codebase.
+   *
+   * The schema files are read from every extension, enabled or not, as on a
+   * site that enables them all. The alterations (hook_config_schema_info_alter)
+   * are those of the enabled modules.
+   */
+  protected function allSchemas(): TypedConfigManagerInterface {
+    $manager = new TypedConfigManager(
+      $this->container->get('config.storage'),
+      new InstallStorage(InstallStorage::CONFIG_SCHEMA_DIRECTORY),
+      new NullBackend('typed_config_all_extensions'),
+      $this->container->get('module_handler'),
+      $this->container->get('class_resolver'),
+    );
+    $manager->setValidationConstraintManager($this->container->get('validation.constraint'));
+    return $manager;
   }
 
   /**

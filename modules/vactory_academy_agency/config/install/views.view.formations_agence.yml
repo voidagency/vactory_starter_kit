@@ -62,29 +62,6 @@ display:
               autosubmit: false
               autosubmit_exclude_textfield: false
               autosubmit_hide: false
-            field_academy_agence_target_id:
-              bef_format: default
-              slider_options:
-                bef_slider_min: null
-                bef_slider_max: null
-                bef_slider_step: '1'
-                bef_slider_animate: ''
-                bef_slider_orientation: ''
-              more_options:
-                is_secondary: false
-                placeholder_text: ''
-            field_formation_agency_module_target_id:
-              bef_format: default
-              more_options:
-                is_secondary: false
-                placeholder_text: ''
-                rewrite:
-                  filter_rewrite_values: ''
-            field_vactory_date_value:
-              bef_format: default
-              more_options:
-                is_secondary: false
-                placeholder_text: ''
           text_input_required_format: basic_html
       pager:
         type: full
