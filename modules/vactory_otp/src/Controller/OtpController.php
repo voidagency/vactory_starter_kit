@@ -300,14 +300,16 @@ class OtpController extends ControllerBase {
   }
 
   /**
-   * Removes the code of the account, keeps its time for the cooldown.
+   * Removes the code of the account and the time it was sent.
+   *
+   * The delay between two codes only applies while a code is valid: once
+   * used, or after too many attempts, a new code is sent at once.
    */
   protected function clearCode(UserInterface $user): void {
-    $stored = json_decode((string) $user->get('otp')->value, TRUE);
-    if (!is_array($stored) || !array_key_exists('otp', $stored)) {
+    if ($user->get('otp')->isEmpty()) {
       return;
     }
-    $user->set('otp', json_encode(['timestamp' => $stored['timestamp'] ?? 0]));
+    $user->set('otp', NULL);
     $user->save();
   }
 

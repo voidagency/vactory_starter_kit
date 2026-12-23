@@ -179,6 +179,49 @@ class OtpValidateTest extends KernelTestBase {
   }
 
   /**
+   * After a 429, a code asked at once is sent and accepted.
+   */
+  public function testCodeSentAtOnceAfterTooManyAttempts(): void {
+    $this->setCooldown(60);
+    $code = $this->generate();
+    $other = $code === '11111' ? '22222' : '11111';
+    for ($i = 0; $i < 5; $i++) {
+      $this->validate(['uid' => $this->uid(), 'otp' => $other]);
+    }
+    $this->assertSame(429, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
+
+    $this->assertCount(1, $this->getMails());
+    $code = $this->generate();
+    $this->assertCount(2, $this->getMails(), 'The new code is sent.');
+    $this->assertSame(200, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
+  }
+
+  /**
+   * After a login, a code asked at once is sent.
+   */
+  public function testCodeSentAtOnceAfterLogin(): void {
+    $this->setCooldown(60);
+    $code = $this->generate();
+    $this->assertSame(200, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
+
+    $code = $this->generate();
+    $this->assertCount(2, $this->getMails(), 'The new code is sent.');
+    $this->assertSame(200, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
+  }
+
+  /**
+   * While a code is valid, a second code is not sent before the cooldown.
+   */
+  public function testCooldownBetweenValidCodes(): void {
+    $this->setCooldown(60);
+    $code = $this->generate();
+    $response = $this->get('/api/otp/generate/otp@example.com');
+    $this->assertSame(200, $response['status']);
+    $this->assertCount(1, $this->getMails(), 'No second code during the cooldown.');
+    $this->assertSame(200, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
+  }
+
+  /**
    * While another validation for the account runs, the code is refused.
    */
   public function testConcurrentValidationIsRefused(): void {
@@ -267,6 +310,17 @@ class OtpValidateTest extends KernelTestBase {
     $source = file_get_contents($this->root . '/' . $this->container->get('extension.list.module')->getPath('vactory_otp') . '/src/Services/VactoryOtpService.php');
     $this->assertDoesNotMatchRegularExpression('/(?<![\w>:])(mt_)?rand\s*\(/', $source);
     $this->assertStringContainsString('random_int(', $source);
+  }
+
+  /**
+   * Sets the delay between two codes of an account, in seconds.
+   */
+  private function setCooldown(int $seconds): void {
+    $storage = $this->container->get('config.storage');
+    $settings = $storage->read('vactory_otp.settings');
+    $settings['cooldown'] = $seconds;
+    $storage->write('vactory_otp.settings', $settings);
+    $this->container->get('config.factory')->reset();
   }
 
   /**
