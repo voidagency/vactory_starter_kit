@@ -40,6 +40,7 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 - `CssRelativeUrlTest` (Redmine #72726) : chaque `url()` relatif d'une CSS du profil vise un fichier existant (sinon 404 sur chaque page qui charge la CSS), résolu depuis `profiles/contrib/vactory_starter_kit` dans le site, donc vers le cœur aussi ; chemins absolus (`/…`), `data:` et URL à schéma non vérifiés, sauf un `url()` absolu vers `/themes/…` (CSS ou SCSS), refusé s'il ne vise pas un fichier livré par le profil (thème d'un projet, Redmine #72860) ; bibliothèques tierces copiées telles quelles exclues dans le test. Cas connus dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 - `DisplayPluginsExistTest` (Redmine #71163) : les formulaires et affichages livrés (`core.entity_form_display.*`, `core.entity_view_display.*`) citent des widgets et des formateurs déclarés dans le code (cœur, modules, profils), pour tous les modules du profil, activés ou non.
 
+- `TemplateSettingsKeysTest` (`vactory_dynamic_field`, Redmine #72854) : les `settings.yml` des templates du champ dynamique n'utilisent que les clés lues par la popin et la sortie JSON:API (`label`, `options`, `extra_fields`…) ; une clé mal écrite était ignorée sans erreur. Les `options` sont des propriétés d'élément de formulaire (`#…`).
 Un nouveau défaut qui peut revenir sur tout le profil (une classe de bug, pas un cas) mérite son garde-fou ici.
 
 ## Lancer les tests en local
