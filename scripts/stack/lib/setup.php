@@ -15,6 +15,7 @@ use Drupal\consumers\Entity\Consumer;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\simple_oauth\Plugin\Oauth2GrantManager;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 
 $stack_steps = array_slice($extra ?? [], 0);
@@ -145,12 +146,58 @@ function stack_admin_scope(array $grant_types): string {
 }
 
 /**
+ * Scopes des rôles, comme sur un site venu de simple_oauth 5.
+ *
+ * La mise à jour simple_oauth_update_8604() crée un scope par rôle (même
+ * nom, granularité rôle) ; vactory_decoupled_post_update_user_grant_scopes()
+ * les ouvre aux grants d'un utilisateur (password, refresh_token...). Une
+ * installation neuve n'a que « authenticated » : la pile crée les autres.
+ */
+function stack_role_scopes(): void {
+  foreach (Role::loadMultiple() as $role) {
+    if ($role->id() === Role::ANONYMOUS_ID || Oauth2Scope::load($role->id())) {
+      continue;
+    }
+    Oauth2Scope::create([
+      'id' => $role->id(),
+      'name' => $role->id(),
+      'description' => $role->label(),
+      'grant_types' => ['authorization_code' => ['status' => TRUE]],
+      'granularity_id' => Oauth2ScopeInterface::GRANULARITY_ROLE,
+      'granularity_configuration' => [Oauth2ScopeInterface::GRANULARITY_ROLE => $role->id()],
+    ])->save();
+  }
+  \Drupal::moduleHandler()->loadInclude('vactory_decoupled', 'install');
+  _vactory_decoupled_user_grant_scopes();
+}
+
+/**
+ * Scopes par défaut du client du front (simple_oauth 6).
+ *
+ * Le scope « administrator » s'il est celui du rôle administrator ; un scope
+ * du site de même nom mais d'une autre granularité n'est pas donné.
+ */
+function stack_front_scopes(): array {
+  stack_role_scopes();
+  $scope = Oauth2Scope::load('administrator');
+  $role = $scope ? ($scope->get('granularity_configuration')[Oauth2ScopeInterface::GRANULARITY_ROLE] ?? NULL) : NULL;
+  if ($scope && $scope->get('granularity_id') === Oauth2ScopeInterface::GRANULARITY_ROLE && $role === 'administrator') {
+    return [['scope_id' => 'administrator']];
+  }
+  print 'oauth: scope administrator absent ou autre que celui du rôle administrator, front sans scope' . PHP_EOL;
+  return [];
+}
+
+/**
  * Privilèges d'un client : rôles (simple_oauth 5) ou scopes (simple_oauth 6).
  *
  * Avec simple_oauth 5, les rôles d'un client sont donnés à tous les jetons
- * qu'il émet. Avec simple_oauth 6, ce sont ses scopes par défaut ; le client
- * n'accepte que les grants de son champ grant_types : tous ceux du site,
- * comme un client de simple_oauth 5.
+ * qu'il émet, quel que soit leur utilisateur : le front n'en a aucun. Avec
+ * simple_oauth 6, ce sont ses scopes par défaut, limités aux rôles de
+ * l'utilisateur du jeton : le front a le scope du rôle administrateur, comme
+ * un site qui permet l'aperçu par le front (stack_editor voit les brouillons,
+ * stack_user garde ses seuls droits). Le client n'accepte que les grants de
+ * son champ grant_types : tous ceux du site, comme en simple_oauth 5.
  */
 function stack_client_privileges(Consumer $consumer, bool $admin): void {
   if ($consumer->hasField('roles')) {
@@ -159,7 +206,7 @@ function stack_client_privileges(Consumer $consumer, bool $admin): void {
   }
   $grant_types = array_keys(Oauth2GrantManager::getAvailablePluginsAsOptions());
   $consumer->set('grant_types', $grant_types);
-  $consumer->set('scopes', $admin ? [['scope_id' => stack_admin_scope($grant_types)]] : []);
+  $consumer->set('scopes', $admin ? [['scope_id' => stack_admin_scope($grant_types)]] : stack_front_scopes());
 }
 
 /**
@@ -181,8 +228,9 @@ function stack_setup_oauth(): void {
     ->set('private_key', '/var/www/stack/keys/private.key')
     ->save();
 
-  // Le client du front n'a aucun privilège : ses jetons n'ont que ceux de
-  // leur utilisateur.
+  // Le client du front ne donne à ses jetons que les droits de leur
+  // utilisateur (simple_oauth 6 : scope du rôle administrateur, limité aux
+  // rôles de l'utilisateur ; simple_oauth 5 : aucun rôle).
   $clients = [
     [$secrets['STACK_FRONT_CLIENT_ID'], $secrets['STACK_FRONT_CLIENT_SECRET'], FALSE, 'Front (stack)'],
     [$secrets['STACK_ADMIN_CLIENT_ID'], $secrets['STACK_ADMIN_CLIENT_SECRET'], TRUE, 'Administration (stack)'],
