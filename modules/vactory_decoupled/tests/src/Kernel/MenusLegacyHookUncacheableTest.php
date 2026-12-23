@@ -7,6 +7,7 @@ use Drupal\Core\PageCache\ResponsePolicyInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A legacy hook_menu_api_alter() keeps /_menus uncacheable (Redmine #72868).
@@ -19,6 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @group vactory_decoupled
  * @group legacy
  */
+#[RunTestsInSeparateProcesses]
 class MenusLegacyHookUncacheableTest extends KernelTestBase {
 
   /**

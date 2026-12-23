@@ -10,6 +10,7 @@ use Drupal\mailchimp\ClientFactory;
 use Mailchimp\MailchimpAPIException;
 use Mailchimp\MailchimpLists;
 use Psr\Log\LoggerInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The mailchimp_decoupled element without Mailchimp access.
@@ -22,6 +23,7 @@ use Psr\Log\LoggerInterface;
  *
  * @group vactory_mailchimp
  */
+#[RunTestsInSeparateProcesses]
 class MailchimpDecoupledElementTest extends KernelTestBase implements FormInterface {
 
   /**
