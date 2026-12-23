@@ -5,7 +5,7 @@
  * Réglages d'une instance « stack », lancé par « drush php:script ».
  *
  * Usage : drush php:script /var/www/stack/tool/setup.php -- <étape>...
- * Étapes : mail, accounts, oauth.
+ * Étapes : mail, accounts, oauth, keycloak.
  *
  * Lit les secrets dans /var/www/stack/secrets.env et ne les affiche jamais.
  * Idempotent : relancé à chaque « stack up ».
@@ -217,11 +217,57 @@ function stack_setup_oauth(): void {
   print 'oauth: clés, 2 clients' . PHP_EOL;
 }
 
+/**
+ * Client SSO de vactory_sso sur le Keycloak de la pile (--keycloak).
+ *
+ * Écrit dans oauth_login_oauth2.settings si le module est actif : le module
+ * lit le secret chiffré avec la clé privée du site (Utilities::decrypt), une
+ * surcharge dans settings.php ne suffit pas. Navigateur vers l'adresse
+ * publique, appels du site vers l'adresse du conteneur. Redmine #71573.
+ */
+function stack_setup_keycloak(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('oauth_login_oauth2')) {
+    print 'keycloak: oauth_login_oauth2 inactif, client SSO non configuré (relancer « stack up <nom> » après l\'avoir activé)' . PHP_EOL;
+    return;
+  }
+  $secrets = stack_required_secrets([
+    'STACK_KC_PUBLIC_URL', 'STACK_KC_INTERNAL_URL', 'STACK_KC_REALM', 'STACK_KC_SITE_URL',
+    'STACK_KC_CLIENT_ID', 'STACK_KC_CLIENT_SECRET',
+  ]);
+  $public = $secrets['STACK_KC_PUBLIC_URL'] . '/realms/' . $secrets['STACK_KC_REALM'] . '/protocol/openid-connect';
+  $internal = $secrets['STACK_KC_INTERNAL_URL'] . '/realms/' . $secrets['STACK_KC_REALM'] . '/protocol/openid-connect';
+  $utilities = '\Drupal\oauth_login_oauth2\Utilities';
+  $secret = method_exists($utilities, 'encrypt') ? $utilities::encrypt($secrets['STACK_KC_CLIENT_SECRET']) : $secrets['STACK_KC_CLIENT_SECRET'];
+  $config = \Drupal::configFactory()->getEditable('oauth_login_oauth2.settings');
+  foreach ([
+    'miniorange_oauth_enable_login_with_oauth' => TRUE,
+    'miniorange_oauth_send_with_header_oauth' => FALSE,
+    'miniorange_oauth_send_with_body_oauth' => TRUE,
+    'miniorange_oauth_login_config_status' => 'review_config',
+    'miniorange_oauth_login_config_application' => 'Keycloak',
+    'miniorange_auth_client_app_name' => 'Keycloak',
+    'miniorange_auth_client_display_link' => 'Login with Keycloak',
+    'miniorange_auth_client_callback_uri' => $secrets['STACK_KC_SITE_URL'] . '/mo_login',
+    'miniorange_auth_client_client_id' => $secrets['STACK_KC_CLIENT_ID'],
+    'miniorange_auth_client_client_secret' => $secret,
+    'miniorange_auth_client_scope' => 'openid email profile',
+    'miniorange_auth_client_authorize_endpoint' => $public . '/auth',
+    'miniorange_auth_client_access_token_ep' => $internal . '/token',
+    'miniorange_auth_client_user_info_ep' => $internal . '/userinfo',
+    'miniorange_oauth_client_email_attr_val' => 'email',
+  ] as $key => $value) {
+    $config->set($key, $value);
+  }
+  $config->save();
+  print 'keycloak: client SSO de vactory_sso (' . $secrets['STACK_KC_CLIENT_ID'] . ')' . PHP_EOL;
+}
+
 foreach ($stack_steps as $stack_step) {
   match ($stack_step) {
     'mail' => stack_setup_mail(),
     'accounts' => stack_setup_accounts(),
     'oauth' => stack_setup_oauth(),
+    'keycloak' => stack_setup_keycloak(),
     default => throw new \InvalidArgumentException("Étape inconnue : $stack_step"),
   };
 }
