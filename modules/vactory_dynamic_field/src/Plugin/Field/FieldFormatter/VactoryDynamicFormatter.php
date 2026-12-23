@@ -289,14 +289,15 @@ class VactoryDynamicFormatter extends FormatterBase {
           $value = \Drupal::service('vactory.views.to_api')->normalize($value);
         }
 
-        // Collection.
-        if ($info['type'] === 'json_api_collection' && !empty($value)) {
+        // Collection, given by vactory_decoupled, which vactory_dynamic_field
+        // does not require (Redmine #73170).
+        if ($info['type'] === 'json_api_collection' && !empty($value) && \Drupal::hasService('vactory_decoupled.jsonapi.generator')) {
           $value = array_merge($value, $info['options']['#default_value']);
           $value = \Drupal::service('vactory_decoupled.jsonapi.generator')->fetch($value);
         }
 
-        // Webform.
-        if ($info['type'] === 'webform_decoupled' && !empty($value)) {
+        // Webform, given by vactory_decoupled_webform.
+        if ($info['type'] === 'webform_decoupled' && !empty($value) && \Drupal::hasService('vactory.webform.normalizer')) {
           $webform_id = $value['id'];
           $value['elements'] = \Drupal::service('vactory.webform.normalizer')->normalize($webform_id);
         }

@@ -114,6 +114,22 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
   }
 
   /**
+   * Hooks invoked only with a module, whose services they may get.
+   *
+   * An implementation of one of these hooks runs only when the module is
+   * installed (Redmine #73170).
+   */
+  private const HOOKS_OF_MODULES = [
+    // DynamicFieldManager of vactory_decoupled.
+    'decoupled_df_format_alter' => 'vactory_decoupled',
+    // MenusController of vactory_decoupled.
+    'menu_api_alter' => 'vactory_decoupled',
+    // InternalVCCFieldItemList of vactory_cross_content, only when
+    // vactory_decoupled is enabled.
+    'jsonapi_vcc_normalized_node_alter' => 'vactory_decoupled',
+  ];
+
+  /**
    * Checks the services the code of the module gets by \Drupal::service().
    *
    * A form or a hook that gets a service of an undeclared module this way is
@@ -123,25 +139,68 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
    * \Drupal::service() in the code of the module (submodules and tests left
    * out) are looked up in the container. A call just after a check of a
    * module or a service (moduleExists(), hasService(), in the five lines
-   * before) uses an optional module: left out. The calls known before this
-   * check are listed in fixtures/module-service-calls-known.txt.
+   * before) uses an optional module: left out; so is a call in a hook that
+   * only that module invokes (HOOKS_OF_MODULES). The calls known before this
+   * check are listed in fixtures/module-service-calls-known.txt; a listed call
+   * that no longer fails must be removed from it (Redmine #73170).
    */
   protected function checkServiceCalls(string $module, string $directory): void {
     $known = $this->knownServiceCalls()[$module] ?? [];
+    $listed = [];
     foreach ($this->codeFiles($directory) as $file) {
       $lines = file($file);
       foreach ($lines as $index => $line) {
         if (!preg_match_all('/\\\\?Drupal::service\(\s*([\'"])([\w.\-]+)\1\s*\)/', $line, $calls)) {
           continue;
         }
-        $before = implode('', array_slice($lines, max(0, $index - 5), min($index, 5) + 1));
         foreach ($calls[2] as $id) {
-          if (!$this->container->has($id) && !in_array($id, $known, TRUE) && !preg_match('/(moduleExists|hasService)\(/', $before)) {
-            $this->failures[] = 'service ' . $id . ', got in ' . substr($file, strlen($directory) + 1) . ':' . ($index + 1) . ': not defined.';
+          if ($this->container->has($id) || $this->isOptionalCall($module, $id, $lines, $index)) {
+            continue;
           }
+          if (in_array($id, $known, TRUE)) {
+            $listed[] = $id;
+            continue;
+          }
+          $this->failures[] = 'service ' . $id . ', got in ' . substr($file, strlen($directory) + 1) . ':' . ($index + 1) . ': not defined.';
         }
       }
     }
+    foreach (array_diff($known, $listed) as $id) {
+      $this->failures[] = 'service ' . $id . ': listed in fixtures/module-service-calls-known.txt, no longer missing: remove the line.';
+    }
+  }
+
+  /**
+   * Whether a call gets the service of an optional module only when present.
+   *
+   * @param string $module
+   *   The module whose code is checked.
+   * @param string $id
+   *   The service.
+   * @param string[] $lines
+   *   The lines of the file.
+   * @param int $index
+   *   The index of the line of the call.
+   */
+  protected function isOptionalCall(string $module, string $id, array $lines, int $index): bool {
+    $before = implode('', array_slice($lines, max(0, $index - 5), min($index, 5) + 1));
+    if (preg_match('/(moduleExists|hasService)\(/', $before)) {
+      return TRUE;
+    }
+    // The function the call is in: a hook implementation is "module_hook".
+    $function = '';
+    foreach (array_slice($lines, 0, $index + 1) as $line) {
+      if (preg_match('/^function (\w+)\(/', $line, $match)) {
+        $function = $match[1];
+      }
+    }
+    $hook = str_starts_with($function, $module . '_') ? substr($function, strlen($module) + 1) : '';
+    $provider = self::HOOKS_OF_MODULES[$hook] ?? NULL;
+    if ($provider === NULL) {
+      return FALSE;
+    }
+    $path = $this->root . '/' . $this->container->get('extension.list.module')->getPath($provider);
+    return isset($this->yaml($path . '/' . $provider . '.services.yml')['services'][$id]);
   }
 
   /**

@@ -336,7 +336,11 @@ class QuizForm extends FormBase {
       (isset($results['certificat']) && $results['certificat'] !== 1)
     ) {
       // Certificate not yet generated so add item to quiz certificat.
-      // Queue processor so the certificat will be generated later.
+      // Queue processor so the certificat will be generated later, by
+      // vactory_quiz_certificat, which vactory_quiz does not require.
+      if (!\Drupal::hasService('vactory_quiz_certificat.manager')) {
+        return $certificat_url;
+      }
       $certificat_info = \Drupal::service('vactory_quiz_certificat.manager')->getCertificatInfos($quiz['entity_id']);
       if (is_array($certificat_info)) {
         $certificat_queue_processor = $this->queueFactory->get('quiz_certificat_queue_processor');
