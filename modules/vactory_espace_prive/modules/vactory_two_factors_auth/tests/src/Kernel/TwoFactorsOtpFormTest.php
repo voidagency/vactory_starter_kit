@@ -25,7 +25,7 @@ use Symfony\Component\HttpKernel\HttpKernelBrowser;
 /**
  * The second factor form, through the HTTP kernel as a browser uses it.
  *
- * Password login, code sent to the account, code entered (Redmine #73161).
+ * Password login, code sent to the account, code entered.
  *
  * @group vactory_two_factors_auth
  */
