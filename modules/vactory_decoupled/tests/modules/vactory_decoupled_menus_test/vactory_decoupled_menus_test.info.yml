@@ -1,0 +1,8 @@
+name: 'Vactory Decoupled menus endpoint test'
+type: module
+description: 'Declares the menus endpoint and a static menu link to a node, for the kernel tests of vactory_decoupled.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node

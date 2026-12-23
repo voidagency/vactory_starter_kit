@@ -218,14 +218,16 @@ class MenusController extends ControllerBase {
    *
    * A saved link invalidates the tag of its menu. The URLs depend on the
    * aliases, on the front page and on the language; the query parameters
-   * choose the menu and its depth.
+   * choose the menu and its depth. The list tag of the aliases is
+   * "route_match", read from their entity type (Redmine #73224).
    */
   protected function baseCacheability(string $menu_name): CacheableMetadata {
+    $alias_tags = $this->entityTypeManager->getDefinition('path_alias', FALSE)?->getListCacheTags() ?? [];
     return (new CacheableMetadata())
       ->setCacheTags([
         'config:system.menu.' . $menu_name,
         'config:system.site',
-        'path_alias_list',
+        ...$alias_tags,
         'locale',
       ])
       ->setCacheContexts([

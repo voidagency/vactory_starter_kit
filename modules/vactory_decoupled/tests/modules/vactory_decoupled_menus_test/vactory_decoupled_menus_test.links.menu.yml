@@ -1,0 +1,6 @@
+vactory_decoupled_menus_test.page:
+  title: 'Test page'
+  route_name: entity.node.canonical
+  route_parameters:
+    node: '1'
+  menu_name: menus-alias-test
