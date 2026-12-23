@@ -3,7 +3,6 @@
 namespace Drupal\Tests\vactory_webform_auto_export\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -23,8 +22,6 @@ use phpseclib\Net\SFTP;
 #[RunTestsInSeparateProcesses]
 class CronSftpPasswordTest extends KernelTestBase {
 
-  use UserCreationTrait;
-
   /**
    * The config of the export of the "export_test" webform.
    */
@@ -41,13 +38,6 @@ class CronSftpPasswordTest extends KernelTestBase {
     'file',
     'webform',
   ];
-
-  /**
-   * The config of an export has no schema yet.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
 
   /**
    * {@inheritdoc}
@@ -70,10 +60,6 @@ class CronSftpPasswordTest extends KernelTestBase {
       'elements' => "name:\n  '#type': textfield\n  '#title': Name\n",
     ])->save();
     WebformSubmission::create(['webform_id' => 'export_test', 'data' => ['name' => 'Test']])->save();
-    // The exporter lists only the submissions the current user may see: as
-    // the anonymous user of a real cron run, it finds none and the cron does
-    // not reach the upload (reported in Redmine #73163).
-    $this->setUpCurrentUser([], ['view any webform submission']);
 
     $this->container->get('database')->insert('webform_auto_exports')->fields([
       'name' => 'export_test',
