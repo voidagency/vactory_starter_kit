@@ -332,6 +332,7 @@ drush cr                                                          # 5.
 - `voidagency/advagg` : le patch des commentaires d'en-tête du JS minifié est versionné dans le profil (`patches/contrib/advagg-73056-minified-header-comment.patch`) au lieu d'un gist (Redmine #73056).
 
 ### Interne
+- e2e : la spec `dynamic-field-json-api-locked-settings` désactive `vactory_news` à la fin si elle l'a activée, pour que les specs suivantes tournent sur le même site (Redmine #73238).
 - `vactory_icon` : README, affichage des icônes hors du sélecteur (la feuille de l'archive ne sert qu'au sélecteur ; un site rendu par Drupal fournit le même projet Icomoon dans son thème) (Redmine #73058).
 - `vactory_webform_auto_export` : `SftpPasswordTest` vérifie de nouveau la config au schéma strict, maintenant que la config d'un export a son schéma (Redmine #73173).
 - Garde-fou `JqueryRemovedApiTest` (`vactory_core`) étendu : il trouve aussi les fonctions retirées de jQuery 4 appelées sur un alias de jQuery dans du code minifié (`r.type(o)` dans `!function(r){…}(jQuery)`, paramètre de même nom d'une fonction imbriquée exclu), cas de jQuery Color intégré à unitegallery qu'il n'avait pas vu. Le commentaire ajouté dans `unitegallery.js` par la correction, qui citait `jQuery.type()` et faisait échouer le garde-fou, est reformulé (Redmine #73174).
