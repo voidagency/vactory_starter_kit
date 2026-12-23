@@ -180,10 +180,27 @@ class TokenGenerateController extends ControllerBase {
     return hash_equals($stored, static::hashToken($token)) ? $account : NULL;
   }
 
+  // phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
+
   /**
-   * Function Generate Token En Masse.
+   * Generates a login link for active accounts, administration ones excepted.
+   *
+   * @param int|string $selected
+   *   Accounts: 0 without a link, 1 with a link, any other value all.
+   *
+   * @return string[]
+   *   The token of each new link, by account id: links are shown nowhere else.
+   *
+   * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+   *   vactory_starter_kit:3.5.0. Call generateToken() for each account, and
+   *   send the link built with the token it returns.
+   *
+   * @see https://github.com/voidagency/vactory_starter_kit/pull/1356
    */
+  // phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   public function generateTokenEnMasse($selected) {
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+    @trigger_error(__METHOD__ . '() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Call generateToken() for each account and send the link built with the token it returns. See https://github.com/voidagency/vactory_starter_kit/pull/1356', E_USER_DEPRECATED);
     $entity = \Drupal::entityTypeManager()->getStorage('user');
     $ids = $entity->getQuery()
       ->condition('status', 1)
@@ -196,17 +213,18 @@ class TokenGenerateController extends ControllerBase {
         break;
 
     }
-    $ids = $ids->execute();
-    $users = $entity->loadMultiple($ids);
-    if (empty($users)) {
+    $users = array_filter($entity->loadMultiple($ids->execute()), fn (UserInterface $user) => !static::isAdministrationAccount($user));
+    $tokens = [];
+    foreach ($users as $user) {
+      $tokens[$user->id()] = $this->generateToken($user->id(), '');
+    }
+    if (empty($tokens)) {
       \Drupal::messenger()->addMessage(t('0 token generated'), MessengerInterface::TYPE_WARNING);
     }
     else {
-      foreach ($users as $user) {
-        $this->generateToken($user->id(), '');
-      }
-      \Drupal::messenger()->addMessage('Your token has been generated for ' . count($users) . ' users.', MessengerInterface::TYPE_STATUS);
+      \Drupal::messenger()->addMessage('Your token has been generated for ' . count($tokens) . ' users.', MessengerInterface::TYPE_STATUS);
     }
+    return $tokens;
   }
 
 }

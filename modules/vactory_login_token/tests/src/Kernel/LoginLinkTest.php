@@ -4,12 +4,15 @@ namespace Drupal\Tests\vactory_login_token\Kernel;
 
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Form\FormState;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
+use Drupal\vactory_login_token\Form\ConfigFormGenerationEnMasse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Yaml\Yaml;
@@ -316,6 +319,32 @@ class LoginLinkTest extends KernelTestBase {
     $this->assertNull($display->getComponent('field_token'));
     $this->assertNull($display->getComponent('field_token_experation_date'));
     $this->assertSame(0, $this->openLink($account->id(), 'existing-link-token'));
+  }
+
+  /**
+   * The bulk generation page no longer replaces links already sent.
+   */
+  public function testBulkPageKeepsExistingLinks(): void {
+    $account = $this->createUser();
+    $token = $this->linkToken($account);
+    $form_state = (new FormState())->setValues(['token_generer' => 2]);
+    $this->container->get('form_builder')->submitForm(ConfigFormGenerationEnMasse::class, $form_state);
+    $this->assertSame((int) $account->id(), $this->openLink($account->id(), $token));
+  }
+
+  /**
+   * Bulk generation is deprecated; it returns the tokens it creates.
+   */
+  #[IgnoreDeprecations]
+  public function testBulkGenerationIsDeprecated(): void {
+    $this->expectUserDeprecationMessage('Drupal\vactory_login_token\Controller\TokenGenerateController::generateTokenEnMasse() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Call generateToken() for each account and send the link built with the token it returns. See https://github.com/voidagency/vactory_starter_kit/pull/1356');
+    $account = $this->createUser();
+    $admin = $this->createUser(['administer users']);
+    $tokens = $this->container->get('vactory_login_token.token_generator')->generateTokenEnMasse(2);
+    $this->assertIsArray($tokens);
+    $this->assertArrayNotHasKey($admin->id(), $tokens);
+    $this->assertArrayNotHasKey(1, $tokens);
+    $this->assertSame((int) $account->id(), $this->openLink($account->id(), $tokens[$account->id()]));
   }
 
 }
