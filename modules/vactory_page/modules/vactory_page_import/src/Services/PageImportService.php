@@ -381,10 +381,20 @@ class PageImportService {
 
   /**
    * Normalize widget data.
+   *
+   * @param array $data
+   *   The values of the widget read from the file, keyed by column.
+   * @param string|null $widget_id
+   *   The ID of the template. Without it, the common fields (extra_field) of
+   *   a template that is not multiple are read as fields of its component.
+   *
+   * @return string
+   *   The widget data, as JSON.
    */
-  public function normalizeWidgetData($data) {
+  public function normalizeWidgetData($data, ?string $widget_id = NULL) {
     $result = [];
     $is_multiple = $this->isDfMultiple(array_keys($data));
+    $extra_fields = $this->singleTemplateExtraFields($widget_id, $is_multiple);
     foreach ($data as $key => $value) {
       $is_group = str_starts_with($key, 'g_');
       $group_key = '';
@@ -397,7 +407,10 @@ class PageImportService {
       $field_key = !$is_group ? reset($split) : $split[1];
       $field_type = end($split);
       $normalized_value = $this->normalizeDfValue($value, $field_type);
-      if (count($split) == 2 && !$is_multiple) {
+      if (count($split) == 2 && !$is_multiple && in_array($field_key, $extra_fields, TRUE)) {
+        $result['extra_field'][$field_key] = $normalized_value;
+      }
+      elseif (count($split) == 2 && !$is_multiple) {
         $result['0'][$field_key] = $normalized_value;
       }
       if (count($split) == 2 && $is_multiple) {
@@ -406,7 +419,10 @@ class PageImportService {
       if (count($split) == 3 && $is_multiple && is_numeric($split[1])) {
         $result[$split[1]][$field_key] = $normalized_value;
       }
-      if (count($split) == 3 && $is_group && !$is_multiple) {
+      if (count($split) == 3 && $is_group && !$is_multiple && in_array($group_key, $extra_fields, TRUE)) {
+        $result['extra_field'][$group_key][$field_key] = $normalized_value;
+      }
+      elseif (count($split) == 3 && $is_group && !$is_multiple) {
         $result[0][$group_key][$field_key] = $normalized_value;
       }
 
@@ -420,6 +436,29 @@ class PageImportService {
 
     }
     return json_encode($result);
+  }
+
+  /**
+   * Returns the common fields of a template that is not multiple.
+   *
+   * Only the common fields (and groups) whose name is not also one of the
+   * fields of the template: the file gives both as <name>|<type>.
+   *
+   * @param string|null $widget_id
+   *   The ID of the template.
+   * @param bool $is_multiple
+   *   Whether the file gives the widget as multiple.
+   *
+   * @return string[]
+   *   The names of the common fields and groups.
+   */
+  protected function singleTemplateExtraFields(?string $widget_id, bool $is_multiple): array {
+    if ($widget_id === NULL || $is_multiple) {
+      return [];
+    }
+    $settings = \Drupal::service('vactory_dynamic_field.vactory_provider_manager')->loadSettings($widget_id);
+    $extra_fields = array_keys($settings['extra_fields'] ?? []);
+    return array_values(array_diff($extra_fields, array_keys($settings['fields'] ?? [])));
   }
 
   /**
