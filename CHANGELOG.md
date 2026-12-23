@@ -181,6 +181,7 @@ drush cr                                                          # 5.
 - `voidagency/advagg` : le patch des commentaires d'en-tête du JS minifié est versionné dans le profil (`patches/contrib/advagg-73056-minified-header-comment.patch`) au lieu d'un gist (Redmine #73056).
 
 ### Interne
+- Test `WebformNormalizerTest` (`vactory_decoupled_webform`) passé de `tests/Functional` (site existant) en Kernel : il installait `vactory_decoupled` et `vactory_decoupled_webform` sur le site partagé par les autres tests de la suite `existing-site-functional` ; le normaliseur n'a pas besoin d'une requête HTTP (Redmine #73154).
 - Garde-fou `RawSqlTablePrefixTest` (`vactory_core`) : une requête SQL écrite à la main dans le code du profil, hors tests, dont une table suit FROM, JOIN, UPDATE ou INTO sans accolades fait échouer la CI. Sous SQLite, les tables d'un test sont dans une base attachée, trouvée aussi sans préfixe : l'erreur n'apparaît que sous MySQL (Redmine #72857).
 - Test Kernel `AdvaggMinifiedHeaderTest` (`vactory_core`) : `additional-methods.min.js` de jquery-validation est cherché comme le cœur cherche une librairie (`library.libraries_directory_file_finder` : `libraries/` du site, de la racine, du profil), dans `dist/` (paquet `npm-asset/jquery-validation` installé par composer) ou à la racine du paquet ; le test n'est plus sauté sur vactory8 (Redmine #72857).
 - Sonar : les aperçus de widgets (`widgets/*/static.html.twig`) sont exclus de la détection de duplication : chaque aperçu est une copie autonome par conception (Redmine #72981).
