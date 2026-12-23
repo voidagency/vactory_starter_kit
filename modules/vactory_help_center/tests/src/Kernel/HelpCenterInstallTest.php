@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_help_center\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Vactory_help_center declares the modules its config/install needs.
@@ -20,6 +21,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  * @group vactory_help_center
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class HelpCenterInstallTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
