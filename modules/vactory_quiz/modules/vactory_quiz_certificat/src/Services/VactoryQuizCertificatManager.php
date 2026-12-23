@@ -76,7 +76,7 @@ class VactoryQuizCertificatManager {
     Token $token,
     StateInterface $state,
     LanguageManagerInterface $languageManager,
-    EntityRepositoryInterface $entityRepository
+    EntityRepositoryInterface $entityRepository,
   ) {
     $this->entityTypeManager = $entityTypeManager;
     $this->configFactory = $configFactory;
@@ -100,8 +100,10 @@ class VactoryQuizCertificatManager {
       $title = $translated_quiz->label();
       // Get current user infos.
       $user = $this->entityTypeManager->getStorage('user')->load($this->currentUser->id());
-      $first_name = $user->get('field_first_name')->value;
-      $last_name = $user->get('field_last_name')->value;
+      // The name fields come with vactory_user, which this module does not
+      // require: without them, the file name has no name part.
+      $first_name = $user->hasField('field_first_name') ? $user->get('field_first_name')->value : NULL;
+      $last_name = $user->hasField('field_last_name') ? $user->get('field_last_name')->value : NULL;
       $first_name = !empty($first_name) ? str_replace(' ', '', $first_name) : $first_name;
       $last_name = !empty($last_name) ? str_replace(' ', '', $last_name) : $last_name;
       // Get module settings.

@@ -30,13 +30,6 @@ class CertificatStorageTest extends KernelTestBase {
   ];
 
   /**
-   * The schema of the module settings does not describe every key.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * {@inheritdoc}
    */
   public function register(ContainerBuilder $container) {

@@ -42,13 +42,6 @@ class CertificatQueueWorkerTest extends KernelTestBase implements LoggerInterfac
   ];
 
   /**
-   * The schema of the module settings does not describe every key.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * Name of the queue.
    */
   protected const QUEUE = 'quiz_certificat_queue_processor';

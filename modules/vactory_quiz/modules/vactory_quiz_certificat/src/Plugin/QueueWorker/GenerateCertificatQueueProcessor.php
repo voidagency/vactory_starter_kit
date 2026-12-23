@@ -106,7 +106,7 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
     MailManagerInterface $mailManager,
     LanguageManagerInterface $languageManager,
     ConfigFactoryInterface $configFactory,
-    EntityRepositoryInterface $entityRepository
+    EntityRepositoryInterface $entityRepository,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->html2PdfManager = $html2PdfManager;
@@ -230,7 +230,7 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
     }
     $html_output = $data['html_output'];
     $output_file = $data['output_file'];
-    $mpdf_options = isset($data['mpdf_options']) ? $data['mpdf_options'] : [];
+    $mpdf_options = $data['mpdf_options'] ?? [];
     try {
       $file_infos = $this->html2PdfManager->html2Pdf($html_output, $output_file, $mpdf_options);
       if ($file_infos && is_array($file_infos)) {
@@ -258,8 +258,10 @@ class GenerateCertificatQueueProcessor extends QueueWorkerBase implements Contai
             $params = [
               'tokens' => [
                 'quiz_node_url' => $quiz_url,
-                'quiz_user_first_name' => $user->get('field_first_name')->value,
-                'quiz_user_last_name' => $user->get('field_last_name')->value,
+                // The name fields come with vactory_user, which this module
+                // does not require: without them, the display name.
+                'quiz_user_first_name' => $user->hasField('field_first_name') ? $user->get('field_first_name')->value : $user->getDisplayName(),
+                'quiz_user_last_name' => $user->hasField('field_last_name') ? $user->get('field_last_name')->value : '',
                 'quiz_certificat_url' => $file_url,
                 'quiz_title' => $translated_quiz->label(),
               ],
