@@ -3,13 +3,12 @@
 namespace Drupal\vactory_content_sheets\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\File\FileExists;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Drupal\Core\Database\Database;
 use Drupal\Core\Cache\Cache;
-use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
-use Drupal\Core\File\FileSystemInterface;
 
 /**
  * A Content Sheets Controller.
@@ -20,22 +19,22 @@ class ContentSheetsController extends ControllerBase {
    * Updates content.
    */
   public function update(Request $request) {
-    // Extract data from the request
+    // Extract data from the request.
     $data = json_decode($request->getContent(), TRUE);
     $key = $data['key'] ?? NULL;
     $langcode = $data['langcode'] ?? NULL;
     $content = $data['content'] ?? NULL;
 
-    // Validate the input
+    // Validate the input.
     if (empty($key) || empty($langcode)) {
       return new JsonResponse(['error' => 'Missing required fields'], 400);
     }
 
-    // Connect to the database
+    // Connect to the database.
     $connection = Database::getConnection();
     $table = 'vactory_content_sheets';
 
-    // Check if the entry exists
+    // Check if the entry exists.
     $query = $connection->select($table, 'v')
       ->fields('v')
       ->condition('key', $key)
@@ -45,15 +44,16 @@ class ContentSheetsController extends ControllerBase {
     $content = $this->getContent($key, $content);
 
     if ($query->fetchAssoc()) {
-      // Update existing entry
+      // Update existing entry.
       $connection->update($table)
         ->fields(['content' => $content])
         ->condition('key', $key)
         ->condition('langcode', $langcode)
         ->execute();
       $message = 'Content updated successfully';
-    } else {
-      // Insert new entry
+    }
+    else {
+      // Insert new entry.
       $connection->insert($table)
         ->fields([
           'key' => $key,
@@ -81,7 +81,8 @@ class ContentSheetsController extends ControllerBase {
       $file_id = $this->createFile($content);
       if ($file_id !== NULL) {
         return $this->createMedia('image', 'field_media_image', ['target_id' => $file_id]);
-      } else {
+      }
+      else {
         throw new \RuntimeException('Failed to create media. Invalid file content.');
       }
     }
@@ -90,7 +91,8 @@ class ContentSheetsController extends ControllerBase {
       $file_id = $this->createFile($content);
       if ($file_id !== NULL) {
         return $this->createMedia('file', 'field_media_file', ['target_id' => $file_id]);
-      } else {
+      }
+      else {
         throw new \RuntimeException('Failed to create media. Invalid file content.');
       }
     }
@@ -116,9 +118,10 @@ class ContentSheetsController extends ControllerBase {
 
       try {
         $file_repository = \Drupal::service('file.repository');
-        $file = $file_repository->writeData($source_file_content, "public://content-media/" . $file_name, FileSystemInterface::EXISTS_REPLACE);
+        $file = $file_repository->writeData($source_file_content, "public://content-media/" . $file_name, FileExists::Replace);
         return $file->id();
-      } catch (\Exception $e) {
+      }
+      catch (\Exception $e) {
         throw new FileWriteException($e->getMessage());
       }
     }
@@ -140,8 +143,10 @@ class ContentSheetsController extends ControllerBase {
       $media = Media::create($media_values);
       $media->save();
       return $media->id();
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       throw new \RuntimeException('Failed to create media: ' . $e->getMessage());
     }
   }
+
 }

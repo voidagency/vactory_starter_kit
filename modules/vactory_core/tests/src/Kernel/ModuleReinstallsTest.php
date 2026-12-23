@@ -48,6 +48,8 @@ class ModuleReinstallsTest extends ModuleInstallTestBase {
     'vactory_views_pretty_path',
     // Votes (votingapi).
     'vactory_rate',
+    // Block created by hook_install(), kept by the uninstall (Redmine #72865).
+    'vactory_header',
   ];
 
   /**
@@ -84,6 +86,24 @@ class ModuleReinstallsTest extends ModuleInstallTestBase {
     foreach (['tender_three_columns', 'tender_two_columns'] as $queue) {
       $this->assertTrue(\Drupal::config('entityqueue.entity_queue.' . $queue)->isNew(), $queue . ' is removed with vactory_tender.');
     }
+  }
+
+  /**
+   * The default header of vactory_header is kept, not created twice.
+   *
+   * Its block depends on its block content, not on the module: both stay
+   * after the uninstall. The second install keeps them, with the settings
+   * a site may have changed (Redmine #72865).
+   */
+  public function testHeaderBlockKeptOnReinstall(): void {
+    $installer = $this->container->get('module_installer');
+    $installer->install(['vactory_header']);
+    $installer->uninstall(['vactory_header']);
+    $installer->install(['vactory_header']);
+
+    $this->assertNotNull(\Drupal::entityTypeManager()->getStorage('block')->load('vactory_decoupled_default_header'));
+    $headers = \Drupal::entityTypeManager()->getStorage('block_content')->loadByProperties(['info' => 'Default header']);
+    $this->assertCount(1, $headers, 'One default header block content.');
   }
 
   /**

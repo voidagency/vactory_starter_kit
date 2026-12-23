@@ -295,17 +295,45 @@ class BlocksManager {
 
   /**
    * Block objects list.
+   *
+   * The content of a block comes from a JSON:API sub-request that carries the
+   * current page (route parameters, request): it is kept for the request and
+   * the page it was computed for, not for the whole PHP request. Another
+   * request (sub-request of the router, of a list) or another page computes
+   * its own (Redmine #72452).
    */
   protected function getThemeBlocks() {
     $name = __CLASS__ . '_' . __METHOD__;
-    $blocks = &drupal_static($name, []);
-
-    if ($blocks) {
-      return $blocks;
-    }
-
-    $blocksManager = $this->entityTypeManager->getStorage('block');
+    $cache = &drupal_static($name);
+    $request = $this->requestStack->getCurrentRequest();
     $theme = $this->themeManager->getActiveTheme()->getName();
+    // Requests are keys of a weak map: a request that ended takes its blocks
+    // away, and a new request never reuses them.
+    if (!$cache instanceof \WeakMap) {
+      $cache = new \WeakMap();
+    }
+    $holder = $request ?? $this;
+    $key = $theme . '|' . serialize($request?->attributes->get('_raw_variables')?->all() ?? []);
+    $per_request = $cache[$holder] ?? [];
+    if (isset($per_request[$key])) {
+      return $per_request[$key];
+    }
+    $per_request[$key] = $this->buildThemeBlocks($theme);
+    $cache[$holder] = $per_request;
+    return $per_request[$key];
+  }
+
+  /**
+   * Builds the blocks of a theme, with their content.
+   *
+   * @param string $theme
+   *   The theme name.
+   *
+   * @return array
+   *   The blocks.
+   */
+  protected function buildThemeBlocks(string $theme): array {
+    $blocksManager = $this->entityTypeManager->getStorage('block');
     $conditionPluginManager = $this->conditionPluginManager;
     $regions = CoreCompat::visibleRegions($theme);
 
@@ -329,7 +357,7 @@ class BlocksManager {
       return (strpos($block->getPluginId(), 'block_content:') !== FALSE || strpos($block->getPluginId(), 'vactory_cross_content') !== FALSE);
     });
 
-    $blocks = array_map(function ($block) use ($conditionPluginManager) {
+    return array_map(function ($block) use ($conditionPluginManager) {
       $visibility = $block->getVisibility();
 
       if (isset($visibility['request_path'])) {
@@ -368,8 +396,6 @@ class BlocksManager {
       $block_info['classification'] = $classification;
       return $block_info;
     }, $blocks_list);
-
-    return $blocks;
   }
 
   /**

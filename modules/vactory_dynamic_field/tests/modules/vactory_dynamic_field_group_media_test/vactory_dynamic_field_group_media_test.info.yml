@@ -1,0 +1,8 @@
+name: 'Vactory Dynamic Field group media test'
+type: module
+description: 'Widgets with an image, a file or a remote video in a group, followed by other fields, for the tests of vactory_dynamic_field.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_dynamic_field

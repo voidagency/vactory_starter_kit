@@ -29,7 +29,6 @@ dependencies:
   - user
   - vactory_field
   - vactory_google_map_field
-  - media_library_form_element
   - views_bulk_operations
   - views_autocomplete_filters
   - vactory_views

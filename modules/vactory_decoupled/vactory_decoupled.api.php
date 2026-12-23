@@ -79,6 +79,22 @@ function hook_internal_blocks_cacheability_alter(CacheableMetadata $cacheability
 }
 
 /**
+ * Alter the internal blocks of a node.
+ *
+ * @param array $value
+ *   Array of internal blocks infos, to alter.
+ * @param \Drupal\Core\Entity\EntityInterface $entity
+ *   Related node entity.
+ * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
+ *   Cacheability of the internal blocks: add that of what a block added
+ *   here depends on (a processed dynamic field, an entity, a config).
+ */
+function hook_node_internal_blocks_alter(array &$value, $entity, CacheableMetadata $cacheability) {
+  $value[] = ['id' => 'my_block', 'region' => 'footer', 'content' => []];
+  $cacheability->addCacheTags(['config:my_module.settings']);
+}
+
+/**
  * Alter DF dynamic_api_fetch config.
  *
  * @param array $api_config

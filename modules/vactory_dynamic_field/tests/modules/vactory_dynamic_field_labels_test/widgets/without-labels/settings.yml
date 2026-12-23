@@ -1,0 +1,32 @@
+name: "Without labels test"
+multiple: FALSE
+category: "Tests"
+enabled: TRUE
+fields:
+  id:
+    type: hidden
+    options:
+      '#value': 'labels_test'
+  choice:
+    type: radios
+    options:
+      '#options':
+        - 'First'
+        - 'Second'
+  group_named:
+    g_title: 'Named group'
+    g_name: 'named_group_{i}'
+    title:
+      type: text
+      label: 'Title'
+    subtitle:
+      type: text
+extra_fields:
+  intro:
+    type: text
+  group_extra:
+    g_title: 'Extra group'
+    g_name: 'extra_group'
+    title:
+      type: text
+      label: 'Extra title'
