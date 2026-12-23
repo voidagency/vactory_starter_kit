@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Config\Schema\SchemaCheckTrait;
 use Drupal\views\FieldAPIHandlerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -26,6 +27,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group dependencies
  */
 class ModuleInstallsAloneTest extends ModuleInstallTestBase {
+
+  use SchemaCheckTrait;
 
   /**
    * What the code of the module under test could not build.
@@ -56,6 +59,64 @@ class ModuleInstallsAloneTest extends ModuleInstallTestBase {
     if (!in_array($module, $this->knownCodeFailures(), TRUE)) {
       $this->assertSame([], $this->codeFailures($module, dirname($info_file)), 'The code of ' . $module . ' runs with the modules it declares.');
     }
+    [$new, $stale] = $this->configSchemaFailures(dirname($info_file));
+    $this->assertSame([], $new, 'The config shipped by ' . $module . ' follows its schema, or is listed in tests/fixtures/module-config-schema-known-failures.txt with a ticket.');
+    $this->assertSame([], $stale, 'These lines are fixed: remove them from tests/fixtures/module-config-schema-known-failures.txt.');
+  }
+
+  /**
+   * Checks the config shipped by the module against the schema of the site.
+   *
+   * ShippedConfigSchemaTest checks the modules enabled on the site of the CI
+   * only; here every module is checked, with the schema of the modules it
+   * declares (Redmine #73028). Only the files of config/install, and those of
+   * config/optional that were installed.
+   *
+   * @return string[][]
+   *   The new failures ("file | key | error", the path relative to the
+   *   profile), and the known failures of the module that no longer fail.
+   */
+  protected function configSchemaFailures(string $directory): array {
+    $typed_config = $this->container->get('config.typed');
+    $root = dirname(__DIR__, 5);
+    $failures = [];
+    $files = [];
+    foreach (['install', 'optional'] as $sub) {
+      foreach (glob($directory . '/config/' . $sub . '/*.yml') ?: [] as $file) {
+        $name = basename($file, '.yml');
+        if ($sub === 'optional' && $this->config($name)->isNew()) {
+          continue;
+        }
+        $relative = substr($file, strlen($root) + 1);
+        $files[$relative] = TRUE;
+        if (!$typed_config->hasConfigSchema($name)) {
+          $failures[] = $relative . ' | (no schema) | missing schema';
+          continue;
+        }
+        $result = $this->checkConfigSchema($typed_config, $name, Yaml::decode(file_get_contents($file)) ?: []);
+        foreach (is_array($result) ? $result : [] as $key => $error) {
+          $failures[] = $relative . ' | ' . $key . ' | ' . $error;
+        }
+      }
+    }
+    $known = $this->fixtureLines('module-config-schema-known-failures.txt');
+    $new = array_values(array_diff($failures, $known));
+    $stale = array_values(array_filter(
+      array_diff($known, $failures),
+      fn(string $line) => isset($files[strstr($line, ' | ', TRUE)]),
+    ));
+    return [$new, $stale];
+  }
+
+  /**
+   * The lines of a fixture file, without comments and blank lines.
+   *
+   * @return string[]
+   *   The lines.
+   */
+  protected function fixtureLines(string $name): array {
+    $file = dirname(__DIR__, 2) . '/fixtures/' . $name;
+    return array_values(array_filter(array_map('trim', file($file)), fn($line) => $line !== '' && !str_starts_with($line, '#')));
   }
 
   /**
