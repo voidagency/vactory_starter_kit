@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_decoupled_router\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the config of the page entity types: install and update 10001.
@@ -11,6 +12,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_decoupled_router
  */
+#[RunTestsInSeparateProcesses]
 class PageEntityTypesUpdateTest extends KernelTestBase {
 
   /**
