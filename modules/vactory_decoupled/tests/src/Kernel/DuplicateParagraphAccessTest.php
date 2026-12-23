@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\User;
 use Drupal\vactory_decoupled\Controller\DuplicateParagraphController;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -18,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class DuplicateParagraphAccessTest extends KernelTestBase {
 
   /**

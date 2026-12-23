@@ -25,7 +25,7 @@ Changer le **comportement** d'un de ces points (même signature, résultat diff�
 
 ## Garde-fous (tests de `vactory_core`)
 Ils échouent en CI ; ne pas les contourner, corriger la cause :
-- `NoSecretsInProfileTest` : pas de secret dans le profil ;
+- `NoSecretsInProfileTest` : pas de secret dans le profil ; dans sa config livrée (`config/install`, `config/optional`), une clé nommée comme un secret (`secret`, `password`, `token`, `api_key`…, seuls ou en fin de nom après `_`) reste vide ; clés de ce nom sans secret dans `modules/vactory_core/tests/fixtures/`, chacune avec son ticket ;
 - `ComposerPatchesTest` : les patches du profil s'appliquent ;
 - `ShippedConfigSchemaTest` (PR #1019) : la config livrée suit son schéma ; les clés sans schéma connues sont listées dans `modules/vactory_core/tests/fixtures/`, chacune avec son ticket ;
 - `DrushCommandDeclarationTest` (PR #1024) : commandes Drush déclarées dans `src/Drush/Commands`, pas par le tag `drush.command` d'un `*.services.yml` ni dans un `drush.services.yml` (Redmine #71774) ; `DrushCommandDiscoveryTest` : Drush découvre et peut construire chaque commande du profil, noms et alias figés.
@@ -34,6 +34,7 @@ Ils échouent en CI ; ne pas les contourner, corriger la cause :
 - `TestFilesInCiSuitesTest` (Redmine #72278) : tout `*Test.php` est dans un dossier lancé par la CI (`tests/src/Unit`, `Kernel`, `ExistingSite`, `ExistingSiteJavascript`, `tests/Functional` d'un module ou sous-module) ; les cas connus sont dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 - `SeparateProcessesAttributeTest` (Redmine #73040) : toute classe de test des dossiers `tests/src/Kernel`, `Functional` et `FunctionalJavascript` porte `#[RunTestsInSeparateProcesses]` (déprécié sans en Drupal 11.3, exception en Drupal 12).
 - `TwigMacroCallsTest` (Redmine #73054) : tout appel de macro d'un gabarit du profil (`_self.…` ou macro importée d'un gabarit du même module) passe les arguments sans valeur par défaut, pas plus d'arguments que la macro n'en déclare, et le nom exact de la macro ; Twig 3.29 déprécie le reste, Twig 4 le refuse. Un argument facultatif se déclare avec une valeur par défaut (`level = null`).
+- `JqueryRemovedApiTest` (Redmine #73174) : aucun script du profil n'appelle une fonction retirée de jQuery 4 (`$.trim()`, `$.isArray()`, `$.type()`…), ni sur `$`/`jQuery` ni sur un alias de jQuery en code minifié (`r.type(` dans `!function(r){…}(jQuery)`) ; fichiers tiers non chargés listés dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 - `InfoConfigureRouteTest` (PR #1152) : la clé `configure` de chaque `.info.yml` du profil vise une route déclarée (`*.routing.yml` du profil ou du cœur, route contrib listée dans le test, ou module à `route_callbacks`) ; sinon `drush en` échoue après l'installation. Cas connus dans `modules/vactory_core/tests/fixtures/`, chacun avec son ticket.
 - `InfoVersionStringTest` (Redmine #73036) : la clé `version` de chaque `.info.yml` du profil est une chaîne (`version: '1.0'`) ; un nombre YAML est déprécié en Drupal 11.4 et refusé en Drupal 13.
 - `TwigDeprecatedCallablesTest` (Redmine #73148) : aucun gabarit du profil n'utilise un filtre, une fonction ou un test Twig déprécié (par exemple `spaceless`, retiré en Twig 4) ; Twig le signale à l'analyse du gabarit.

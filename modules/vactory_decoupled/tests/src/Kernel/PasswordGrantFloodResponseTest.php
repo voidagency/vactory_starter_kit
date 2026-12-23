@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\Tests\simple_oauth_password_grant\Kernel\AuthorizedRequestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class PasswordGrantFloodResponseTest extends AuthorizedRequestBase {
 
   /**

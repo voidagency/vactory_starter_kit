@@ -50,10 +50,12 @@ class DynamicFieldInstallTest extends KernelTestBase {
   public function testShippedConfigNeedsDeclaredModules(): void {
     $unmet = $this->configNeedingUndeclaredModules('vactory_dynamic_field', 'install');
     $this->assertSame([], $unmet);
-    // The translation settings wait for content_translation (and language).
+    // The translation settings wait for content_translation. Language is
+    // required already: vactory_core requires menu_manipulator, which
+    // requires language (#71512).
     $waiting = $this->configNeedingUndeclaredModules('vactory_dynamic_field', 'optional');
     $this->assertSame([
-      self::TRANSLATION_SETTINGS => ['content_translation', 'language'],
+      self::TRANSLATION_SETTINGS => ['content_translation'],
     ], $waiting);
   }
 

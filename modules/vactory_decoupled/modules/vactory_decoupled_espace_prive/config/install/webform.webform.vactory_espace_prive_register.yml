@@ -10,6 +10,7 @@ archive: false
 id: vactory_espace_prive_register
 title: 'Vactory Decoupled Espace prive - Register'
 description: ''
+categories: {  }
 elements: |-
   personnal_infos:
     '#type': webform_section

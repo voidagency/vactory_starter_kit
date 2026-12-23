@@ -3,6 +3,7 @@
 namespace Drupal\vactory_quiz_certificat\EventSubscriber;
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\PageCache\ResponsePolicy\KillSwitch;
@@ -79,6 +80,13 @@ class CertificatLoginRedirectSubscriber implements EventSubscriberInterface {
   protected $moduleHandler;
 
   /**
+   * The config factory.
+   *
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
+   */
+  protected $configFactory;
+
+  /**
    * Constructs the subscriber.
    *
    * @param \Drupal\Core\Session\AccountInterface $current_user
@@ -91,19 +99,23 @@ class CertificatLoginRedirectSubscriber implements EventSubscriberInterface {
    *   The page cache kill switch.
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
    *   The module handler.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface|null $config_factory
+   *   The config factory.
    */
   public function __construct(
     AccountInterface $current_user,
     StreamWrapperManagerInterface $stream_wrapper_manager,
     FileUrlGeneratorInterface $file_url_generator,
     KillSwitch $kill_switch,
-    ModuleHandlerInterface $module_handler
+    ModuleHandlerInterface $module_handler,
+    ?ConfigFactoryInterface $config_factory = NULL,
   ) {
     $this->currentUser = $current_user;
     $this->streamWrapperManager = $stream_wrapper_manager;
     $this->fileUrlGenerator = $file_url_generator;
     $this->killSwitch = $kill_switch;
     $this->moduleHandler = $module_handler;
+    $this->configFactory = $config_factory ?? \Drupal::configFactory();
   }
 
   /**
@@ -186,8 +198,10 @@ class CertificatLoginRedirectSubscriber implements EventSubscriberInterface {
    *
    * On a host named "api.…", or on the host of the media, vactory_decoupled
    * redirects every HTML page of Drupal, the login page included, to the
-   * decoupled front (vactory_decoupled_preprocess_page()). The user could not
-   * log in there: the answer of core is kept.
+   * decoupled front (FrontendRedirectSubscriber). The user could not log in
+   * there: the answer of core is kept. A site can turn the redirect of the
+   * media host off (vactory_decoupled.settings:redirect_media_domain): the
+   * login page is served there.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The request.
@@ -204,7 +218,8 @@ class CertificatLoginRedirectSubscriber implements EventSubscriberInterface {
       return TRUE;
     }
     $media_host = parse_url((string) Settings::get('BASE_MEDIA_URL', ''), PHP_URL_HOST);
-    return !empty($media_host) && $media_host === $host;
+    return !empty($media_host) && $media_host === $host
+      && $this->configFactory->get('vactory_decoupled.settings')->get('redirect_media_domain') !== FALSE;
   }
 
 }

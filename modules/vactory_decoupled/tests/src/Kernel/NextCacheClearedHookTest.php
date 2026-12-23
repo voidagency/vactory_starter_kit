@@ -10,6 +10,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Modules act after a purge of the Next cache (Redmine #72009).
@@ -23,6 +24,7 @@ use GuzzleHttp\Psr7\Response;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class NextCacheClearedHookTest extends KernelTestBase {
 
   /**

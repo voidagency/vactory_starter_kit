@@ -8,6 +8,7 @@ use Drupal\entityqueue\Entity\EntityQueue;
 use Drupal\entityqueue\Entity\EntitySubqueue;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The "last nodes" widget in queue mode, on a site with entityqueue.
@@ -17,6 +18,7 @@ use Drupal\node\Entity\NodeType;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class LastNodesEntityqueueTest extends KernelTestBase {
 
   use UserCreationTrait;

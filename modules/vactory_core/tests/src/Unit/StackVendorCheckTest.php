@@ -38,7 +38,7 @@ class StackVendorCheckTest extends UnitTestCase {
         'drupal/simple_oauth' => '^6.1.5',
         'drupal/captcha' => '^2.0.11',
         'enshrined/svg-sanitize' => '^1.1',
-        'drupal/google_news_sitemap' => '1.0.x-dev@dev',
+        'drupal/google_news_sitemap' => '1.0.x-dev#1647c3f6aa20e390a5df68fd57c11bac1557c147',
       ],
     ]));
   }

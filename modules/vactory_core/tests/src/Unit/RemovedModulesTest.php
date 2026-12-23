@@ -5,57 +5,69 @@ namespace Drupal\Tests\vactory_core\Unit;
 use Drupal\Tests\UnitTestCase;
 
 /**
- * The three removed modules are gone, and so is views_json_source.
+ * The removed modules are gone, and so are the packages only they needed.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
- * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342).
- * The profile no longer ships them, nothing in it depends on them,
- * and the cleanup of the sites that still list them lives in
- * RemovedModulesCleaner (see RemovedModulesUpdateTest).
+ * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342),
+ * and so did vactory_decoupled_search_ai (Redmine #71102). The profile no
+ * longer ships them, nothing in it depends on them, and the cleanup of the
+ * sites that still list them lives in RemovedModulesCleaner (see
+ * RemovedModulesUpdateTest).
  *
  * The package drupal/views_json_source, which only vactory_wysiwyg_301to200
  * needed, is no longer required either (Redmine #72991): the survey of the
  * sites found it enabled nowhere. Update 10006 of vactory_core uninstalls it
  * where no view uses it (see ViewsJsonSourceRemoverTest).
  *
+ * The packages drupal/openai and voidagency/search_api_ai, which only
+ * vactory_decoupled_search_ai needed, are no longer required (Redmine #71102).
+ * Update 10007 of vactory_core removes their modules whose code is gone (see
+ * SearchAiPackagesRemoverTest).
+ *
  * @group vactory_core
  */
 class RemovedModulesTest extends UnitTestCase {
 
   /**
-   * Modules removed.
+   * Modules removed, with their former directory in the profile.
    */
   private const REMOVED = [
-    'vactory_redirect',
-    'vactory_seo_noindex',
-    'vactory_wysiwyg_301to200',
+    'vactory_redirect' => 'modules/vactory_redirect',
+    'vactory_seo_noindex' => 'modules/vactory_seo_noindex',
+    'vactory_wysiwyg_301to200' => 'modules/vactory_wysiwyg_301to200',
+    'vactory_decoupled_search_ai' => 'modules/vactory_decoupled/modules/vactory_decoupled_search/modules/vactory_decoupled_search_ai',
   ];
 
   /**
-   * Package that only vactory_wysiwyg_301to200 needed.
+   * Packages that only removed modules needed.
    */
-  private const REMOVED_PACKAGE = 'drupal/views_json_source';
+  private const REMOVED_PACKAGES = [
+    'drupal/views_json_source',
+    'drupal/openai',
+    'voidagency/search_api_ai',
+  ];
 
   /**
    * Files that name them on purpose: the cleanup of the sites.
    */
   private const CLEANUP = [
     'modules/vactory_core/src/Update/RemovedModulesCleaner.php',
+    'modules/vactory_core/src/Update/SearchAiPackagesRemover.php',
     'modules/vactory_core/vactory_core.install',
   ];
 
   /**
-   * The profile no longer ships the three modules.
+   * The profile no longer ships the removed modules.
    */
   public function testModulesAreNotShipped(): void {
     $profile = dirname(__DIR__, 5);
-    foreach (self::REMOVED as $module) {
-      $this->assertDirectoryDoesNotExist($profile . '/modules/' . $module);
+    foreach (self::REMOVED as $directory) {
+      $this->assertDirectoryDoesNotExist($profile . '/' . $directory);
     }
   }
 
   /**
-   * No file of the profile, outside the cleanup, names the three modules.
+   * No file of the profile, outside the cleanup, names the removed modules.
    */
   public function testNothingDependsOnThem(): void {
     $profile = dirname(__DIR__, 5);
@@ -75,7 +87,7 @@ class RemovedModulesTest extends UnitTestCase {
         continue;
       }
       $content = file_get_contents($file->getPathname());
-      foreach (self::REMOVED as $name) {
+      foreach (array_keys(self::REMOVED) as $name) {
         if (str_contains($content, $name)) {
           $found[] = $relative . ' (' . $name . ')';
         }
@@ -85,16 +97,19 @@ class RemovedModulesTest extends UnitTestCase {
   }
 
   /**
-   * The package views_json_source is neither required nor locked.
+   * The packages are neither required, patched nor locked.
    */
-  public function testViewsJsonSourceIsNotRequired(): void {
+  public function testRemovedPackagesAreNotRequired(): void {
     $profile = dirname(__DIR__, 5);
     $composer = json_decode(file_get_contents($profile . '/composer.json'), TRUE);
-    $this->assertArrayNotHasKey(self::REMOVED_PACKAGE, $composer['require']);
-    $this->assertArrayNotHasKey(self::REMOVED_PACKAGE, $composer['require-dev'] ?? []);
     $lock = json_decode(file_get_contents($profile . '/composer.lock'), TRUE);
     $locked = array_column([...$lock['packages'], ...($lock['packages-dev'] ?? [])], 'name');
-    $this->assertNotContains(self::REMOVED_PACKAGE, $locked);
+    foreach (self::REMOVED_PACKAGES as $package) {
+      $this->assertArrayNotHasKey($package, $composer['require'], $package);
+      $this->assertArrayNotHasKey($package, $composer['require-dev'] ?? [], $package);
+      $this->assertArrayNotHasKey($package, $composer['extra']['patches'] ?? [], $package);
+      $this->assertNotContains($package, $locked, $package);
+    }
   }
 
 }

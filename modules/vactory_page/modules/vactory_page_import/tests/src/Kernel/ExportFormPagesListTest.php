@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\vactory_page_import\Form\Export;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The export form lists the pages (Redmine #73157).
@@ -17,6 +18,7 @@ use Drupal\vactory_page_import\Form\Export;
  *
  * @group vactory_page_import
  */
+#[RunTestsInSeparateProcesses]
 class ExportFormPagesListTest extends KernelTestBase {
 
   /**

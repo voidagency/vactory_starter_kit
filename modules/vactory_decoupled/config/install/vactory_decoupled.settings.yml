@@ -24,3 +24,4 @@ auth_roles_excluded: []
 iframe_excluded_paths: ''
 registration_default_roles: []
 registration_allowed_fields: []
+redirect_media_domain: true

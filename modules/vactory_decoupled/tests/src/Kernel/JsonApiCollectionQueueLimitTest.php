@@ -10,6 +10,7 @@ use Drupal\entityqueue\Entity\EntitySubqueue;
 use Drupal\vactory_decoupled\EventSubscriber\FinishResponseSubscriber;
 use Drupal\vactory_decoupled\JsonApiClient;
 use Drupal\vactory_decoupled\JsonApiGenerator;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
@@ -23,6 +24,7 @@ use Symfony\Component\DependencyInjection\Reference;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiCollectionQueueLimitTest extends KernelTestBase {
 
   use UserCreationTrait;

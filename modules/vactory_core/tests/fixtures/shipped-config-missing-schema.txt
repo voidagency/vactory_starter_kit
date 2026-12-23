@@ -12,11 +12,5 @@ config/install/views.view.content.yml | views.view.content:display.default.displ
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_raw_suggestion
 config/optional/core.entity_view_display.media.audio.default.yml | core.entity_view_display.media.audio.default:content.field_media_audio_file.settings.multiple_file_display_type
 config/optional/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.cssEase
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.dots
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.infinite
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.slidesToScroll
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.slidesToShow
-modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.default.display_options.style.options.speed
 modules/vactory_field/config/install/core.entity_view_display.media.audio.default.yml | core.entity_view_display.media.audio.default:content.field_media_audio_file.settings.multiple_file_display_type
 modules/vactory_field/config/install/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type

@@ -9,6 +9,7 @@ use Drupal\entityqueue\Entity\EntitySubqueue;
 use Drupal\vactory_decoupled\Element\JsonApiCollectionElement;
 use Drupal\vactory_decoupled\JsonApiClient;
 use Drupal\vactory_decoupled\JsonApiGenerator;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A JSON:API collection on a site with entityqueue.
@@ -18,6 +19,7 @@ use Drupal\vactory_decoupled\JsonApiGenerator;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiCollectionEntityqueueTest extends KernelTestBase {
 
   /**

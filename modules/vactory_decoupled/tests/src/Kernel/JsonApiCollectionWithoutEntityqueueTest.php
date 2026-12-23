@@ -7,6 +7,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_decoupled\Element\JsonApiCollectionElement;
 use Drupal\vactory_decoupled\JsonApiClient;
 use Drupal\vactory_decoupled\JsonApiGenerator;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A JSON:API collection works on a site without entityqueue.
@@ -18,6 +19,7 @@ use Drupal\vactory_decoupled\JsonApiGenerator;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class JsonApiCollectionWithoutEntityqueueTest extends KernelTestBase {
 
   /**

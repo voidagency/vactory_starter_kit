@@ -1,0 +1,143 @@
+path_redirect_import 2.1.1: Drush commands without MigrateToolsCommands.
+
+PathRedirectImportCommands extends
+Drupal\migrate_tools\Drush\Commands\MigrateToolsCommands, removed in
+migrate_tools 6.1.5 (commands split into Symfony Console commands): Drush
+skips the class and path_redirect_import:import (prii) and
+path_redirect_import:export (prie) disappear without a message. The command
+now extends DrushCommands and runs the migration itself, as
+migrate:reset-status then migrate:import --update did; only APIs present
+since migrate_tools 6.1.0 are used (MigrateExecutable, DrushLogMigrateMessage,
+MigrationDrushCommandProgress). No upstream fix as of 2.1.1 (Redmine #72410).
+
+diff --git a/drush.services.yml b/drush.services.yml
+index 681738a..bd58f95 100644
+--- a/drush.services.yml
++++ b/drush.services.yml
+@@ -3,8 +3,6 @@ services:
+     class: \Drupal\path_redirect_import\Drush\Commands\PathRedirectImportCommands
+     arguments:
+       - '@plugin.manager.migration'
+-      - '@date.formatter'
+-      - '@entity_type.manager'
+       - '@keyvalue'
+       - '@datetime.time'
+       - '@string_translation'
+diff --git a/src/Drush/Commands/PathRedirectImportCommands.php b/src/Drush/Commands/PathRedirectImportCommands.php
+index 26c3684..e329371 100644
+--- a/src/Drush/Commands/PathRedirectImportCommands.php
++++ b/src/Drush/Commands/PathRedirectImportCommands.php
+@@ -4,20 +4,21 @@ namespace Drupal\path_redirect_import\Drush\Commands;
+ 
+ use Drupal\Component\Datetime\TimeInterface;
+ use Drupal\Core\Batch\BatchBuilder;
+-use Drupal\Core\Datetime\DateFormatter;
+ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
+-use Drupal\Core\Entity\EntityTypeManagerInterface;
+ use Drupal\Core\File\FileExists;
+ use Drupal\Core\File\FileSystemInterface;
+ use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
+ use Drupal\Core\StringTranslation\StringTranslationTrait;
+-use Drupal\Core\StringTranslation\TranslationManager;
+-use Drupal\migrate\Plugin\MigrationPluginManager;
+-use Drupal\migrate_tools\Drush\Commands\MigrateToolsCommands;
++use Drupal\Core\StringTranslation\TranslationInterface;
++use Drupal\migrate\Plugin\MigrationInterface;
++use Drupal\migrate\Plugin\MigrationPluginManagerInterface;
++use Drupal\migrate_tools\DrushLogMigrateMessage;
+ use Drupal\migrate_tools\EventSubscriber\MigrationDrushCommandProgress;
++use Drupal\migrate_tools\MigrateExecutable;
+ use Drupal\path_redirect_import\Form\MigrateRedirectForm;
+ use Drupal\path_redirect_import\RedirectExport;
+ use Drush\Attributes as CLI;
++use Drush\Commands\DrushCommands;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ // cspell:ignore commandfile prii idlist prie prie
+@@ -33,31 +34,25 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
+  *   - http://cgit.drupalcode.org/devel/tree/src/Commands/DevelCommands.php
+  *   - http://cgit.drupalcode.org/devel/tree/drush.services.yml
+  */
+-class PathRedirectImportCommands extends MigrateToolsCommands {
++class PathRedirectImportCommands extends DrushCommands {
+ 
+   use DependencySerializationTrait;
+   use StringTranslationTrait;
+ 
++  // MigrateToolsCommands, the former parent class, was removed in
++  // migrate_tools 6.1.5: Drush skipped this class and its commands silently.
++  // The import now runs the migration itself, as migrate:import does.
+   public function __construct(
+-    MigrationPluginManager $migrationPluginManager,
+-    DateFormatter $dateFormatter,
+-    EntityTypeManagerInterface $entityTypeManager,
+-    KeyValueFactoryInterface $keyValue,
+-    TimeInterface $time,
+-    TranslationManager $translation,
+-    MigrationDrushCommandProgress $commandProgress,
++    protected MigrationPluginManagerInterface $migrationPluginManager,
++    protected KeyValueFactoryInterface $keyValue,
++    protected TimeInterface $time,
++    TranslationInterface $translation,
++    protected MigrationDrushCommandProgress $commandProgress,
+     protected FileSystemInterface $fileSystem,
+     protected RedirectExport $redirectExport,
+   ) {
+-    parent::__construct(
+-      $migrationPluginManager,
+-      $dateFormatter,
+-      $entityTypeManager,
+-      $keyValue,
+-      $time,
+-      $translation,
+-      $commandProgress,
+-    );
++    parent::__construct();
++    $this->setStringTranslation($translation);
+   }
+ 
+   /**
+@@ -66,8 +61,6 @@ class PathRedirectImportCommands extends MigrateToolsCommands {
+   public static function create(ContainerInterface $container): static {
+     return new static(
+       $container->get('plugin.manager.migration'),
+-      $container->get('date.formatter'),
+-      $container->get('entity_type.manager'),
+       $container->get('keyvalue'),
+       $container->get('datetime.time'),
+       $container->get('string_translation'),
+@@ -100,21 +93,19 @@ class PathRedirectImportCommands extends MigrateToolsCommands {
+     $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+     $this->fileSystem->copy($file, MigrateRedirectForm::MIGRATE_FILE_PATH, FileExists::Replace);
+ 
+-    $this->resetStatus('path_redirect_import');
+-
+-    $this->import('path_redirect_import', [
+-      'limit' => 0,
+-      'update' => TRUE,
+-      'force' => FALSE,
+-      'all' => FALSE,
+-      'group' => NULL,
+-      'tag' => NULL,
+-      'execute-dependencies' => FALSE,
+-      'sync' => FALSE,
+-      'skip-progress-bar' => FALSE,
+-      'continue-on-failure' => FALSE,
+-      'idlist' => NULL,
+-    ]);
++    /** @var \Drupal\migrate\Plugin\MigrationInterface $migration */
++    $migration = $this->migrationPluginManager->createInstance('path_redirect_import');
++    // Same as migrate:reset-status, then migrate:import --update.
++    if ($migration->getStatus() !== MigrationInterface::STATUS_IDLE) {
++      $migration->setStatus(MigrationInterface::STATUS_IDLE);
++    }
++    $migration->getIdMap()->prepareUpdate();
++    $this->commandProgress->initializeProgress($this->output(), $migration);
++    $executable = new MigrateExecutable($migration, new DrushLogMigrateMessage($this->logger()), $this->keyValue, $this->time, $this->getStringTranslation(), ['update' => TRUE]);
++    $result = $executable->import();
++    if ($executable->getFailedCount() || $result === MigrationInterface::RESULT_FAILED) {
++      throw new \RuntimeException(dt('path_redirect_import migration failed: @count failed.', ['@count' => $executable->getFailedCount()]));
++    }
+ 
+     $this->logger()->success($this->t('Redirects imported.'));
+   }

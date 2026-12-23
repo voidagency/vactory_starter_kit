@@ -5,7 +5,11 @@
  * Primary hooks for vactory_login_token module.
  */
 
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 
 /**
@@ -27,14 +31,26 @@ function vactory_login_token_theme($existing, $type, $theme, $path) {
 function vactory_login_token_entity_operation(EntityInterface $entity) {
   $route_name = Drupal::routeMatch()->getRouteName();
   if ($route_name == 'entity.user.collection') {
-    $userId = $entity->id();
     $operations = [];
-    $link = Drupal::urlGenerator()->generateFromRoute('vactory_login_token.generate_token', ['user' => $userId], ['absolute' => TRUE]);
     $operations['generateToken'] = [
       'title' => t('Generate Token'),
-      'url' => Url::fromUri($link),
+      'url' => Url::fromRoute('vactory_login_token.generate_token', ['user' => $entity->id()], ['absolute' => TRUE]),
       'weight' => 150,
     ];
     return $operations;
   }
+}
+
+/**
+ * Implements hook_entity_field_access().
+ *
+ * The token of the login link and its expiry are internal to the module: they
+ * are never shown nor edited, whatever the display, the form or the API.
+ */
+function vactory_login_token_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  if ($field_definition->getTargetEntityTypeId() === 'user'
+    && in_array($field_definition->getName(), ['field_token', 'field_token_experation_date'], TRUE)) {
+    return AccessResult::forbidden('Login link data is internal to vactory_login_token.');
+  }
+  return AccessResult::neutral();
 }

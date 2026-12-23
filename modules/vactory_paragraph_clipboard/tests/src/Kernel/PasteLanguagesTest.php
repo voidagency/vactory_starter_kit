@@ -14,6 +14,7 @@ use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -27,6 +28,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group vactory_paragraph_clipboard
  */
+#[RunTestsInSeparateProcesses]
 class PasteLanguagesTest extends KernelTestBase {
 
   use UserCreationTrait;

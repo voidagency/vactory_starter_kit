@@ -23,6 +23,7 @@ services:
       - '@file_url_generator'
       - '@page_cache_kill_switch'
       - '@module_handler'
+      - '@config.factory'
     tags:
       - { name: event_subscriber }
   vactory_quiz_certificat.not_found_subscriber:

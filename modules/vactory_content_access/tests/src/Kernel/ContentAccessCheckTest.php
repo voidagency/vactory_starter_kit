@@ -14,6 +14,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_content_access\Form\ContentAccessSettings;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The access check of a node and the settings form (Redmine #73033).
@@ -24,6 +25,7 @@ use Drupal\vactory_content_access\Form\ContentAccessSettings;
  *
  * @group vactory_content_access
  */
+#[RunTestsInSeparateProcesses]
 class ContentAccessCheckTest extends KernelTestBase {
 
   use UserCreationTrait;
