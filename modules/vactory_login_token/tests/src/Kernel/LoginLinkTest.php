@@ -9,6 +9,7 @@ use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\vactory_login_token\Traits\LoginLinkTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_login_token\Form\ConfigFormGenerationEnMasse;
@@ -30,6 +31,7 @@ use Symfony\Component\Yaml\Yaml;
 #[RunTestsInSeparateProcesses]
 class LoginLinkTest extends KernelTestBase {
 
+  use LoginLinkTrait;
   use UserCreationTrait;
 
   /**
@@ -70,11 +72,16 @@ class LoginLinkTest extends KernelTestBase {
 
   /**
    * Opens the login link as an anonymous visitor; returns the logged-in uid.
+   *
+   * Since Redmine #71850 the link shows a confirmation page, which logs nobody
+   * in; its button logs in.
    */
   protected function openLink(int|string $id, string $token): int {
-    $this->setCurrentUser(User::getAnonymousUser());
-    $request = Request::create("/tokengenerate/login/$id/$token");
-    $response = $this->container->get('http_kernel')->handle($request);
+    $response = $this->getLink($id, $token);
+    if ($response->getStatusCode() === 200) {
+      $this->assertSame(0, (int) $this->container->get('current_user')->id());
+      $response = $this->pressButton($id, $token, (string) $response->getContent());
+    }
     $this->assertSame(302, $response->getStatusCode());
     return (int) $this->container->get('current_user')->id();
   }
@@ -97,6 +104,71 @@ class LoginLinkTest extends KernelTestBase {
     $this->assertSame(Crypt::hashBase64($token), $stored);
     $this->assertSame(0, $this->openLink($account->id(), $stored));
     $this->assertSame((int) $account->id(), $this->openLink($account->id(), $token));
+  }
+
+  /**
+   * Opening the link shows a confirmation page and changes nothing.
+   *
+   * A mail client may open the links of a message before the person does; the
+   * button of the page logs in, then the link is used (Redmine #71850).
+   */
+  public function testOpeningShowsConfirmationPage(): void {
+    $account = $this->createUser();
+    $token = $this->linkToken($account);
+    $stored = (string) User::load($account->id())->get('field_token')->value;
+    foreach ([1, 2] as $opening) {
+      $response = $this->getLink($account->id(), $token);
+      $this->assertSame(200, $response->getStatusCode(), "Opening $opening");
+      $this->assertStringContainsString('value="Log in"', (string) $response->getContent(), "Opening $opening");
+      $this->assertSame(0, (int) $this->container->get('current_user')->id(), "Opening $opening");
+      $this->assertSame($stored, (string) User::load($account->id())->get('field_token')->value, "Opening $opening");
+    }
+
+    $response = $this->pressButton($account->id(), $token, (string) $response->getContent());
+    $this->assertSame(302, $response->getStatusCode());
+    $this->assertSame((int) $account->id(), (int) $this->container->get('current_user')->id());
+    $this->assertTrue(User::load($account->id())->get('field_token')->isEmpty());
+    // Used: the link no longer shows the page.
+    $this->assertSame(302, $this->getLink($account->id(), $token)->getStatusCode());
+  }
+
+  /**
+   * The button logs in only with the form token of the page.
+   */
+  public function testButtonNeedsFormToken(): void {
+    $account = $this->createUser();
+    $token = $this->linkToken($account);
+    $stored = (string) User::load($account->id())->get('field_token')->value;
+    $page = (string) $this->getLink($account->id(), $token)->getContent();
+    $this->assertStringContainsString('name="form_token"', $page);
+    foreach (['wrong token' => 'not-a-form-token', 'no token' => ''] as $case => $form_token) {
+      $this->pressButton($account->id(), $token, $page, $form_token);
+      $this->assertSame(0, (int) $this->container->get('current_user')->id(), $case);
+      $this->assertSame($stored, (string) User::load($account->id())->get('field_token')->value, $case);
+    }
+    $this->assertSame((int) $account->id(), $this->openLink($account->id(), $token));
+  }
+
+  /**
+   * A link not valid gets the same single message, opened or sent.
+   */
+  public function testInvalidLinkSameMessageOnGetAndPost(): void {
+    $messenger = $this->container->get('messenger');
+    $account = $this->createUser();
+    $this->linkToken($account);
+    $messenger->deleteAll();
+
+    $response = $this->getLink($account->id(), 'not-a-token');
+    $this->assertSame(302, $response->getStatusCode());
+    $this->assertStringNotContainsString('value="Log in"', (string) $response->getContent());
+    $on_get = array_map('strval', array_merge(...array_values($messenger->deleteAll())));
+    $this->assertCount(1, $on_get);
+
+    $response = $this->pressButton($account->id(), 'not-a-token', '');
+    $this->assertSame(302, $response->getStatusCode());
+    $on_post = array_map('strval', array_merge(...array_values($messenger->deleteAll())));
+    $this->assertSame($on_get, $on_post);
+    $this->assertSame(0, (int) $this->container->get('current_user')->id());
   }
 
   /**

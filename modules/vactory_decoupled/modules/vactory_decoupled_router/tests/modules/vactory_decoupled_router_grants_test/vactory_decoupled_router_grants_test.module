@@ -1,0 +1,42 @@
+<?php
+
+/**
+ * @file
+ * Node grants for the tests of vactory_decoupled_router.
+ *
+ * A page whose title starts with "Members" may only be viewed with the
+ * "view router test members pages" permission; the other pages get the
+ * default grant of the Node module. Unlike node_access_test, no access result
+ * has a max-age of 0: the answers of the router stay cacheable.
+ */
+
+use Drupal\Core\Session\AccountInterface;
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_node_grants().
+ */
+function vactory_decoupled_router_grants_test_node_grants(AccountInterface $account, $operation) {
+  if ($operation === 'view' && $account->hasPermission('view router test members pages')) {
+    return ['vactory_decoupled_router_grants_test' => [1]];
+  }
+  return [];
+}
+
+/**
+ * Implements hook_node_access_records().
+ */
+function vactory_decoupled_router_grants_test_node_access_records(NodeInterface $node) {
+  if (!str_starts_with((string) $node->label(), 'Members')) {
+    return [];
+  }
+  return [
+    [
+      'realm' => 'vactory_decoupled_router_grants_test',
+      'gid' => 1,
+      'grant_view' => 1,
+      'grant_update' => 0,
+      'grant_delete' => 0,
+    ],
+  ];
+}

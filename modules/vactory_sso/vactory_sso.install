@@ -5,12 +5,17 @@
  * Install, update and uninstall functions for vactory_sso.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\vactory_sso\EventSubscriber\IdpAttributesConfigSubscriber;
 use Drupal\vactory_sso\UnverifiedEmailTracker;
 
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactorySsoRequirements::runtime() instead; this
+ * function is kept for earlier versions (Redmine #73149).
  */
+#[LegacyRequirementsHook]
 function vactory_sso_requirements($phase) {
   if ($phase !== 'runtime') {
     return [];

@@ -36,6 +36,17 @@ use Drupal\vactory_decoupled_router\PageRules;
 class PathTranslator extends ControllerBase {
 
   /**
+   * Seconds a "not found" answer is kept in the caches (Redmine #71454).
+   *
+   * A path that becomes a page refreshes the answer at once, by its cache
+   * tags: this duration does not delay a new page. It bounds the life of the
+   * answers to paths that are not pages, requested in number by crawlers and
+   * rarely twice: without it, each one would stay in the page cache until the
+   * next edit of a page.
+   */
+  const NOT_FOUND_MAX_AGE = 300;
+
+  /**
    * The response.
    *
    * @var \Drupal\Core\Cache\CacheableJsonResponse
@@ -186,6 +197,9 @@ class PathTranslator extends ControllerBase {
     $output = $redirect
       ? $this->redirectOutput($redirect, $path, $output)
       : $this->resolveOutput($request, $path, $output, $error_match_info);
+    if ($output['status'] === 404) {
+      $this->response->addCacheableDependency((new CacheableMetadata())->setCacheMaxAge(static::NOT_FOUND_MAX_AGE));
+    }
     $this->response->headers->add(['Content-Type' => 'application/json']);
     $this->response->setData($output);
 
@@ -203,7 +217,6 @@ class PathTranslator extends ControllerBase {
    */
   private function baseCacheability(Request $request): CacheableMetadata {
     $tags = [
-      'path_alias_list',
       'redirect_list',
       'routes',
       'config:redirect.settings',
@@ -212,7 +225,8 @@ class PathTranslator extends ControllerBase {
       'config:language.negotiation',
       'config:system.site',
     ];
-    foreach ($this->getPageRules()->getPageEntityTypes() as $entity_type_id) {
+    // The list tag of the aliases is "route_match", not "path_alias_list".
+    foreach (['path_alias', ...$this->getPageRules()->getPageEntityTypes()] as $entity_type_id) {
       $definition = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
       $tags = array_merge($tags, $definition ? $definition->getListCacheTags() : []);
     }
@@ -318,7 +332,12 @@ class PathTranslator extends ControllerBase {
     }
 
     $redirects_trace = [];
-    $this->applyViewAccess($entity, $path, $output, $error_match_info, $info, $redirects_trace);
+    if ($this->applyViewAccess($entity, $path, $output, $error_match_info, $info, $redirects_trace)) {
+      // Only the way to the login page: neither the title, nor the IDs, nor
+      // the alias of an entity this visitor may not view (Redmine #71454).
+      $this->response->addCacheableDependency($entity);
+      return $output;
+    }
 
     $output = array_merge($this->getEntityOutput($entity, $output['status']), $output);
 
@@ -399,7 +418,8 @@ class PathTranslator extends ControllerBase {
     }
     $entity = $this->findEntity($match_info, $preview);
     if (!$entity) {
-      $this->logger->notice('A route has been found but it has no entity information.');
+      // Not logged: any visitor can request such paths (forms, files), and the
+      // message is in the answer (Redmine #71454).
       $output['message'] = "A route has been found for $path , but it has no entity information!";
       // $this->response->setStatusCode(500);
     }
@@ -519,14 +539,17 @@ class PathTranslator extends ControllerBase {
    * An anonymous user is redirected to the login page; another user, or an
    * anonymous user without the account_login system route, gets the error
    * page with a 403.
+   *
+   * @return bool
+   *   TRUE when the output is complete: only a redirect to the login page.
    */
-  private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): void {
+  private function applyViewAccess(EntityInterface &$entity, string $path, array &$output, array $error_match_info, &$info, array &$redirects_trace): bool {
     // Every entity, a config entity of the page entity types too.
     $access = $entity->access('view', NULL, TRUE);
     // The answer depends on the view access of the entity.
     $this->response->addCacheableDependency($access);
     if ($access->isAllowed()) {
-      return;
+      return FALSE;
     }
     $login_route = $this->systemRoutes['account_login'] ?? NULL;
     if ($this->currentUser()->isAnonymous() && $login_route) {
@@ -538,7 +561,7 @@ class PathTranslator extends ControllerBase {
         'from' => $path,
       ];
       $output['redirect'] = $redirects_trace;
-      return;
+      return TRUE;
     }
     if ($this->currentUser()->isAnonymous()) {
       $this->logger->error('System route account_login is not found. Create one at /admin/config/system/vactory_router');
@@ -549,6 +572,7 @@ class PathTranslator extends ControllerBase {
     ];
     $output['status'] = 403;
     $output['message'] = "User is not allowed to view $path";
+    return FALSE;
   }
 
   /**

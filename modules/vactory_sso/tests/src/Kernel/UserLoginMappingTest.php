@@ -10,6 +10,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\User;
 use Drupal\vactory_sso\HttpClientMiddleware\UserinfoCaptureMiddleware;
 use Drupal\vactory_sso\NestedAttribute;
+use Drupal\vactory_sso\UnverifiedEmailTracker;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Response;
 use Symfony\Component\HttpFoundation\Request;
@@ -309,6 +310,52 @@ class UserLoginMappingTest extends KernelTestBase {
     $this->assertFalse(NestedAttribute::exists($resource, 'a.missing'));
     $this->assertFalse(NestedAttribute::exists($resource, ''));
     $this->assertFalse(NestedAttribute::exists($resource, 'a.b.c'), 'Walks through a scalar.');
+  }
+
+  /**
+   * The status report line of the refused logins (Redmine #73149).
+   *
+   * Read through the requirements of the system manager, as
+   * /admin/reports/status and drush rq read it: hook_requirements() before
+   * Drupal 11.3, hook_runtime_requirements() from 11.3.
+   */
+  public function testStatusReportLine(): void {
+    // The system module reads the info of the install profile, which a kernel
+    // test does not install.
+    $this->setInstallProfile('');
+    $line = $this->container->get('system.manager')->listRequirements()['vactory_sso_unverified_email'];
+    $this->assertSame([
+      'title' => 'SSO: unverified emails',
+      'value' => 'No SSO login refused',
+      'description' => '',
+      'severity' => REQUIREMENT_OK,
+    ], $this->normalize($line));
+
+    $this->container->get('keyvalue')->get(UnverifiedEmailTracker::COLLECTION)
+      ->set('jane@example.com', ['count' => 1]);
+    $line = $this->container->get('system.manager')->listRequirements()['vactory_sso_unverified_email'];
+    $this->assertSame([
+      'title' => 'SSO: unverified emails',
+      'value' => '1 address refused',
+      'description' => 'The identity provider did not report email_verified = true for these addresses, and the SSO login was refused. List them with <code>drush vactory-sso:unverified-emails</code>, then verify the emails on the identity provider.',
+      'severity' => REQUIREMENT_WARNING,
+    ], $this->normalize($line));
+  }
+
+  /**
+   * A line of the status report, as strings and an integer severity.
+   *
+   * The severity is an enum from Drupal 11.2 (hook_runtime_requirements()),
+   * an integer before.
+   */
+  private function normalize(array $line): array {
+    $severity = $line['severity'];
+    return [
+      'title' => (string) $line['title'],
+      'value' => (string) $line['value'],
+      'description' => (string) $line['description'],
+      'severity' => $severity instanceof \BackedEnum ? $severity->value : $severity,
+    ];
   }
 
 }
