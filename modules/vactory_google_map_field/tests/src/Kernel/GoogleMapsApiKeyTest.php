@@ -10,6 +10,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_google_map_field\Form\SettingsForm;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The map widgets load Google Maps with the key of the site, and only that one.
@@ -21,6 +22,7 @@ use Drupal\vactory_google_map_field\Form\SettingsForm;
  *
  * @group vactory_google_map_field
  */
+#[RunTestsInSeparateProcesses]
 class GoogleMapsApiKeyTest extends KernelTestBase {
 
   use UserCreationTrait;

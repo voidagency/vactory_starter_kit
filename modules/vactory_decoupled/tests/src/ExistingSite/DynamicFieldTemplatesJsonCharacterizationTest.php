@@ -54,9 +54,10 @@ class DynamicFieldTemplatesJsonCharacterizationTest extends VactoryExistingSiteB
   public function testParagraphList(): void {
     $ids = $this->createPreviewWidgets();
 
-    // Without the live mode permission: 400, the access error is caught.
+    // Without the live mode permission: 403 (400 before Redmine #72861, the
+    // access error was caught).
     $this->drupalGet($this->listUrl());
-    $this->assertSession()->statusCodeEquals(400);
+    $this->assertSession()->statusCodeEquals(403);
 
     $this->logIn($this->createUser(['access content', 'edit content live mode']));
     $this->drupalGet($this->listUrl());

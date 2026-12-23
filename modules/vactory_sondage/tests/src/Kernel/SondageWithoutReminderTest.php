@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\vactory_sondage\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests a sondage on a site where vactory_reminder is not enabled.
  *
@@ -13,6 +15,7 @@ namespace Drupal\Tests\vactory_sondage\Kernel;
  *
  * @group vactory_sondage
  */
+#[RunTestsInSeparateProcesses]
 class SondageWithoutReminderTest extends SondageKernelTestBase {
 
   /**

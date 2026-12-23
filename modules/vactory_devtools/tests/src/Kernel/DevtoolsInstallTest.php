@@ -6,6 +6,7 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Installing vactory_devtools skips the modules absent from the code base.
@@ -19,6 +20,7 @@ use Symfony\Component\Yaml\Yaml;
  *
  * @group vactory_devtools
  */
+#[RunTestsInSeparateProcesses]
 class DevtoolsInstallTest extends KernelTestBase {
 
   /**

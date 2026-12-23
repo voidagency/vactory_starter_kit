@@ -8,6 +8,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\vactory_core\Drush\Commands\LinkUriFixCommands;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Drush vactory:link-uri-fix: link values stored without a scheme.
@@ -18,6 +19,7 @@ use Drupal\vactory_core\Drush\Commands\LinkUriFixCommands;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class LinkUriFixCommandsTest extends KernelTestBase {
 
   /**
