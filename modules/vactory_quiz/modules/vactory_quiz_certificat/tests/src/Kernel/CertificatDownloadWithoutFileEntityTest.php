@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\vactory_quiz_certificat\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 require_once __DIR__ . '/CertificatDownloadMatrixTestBase.php';
 
 /**
@@ -12,6 +14,7 @@ require_once __DIR__ . '/CertificatDownloadMatrixTestBase.php';
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatDownloadWithoutFileEntityTest extends CertificatDownloadMatrixTestBase {
 
   /**

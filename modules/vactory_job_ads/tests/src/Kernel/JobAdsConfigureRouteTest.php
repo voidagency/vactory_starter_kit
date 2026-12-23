@@ -9,6 +9,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\SchemaCheckTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_job_ads\Form\JobApplicationConfig;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The configure route of vactory_job_ads exists and serves its settings form.
@@ -22,6 +23,7 @@ use Drupal\vactory_job_ads\Form\JobApplicationConfig;
  *
  * @group vactory_job_ads
  */
+#[RunTestsInSeparateProcesses]
 class JobAdsConfigureRouteTest extends KernelTestBase {
 
   use SchemaCheckTestTrait;

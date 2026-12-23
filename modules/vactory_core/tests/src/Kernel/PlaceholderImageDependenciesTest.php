@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The modules whose templates call vactory_placeholder_image() need it.
@@ -15,6 +16,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class PlaceholderImageDependenciesTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

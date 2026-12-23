@@ -52,6 +52,21 @@ async function waitAjax(page: Page) {
     .waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {});
 }
 
+/**
+ * Clic sur un bouton AJAX de la popin, puis attente de sa réponse (Redmine
+ * #73080). Le bouton est recréé à chaque rechargement du formulaire : cliqué
+ * avant que Drupal.ajax ne l'ait repris (attribut data-once « drupal-ajax »),
+ * le clic ne lance aucune requête et l'élément n'est pas ajouté.
+ */
+async function clickAjax(page: Page, button: Locator) {
+  await expect(button).toHaveAttribute('data-once', /drupal-ajax/);
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('_wrapper_format=drupal_ajax')),
+    button.click(),
+  ]);
+  await waitAjax(page);
+}
+
 /** Éditeur CKEditor 5 qui remplace le textarea `name`. */
 function editorOf(dialog: Locator, name: string): Locator {
   return dialog.locator(`textarea[name="${name}"] + .ck-editor .ck-editor__editable`);
@@ -293,8 +308,7 @@ test('WYSIWYG répété : ajouter, retirer, réordonner des éléments ; chaque 
 
   await test.step('« Add one more » deux fois : un éditeur par élément, tous utilisables', async () => {
     for (const i of [1, 2]) {
-      await topDialog(page).getByRole('button', { name: 'Add one more' }).click();
-      await waitAjax(page);
+      await clickAjax(page, topDialog(page).getByRole('button', { name: 'Add one more' }));
       const df = topDialog(page);
       await expect(df.locator('input[name$="][_weight]"]')).toHaveCount(i + 1);
       const ed = editorOf(df, field(i));
@@ -318,8 +332,7 @@ test('WYSIWYG répété : ajouter, retirer, réordonner des éléments ; chaque 
   });
 
   await test.step('Retirer l\'élément 2, puis mettre l\'élément 3 en tête par les poids', async () => {
-    await topDialog(page).locator('[name="remove_component_1"]').click();
-    await waitAjax(page);
+    await clickAjax(page, topDialog(page).locator('[name="remove_component_1"]'));
     const df = topDialog(page);
     await expect(df.locator('input[name$="][_weight]"]')).toHaveCount(2);
     const contents = await df.locator('.ck-editor__editable').evaluateAll((els: any[]) => els.map((e) => e.ckeditorInstance.getData()));
