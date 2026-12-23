@@ -308,8 +308,13 @@ test('back-office : template multiple, enregistrement, réédition et rendu dans
     await capture('trois-elements');
   });
 
-  await test.step('A retiré, puis ordre changé par les poids : C puis B', async () => {
+  await test.step('Ordre changé par les poids (C puis B), puis A retiré', async () => {
     let df = topDialog(page);
+    // Poids saisis avant « Remove » : A=1, B=3, C=2. Le retrait garde l'ordre
+    // choisi (C puis B) et renumérote les poids (C=1, B=2).
+    await df.locator('[name="components[0][_weight]"]').fill('1');
+    await df.locator('[name="components[1][_weight]"]').fill('3');
+    await df.locator('[name="components[2][_weight]"]').fill('2');
     await df.locator('[name="remove_component_0"]').click();
     await waitAjax(page);
     df = topDialog(page);
@@ -320,11 +325,9 @@ test('back-office : template multiple, enregistrement, réédition et rendu dans
     await expect(df.locator('input[name="components[1][link][url]"]')).toHaveValue(el[2].url);
     await expect(df.locator('input[name="components[1][image_alt]"]')).toHaveValue(el[2].alt);
     await expect(selectedMedia(df, 1)).toHaveValue(/^\d+$/);
-    // Poids saisis après « Remove » : ModalForm::removeComponent() renumérote les
-    // poids dans l'ordre des positions (un poids saisi avant est perdu : Redmine #73136).
-    // Poids : C (élément 2 de la popin) avant B.
-    await df.locator('[name="components[0][_weight]"]').fill('2');
-    await df.locator('[name="components[1][_weight]"]').fill('1');
+    // Ordre choisi gardé : C (élément 2 de la popin) avant B.
+    await expect(df.locator('[name="components[0][_weight]"]')).toHaveValue('2');
+    await expect(df.locator('[name="components[1][_weight]"]')).toHaveValue('1');
     await capture('apres-retrait-et-poids');
     await dialogButton(df, 'Save template').click();
     await waitAjax(page);
