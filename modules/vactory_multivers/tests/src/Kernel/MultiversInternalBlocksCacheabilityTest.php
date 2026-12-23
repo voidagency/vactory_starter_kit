@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_multivers\Kernel;
 use Drupal\node\Entity\Node;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\Tests\vactory_core\Kernel\ModuleInstallTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The internal blocks of a multivers node carry the cacheability of theirs.
@@ -18,6 +19,7 @@ use Drupal\Tests\vactory_core\Kernel\ModuleInstallTestBase;
  *
  * @group vactory_multivers
  */
+#[RunTestsInSeparateProcesses]
 class MultiversInternalBlocksCacheabilityTest extends ModuleInstallTestBase {
 
   /**
