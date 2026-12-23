@@ -30,13 +30,6 @@ class SftpPasswordTest extends KernelTestBase {
   protected static $modules = ['system'];
 
   /**
-   * The config of an export has no schema yet.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
    * Deprecation messages raised during the test.
    *
    * @var string[]

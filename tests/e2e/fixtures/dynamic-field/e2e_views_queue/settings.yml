@@ -1,0 +1,21 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# élément dynamic_views sur la vue de test e2e_df_views (créée par
+# fixtures/dynamic-field-extra.php), affichage block_queue (relation
+# entity_queue) ; la file est choisie dans la popin. Copié dans les templates
+# volatils par fixtures/dynamic-field-setup.php.
+name: 'E2E views queue'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  views:
+    type: dynamic_views
+    label: 'E2E views queue'
+    options:
+      '#required': TRUE
+      '#default_value':
+        views_id: e2e_df_views
+        views_display_id: block_queue
+        fields:
+          id: id
+          title: title

@@ -45,23 +45,6 @@ content:
     settings:
       link_to_entity: false
     third_party_settings: {  }
-  field_token:
-    weight: 7
-    label: above
-    settings: {  }
-    third_party_settings: {  }
-    type: text_default
-    region: content
-  field_token_experation_date:
-    weight: 8
-    label: above
-    settings:
-      date_format: medium
-      custom_date_format: ''
-      timezone: ''
-    third_party_settings: {  }
-    type: timestamp
-    region: content
   field_user_profession:
     weight: 5
     label: above
@@ -85,5 +68,7 @@ content:
       image_link: ''
     third_party_settings: {  }
 hidden:
+  field_token: true
+  field_token_experation_date: true
   langcode: true
   search_api_excerpt: true

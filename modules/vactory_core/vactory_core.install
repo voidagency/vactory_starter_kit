@@ -5,6 +5,7 @@
  * Install, update and requirements functions for vactory_core.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\user\Entity\Role;
 use Drupal\vactory_core\ProfileModuleCopies;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
@@ -14,7 +15,11 @@ use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryCoreRequirements::runtime() instead; this
+ * function is kept for earlier versions (Redmine #73149).
  */
+#[LegacyRequirementsHook]
 function vactory_core_requirements($phase) {
   if ($phase !== 'runtime') {
     return [];

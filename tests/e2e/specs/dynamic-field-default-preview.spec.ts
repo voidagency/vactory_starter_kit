@@ -49,6 +49,9 @@ test.use({ storageState });
 // page-dynamic-field.spec.ts, sans erreur connue à ce jour).
 const jsErrors: string[] = [];
 let autoPopulateBefore: string | null = null;
+// Page créée, supprimée à la fin avec ses paragraphes (Redmine #73160 : elle
+// restait sur le site).
+let createdNid = '';
 
 test.beforeAll(() => {
   test.skip(!process.env.E2E_DRUSH, 'E2E_DRUSH absent (lancer par run.sh) : « Auto populate » non activable');
@@ -57,6 +60,9 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
+  if (createdNid) {
+    drush(['php:eval', `if ($n = \\Drupal\\node\\Entity\\Node::load(${Number(createdNid)})) { foreach ($n->get('field_vactory_paragraphs')->referencedEntities() as $p) { $p->delete(); } $n->delete(); }`]);
+  }
   if (autoPopulateBefore !== null) {
     const value = ['1', 'true'].includes(autoPopulateBefore) ? '1' : '0';
     drush(['config:set', 'vactory_dynamic_field.settings', 'auto_populate', value, '-y']);
@@ -137,6 +143,7 @@ test('contributeur : template sans static.html.twig avec « Auto populate » : n
       .toContainText(`Page ${pageTitle} has been created.`);
     nid = drush(['sql:query', `SELECT nid FROM node_field_data WHERE title = '${pageTitle}' AND type='vactory_page'`]);
     expect(nid, 'nid de la page créée').toMatch(/^\d+$/);
+    createdNid = nid;
   });
 
   await test.step('Page rendue : nom du template et badge, pas d\'alerte', async () => {

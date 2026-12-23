@@ -155,7 +155,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
 
     $message_body = [
@@ -228,7 +228,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
 
     $data = [
@@ -276,7 +276,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
     $sms_content = str_replace("!otp", $otp, $sms_body);
     $sms_content = $this->token->replace($sms_content);
@@ -328,7 +328,7 @@ class VactoryOtpService {
     }
 
     if (empty($otp)) {
-      $otp = rand(10000, 99999);
+      $otp = random_int(10000, 99999);
     }
     $mail_body = str_replace("!otp", $otp, $mail_body);
     $mail_body['value'] = $this->token->replace($mail_body['value']);

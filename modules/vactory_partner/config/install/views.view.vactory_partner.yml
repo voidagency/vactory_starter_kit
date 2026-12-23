@@ -341,7 +341,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_partner_list_block
+          limit_queue:
+            - vactory_partner_list_block
           entity_type: node
           plugin_id: entity_queue
       sorts:
@@ -572,7 +573,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: vactory_partner_slider_block
+          limit_queue:
+            - vactory_partner_slider_block
           entity_type: node
           plugin_id: entity_queue
       sorts:

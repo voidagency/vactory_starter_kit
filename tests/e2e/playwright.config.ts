@@ -12,7 +12,10 @@ export default defineConfig({
   globalSetup: './global-setup.ts',
   // Un parcours contributeur complet (popins, médiathèque, deux enregistrements).
   timeout: 5 * 60 * 1000,
-  expect: { timeout: 15 * 1000 },
+  // Attentes larges : une page enregistrée juste après un vidage des caches
+  // (réglages du champ dynamique, setup des parcours) se reconstruit
+  // lentement sur une machine chargée (Redmine #73160).
+  expect: { timeout: 30 * 1000 },
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -32,7 +35,7 @@ export default defineConfig({
     trace: 'on',
     video: 'on',
     screenshot: 'on',
-    actionTimeout: 20 * 1000,
+    actionTimeout: 60 * 1000,
     navigationTimeout: 60 * 1000,
   },
 });

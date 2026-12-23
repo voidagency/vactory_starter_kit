@@ -1,0 +1,11 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73160). #}
+<div class="e2e-views">
+  {% for item in content %}
+    <p data-e2e="count">{{ item.views.count }}</p>
+    <ul>
+      {% for node in item.views.nodes %}
+        <li data-e2e="node"><a href="{{ node.url }}">{{ node.title }}</a></li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</div>

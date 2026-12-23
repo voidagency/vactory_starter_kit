@@ -469,7 +469,8 @@ display:
           group_type: group
           admin_label: 'Content queue'
           required: false
-          limit_queue: recommended_academies
+          limit_queue:
+            - recommended_academies
           entity_type: node
           plugin_id: entity_queue
       defaults:
@@ -839,7 +840,8 @@ display:
           group_type: group
           admin_label: 'Contenu queue'
           required: true
-          limit_queue: academy_three_columns
+          limit_queue:
+            - academy_three_columns
           entity_type: node
           plugin_id: entity_queue
       defaults:
@@ -1016,7 +1018,8 @@ display:
           group_type: group
           admin_label: 'Contenu queue'
           required: true
-          limit_queue: academy_two_columns
+          limit_queue:
+            - academy_two_columns
           entity_type: node
           plugin_id: entity_queue
       filters:

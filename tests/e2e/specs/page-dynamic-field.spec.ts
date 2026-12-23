@@ -321,7 +321,7 @@ test('contributeur : créer puis modifier une page avec un paragraphe Dynamic Fi
     });
 
     await test.step(`JSON:API (lecture du front) ${label}`, async () => {
-      const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
+      const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
       try {
         const { node, df, raw, para } = await frontNodeJson(api, alias);
         expect(node.attributes.title).toBe(pageTitle);

@@ -180,6 +180,7 @@ class DynamicFieldScreenshot extends ConfigFormBase {
       }
     }
     $config->save();
+    parent::submitForm($form, $form_state);
   }
 
 }

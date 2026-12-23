@@ -21,6 +21,22 @@ vactory_dynamic_field.settings:
       type: string
       label: 'Excluded widgets (YAML)'
 
+# Screenshots set by /admin/config/system/dynamic-field-screenshots, keyed by
+# the id of the template (Redmine #73160).
+vactory_dynamic_field.screenshot_settings:
+  type: sequence
+  label: 'Screenshots of the templates'
+  sequence:
+    type: mapping
+    label: 'Screenshot'
+    mapping:
+      fid:
+        type: integer
+        label: 'File ID'
+      uri:
+        type: uri
+        label: 'File URI'
+
 field.field_settings.field_wysiwyg_dynamic:
   type: mapping
   label: 'Dynamic Field settings'

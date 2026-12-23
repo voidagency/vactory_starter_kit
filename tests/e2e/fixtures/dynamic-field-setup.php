@@ -74,7 +74,10 @@ foreach (array_map('basename', glob("$source/*", GLOB_ONLYDIR)) as $name) {
   $dir = "$target/$name";
   $file_system->prepareDirectory($dir, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
   file_put_contents("$dir/settings.yml", Yaml::encode($settings));
-  copy("$source/$name/template.html.twig", "$dir/template.html.twig");
+  // Twig templates: template.html.twig, and template.amp.html.twig if any.
+  foreach (glob("$source/$name/*.twig") as $twig) {
+    copy($twig, "$dir/" . basename($twig));
+  }
   $widgets[$name] = 'vactory_dynamic_field_volatile:' . $name;
 }
 

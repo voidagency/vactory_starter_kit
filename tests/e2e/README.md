@@ -273,13 +273,42 @@ ne l'était pas. Sans `E2E_DRUSH`, ces parcours sont sautés.
 - `specs/dynamic-field-multi-template-paragraph.spec.ts` : champ à plusieurs
   valeurs (paragraphe multi templates, onglet avec deux templates).
 
+Parcours de Redmine #73160 (templates `e2e_multiple`, `e2e_webform`,
+`e2e_node_queue`, `e2e_cross_content`, `e2e_remote_video`,
+`e2e_views_filters`, `e2e_views_queue`). `fixtures/dynamic-field-extra.php
+-- <setup|restore> <cas>` prépare puis remet le site : langue arabe (`ar`),
+fournisseur oEmbed local (`oembed`), vue et file de test (`views`), AMP
+(`amp`), contenus croisés (`cross_content`).
+
+- `specs/dynamic-field-webform.spec.ts` : `webform_decoupled`, un webform par
+  élément d'un template multiple ; base, rendu, schéma lu par le front,
+  réédition.
+- `specs/dynamic-field-node-queue.spec.ts` : `node_queue` (pages choisies par
+  élément) et contenus croisés (`json_api_cross_content`, pages de même
+  étiquette).
+- `specs/dynamic-field-remote-video.spec.ts` : `remote_video` sans réseau
+  (fournisseur oEmbed local nommé YouTube ; requêtes du navigateur vers les
+  fournisseurs de vidéos coupées).
+- `specs/dynamic-field-rtl.spec.ts` : traduction arabe, popin et pages de
+  droite à gauche, élément ajouté dans la traduction.
+- `specs/dynamic-field-edit-live.spec.ts` : édition en direct, marqueurs
+  `{LiveMode}` lus par l'éditeur, `POST /api/edit_live_mode`.
+- `specs/dynamic-field-amp.spec.ts` : `template.amp.html.twig` rendu sur la
+  page AMP (`?amp`).
+- `specs/dynamic-field-drag-drop.spec.ts` : glisser-déposer des éléments dans
+  la popin (SortableJS), poids, ordre enregistré et repris.
+- `specs/dynamic-field-dynamic-views-filters.spec.ts` : `dynamic_views`,
+  `entity_queue`, argument saisi, `args_filters`.
+
+Un défaut du profil trouvé par un parcours et pas encore corrigé est un test
+attendu en échec (`test.fail`, raison dans la spec) ou une entrée de
+`KNOWN_PHP_MESSAGES` : la suite reste verte, et le test passe au rouge quand
+le défaut est corrigé.
+
 ## Ce que le parcours ne couvre pas
 
 - Le rendu par le front Next (`vactory_next`) : il vérifie la sortie JSON:API
   que le front lit, pas la page du front.
-- L'arabe (RTL) ; les types de champs et fonctionnalités listés en « Manque »
-  dans `DYNAMIC_FIELD_COVERAGE.md` (vidéo, vidéo distante, vues dynamiques,
-  webform…), le glisser-déposer des éléments dans la popin du back-office
-  (tabledrag ; l'ordre y est changé par les poids).
+- Les fonctionnalités listées en « Manque » dans `DYNAMIC_FIELD_COVERAGE.md`.
 - Les autres thèmes d'administration que celui de l'instance (gin ou claro), et
   les autres navigateurs que Chromium.

@@ -265,7 +265,7 @@ test('WYSIWYG : gras, liste et lien dans CKEditor 5, conservés en base, au rend
   });
 
   await test.step('JSON:API (lecture du front)', async () => {
-    const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
     try {
       const raw = JSON.stringify(await frontWidgetData(api, nid));
       expect(raw).toContain(`<strong>${bold}</strong>`);
@@ -369,7 +369,7 @@ test('WYSIWYG répété : ajouter, retirer, réordonner des éléments ; chaque 
   });
 
   await test.step('JSON:API : deux éléments, dans l\'ordre', async () => {
-    const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
     try {
       const raw = JSON.stringify(await frontWidgetData(api, nid));
       expect(raw).not.toContain(texts[1]);
