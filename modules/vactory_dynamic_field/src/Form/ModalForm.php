@@ -372,6 +372,10 @@ class ModalForm extends FormBase {
           }
 
           foreach ($field as $field_key => $field_info) {
+            // The keys of the group (g_title, g_name) are not fields.
+            if (!is_array($field_info)) {
+              continue;
+            }
             $element_type = $field_info['type'] ?? NULL;
             $label = $field_info['label'] ?? '';
             $element_label = t('@field_label', ['@field_label' => $label]);
@@ -428,7 +432,7 @@ class ModalForm extends FormBase {
         }
         else {
           $element_type = $field['type'];
-          $element_label = t('@field_label', ['@field_label' => $field['label']]);
+          $element_label = t('@field_label', ['@field_label' => $field['label'] ?? '']);
           $element_default_value = (isset($this->widgetData['extra_field'][$field_id])) ? $this->widgetData['extra_field'][$field_id] : NULL;
           $element_options = $field['options'] ?? [];
 
@@ -533,7 +537,8 @@ class ModalForm extends FormBase {
           }
 
           foreach ($field as $field_key => $field_info) {
-            if ($field_key == 'g_title') {
+            // The keys of the group (g_title, g_name) are not fields.
+            if (!is_array($field_info)) {
               continue;
             }
             $element_type = $field_info['type'];
@@ -583,15 +588,16 @@ class ModalForm extends FormBase {
               ];
             }
 
-            if ($element_type == 'image') {
-              // Restore parent for other fields.
+            if ($element_type == 'image' || $element_type == 'file' || $element_type == 'remote_video') {
+              // Restore parent for other fields, as set above for these types
+              // (Redmine #73155).
               $form['#parents'] = $form_parents;
             }
           }
         }
         else {
           $element_type = $field['type'];
-          $element_label = t('@field_label', ['@field_label' => $field['label']]);
+          $element_label = t('@field_label', ['@field_label' => $field['label'] ?? '']);
 
           $element_default_value = isset($this->widgetData[$i][$field_id]) && !isset($user_input['components']) ? $this->widgetData[$i][$field_id] : NULL;
           $element_default_value = $user_input['components'][$i][$field_id] ?? $element_default_value;
@@ -917,25 +923,11 @@ class ModalForm extends FormBase {
       ],
     ];
 
-    // Sort tabs by categories names.
-    // Ensure "All" is first.
-    if (isset($form['templates_tabs']['All'])) {
-      // Store the 'All' category and remove it from the tabs.
-      $all_cat_tab = $form['templates_tabs']['All'];
-      unset($form['templates_tabs']['All']);
-
-      // Sort the rest of the tabs.
-      ksort($form['templates_tabs']);
-
-      // Reinsert 'All' at the beginning.
-      $sorted_tabs = ['All' => $all_cat_tab] + $form['templates_tabs'];
+    // Sort tabs by categories names. The dropdown list of the templates has
+    // no tabs (Redmine #73156).
+    if (isset($form['templates_tabs'])) {
+      $form['templates_tabs'] = $this->sortTemplatesTabs($form['templates_tabs']);
     }
-    else {
-      ksort($form['templates_tabs']);
-      $sorted_tabs = $form['templates_tabs'];
-    }
-    // Affect the sorted ele to the form.
-    $form['templates_tabs'] = $sorted_tabs;
 
     $form['#attached']['library'][] = 'core/drupal.ajax';
     $form['#attached']['library'][] = 'core/drupal.dialog.ajax';
@@ -943,6 +935,29 @@ class ModalForm extends FormBase {
     $form['#attached']['library'][] = 'vactory_dynamic_field/dynamic.form_modal';
 
     return $form;
+  }
+
+  /**
+   * Sorts the tabs of the templates by category name, "All" first.
+   *
+   * @param array $tabs
+   *   The tabs of the templates.
+   *
+   * @return array
+   *   The tabs, sorted.
+   */
+  protected function sortTemplatesTabs(array $tabs): array {
+    if (!isset($tabs['All'])) {
+      ksort($tabs);
+      return $tabs;
+    }
+    // Store the 'All' category and remove it from the tabs.
+    $all_cat_tab = $tabs['All'];
+    unset($tabs['All']);
+    // Sort the rest of the tabs.
+    ksort($tabs);
+    // Reinsert 'All' at the beginning.
+    return ['All' => $all_cat_tab] + $tabs;
   }
 
   /**

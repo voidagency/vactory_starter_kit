@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_security_review\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\security_review\CheckResult;
 use Drupal\user\Entity\Role;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the "Migrate administration surface" security review check.
@@ -12,6 +13,7 @@ use Drupal\user\Entity\Role;
  * @coversDefaultClass \Drupal\vactory_security_review\Plugin\SecurityCheck\MigrateAdminSurface
  * @group vactory_security_review
  */
+#[RunTestsInSeparateProcesses]
 class MigrateAdminSurfaceTest extends KernelTestBase {
 
   /**
