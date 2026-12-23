@@ -583,8 +583,9 @@ class ModalForm extends FormBase {
               ];
             }
 
-            if ($element_type == 'image') {
-              // Restore parent for other fields.
+            if ($element_type == 'image' || $element_type == 'file' || $element_type == 'remote_video') {
+              // Restore parent for other fields, as set above for these types
+              // (Redmine #73155).
               $form['#parents'] = $form_parents;
             }
           }
