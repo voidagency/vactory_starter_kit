@@ -3,6 +3,8 @@
 namespace Drupal\Tests\vactory_quiz_certificat\Kernel;
 
 use Drupal\Core\Cache\CacheableResponseInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Session\AnonymousUserSession;
@@ -264,22 +266,55 @@ class CertificatAnonymousDownloadTest extends KernelTestBase {
 
   /**
    * No redirect where vactory_decoupled sends the login page to the front.
+   *
+   * On the "api." domain, and on the media domain unless the site turned its
+   * redirect off (vactory_decoupled.settings:redirect_media_domain, Redmine
+   * #72273).
    */
   public function testNoRedirectWhereTheLoginPageIsNotServed(): void {
     $settings = Settings::getAll();
     $settings['BASE_FRONTEND_URL'] = 'https://www.example.org';
+    $settings['BASE_MEDIA_URL'] = 'https://media.example.org';
     new Settings($settings);
+
+    $responses = $this->certificatResponses(NULL);
+    $this->assertNull($responses['api.example.org']);
+    $this->assertNull($responses['media.example.org']);
+    $this->assertSame(302, $responses['bo.example.org']?->getStatusCode());
+
+    $responses = $this->certificatResponses(FALSE);
+    $this->assertNull($responses['api.example.org']);
+    $this->assertSame(302, $responses['media.example.org']?->getStatusCode());
+    $this->assertSame(302, $responses['bo.example.org']?->getStatusCode());
+  }
+
+  /**
+   * Answers of the subscriber to an anonymous certificate request, by host.
+   *
+   * @param bool|null $redirect_media_domain
+   *   The media domain redirect of vactory_decoupled; NULL: key not set.
+   *
+   * @return array<string, \Symfony\Component\HttpFoundation\Response|null>
+   *   The response of each host, NULL when the subscriber does not answer.
+   */
+  protected function certificatResponses(?bool $redirect_media_domain): array {
     $module_handler = $this->createMock(ModuleHandlerInterface::class);
     $module_handler->method('moduleExists')->willReturn(TRUE);
+    // vactory_decoupled is not installed here: its settings are stubbed.
+    $decoupled_settings = $this->createMock(ImmutableConfig::class);
+    $decoupled_settings->method('get')->willReturnMap([['redirect_media_domain', $redirect_media_domain]]);
+    $config_factory = $this->createMock(ConfigFactoryInterface::class);
+    $config_factory->method('get')->willReturnMap([['vactory_decoupled.settings', $decoupled_settings]]);
     $subscriber = new CertificatLoginRedirectSubscriber(
       $this->container->get('current_user'),
       $this->container->get('stream_wrapper_manager'),
       $this->container->get('file_url_generator'),
       $this->container->get('page_cache_kill_switch'),
-      $module_handler
+      $module_handler,
+      $config_factory
     );
     $responses = [];
-    foreach (['api.example.org', 'bo.example.org'] as $host) {
+    foreach (['api.example.org', 'media.example.org', 'bo.example.org'] as $host) {
       $request = Request::create('http://' . $host . '/system/files', 'GET', [
         'file' => 'quiz_certificat/2026-11/Jane-Doe-Certif-1.pdf',
       ]);
@@ -293,9 +328,7 @@ class CertificatAnonymousDownloadTest extends KernelTestBase {
       $subscriber->onException($event);
       $responses[$host] = $event->getResponse();
     }
-    $this->assertNull($responses['api.example.org']);
-    $this->assertNotNull($responses['bo.example.org']);
-    $this->assertSame(302, $responses['bo.example.org']->getStatusCode());
+    return $responses;
   }
 
 }
