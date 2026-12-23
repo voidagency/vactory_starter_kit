@@ -9,6 +9,7 @@ use Drupal\vactory_api_key_auth\Entity\ApiKey;
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\Entities\UserEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The "apikey" grant finds the account of a key (Redmine #71760).
@@ -19,6 +20,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
  *
  * @group vactory_api_key_auth
  */
+#[RunTestsInSeparateProcesses]
 class ApikeyGrantTest extends KernelTestBase {
 
   use UserCreationTrait;

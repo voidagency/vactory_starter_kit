@@ -12,3 +12,5 @@ dependencies:
   - dropzonejs
   - textfield_counter
   - responsive_image
+  - menu_link_content
+  - menu_manipulator

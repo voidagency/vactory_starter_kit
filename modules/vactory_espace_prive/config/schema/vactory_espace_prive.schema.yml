@@ -2,6 +2,24 @@ vactory_espace_prive.settings:
   type: config_object
   label: 'Espace Privé Settings'
   mapping:
+    password_lifetime:
+      type: integer
+      label: 'Webmaster password lifetime (days)'
+    path_login:
+      type: string
+      label: 'Login path'
+    path_register:
+      type: string
+      label: 'Register path'
+    path_profile:
+      type: string
+      label: 'Profile path'
+    path_welcome:
+      type: string
+      label: 'Welcome path'
+    path_password:
+      type: string
+      label: 'Password path'
     metatag_register_title:
       type: text
       label: "Titre Metatag de la page création d'un compte"
@@ -14,21 +32,3 @@ vactory_espace_prive.settings:
     metatag_login_description:
       type: text
       label: "Description Metatag de la page d'authentification"
-    password_lifetime:
-      type: integer
-      label: 'Password lifetime'
-    path_login:
-      type: string
-      label: 'Path of the login page'
-    path_register:
-      type: string
-      label: 'Path of the register page'
-    path_profile:
-      type: string
-      label: 'Path of the profile page'
-    path_welcome:
-      type: string
-      label: 'Path of the welcome page'
-    path_password:
-      type: string
-      label: 'Path of the password page'

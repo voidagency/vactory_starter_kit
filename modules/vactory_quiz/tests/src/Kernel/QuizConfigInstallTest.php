@@ -7,6 +7,7 @@ use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Config\UnmetDependenciesException;
 use Drupal\Core\Extension\Dependency;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The shipped config installs with the declared modules (Redmine #71388).
@@ -19,6 +20,7 @@ use Drupal\KernelTests\KernelTestBase;
  * @group vactory_quiz
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class QuizConfigInstallTest extends KernelTestBase {
 
   /**

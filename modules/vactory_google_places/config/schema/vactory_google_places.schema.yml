@@ -1,10 +1,10 @@
 vactory_google_places.settings:
   type: config_object
-  label: 'Google Places settings'
+  label: 'Vactory Google Places settings'
   mapping:
     countries:
       type: sequence
-      label: 'Countries the suggestions are limited to'
+      label: 'Countries the results are restricted to (all when empty)'
       sequence:
         type: string
-        label: 'Country code'
+        label: 'Country code (ISO 3166-1 alpha-2, lowercase)'

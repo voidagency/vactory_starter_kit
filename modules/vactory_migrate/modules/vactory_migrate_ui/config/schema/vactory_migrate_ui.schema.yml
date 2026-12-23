@@ -1,12 +1,11 @@
-# The export settings of each view, as ViewsExportDataSettings::submitForm()
-# saves them (the form values of the view, by key).
 vactory_migrate_ui.settings_form:
   type: config_object
-  label: 'Views export settings'
+  label: 'Views data export settings'
   mapping:
     views:
       type: sequence
-      label: 'Export settings of the views'
+      label: 'Exported views'
       sequence:
+        # Values of the settings form, kept as they are submitted.
         type: ignore
-        label: 'Export settings of a view'
+        label: 'View'

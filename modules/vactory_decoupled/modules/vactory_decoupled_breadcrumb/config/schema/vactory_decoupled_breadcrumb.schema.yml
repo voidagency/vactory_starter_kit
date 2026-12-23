@@ -15,7 +15,7 @@ vactory_decoupled_breadcrumb.settings:
       label: 'Show the current language code'
     enabled_menu:
       type: sequence
-      label: 'Menus the breadcrumb is built from'
+      label: 'Menus of the breadcrumb'
       sequence:
         type: string
         label: 'Menu'

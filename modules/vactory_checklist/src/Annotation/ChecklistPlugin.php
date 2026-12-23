@@ -7,6 +7,11 @@ use Drupal\Component\Annotation\Plugin;
 /**
  * Defines a Checklist plugin annotation object.
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_checklist\Attribute\ChecklistPlugin.
+ *
+ * @see \Drupal\vactory_checklist\Attribute\ChecklistPlugin
+ *
  * @Annotation
  */
 class ChecklistPlugin extends Plugin {

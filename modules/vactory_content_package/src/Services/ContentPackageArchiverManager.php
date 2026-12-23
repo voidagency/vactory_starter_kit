@@ -4,6 +4,7 @@ namespace Drupal\vactory_content_package\Services;
 
 use Drupal\Core\Archiver\ArchiverManager;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Routing\TrustedRedirectResponse;
@@ -50,6 +51,13 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
   protected $messenger;
 
   /**
+   * The entity field manager.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected $entityFieldManager;
+
+  /**
    * Vactory Content Package Service constructor.
    */
   public function __construct(FileSystemInterface $fileSystem, ArchiverManager $archiverManager, MessengerInterface $messenger, EntityTypeManagerInterface $entityTypeManager, EntityFieldManagerInterface $entityFieldManager) {
@@ -57,7 +65,6 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
     $this->archiverManager = $archiverManager;
     $this->messenger = $messenger;
     $this->entityTypeManager = $entityTypeManager;
-    $this->entityFieldManager = $entityFieldManager;
     $this->entityFieldManager = $entityFieldManager;
   }
 
@@ -332,7 +339,7 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
   /**
    * ExtractLinksInfo for Menu.
    */
-  public static function extractLinksInfo($tree, &$links_info, $menu_name = '', $languages = [], $parent_id = NULL, EntityFieldManagerInterface $entityFieldManager = NULL) {
+  public static function extractLinksInfo($tree, &$links_info, $menu_name = '', $languages = [], $parent_id = NULL, ?EntityFieldManagerInterface $entityFieldManager = NULL) {
     $contentPackageManager = \Drupal::service('vactory_content_package.manager');
 
     foreach ($tree as $element) {
@@ -624,7 +631,7 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
       $existing_array = json_decode($existing_json_data, TRUE);
       $existing_array[$type][$directory_name] = $context['results']['data'][$type][$directory_name];
       $updated_json_data = json_encode($existing_array, JSON_PRETTY_PRINT);
-      $fileSystem->saveData($updated_json_data, $context['results']['export_data_file'], FileSystemInterface::EXISTS_REPLACE);
+      $fileSystem->saveData($updated_json_data, $context['results']['export_data_file'], FileExists::Replace);
     }
 
     if (!isset($context['results']['count'])) {

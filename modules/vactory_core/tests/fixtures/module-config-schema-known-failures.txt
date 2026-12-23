@@ -57,7 +57,6 @@ modules/vactory_appointment/config/install/views.view.appointments_edit.yml | vi
 modules/vactory_appointment/config/install/views.view.appointments_edit.yml | views.view.appointments_edit:display.default.display_options.exposed_form.options.bef.tid_1 | missing schema
 modules/vactory_appointment/config/install/views.view.appointments_edit.yml | views.view.appointments_edit:display.default.display_options.exposed_form.options.bef.uid | missing schema
 modules/vactory_appointment/config/install/views.view.appointments_edit.yml | views.view.appointments_edit:display.my_appointments_listing.display_options.display_extenders.metatag_display_extender | missing schema
-modules/vactory_banner/config/optional/core.entity_form_display.block_content.vactory_banner.default.yml | core.entity_form_display.block_content.vactory_banner.default:content.field_background_color.settings.color | missing schema
 modules/vactory_blog/config/install/entityqueue.entity_queue.vactory_blog_block_masonry.yml | entityqueue.entity_queue.vactory_blog_block_masonry:queue_settings.reverse_in_admin | missing schema
 modules/vactory_blog/config/install/entityqueue.entity_queue.vactory_blog_block_three_columns.yml | entityqueue.entity_queue.vactory_blog_block_three_columns:entity_settings.handler_settings.auto_entityqueue | missing schema
 modules/vactory_blog/config/install/entityqueue.entity_queue.vactory_blog_block_three_columns.yml | entityqueue.entity_queue.vactory_blog_block_three_columns:queue_settings.reverse_in_admin | missing schema
@@ -139,10 +138,6 @@ modules/vactory_business/config/install/field.field.node.vactory_business.field_
 modules/vactory_business/config/install/field.field.node.vactory_business.field_social_networks.yml | field.field.node.vactory_business.field_social_networks:settings.platforms.youtube.weight | variable type is string but applied schema class is Drupal\Core\TypedData\Plugin\DataType\IntegerData
 modules/vactory_business/config/install/jsonapi_extras.jsonapi_resource_config.node--vactory_business.yml | jsonapi_extras.jsonapi_resource_config.node--vactory_business:third_party_settings.vactory_decoupled.roles | missing schema
 modules/vactory_business/config/install/node.type.vactory_business.yml | node.type.vactory_business:third_party_settings.vactory_banner.banner | missing schema
-modules/vactory_business/config/optional/core.entity_form_display.node.vactory_business.default.yml | core.entity_form_display.node.vactory_business.default:content.vcc.settings.match_limit | missing schema
-modules/vactory_business/config/optional/core.entity_form_display.node.vactory_business.default.yml | core.entity_form_display.node.vactory_business.default:content.vcc.settings.match_operator | missing schema
-modules/vactory_business/config/optional/core.entity_form_display.node.vactory_business.default.yml | core.entity_form_display.node.vactory_business.default:content.vcc.settings.placeholder | missing schema
-modules/vactory_business/config/optional/core.entity_form_display.node.vactory_business.default.yml | core.entity_form_display.node.vactory_business.default:content.vcc.settings.size | missing schema
 modules/vactory_content_collector/config/install/views.view.content_review.yml | views.view.content_review:display.completed.display_options.display_extenders.metatag_display_extender | missing schema
 modules/vactory_content_collector/config/install/views.view.content_review.yml | views.view.content_review:display.incomplete.display_options.display_extenders.metatag_display_extender | missing schema
 modules/vactory_cross_content/config/install/views.view.vactory_cross_content.yml | views.view.vactory_cross_content:display.block_list.display_options.display_extenders.metatag_display_extender | missing schema
@@ -162,8 +157,6 @@ modules/vactory_espace_prive/modules/vactory_publication_prive/config/install/vi
 modules/vactory_espace_prive/modules/vactory_publication_prive/config/install/views.view.vactory_publication_prive.yml | views.view.vactory_publication_prive:display.default.display_options.exposed_form.options.bef.field_vactory_date_value | missing schema
 modules/vactory_espace_prive/modules/vactory_publication_prive/config/install/views.view.vactory_publication_prive.yml | views.view.vactory_publication_prive:display.listing_publication_prive_one_column.display_options.display_extenders.metatag_display_extender | missing schema
 modules/vactory_espace_prive/modules/vactory_publication_prive/config/install/views.view.vactory_publication_prive.yml | views.view.vactory_publication_prive:display.listing_publication_prive_three_column.display_options.display_extenders.metatag_display_extender | missing schema
-modules/vactory_espace_prive/modules/vactory_two_factors_auth/config/install/vactory_two_factors_auth.settings.yml | vactory_two_factors_auth.settings:concerned_roles | missing schema
-modules/vactory_espace_prive/modules/vactory_two_factors_auth/config/install/vactory_two_factors_auth.settings.yml | vactory_two_factors_auth.settings:langcode | missing schema
 modules/vactory_event/config/install/entityqueue.entity_queue.events_slider.yml | entityqueue.entity_queue.events_slider:entity_settings.handler_settings.auto_entityqueue | missing schema
 modules/vactory_event/config/install/entityqueue.entity_queue.vactory_block_three_columns.yml | entityqueue.entity_queue.vactory_block_three_columns:entity_settings.handler_settings.auto_entityqueue | missing schema
 modules/vactory_event/config/install/entityqueue.entity_queue.vactory_block_three_columns.yml | entityqueue.entity_queue.vactory_block_three_columns:queue_settings.reverse_in_admin | missing schema
@@ -280,9 +273,6 @@ modules/vactory_job_ads/config/install/views.view.vactory_job_ads.yml | views.vi
 modules/vactory_job_ads/config/install/views.view.vactory_job_ads.yml | views.view.vactory_job_ads:display.default.display_options.exposed_form.options.bef.field_vactory_profession_target_id | missing schema
 modules/vactory_job_ads/config/install/webform.webform.spontaneous_application_form.yml | webform.webform.spontaneous_application_form:settings.form_remote_addr | missing schema
 modules/vactory_job_ads/config/install/webform.webform.vactory_job_application.yml | webform.webform.vactory_job_application:settings.form_remote_addr | missing schema
-modules/vactory_locator/config/install/migrate_plus.migration.agences.yml | migrate_plus.migration.agences:migration_tags | variable type is NULL but applied schema class is Drupal\Core\Config\Schema\Sequence
-modules/vactory_locator/config/install/migrate_plus.migration.locator_category.yml | migrate_plus.migration.locator_category:migration_tags | variable type is NULL but applied schema class is Drupal\Core\Config\Schema\Sequence
-modules/vactory_locator/config/install/migrate_plus.migration.locator_items.yml | migrate_plus.migration.locator_items:migration_tags | variable type is NULL but applied schema class is Drupal\Core\Config\Schema\Sequence
 modules/vactory_locator/config/install/views.view.vactory_locator_cities.yml | views.view.vactory_locator_cities:display.default.display_options.filters.field_geofield_city_value.expose.autocomplete_dependent | missing schema
 modules/vactory_locator/config/install/views.view.vactory_locator_cities.yml | views.view.vactory_locator_cities:display.default.display_options.filters.field_geofield_city_value.expose.autocomplete_field | missing schema
 modules/vactory_locator/config/install/views.view.vactory_locator_cities.yml | views.view.vactory_locator_cities:display.default.display_options.filters.field_geofield_city_value.expose.autocomplete_filter | missing schema
@@ -376,14 +366,8 @@ modules/vactory_notifications/config/install/views.view.notifications.yml | view
 modules/vactory_notifications/config/install/views.view.notifications.yml | views.view.notifications:display.default.display_options.filters.notification_concerned_users.table | missing schema
 modules/vactory_notifications/config/install/views.view.notifications.yml | views.view.notifications:display.default.display_options.filters.notification_concerned_users.value | missing schema
 modules/vactory_notifications/config/install/views.view.notifications.yml | views.view.notifications:display.listing.display_options.display_extenders.metatag_display_extender | missing schema
-modules/vactory_otp/config/install/vactory_otp.settings.yml | vactory_otp.settings:default_langcode | missing schema
-modules/vactory_otp/config/install/vactory_otp.settings.yml | vactory_otp.settings:default_mail_body | variable type is string but applied schema class is Drupal\Core\Config\Schema\Mapping
 modules/vactory_paragraphs_bg_wrapper/config/install/core.entity_form_display.paragraph.paragraph_background_wrapper.default.yml | core.entity_form_display.paragraph.paragraph_background_wrapper.default:content.field_bg_color.settings.color | missing schema
 modules/vactory_paragraphs_bg_wrapper/config/install/core.entity_form_display.paragraph.paragraph_background_wrapper.default.yml | core.entity_form_display.paragraph.paragraph_background_wrapper.default:content.paragraph_background_color.settings.color | missing schema
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_component.default.yml | core.entity_form_display.paragraph.vactory_component.default:content.paragraph_background_color.settings.color | missing schema
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_paragraph_block.default.yml | core.entity_form_display.paragraph.vactory_paragraph_block.default:content.paragraph_background_color.settings.color | missing schema
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_paragraph_multi_template.default.yml | core.entity_form_display.paragraph.vactory_paragraph_multi_template.default:content.paragraph_background_color.settings.color | missing schema
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.views_reference.default.yml | core.entity_form_display.paragraph.views_reference.default:content.paragraph_background_color.settings.color | missing schema
 modules/vactory_partner/config/install/entityqueue.entity_queue.vactory_partner_list_block.yml | entityqueue.entity_queue.vactory_partner_list_block:queue_settings.reverse_in_admin | missing schema
 modules/vactory_partner/config/install/entityqueue.entity_queue.vactory_partner_slider_block.yml | entityqueue.entity_queue.vactory_partner_slider_block:queue_settings.reverse_in_admin | missing schema
 modules/vactory_partner/config/install/views.view.vactory_partner.yml | views.view.vactory_partner:display.partner_block_list.display_options.display_extenders.metatag_display_extender | missing schema
@@ -447,20 +431,9 @@ modules/vactory_publication/config/install/views.view.vactory_publication.yml | 
 modules/vactory_publication/config/install/views.view.vactory_publication.yml | views.view.vactory_publication:display.listing_one_column.display_options.exposed_form.options.bef.created | missing schema
 modules/vactory_publication/config/install/views.view.vactory_publication.yml | views.view.vactory_publication:display.listing_one_column.display_options.exposed_form.options.bef.field_vactory_date_value | missing schema
 modules/vactory_publication/config/install/views.view.vactory_publication.yml | views.view.vactory_publication:display.listing_three_columns.display_options.display_extenders.metatag_display_extender | missing schema
-modules/vactory_quiz/config/install/vactory_quiz.settings.yml | vactory_quiz.settings:dependencies | missing schema
 modules/vactory_quiz/config/install/views.view.vactory_quiz.yml | views.view.vactory_quiz:display.page_my_quiz.display_options.display_extenders.metatag_display_extender | missing schema
-modules/vactory_quiz/config/optional/core.entity_form_display.node.vactory_quiz.default.yml | core.entity_form_display.node.vactory_quiz.default:content.field_quiz_questions.settings.answers_cardinality | missing schema
-modules/vactory_quiz/modules/vactory_quiz_certificat/config/install/vactory_quiz_certificat.settings.yml | vactory_quiz_certificat.settings:certificat_body.format | missing schema
-modules/vactory_quiz/modules/vactory_quiz_certificat/config/install/vactory_quiz_certificat.settings.yml | vactory_quiz_certificat.settings:dependencies | missing schema
-modules/vactory_quiz/modules/vactory_quiz_certificat/config/install/vactory_quiz_certificat.settings.yml | vactory_quiz_certificat.settings:email_body.format | missing schema
-modules/vactory_quiz/modules/vactory_quiz_certificat/config/install/vactory_quiz_certificat.settings.yml | vactory_quiz_certificat.settings:enable_email | missing schema
-modules/vactory_quiz/modules/vactory_quiz_certificat/config/install/vactory_quiz_certificat.settings.yml | vactory_quiz_certificat.settings:method | missing schema
-modules/vactory_quiz/modules/vactory_quiz_certificat/config/install/vactory_quiz_certificat.settings.yml | vactory_quiz_certificat.settings:orientation | missing schema
 modules/vactory_report_content/config/install/views.view.reported_content.yml | views.view.reported_content:display.admin_listing.display_options.display_extenders.metatag_display_extender | missing schema
 modules/vactory_revisions/config/install/views.view.vactory_revisions.yml | views.view.vactory_revisions:display.admin_listing.display_options.display_extenders.metatag_display_extender | missing schema
-modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.bypass_access | missing schema
-modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.preserve_facet_query_args | missing schema
-modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.skip_access | missing schema
 modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.global.display_options.display_extenders.metatag_display_extender | missing schema
 modules/vactory_search/modules/vactory_smart_search/config/install/views.view.vactory_smart_search.yml | views.view.vactory_smart_search:display.default.display_options.exposed_form.options.bef.filter.type.display_inline | variable type is integer but applied schema class is Drupal\Core\TypedData\Plugin\DataType\BooleanData
 modules/vactory_search/modules/vactory_smart_search/config/install/views.view.vactory_smart_search.yml | views.view.vactory_smart_search:display.default.display_options.query.options.bypass_access | missing schema

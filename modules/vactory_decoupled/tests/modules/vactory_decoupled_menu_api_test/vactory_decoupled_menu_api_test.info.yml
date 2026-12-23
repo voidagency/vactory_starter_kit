@@ -1,0 +1,6 @@
+name: 'Vactory Decoupled menu API test'
+type: module
+description: 'Route of the menus endpoint and a test menu, for the kernel tests of vactory_decoupled.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11

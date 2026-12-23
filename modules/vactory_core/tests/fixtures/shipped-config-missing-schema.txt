@@ -3,8 +3,6 @@
 # "<file> | (no schema)": the config name of the file has no schema at all.
 # Fix the schema (or the config) and remove the line. Do not add a line
 # without a ticket. Ticket: #71770 (Redmine).
-config/install/eu_cookie_compliance.settings.yml | eu_cookie_compliance.settings:export
-config/install/vactory_core.opengraph_default_image.settings.yml | (no schema)
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_dependent
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_field
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_filter
@@ -12,17 +10,7 @@ config/install/views.view.content.yml | views.view.content:display.default.displ
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_min_chars
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_raw_dropdown
 config/install/views.view.content.yml | views.view.content:display.default.display_options.filters.alias.expose.autocomplete_raw_suggestion
-config/install/xmlsitemap.settings.yml | xmlsitemap.settings:cron_threshold_error
-config/install/xmlsitemap.settings.yml | xmlsitemap.settings:cron_threshold_warning
 config/optional/core.entity_view_display.media.audio.default.yml | core.entity_view_display.media.audio.default:content.field_media_audio_file.settings.multiple_file_display_type
 config/optional/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type
-modules/vactory_banner/config/optional/core.entity_form_display.block_content.vactory_banner.default.yml | core.entity_form_display.block_content.vactory_banner.default:content.field_background_color.settings.color
 modules/vactory_field/config/install/core.entity_view_display.media.audio.default.yml | core.entity_view_display.media.audio.default:content.field_media_audio_file.settings.multiple_file_display_type
 modules/vactory_field/config/install/core.entity_view_display.media.video.default.yml | core.entity_view_display.media.video.default:content.field_media_video_file.settings.multiple_file_display_type
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_component.default.yml | core.entity_form_display.paragraph.vactory_component.default:content.paragraph_background_color.settings.color
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_paragraph_block.default.yml | core.entity_form_display.paragraph.vactory_paragraph_block.default:content.paragraph_background_color.settings.color
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.vactory_paragraph_multi_template.default.yml | core.entity_form_display.paragraph.vactory_paragraph_multi_template.default:content.paragraph_background_color.settings.color
-modules/vactory_paragraphs/config/install/core.entity_form_display.paragraph.views_reference.default.yml | core.entity_form_display.paragraph.views_reference.default:content.paragraph_background_color.settings.color
-modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.bypass_access
-modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.preserve_facet_query_args
-modules/vactory_search/config/install/views.view.vactory_search.yml | views.view.vactory_search:display.default.display_options.query.options.skip_access

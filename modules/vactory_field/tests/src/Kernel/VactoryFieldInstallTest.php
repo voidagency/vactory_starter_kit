@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_field\Kernel;
 use Drupal\Core\Config\FileStorage;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Vactory_field installs with its declared dependencies only (#71511).
@@ -16,6 +17,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  * @group vactory_field
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class VactoryFieldInstallTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

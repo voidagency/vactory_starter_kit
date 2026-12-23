@@ -7,6 +7,7 @@ use Drupal\Core\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The options of the vactory_views_grid style follow their config schema.
@@ -18,6 +19,7 @@ use Drupal\views\Views;
  *
  * @group vactory_views
  */
+#[RunTestsInSeparateProcesses]
 class GridStyleSchemaTest extends KernelTestBase {
 
   use SchemaCheckTrait;

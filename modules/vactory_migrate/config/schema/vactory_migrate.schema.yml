@@ -8,3 +8,6 @@ vactory_migrate.settings:
     batch_size:
       type: integer
       label: 'Batch size'
+    group:
+      type: string
+      label: 'Migration group'
