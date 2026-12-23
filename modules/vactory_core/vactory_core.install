@@ -6,6 +6,7 @@
  */
 
 use Drupal\user\Entity\Role;
+use Drupal\vactory_core\ProfileModuleCopies;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
 use Drupal\vactory_core\Update\ViewTranslationSourceFixer;
 use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
@@ -14,8 +15,18 @@ use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
  * Implements hook_requirements().
  */
 function vactory_core_requirements($phase) {
+  if ($phase !== 'runtime') {
+    return [];
+  }
+  return _vactory_core_shield_requirements() + _vactory_core_module_copies_requirements();
+}
+
+/**
+ * Shield enabled without Basic Auth credentials.
+ */
+function _vactory_core_shield_requirements(): array {
   $requirements = [];
-  if ($phase !== 'runtime' || !\Drupal::moduleHandler()->moduleExists('shield')) {
+  if (!\Drupal::moduleHandler()->moduleExists('shield')) {
     return $requirements;
   }
   $shield = \Drupal::config('shield.settings');
@@ -32,6 +43,40 @@ function vactory_core_requirements($phase) {
     }
   }
   return $requirements;
+}
+
+/**
+ * Modules of the profile replaced by a copy of the project (Redmine #71845).
+ */
+function _vactory_core_module_copies_requirements(): array {
+  $finder = ProfileModuleCopies::create();
+  if (!$finder) {
+    return [];
+  }
+  $loaded = array_map(fn($extension) => $extension->getPath(), \Drupal::moduleHandler()->getModuleList());
+  $copies = $finder->find($loaded);
+  if (!$copies) {
+    return [];
+  }
+  $items = [];
+  foreach ($copies as $name => $paths) {
+    $items[] = t('@name: @loaded loaded instead of @profile', [
+      '@name' => $name,
+      '@loaded' => $paths['loaded'],
+      '@profile' => $paths['profile'],
+    ]);
+  }
+  return [
+    'vactory_core_profile_module_copies' => [
+      'title' => t('Profile modules replaced by a copy'),
+      'value' => \Drupal::translation()->formatPlural(count($copies), '1 module', '@count modules'),
+      'description' => [
+        'intro' => ['#markup' => t('These modules of the profile are loaded from a copy with the same machine name: they no longer receive the fixes nor the database updates of the profile. Remove the copy, or rename it, with the team of the project: <a href=":guide">guide</a>.', [':guide' => ProfileModuleCopies::GUIDE])],
+        'list' => ['#theme' => 'item_list', '#items' => $items],
+      ],
+      'severity' => REQUIREMENT_WARNING,
+    ],
+  ];
 }
 
 /**

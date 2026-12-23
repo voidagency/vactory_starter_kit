@@ -9,6 +9,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Non multiple widgets render their values (Redmine #73014).
@@ -20,6 +21,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class NonMultipleWidgetRenderTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

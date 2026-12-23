@@ -5,8 +5,10 @@
  * Module related hooks.
  */
 
+use Drupal\Component\Utility\Xss;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\file\FileInterface;
@@ -136,7 +138,11 @@ function vactory_quiz_certificat_mail($key, &$message, $params) {
           $body = str_replace('://default/', '://' . $site_domain . '/', $body);
         }
         $message['subject'] = $subject;
-        $message['body'][] = $body;
+        // HTML of the settings, as markup: a mailer that sends HTML
+        // (symfony_mailer) shows it as HTML instead of escaping it (Redmine
+        // #71473). Filtered as administrator HTML; the token values are
+        // escaped by the token service.
+        $message['body'][] = Markup::create(Xss::filterAdmin($body));
       }
       break;
   }

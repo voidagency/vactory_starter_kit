@@ -7,6 +7,7 @@ use Drupal\social_auth\User\SocialAuthUser;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\vactory_keycloak\User\KeycloakUserAuthenticator;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Account linking by email of the Keycloak login (Redmine #71367, #72183).
@@ -18,6 +19,7 @@ use Drupal\vactory_keycloak\User\KeycloakUserAuthenticator;
  *
  * @group vactory_keycloak
  */
+#[RunTestsInSeparateProcesses]
 class KeycloakUserAuthenticatorTest extends KernelTestBase {
 
   /**

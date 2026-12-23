@@ -5,6 +5,7 @@ namespace Drupal\vactory_reminder;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
+use Drupal\vactory_reminder\Attribute\Reminder;
 
 /**
  * Provides an Reminder plugin manager.
@@ -27,11 +28,15 @@ class ReminderManager extends DefaultPluginManager {
    *   The module handler to invoke the alter hook with.
    */
   public function __construct(\Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler) {
+    // Plugins are declared by attribute; the annotation, deprecated by the
+    // core, is still read: the plugins of the profile and of the projects use
+    // it (Redmine #73149).
     parent::__construct(
       'Plugin/Reminder',
       $namespaces,
       $module_handler,
       'Drupal\vactory_reminder\ReminderInterface',
+      Reminder::class,
       'Drupal\vactory_reminder\Annotation\Reminder'
     );
     $this->alterInfo('reminder_info');
