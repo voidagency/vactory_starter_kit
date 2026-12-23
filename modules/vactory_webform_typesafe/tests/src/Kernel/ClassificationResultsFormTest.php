@@ -7,6 +7,7 @@ use Drupal\vactory_webform_typesafe\Form\ClassificationResultsForm;
 use Drupal\vactory_webform_typesafe\Service\QuestionDefinition;
 use Drupal\webform\WebformInterface;
 use Symfony\Component\HttpFoundation\Request;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 require_once __DIR__ . '/TypeSafeKernelTestBase.php';
 
@@ -15,6 +16,7 @@ require_once __DIR__ . '/TypeSafeKernelTestBase.php';
  *
  * @group vactory_webform_typesafe
  */
+#[RunTestsInSeparateProcesses]
 class ClassificationResultsFormTest extends TypeSafeKernelTestBase {
 
   /**

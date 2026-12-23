@@ -94,6 +94,14 @@ steps:
       - git fetch -q origin "$DRONE_COMMIT_REF"
       - git checkout -q "$DRONE_COMMIT"
       - git log --oneline -1
+      # Sonar version = latest release tag reachable from the commit
+      # (Redmine #72773): the "new code" of the quality gate starts again at
+      # each release, without a line to bump in sonar-project.properties.
+      # No tag found: no version, the analysis still runs.
+      - git fetch -q --tags origin || true
+      - git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' --exclude '*-*' > /tmp/sonar-version 2>/dev/null || true
+      - if [ -s /tmp/sonar-version ]; then printf '\nsonar.projectVersion=%s\n' "$$(cat /tmp/sonar-version)" >> sonar-project.properties; fi
+      - tail -n 1 sonar-project.properties
 
   - name: code-analysis
     # Built for arm64 by the Drone pipeline of droneci (the Hub autobuild only

@@ -6,16 +6,14 @@ fields:
   image_1:
     type: image
     label: 'Image'
-    option:
-      '#required': TRUE
+    # Not required: the misspelled 'option' key was never read (Redmine #72854).
   image_alt_1:
     type: text
     label: 'Text alternatif'
   image_2:
     type: image
     label: 'Thumbnail'
-    option:
-      '#required': TRUE
+    # Not required: the misspelled 'option' key was never read (Redmine #72854).
   image_alt_2:
     type: text
     label: 'Text alternatif'

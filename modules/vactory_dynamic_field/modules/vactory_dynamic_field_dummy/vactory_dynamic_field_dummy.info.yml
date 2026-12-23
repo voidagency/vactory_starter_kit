@@ -4,3 +4,5 @@ description: 'Generate a page with all or selected dynamic fields filled with du
 package: Vactory
 core_version_requirement: ^10.3 || ^11
 configure: vactory_dynamic_field_dummy.form_generate
+dependencies:
+  - 'vactory_dynamic_field:vactory_dynamic_field'

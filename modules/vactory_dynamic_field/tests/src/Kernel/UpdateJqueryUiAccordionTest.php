@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_dynamic_field\Kernel;
 use Drupal\Core\Extension\Dependency;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Update 9502 enables jquery_ui_accordion on existing sites (Redmine #72497).
@@ -15,6 +16,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class UpdateJqueryUiAccordionTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

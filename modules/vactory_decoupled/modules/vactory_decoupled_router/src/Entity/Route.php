@@ -37,58 +37,55 @@ use Drupal\vactory_decoupled_router\RouteInterface;
  *   }
  * )
  */
-class Route extends ConfigEntityBase implements RouteInterface
-{
+class Route extends ConfigEntityBase implements RouteInterface {
 
-    /**
-     * The Route ID.
-     *
-     * @var string
-     */
-    protected $id;
+  /**
+   * The Route ID.
+   *
+   * @var string
+   */
+  protected $id;
 
-    /**
-     * The Route label.
-     *
-     * @var string
-     */
-    protected $label;
+  /**
+   * The Route label.
+   *
+   * @var string
+   */
+  protected $label;
 
-    /**
-     * The path that this route belongs to.
-     *
-     * @var string
-     */
-    protected $path;
+  /**
+   * The path that this route belongs to.
+   *
+   * @var string
+   */
+  protected $path;
 
-    /**
-     * An alias used with this path. Can be a tokenized string for route alias.
-     *
-     * @var string
-     */
-    protected $alias;
+  /**
+   * An alias used with this path. Can be a tokenized string for route alias.
+   *
+   * @var string
+   */
+  protected $alias;
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getId()
-    {
-        return $this->id;
-    }
+  /**
+   * {@inheritdoc}
+   */
+  public function getId() {
+    return $this->id;
+  }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getPath()
-    {
-        return $this->path;
-    }
+  /**
+   * {@inheritdoc}
+   */
+  public function getPath() {
+    return $this->path;
+  }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getAlias()
-    {
-        return $this->alias;
-    }
+  /**
+   * {@inheritdoc}
+   */
+  public function getAlias() {
+    return $this->alias;
+  }
+
 }
