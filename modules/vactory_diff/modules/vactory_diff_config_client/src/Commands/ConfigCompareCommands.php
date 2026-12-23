@@ -2,68 +2,29 @@
 
 namespace Drupal\vactory_diff_config_client\Commands;
 
+use Drupal\vactory_diff_config_client\Drush\Commands\ConfigCompareCommands as DrushConfigCompareCommands;
 use Drupal\vactory_diff_config_client\Service\ConfigComparisonService;
-use Drush\Commands\DrushCommands;
 
 /**
- * Drush commands for Vactory Config Comparison module.
+ * Former location of the vactory_diff_config_compare command.
+ *
+ * Kept until 3.5 for code that builds this class; the command itself is
+ * declared in the class of the same name under Drush\Commands.
+ *
+ * Deprecated in vactory_starter_kit 3.4.2, removed in 3.5.0: run
+ * "drush vactory_diff_config_compare" instead.
  */
-class ConfigCompareCommands extends DrushCommands {
+class ConfigCompareCommands extends DrushConfigCompareCommands {
 
   /**
-   * Config comparison service.
-   *
-   * @var \Drupal\vactory_diff_config_client\Service\ConfigComparisonService
-   */
-  protected $comparisonService;
-
-  /**
-   * Constructs a new ConfigCompareCommands object.
+   * Builds the command, with the same arguments as before 3.4.2.
    */
   public function __construct(ConfigComparisonService $comparison_service) {
-    parent::__construct();
-    $this->comparisonService = $comparison_service;
-  }
-
-  /**
-   * Compare configurations between local and remote instances.
-   *
-   * @command vactory_diff_config_compare
-   * @aliases vf-compare
-   * @usage drush vactory_diff_config_compare
-   *   Compare configurations from the configured remote URL.
-   */
-  public function compare() {
-    $this->output()->writeln('Starting configuration comparison...');
-
-    // Use the service method that orchestrates the entire process.
-    $result = $this->comparisonService->generateDiffReport();
-
-    if (!$result['success']) {
-      $this->logger()->error($result['message']);
-      return;
-    }
-
-    // Display summary.
-    $this->output()->writeln('');
-    $this->output()->writeln('Comparison complete!');
-    $this->output()->writeln('Remote URL: ' . $result['remote_url']);
-    $this->output()->writeln('');
-
-    // Get summary from results.
-    if (!empty($result)) {
-      $this->output()->writeln('Summary:');
-      $this->output()->writeln('- Added configurations: ' . ($result['added_count'] ?? 0));
-      $this->output()->writeln('- Modified configurations: ' . ($result['modified_count'] ?? 0));
-      $this->output()->writeln('- Deleted configurations: ' . ($result['deleted_count'] ?? 0));
-    }
-    else {
-      $this->output()->writeln('No differences found.');
-    }
-
-    $this->output()->writeln('');
-    $this->output()->writeln('Results saved to: private://config-diff/report.json');
-    $this->output()->writeln('View TODO list at: /admin/config/development/vactory-diff/todo');
+    // The profile version scheme does not follow drupal.org's: the sniff on
+    // the message layout does not apply.
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+    @trigger_error('Drupal\\vactory_diff_config_client\\Commands\\ConfigCompareCommands is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use Drupal\\vactory_diff_config_client\\Drush\\Commands\\ConfigCompareCommands instead. See https://github.com/voidagency/vactory_starter_kit/pull/1253', E_USER_DEPRECATED);
+    parent::__construct($comparison_service);
   }
 
 }
