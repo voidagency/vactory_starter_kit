@@ -6,6 +6,7 @@ use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The newsletter widget added with "Auto populate" renders.
@@ -17,6 +18,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_newsletter
  */
+#[RunTestsInSeparateProcesses]
 class NewsletterStaticTemplateTest extends KernelTestBase {
 
   /**

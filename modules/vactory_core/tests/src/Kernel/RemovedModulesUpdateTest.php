@@ -7,6 +7,7 @@ use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
 use Psr\Log\AbstractLogger;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Update 10004 of vactory_core cleans the sites of the three removed modules.
@@ -30,6 +31,7 @@ use Psr\Log\AbstractLogger;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class RemovedModulesUpdateTest extends KernelTestBase {
 
   /**

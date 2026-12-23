@@ -5,12 +5,14 @@ namespace Drupal\Tests\vactory_admin_hardening\Kernel;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the real routes of the config, Features and migrate_tools UIs.
  *
  * @group vactory_admin_hardening
  */
+#[RunTestsInSeparateProcesses]
 class SensitiveAdminRouteAccessTest extends KernelTestBase {
 
   /**
