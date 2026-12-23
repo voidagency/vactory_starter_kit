@@ -25,7 +25,7 @@ Changer le **comportement** d'un de ces points (même signature, résultat diff�
 
 ## Garde-fous (tests de `vactory_core`)
 Ils échouent en CI ; ne pas les contourner, corriger la cause :
-- `NoSecretsInProfileTest` : pas de secret dans le profil ;
+- `NoSecretsInProfileTest` : pas de secret dans le profil ; dans sa config livrée (`config/install`, `config/optional`), une clé nommée comme un secret (`secret`, `password`, `token`, `api_key`…, seuls ou en fin de nom après `_`) reste vide ; clés de ce nom sans secret dans `modules/vactory_core/tests/fixtures/`, chacune avec son ticket ;
 - `ComposerPatchesTest` : les patches du profil s'appliquent ;
 - `ShippedConfigSchemaTest` (PR #1019) : la config livrée suit son schéma ; les clés sans schéma connues sont listées dans `modules/vactory_core/tests/fixtures/`, chacune avec son ticket ;
 - `DrushCommandDeclarationTest` (PR #1024) : commandes Drush déclarées dans `src/Drush/Commands`, pas par le tag `drush.command` d'un `*.services.yml` ni dans un `drush.services.yml` (Redmine #71774) ; `DrushCommandDiscoveryTest` : Drush découvre et peut construire chaque commande du profil, noms et alias figés.
