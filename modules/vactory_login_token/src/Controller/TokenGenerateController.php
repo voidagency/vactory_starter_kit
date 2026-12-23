@@ -9,13 +9,15 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
+use Drupal\vactory_login_token\Form\LoginLinkConfirmForm;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * Class TokenGenerateController.
  *
  * A login link works once, for 24 hours at most, and only a hash of its token
- * is stored on the account (Redmine #71850).
+ * is stored on the account. Opening it shows a confirmation page, whose
+ * button logs in (Redmine #71850).
  *
  * @package Drupal\vactory_login_token\Controller
  */
@@ -124,7 +126,10 @@ class TokenGenerateController extends ControllerBase {
   }
 
   /**
-   * Function login user.
+   * Page of a login link: a confirmation page whose button logs in.
+   *
+   * Opening the link logs nobody in and does not use it (Redmine #71850): a
+   * mail client may open the links of a message before the person does.
    */
   public function login($id, $token) {
     $isAuthentifie = \Drupal::currentUser();
@@ -134,34 +139,38 @@ class TokenGenerateController extends ControllerBase {
       return new RedirectResponse($profile_url->toString());
     }
     \Drupal::service('page_cache_kill_switch')->trigger();
-    $profile_url = Url::fromRoute('vactory_login_token.authentication_profile')->toString();
+    $id = (string) $id;
+    $token = (string) $token;
+    $user_identifier = $this->floodIdentifier($id);
+    $allowed = $this->floodAllowed($user_identifier);
+    if (!$allowed || !$this->accountOfLink($id, $token)) {
+      return $this->refuse($user_identifier, $allowed);
+    }
+    return $this->formBuilder()->getForm(LoginLinkConfirmForm::class, $id, $token);
+  }
 
-    // Failed openings are limited like the login form (user.flood settings).
-    $flood = \Drupal::flood();
-    $flood_config = $this->config('user.flood');
-    $ip = (string) \Drupal::request()->getClientIp();
-    $user_identifier = mb_substr((string) $id, 0, 32) . ($flood_config->get('uid_only') ? '' : '-' . $ip);
-    $allowed = $flood->isAllowed(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_limit'), (int) $flood_config->get('ip_window'))
-      && $flood->isAllowed(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_limit'), (int) $flood_config->get('user_window'), $user_identifier);
-    // One opening at a time per account, so that a link works once.
+  /**
+   * Logs the account of a link in and uses the link, if it is still valid.
+   *
+   * Called by the button of the confirmation page.
+   */
+  public function logInWithLink(string $id, string $token): RedirectResponse {
+    $profile_url = Url::fromRoute('vactory_login_token.authentication_profile')->toString();
+    $user_identifier = $this->floodIdentifier($id);
+    $allowed = $this->floodAllowed($user_identifier);
+    // One login at a time per account, so that a link works once.
     $lock = \Drupal::lock();
-    $lock_name = 'vactory_login_token.login:' . mb_substr((string) $id, 0, 32);
+    $lock_name = 'vactory_login_token.login:' . mb_substr($id, 0, 32);
     $locked = $allowed && $lock->acquire($lock_name);
-    $account = $locked ? $this->accountOfLink((string) $id, (string) $token) : NULL;
+    $account = $locked ? $this->accountOfLink($id, $token) : NULL;
     if (!$account) {
       if ($locked) {
         $lock->release($lock_name);
       }
-      if ($allowed) {
-        $flood->register(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_window'));
-        $flood->register(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_window'), $user_identifier);
-      }
-      // One message, whatever the reason.
-      $this->messenger()->addMessage($this->t('This login link is not valid or has expired.'), MessengerInterface::TYPE_WARNING);
-      return new RedirectResponse($profile_url);
+      return $this->refuse($user_identifier, $allowed);
     }
 
-    $flood->clear(static::FLOOD_USER_EVENT, $user_identifier);
+    \Drupal::flood()->clear(static::FLOOD_USER_EVENT, $user_identifier);
     // The link works once.
     $account->set('field_token', NULL);
     $account->set('field_token_experation_date', NULL);
@@ -170,6 +179,38 @@ class TokenGenerateController extends ControllerBase {
     user_login_finalize($account);
     $destination = $this->config('vactory_login_token.settings')->get('destination');
     return new RedirectResponse(empty($destination) ? $profile_url : $destination);
+  }
+
+  /**
+   * Flood identifier of the account of a link, as for the login form.
+   */
+  protected function floodIdentifier(string $id): string {
+    $ip = (string) \Drupal::request()->getClientIp();
+    return mb_substr($id, 0, 32) . ($this->config('user.flood')->get('uid_only') ? '' : '-' . $ip);
+  }
+
+  /**
+   * Whether failed openings still allow this one (user.flood settings).
+   */
+  protected function floodAllowed(string $user_identifier): bool {
+    $flood = \Drupal::flood();
+    $flood_config = $this->config('user.flood');
+    return $flood->isAllowed(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_limit'), (int) $flood_config->get('ip_window'))
+      && $flood->isAllowed(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_limit'), (int) $flood_config->get('user_window'), $user_identifier);
+  }
+
+  /**
+   * Refuses a link: counts the failure and shows one message, whatever why.
+   */
+  protected function refuse(string $user_identifier, bool $allowed): RedirectResponse {
+    if ($allowed) {
+      $flood = \Drupal::flood();
+      $flood_config = $this->config('user.flood');
+      $flood->register(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_window'));
+      $flood->register(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_window'), $user_identifier);
+    }
+    $this->messenger()->addMessage($this->t('This login link is not valid or has expired.'), MessengerInterface::TYPE_WARNING);
+    return new RedirectResponse(Url::fromRoute('vactory_login_token.authentication_profile')->toString());
   }
 
   /**
