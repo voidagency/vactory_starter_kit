@@ -110,6 +110,17 @@ class CertificatWithoutNameFieldsTest extends KernelTestBase {
   }
 
   /**
+   * The name tokens are escaped, as any token value without markup.
+   */
+  public function testNameTokensAreEscaped(): void {
+    $html = $this->container->get('token')->replace('<h2>[quiz:user_first_name] [quiz:user_last_name]</h2>', [
+      'quiz_user_first_name' => '<img src="https://example.com/x.png">',
+      'quiz_user_last_name' => 'Doe & <b>Co</b>',
+    ]);
+    $this->assertSame('<h2>&lt;img src=&quot;https://example.com/x.png&quot;&gt; Doe &amp; &lt;b&gt;Co&lt;/b&gt;</h2>', $html);
+  }
+
+  /**
    * The cron writes the PDF and sends the mail, with the account name.
    */
   public function testQueueSendsTheMail(): void {
