@@ -8,6 +8,7 @@
 use Drupal\user\Entity\Role;
 use Drupal\vactory_core\ProfileModuleCopies;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
+use Drupal\vactory_core\Update\SearchAiPackagesRemover;
 use Drupal\vactory_core\Update\ViewTranslationSourceFixer;
 use Drupal\vactory_core\Update\ViewsJsonSourceRemover;
 
@@ -153,18 +154,20 @@ function vactory_core_update_10003(&$sandbox) {
 }
 
 /**
- * Cleans up vactory_redirect, vactory_seo_noindex, vactory_wysiwyg_301to200.
+ * Cleans up the modules removed from the profile.
  *
- * The three modules left the profile (#71340, #71341, #71342). A site that
- * still lists one of them is cleaned without calling the module installer,
- * which cannot uninstall a module whose code is gone. A site that lists none
- * of them is left as it is. views_json_source is left installed here: update
- * 10006 handles it.
+ * The modules vactory_redirect, vactory_seo_noindex, vactory_wysiwyg_301to200
+ * (#71340, #71341, #71342) and vactory_decoupled_search_ai (#71102) left the
+ * profile. A site that still lists one of them is cleaned without calling the
+ * module installer, which cannot uninstall a module whose code is gone. A site
+ * that lists none of them is left as it is. views_json_source is left
+ * installed here: update 10006 handles it; the modules of drupal/openai and
+ * voidagency/search_api_ai too: update 10007 handles them.
  */
 function vactory_core_update_10004() {
   $report = RemovedModulesCleaner::create()->clean();
   if (!$report) {
-    return t('None of vactory_redirect, vactory_seo_noindex and vactory_wysiwyg_301to200 is installed: nothing to do.');
+    return t('None of @modules is installed: nothing to do.', ['@modules' => implode(', ', RemovedModulesCleaner::MODULES)]);
   }
   return implode(' ', $report);
 }
@@ -225,4 +228,17 @@ function vactory_core_update_10005() {
  */
 function vactory_core_update_10006() {
   return ViewsJsonSourceRemover::create()->remove();
+}
+
+/**
+ * Removes the modules of drupal/openai and voidagency/search_api_ai.
+ *
+ * The profile no longer requires these packages (#71102): only
+ * vactory_decoupled_search_ai, removed (update 10004), used them. A listed
+ * module whose code is gone (composer install runs before drush updb) is
+ * removed from the stored data, as the module installer cannot uninstall it;
+ * one whose code is there is kept, the project requiring the package itself.
+ */
+function vactory_core_update_10007() {
+  return SearchAiPackagesRemover::create()->remove();
 }

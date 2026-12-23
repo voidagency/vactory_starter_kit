@@ -10,10 +10,11 @@ use Psr\Log\AbstractLogger;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Update 10004 of vactory_core cleans the sites of the three removed modules.
+ * Update 10004 of vactory_core cleans the sites of the removed modules.
  *
  * The modules vactory_redirect, vactory_seo_noindex and
- * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342).
+ * vactory_wysiwyg_301to200 left the profile (Redmine #71340, #71341, #71342),
+ * and so did vactory_decoupled_search_ai (Redmine #71102).
  * The state of a site that still lists them is written as the module installer
  * stored it (core.extension, system.schema, settings, view, filter, role), then
  * the update runs as "drush updb" runs it, without the code of the modules.
@@ -77,7 +78,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Writes the state of a site that lists the three modules.
+   * Writes the state of a site that lists the removed modules.
    *
    * The site also has views_json_source, which vactory_wysiwyg_301to200
    * depended on.
@@ -165,7 +166,7 @@ class RemovedModulesUpdateTest extends KernelTestBase {
   }
 
   /**
-   * The three modules are forgotten with their data, the others are not.
+   * The removed modules are forgotten with their data, the others are not.
    *
    * The module views_json_source stays in core.extension and system.schema:
    * update 10006 handles it.
@@ -300,6 +301,45 @@ class RemovedModulesUpdateTest extends KernelTestBase {
       $this->assertSame($site_view, array_key_exists(self::VIEWS_JSON_SOURCE, $this->config('core.extension')->get('module')), $case);
       $this->assertSame($site_view, $this->container->get('keyvalue')->get('system.schema')->has(self::VIEWS_JSON_SOURCE), $case);
       $this->assertStringContainsString($site_view ? 'kept' : 'removed from core.extension', $message, $case);
+    }
+  }
+
+  /**
+   * The site that enabled vactory_decoupled_search_ai, then 10004 and 10007.
+   *
+   * Its code is gone with the module (Redmine #71102), as is the code of the
+   * modules of drupal/openai and voidagency/search_api_ai that it needed: the
+   * packages left with the profile (module list service replaced by a stub,
+   * the rest of the container is real). Update 10004 forgets the module of the
+   * profile, update 10007 the contrib modules, and no module of the site is
+   * left without its code.
+   */
+  public function testSearchAiSiteIsCleaned(): void {
+    $contrib = ['openai', 'openai_embeddings', 'search_api_ai', 'search_api_pinecone'];
+    $extension = $this->config('core.extension');
+    $modules = $extension->get('module');
+    foreach (['vactory_decoupled_search_ai', ...$contrib] as $module) {
+      $modules[$module] = 0;
+      $this->container->get('keyvalue')->get('system.schema')->set($module, 8000);
+    }
+    $extension->set('module', $modules)->save();
+    $list = $this->createMock(ModuleExtensionList::class);
+    $list->method('exists')->willReturn(FALSE);
+    $this->container->set('extension.list.module', $list);
+
+    $message = (string) vactory_core_update_10004();
+    $this->assertArrayNotHasKey('vactory_decoupled_search_ai', $this->config('core.extension')->get('module'));
+    $this->assertStringContainsString('vactory_decoupled_search_ai', $message);
+    vactory_core_update_10007();
+
+    $left = $this->config('core.extension')->get('module');
+    $schema = $this->container->get('keyvalue')->get('system.schema');
+    foreach (['vactory_decoupled_search_ai', ...$contrib] as $module) {
+      $this->assertArrayNotHasKey($module, $left, $module);
+      $this->assertFalse($schema->has($module), $module);
+    }
+    foreach (self::$modules as $module) {
+      $this->assertArrayHasKey($module, $left, $module);
     }
   }
 

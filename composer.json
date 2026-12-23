@@ -152,10 +152,8 @@
     "drupal/jsonapi_cross_bundles": "^1.2",
     "drupal/gin": "^4.1.4 || ^5.0.16",
     "drupal/jsonapi_include": "^1.7",
-    "voidagency/search_api_ai": "^1.0@alpha",
     "voidagency/onesignal": "^3.1.1",
     "stevenmaguire/oauth2-keycloak": "^6.0",
-    "drupal/openai": "^1.0@beta",
     "voidagency/jquery_colorpicker": "^6.0.1",
     "drupal/merge_translations": "^2.0.1",
     "voidagency/easy_install": "^10.7",
@@ -242,9 +240,6 @@
       },
       "drupal/jsonapi_cross_bundles": {
         "Fix jsonapi cross bundles": "https://gist.githubusercontent.com/ismail-void/7e56262e60c81fbbd43874d37f145a6d/raw/95b5db1a582cdfe5c9ff987443b5ebc7f76e7766/fix-jsonapi-cross-bundles.patch"
-      },
-      "voidagency/search_api_ai": {
-        "Seach ai pinecone free account issue": "https://gist.githubusercontent.com/khalidbouhouch77/097184b7b3e611ff5e052902486601f3/raw/d7255c4f884aeb39eb68830d8cd77821eeee3634/search-api-pineconebackend-namespace-lang.patch"
       },
       "drupal/votingapi": {
         "Skip the vote cleanup for entities with a string ID (#3505963)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/47b2882bce318c4067284fd8f4cb7911f38ca1f0/patches/contrib/votingapi-3505963-skip-string-entity-ids.patch"
