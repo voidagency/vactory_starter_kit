@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Saving an announcement, with or without its display duration.
@@ -17,6 +18,7 @@ use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
  *
  * @group vactory_announcements
  */
+#[RunTestsInSeparateProcesses]
 class AnnouncementPresaveTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

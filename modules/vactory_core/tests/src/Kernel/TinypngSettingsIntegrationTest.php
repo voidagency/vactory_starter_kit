@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tinypng\Form\SettingsForm;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * TinyPNG, required by the profile: its settings are saved.
@@ -14,6 +15,7 @@ use Drupal\tinypng\Form\SettingsForm;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class TinypngSettingsIntegrationTest extends KernelTestBase {
 
   /**

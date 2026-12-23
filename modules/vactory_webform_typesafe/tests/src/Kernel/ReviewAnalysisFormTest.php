@@ -6,6 +6,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\vactory_webform_typesafe\Form\ReviewAnalysisForm;
 use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformSubmissionInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 require_once __DIR__ . '/TypeSafeKernelTestBase.php';
 
@@ -14,6 +15,7 @@ require_once __DIR__ . '/TypeSafeKernelTestBase.php';
  *
  * @group vactory_webform_typesafe
  */
+#[RunTestsInSeparateProcesses]
 class ReviewAnalysisFormTest extends TypeSafeKernelTestBase {
 
   /**
