@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Unit;
 
 use Drupal\Tests\UnitTestCase;
+use Drupal\Tests\vactory_core\Traits\RequiresRepositoryFilesTrait;
 
 /**
  * Private files of a scripts/stack instance (Redmine #73205).
@@ -17,16 +18,20 @@ use Drupal\Tests\UnitTestCase;
  */
 class StackPrivateFilesTest extends UnitTestCase {
 
+  use RequiresRepositoryFilesTrait;
+
   /**
-   * Directory of scripts/stack.
+   * Returns the directory of scripts/stack, absent from the Composer package.
    */
-  private const STACK = __DIR__ . '/../../../../../scripts/stack';
+  private function stack(): string {
+    return $this->requireRepositoryPath('scripts/stack');
+  }
 
   /**
    * Returns the regular expression of the nginx rule.
    */
   private function rulePattern(): string {
-    $conf = self::STACK . '/templates/nginx-private-files.conf';
+    $conf = $this->stack() . '/templates/nginx-private-files.conf';
     $this->assertFileExists($conf);
     $text = file_get_contents($conf);
     // Server-level "if": a regex location added by the stack would lose
@@ -66,7 +71,7 @@ class StackPrivateFilesTest extends UnitTestCase {
    * The rule is copied into the ddev config and checked by "stack up".
    */
   public function testStackInstallsAndChecksRule(): void {
-    $script = file_get_contents(self::STACK . '/stack');
+    $script = file_get_contents($this->stack() . '/stack');
     $copy = 'cp "$STACK_TPL/nginx-private-files.conf" "$d/.ddev/nginx/stack-private-files.conf"';
     $this->assertTrue(str_contains($script, $copy), 'write_ddev_config copies the rule: ' . $copy);
     $this->assertSame(1, preg_match('/^check_private_files\(\) \{/m', $script), 'Function check_private_files expected.');
