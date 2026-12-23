@@ -92,11 +92,8 @@ class ViewsToApi {
             $entity_ids = array_map(function (array $item) {
               return $item['target_id'];
             }, $filter);
-            // @todo Saisir plusieurs valeurs sous la forme 1+2+3 (pour OR) ou
-            //   1,2,3 (pour AND).
-            // @todo need OR & AND between two filters or more, see
-            //   https://www.drupal.org/project/views_contextual_filters_or
-            // OR by default.
+            // OR only, between values and between filters: AND is followed
+            // in Redmine #73247.
             $condition = "+";
             $rule = implode($condition, $entity_ids);
             array_push($args_filters, $rule);

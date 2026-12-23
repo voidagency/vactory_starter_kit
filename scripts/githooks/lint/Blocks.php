@@ -25,7 +25,7 @@ $finder->files()
         return $file->isReadable();
   })
   ->name(sprintf('/\\.(%s)$/', implode('|', ['php'])))
-// @todo add profile
+  // Blocks of submodules not checked yet: Redmine #73249.
   ->in(dirname(dirname(dirname(__DIR__))) . '/modules/*/src/Plugin/Block');
 
 if (!$finder->hasResults()) {

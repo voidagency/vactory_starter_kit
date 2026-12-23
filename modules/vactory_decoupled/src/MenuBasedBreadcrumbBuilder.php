@@ -224,7 +224,7 @@ class MenuBasedBreadcrumbBuilder {
         /** @var \Drupal\Core\Url $link */
         $link = $menuLink->getUrlObject();
         $link->setOption('language', $language);
-        // @todo homepage link > compare with site settings node and remove /hompage.
+        // Homepage link shown with its alias: see Redmine #73248.
         $links[] = Link::fromTextAndUrl($menuLink->label(), $link);
       }
     }
