@@ -12,7 +12,9 @@ use PHP_CodeSniffer\Files\DummyFile;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
 
-require_once dirname(dirname(dirname(__DIR__))) . '/vendor/squizlabs/php_codesniffer/autoload.php';
+// vendor/ given by the pre-commit hook (Redmine #72411), else this tree's.
+$vendor = getenv('VACTORY_HOOK_VENDOR') ?: dirname(__DIR__, 3) . '/vendor';
+require_once $vendor . '/squizlabs/php_codesniffer/autoload.php';
 
 $finder = new Finder();
 $finder->files()
