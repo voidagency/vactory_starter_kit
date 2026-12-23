@@ -11,12 +11,14 @@ use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\vactory_node_view_count\Controller\VactoryNodeViewCountController;
 use Symfony\Component\HttpFoundation\Request;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Limit of views counted per node and per IP address, set in settings.php.
  *
  * @group vactory_node_view_count
  */
+#[RunTestsInSeparateProcesses]
 class ViewCountFloodTest extends KernelTestBase {
 
   use UserCreationTrait;

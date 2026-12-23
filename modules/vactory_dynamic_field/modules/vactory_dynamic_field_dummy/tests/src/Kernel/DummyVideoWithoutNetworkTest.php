@@ -11,6 +11,7 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
 use Psr\Http\Message\RequestInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The video of the dummy content does not call the network.
@@ -22,6 +23,7 @@ use Psr\Http\Message\RequestInterface;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class DummyVideoWithoutNetworkTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;
