@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_quiz_certificat\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The certificate fields are added to the displays of the quiz on install.
@@ -15,6 +16,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatInstallTest extends KernelTestBase {
 
   /**

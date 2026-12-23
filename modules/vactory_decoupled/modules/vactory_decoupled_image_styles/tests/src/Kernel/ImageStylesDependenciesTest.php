@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_decoupled_image_styles\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_decoupled_image_styles\ImageStylesService;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Vactory_decoupled_image_styles has the modules its services need declared.
@@ -16,6 +17,7 @@ use Drupal\vactory_decoupled_image_styles\ImageStylesService;
  * @group vactory_decoupled_image_styles
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class ImageStylesDependenciesTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
