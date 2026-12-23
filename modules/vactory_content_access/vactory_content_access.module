@@ -228,7 +228,7 @@ function vactory_content_access_node_access_records(NodeInterface $node) {
         array_push($types, $key);
       }
     }
-    if (in_array($node->bundle(), $types) && is_private_node($node)) {
+    if (in_array($node->bundle(), $types) && vactory_content_access_is_private_node($node)) {
       $grants[] = [
         'realm' => 'vactory_content_access',
         'gid' => $node->id(),
@@ -243,12 +243,10 @@ function vactory_content_access_node_access_records(NodeInterface $node) {
   return $grants;
 }
 
-// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- Fonctions publiques anciennes (is_private_node, get_user_grants, flush_user_access_cache) : les renommer changerait l'API (Redmine #71355).
-
 /**
  * Check if node is private.
  */
-function is_private_node(NodeInterface $node) {
+function vactory_content_access_is_private_node(NodeInterface $node) {
   $count = 0;
   if ($node->hasField('field_content_access_groups') && !empty($node->get('field_content_access_groups')->getValue())) {
     $count++;
@@ -291,7 +289,7 @@ function vactory_content_access_node_grants(AccountInterface $account, $op) {
         }
       }
       // Get user grants IDs.
-      $user_grants = get_user_grants($user, $types);
+      $user_grants = vactory_content_access_get_user_grants($user, $types);
     }
     $grants['vactory_content_access'] = $user_grants;
 
@@ -302,7 +300,7 @@ function vactory_content_access_node_grants(AccountInterface $account, $op) {
 /**
  * Get User Grants.
  */
-function get_user_grants($user, $types) {
+function vactory_content_access_get_user_grants($user, $types) {
   $cid = 'vactory_users_grants_' . $user->id() . $user->get('name')->value;
   $user_grants = !empty(Drupal::cache()->get($cid)) ? Drupal::cache()->get($cid)->data : [];
   if (empty($user_grants) && !empty($types)) {
@@ -342,7 +340,7 @@ function vactory_content_access_node_presave(EntityInterface $entity) {
   $bundle = $entity->bundle();
   $is_access_listing = $config->get($bundle . '_listing_access');
   if ($is_access_listing) {
-    flush_user_access_cache();
+    vactory_content_access_flush_user_access_cache();
   }
 }
 
@@ -352,7 +350,7 @@ function vactory_content_access_node_presave(EntityInterface $entity) {
  * Invalidates a cache tag: works with every cache backend (database,
  * memcache, redis), unlike a DELETE on the cache_default table.
  */
-function flush_user_access_cache() {
+function vactory_content_access_flush_user_access_cache() {
   Cache::invalidateTags(['vactory_content_access_grants']);
 }
 
@@ -362,4 +360,46 @@ function flush_user_access_cache() {
 function vactory_content_access_user_logout(AccountInterface $account) {
   $cid = 'vactory_users_grants_' . $account->id() . $account->getAccountName();
   Drupal::cache()->delete($cid);
+}
+
+// phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix, Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat, Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- Anciens noms, dépréciés (Redmine #73033).
+
+/**
+ * Check if node is private.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. Use vactory_content_access_is_private_node().
+ *
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
+ */
+function is_private_node(NodeInterface $node) {
+  @trigger_error('is_private_node() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. Use vactory_content_access_is_private_node() instead. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
+  return vactory_content_access_is_private_node($node);
+}
+
+/**
+ * Get User Grants.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. Use vactory_content_access_get_user_grants().
+ *
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
+ */
+function get_user_grants($user, $types) {
+  @trigger_error('get_user_grants() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. Use vactory_content_access_get_user_grants() instead. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
+  return vactory_content_access_get_user_grants($user, $types);
+}
+
+/**
+ * Flush vactory content access users grants cache.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. Use
+ *   vactory_content_access_flush_user_access_cache().
+ *
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
+ */
+function flush_user_access_cache() {
+  @trigger_error('flush_user_access_cache() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. Use vactory_content_access_flush_user_access_cache() instead. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
+  vactory_content_access_flush_user_access_cache();
 }

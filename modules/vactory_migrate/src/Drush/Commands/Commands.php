@@ -5,6 +5,7 @@ namespace Drupal\vactory_migrate\Drush\Commands;
 use Drupal\vactory_migrate\Services\Import;
 use Drupal\vactory_migrate\Services\Rollback;
 use Drush\Commands\DrushCommands;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Vactory migrate drush commands.
@@ -29,8 +30,19 @@ class Commands extends DrushCommands {
    * Constructor.
    */
   public function __construct(Rollback $rollback, Import $import) {
+    parent::__construct();
     $this->rollbackService = $rollback;
     $this->importService = $import;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('vactory_migrate.rollback'),
+      $container->get('vactory_migrate.import'),
+    );
   }
 
   /**

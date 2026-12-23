@@ -3,12 +3,14 @@
 namespace Drupal\Tests\vactory_quiz\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests that the update enables the dependencies declared in 3.3.0.
  *
  * @group vactory_quiz
  */
+#[RunTestsInSeparateProcesses]
 class QuizUpdateDependenciesTest extends KernelTestBase {
 
   /**
