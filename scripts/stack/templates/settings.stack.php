@@ -56,15 +56,49 @@ $settings['BASE_FRONTEND_URL'] = getenv('BASE_FRONTEND_URL') ?: NULL;
 $settings['FRONTEND_CACHE_KEY'] = NULL;
 
 // Secrets de l'instance, montés en lecture seule.
+$stack_env = [];
 $stack_secrets_file = '/var/www/stack/secrets.env';
 if (is_readable($stack_secrets_file)) {
   foreach (file($stack_secrets_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $stack_line) {
-    if (str_starts_with($stack_line, 'FRONTEND_CACHE_KEY=')) {
-      $settings['FRONTEND_CACHE_KEY'] = substr($stack_line, strlen('FRONTEND_CACHE_KEY='));
+    if ($stack_line[0] !== '#' && str_contains($stack_line, '=')) {
+      [$stack_key, $stack_value] = explode('=', $stack_line, 2);
+      $stack_env[$stack_key] = $stack_value;
     }
   }
 }
-unset($stack_secrets_file, $stack_line);
+if (isset($stack_env['FRONTEND_CACHE_KEY'])) {
+  $settings['FRONTEND_CACHE_KEY'] = $stack_env['FRONTEND_CACHE_KEY'];
+}
+
+// Keycloak partagé des instances (« stack up <nom> --keycloak », Redmine
+// #71573). Adresse publique (navigateur, émetteur des jetons) et adresse
+// vue du conteneur (host.docker.internal) pour les appels du serveur.
+if (!empty($stack_env['STACK_KC_CLIENT_SECRET']) && !empty($stack_env['STACK_KC_PUBLIC_URL'])) {
+  $stack_kc_public = $stack_env['STACK_KC_PUBLIC_URL'] . '/realms/' . $stack_env['STACK_KC_REALM'];
+  $stack_kc_internal = $stack_env['STACK_KC_INTERNAL_URL'] . '/realms/' . $stack_env['STACK_KC_REALM'];
+  $settings['KEYCLOAK_ISSUER'] = $stack_kc_public;
+  $settings['KEYCLOAK_JWKS_URI'] = $stack_kc_internal . '/protocol/openid-connect/certs';
+  // Jetons des tests : client public de l'instance (azp).
+  $settings['KEYCLOAK_AUDIENCE'] = $stack_env['STACK_KC_API_CLIENT_ID'];
+  // Tests ExistingSite du chemin Keycloak (KeycloakBrowserTrait).
+  $settings['vactory_test_keycloak'] = [
+    'token_url' => $stack_kc_internal . '/protocol/openid-connect/token',
+    'client_id' => $stack_env['STACK_KC_API_CLIENT_ID'],
+    'server_url' => $stack_env['STACK_KC_INTERNAL_URL'],
+    'frontend_url' => $stack_env['STACK_KC_PUBLIC_URL'],
+    'realm' => $stack_env['STACK_KC_REALM'],
+    'confidential_client' => [$stack_env['STACK_KC_CLIENT_ID'], $stack_env['STACK_KC_CLIENT_SECRET']],
+    'users' => [
+      'verified' => [$stack_env['STACK_KC_USER_VERIFIED'], $stack_env['STACK_KC_USER_VERIFIED_PASSWORD']],
+      'unverified' => [$stack_env['STACK_KC_USER_UNVERIFIED'], $stack_env['STACK_KC_USER_UNVERIFIED_PASSWORD']],
+    ],
+  ];
+  // Client SSO de vactory_sso (oauth_login_oauth2) : écrit dans la config
+  // par « stack up » (setup.php, étape keycloak), son secret étant chiffré
+  // avec la clé privée du site.
+  unset($stack_kc_public, $stack_kc_internal);
+}
+unset($stack_secrets_file, $stack_line, $stack_key, $stack_value, $stack_env);
 
 // Réglages locaux de l'instance (scripts/stack/keycloak-test-settings…).
 if (is_readable(__DIR__ . '/settings.stack.local.php')) {
