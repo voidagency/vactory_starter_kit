@@ -79,7 +79,7 @@ class StackKeycloakTest extends UnitTestCase {
       'STACK_KC_REALM=vactory-test',
       'STACK_KC_SITE_URL=https://vsk-kc1.ddev.site',
       'STACK_KC_CLIENT_ID=vsk-kc1',
-      'STACK_KC_API_CLIENT_ID=vsk-kc1-api',
+      'STACK_KC_API_CLIENT_ID=vsk-kc1.api',
       'STACK_KC_USER_VERIFIED=kc1-verified',
       'STACK_KC_USER_UNVERIFIED=kc1-unverified',
       'STACK_KC_CLIENT_SECRET=client-secret',
@@ -96,11 +96,11 @@ class StackKeycloakTest extends UnitTestCase {
     $this->assertSame('cache-key', $settings['FRONTEND_CACHE_KEY']);
     $this->assertSame('http://localhost:8080/realms/vactory-test', $settings['KEYCLOAK_ISSUER']);
     $this->assertSame('http://host.docker.internal:8080/realms/vactory-test/protocol/openid-connect/certs', $settings['KEYCLOAK_JWKS_URI']);
-    $this->assertSame('vsk-kc1-api', $settings['KEYCLOAK_AUDIENCE']);
+    $this->assertSame('vsk-kc1.api', $settings['KEYCLOAK_AUDIENCE']);
 
     $test = $settings['vactory_test_keycloak'];
     $this->assertSame('http://host.docker.internal:8080/realms/vactory-test/protocol/openid-connect/token', $test['token_url']);
-    $this->assertSame('vsk-kc1-api', $test['client_id']);
+    $this->assertSame('vsk-kc1.api', $test['client_id']);
     $this->assertSame('http://host.docker.internal:8080', $test['server_url']);
     $this->assertSame('http://localhost:8080', $test['frontend_url']);
     $this->assertSame('vactory-test', $test['realm']);
@@ -164,6 +164,12 @@ class StackKeycloakTest extends UnitTestCase {
     // Secrets never printed: the helper prints names and counts only.
     $helper = file_get_contents(self::STACK . '/lib/keycloak.py');
     $this->assertDoesNotMatchRegularExpression("/print\\([^)]*(SECRET|PASSWORD|access_token)/", $helper);
+    // Client ids of two instances never collide: the suffix of the public
+    // client has a character refused in an instance name ("vsk-a-api" would
+    // be the site client of the instance "a-api").
+    $this->assertSame(1, preg_match("/^API_SUFFIX = '([^']+)'$/m", $helper, $suffix));
+    $this->assertDoesNotMatchRegularExpression('/^[a-z0-9-]*$/', $suffix[1]);
+    $this->assertSame(1, preg_match("/grep -Eq '\\^\\[a-z0-9-\\]\\{1,20\\}\\$'/", $script), 'Instance names: a-z, 0-9 and "-" only.');
   }
 
 }

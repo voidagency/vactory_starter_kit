@@ -14,8 +14,9 @@ Sous-commandes :
   token <url> <realm> <secrets.env> <verified|unverified> <fichier>
 
 Par instance <nom> : client confidentiel « vsk-<nom> » (connexion du site,
-adresses de retour du site), client public « vsk-<nom>-api » (jeton par mot
-de passe, tests de l'API), comptes « <nom>-verified » (e-mail vérifié) et
+adresses de retour du site), client public « vsk-<nom>.api » (jeton par mot
+de passe, tests de l'API ; le point, interdit dans un nom d'instance, évite
+qu'une instance « a-api » prenne le client de « a »), comptes « <nom>-verified » (e-mail vérifié) et
 « <nom>-unverified ».
 """
 
@@ -29,6 +30,8 @@ import urllib.parse
 import urllib.request
 
 PREFIX = 'vsk-'
+# Suffixe du client public : « . » n'est pas permis dans un nom d'instance.
+API_SUFFIX = '.api'
 USERS = {
     'verified': ('Jane', 'Verified', True, '+212600000001'),
     'unverified': ('Joe', 'Unverified', False, '+212600000002'),
@@ -75,7 +78,7 @@ def instance_values(name, site, public, internal, realm, current):
         'STACK_KC_REALM': realm,
         'STACK_KC_SITE_URL': site,
         'STACK_KC_CLIENT_ID': PREFIX + name,
-        'STACK_KC_API_CLIENT_ID': PREFIX + name + '-api',
+        'STACK_KC_API_CLIENT_ID': PREFIX + name + API_SUFFIX,
         'STACK_KC_USER_VERIFIED': name + '-verified',
         'STACK_KC_USER_UNVERIFIED': name + '-unverified',
     }
@@ -143,7 +146,7 @@ def phone_mapper(label, claim, nested):
 
 def api_client(name):
     return {
-        'clientId': PREFIX + name + '-api',
+        'clientId': PREFIX + name + API_SUFFIX,
         'name': 'Instance stack %s (jetons des tests)' % name,
         'enabled': True,
         'protocol': 'openid-connect',
@@ -286,7 +289,7 @@ def cmd_register(url, admin_env, realm, name, secrets_env, site, internal):
 
 def cmd_unregister(url, admin_env, realm, name):
     admin = Admin(url, admin_env, realm)
-    clients = admin.delete_client(PREFIX + name) + admin.delete_client(PREFIX + name + '-api')
+    clients = admin.delete_client(PREFIX + name) + admin.delete_client(PREFIX + name + API_SUFFIX)
     users = sum(admin.delete_user('%s-%s' % (name, kind)) for kind in USERS)
     print('%d client(s) et %d compte(s) retirés' % (clients, users))
     return 0
@@ -296,7 +299,7 @@ def cmd_instances(url, admin_env, realm):
     admin = Admin(url, admin_env, realm)
     for client in admin.call('GET', '/clients?max=1000'):
         cid = client.get('clientId', '')
-        if cid.startswith(PREFIX) and not cid.endswith('-api') and not client.get('publicClient'):
+        if cid.startswith(PREFIX) and not cid.endswith(API_SUFFIX) and not client.get('publicClient'):
             print(cid[len(PREFIX):])
     return 0
 

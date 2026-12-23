@@ -171,7 +171,7 @@ stack keycloak down && stack keycloak up       # realm neuf ; les instances qui 
 
 **Par instance**, dans le realm :
 - client confidentiel `vsk-<nom>` : connexion du site, adresses de retour `https://vsk-<nom>.ddev.site/*` (`/mo_callback`, `/mo_login` et leurs préfixes de langue, retour de `vactory_keycloak`) et `http://localhost/*` (le site vu de son conteneur, pour les tests ExistingSite) ;
-- client public `vsk-<nom>-api` : jeton par mot de passe (tests de l'API, `stack keycloak token`) ;
+- client public `vsk-<nom>.api` : jeton par mot de passe (tests de l'API, `stack keycloak token`) ;
 - comptes `<nom>-verified` (e-mail vérifié) et `<nom>-unverified` (e-mail non vérifié), e-mails `<nom>.verified@example.com` et `<nom>.unverified@example.com`, prénom, nom et téléphone (pour la correspondance des champs de `vactory_sso`).
 
 Secrets générés une fois (secret du client, mots de passe des deux comptes), rangés dans `secrets.env` de l'instance (`STACK_KC_*`), jamais affichés. Deux instances ont chacune leurs clients et leurs comptes : un jeton d'une instance est refusé par l'autre (`KEYCLOAK_AUDIENCE`). `stack rm` retire les clients et les comptes de l'instance (rien à faire si Keycloak est arrêté : il repart neuf).
@@ -179,7 +179,7 @@ Secrets générés une fois (secret du client, mots de passe des deux comptes), 
 **Réglages de l'instance** (`settings.stack.php`, lus dans `secrets.env` à chaque requête) :
 - `KEYCLOAK_ISSUER` : `http://localhost:8080/realms/vactory-test`, adresse publique, celle du navigateur et de l'émetteur des jetons ;
 - `KEYCLOAK_JWKS_URI` : `http://host.docker.internal:8080/realms/vactory-test/protocol/openid-connect/certs`, adresse vue du conteneur web ;
-- `KEYCLOAK_AUDIENCE` : `vsk-<nom>-api` (client des jetons de test ; pas de ligne « Keycloak: audience » au rapport d'état) ;
+- `KEYCLOAK_AUDIENCE` : `vsk-<nom>.api` (client des jetons de test ; pas de ligne « Keycloak: audience » au rapport d'état) ;
 - `vactory_test_keycloak` : réglages des tests ExistingSite (`KeycloakBrowserTrait`) ;
 - `oauth_login_oauth2.settings` en surcharge (`$config`), active dès que `vactory_sso` est activé : client `vsk-<nom>`, autorisation sur l'adresse publique, jeton et userinfo sur l'adresse du conteneur, retour `/mo_login`. Rien n'est écrit dans la base : le formulaire du module montre les valeurs enregistrées, pas la surcharge.
 

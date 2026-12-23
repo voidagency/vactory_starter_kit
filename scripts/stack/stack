@@ -511,7 +511,7 @@ d = {
   "cache": e["S_NO_CACHE"] != "1",
   # Sans secret : identifiants des clients et des comptes, mots de passe dans secrets.
   "keycloak": {"enabled": True, "issuer": e["S_KC_ISSUER"], "internal": e["S_KC_INTERNAL"],
-               "client_id": "vsk-" + e["S_NAME"], "api_client_id": "vsk-" + e["S_NAME"] + "-api",
+               "client_id": "vsk-" + e["S_NAME"], "api_client_id": "vsk-" + e["S_NAME"] + ".api",
                "users": [e["S_NAME"] + "-verified", e["S_NAME"] + "-unverified"],
                "tokens": e["S_INST"] + "/keycloak"} if e["S_KEYCLOAK"] == "1" else {"enabled": False},
 }
