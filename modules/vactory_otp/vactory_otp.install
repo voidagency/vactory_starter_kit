@@ -29,3 +29,46 @@ function vactory_otp_update_9501() {
   \Drupal::entityDefinitionUpdateManager()
     ->installFieldStorageDefinition('otp', 'user', 'user', $storage_definition);
 }
+
+/**
+ * Empties the API key of vactory_otp when it is the one of the site template.
+ *
+ * Sites installed from the config of the project template received the same
+ * API key, no longer valid. Only that value is removed: a key set by the site
+ * is kept (Redmine #73165).
+ */
+function vactory_otp_update_10001() {
+  // SHA-256 of the API key of the template config: the key itself is not
+  // written here.
+  $template_keys = ['7c2a2a08c153b917d04da487fc30ee4949ca3cb5676346a7ecc9207032222daa'];
+  if (_vactory_otp_clear_known_api_key($template_keys)) {
+    return t('The API key of vactory_otp that came with the site template has been removed from vactory_otp.settings. Set the key of the site in settings.php.');
+  }
+  return t('The API key of vactory_otp is not the one of the site template: nothing to do.');
+}
+
+/**
+ * Empties vactory_otp.settings:api_key if its SHA-256 is one of the given.
+ *
+ * @param string[] $known_sha256
+ *   SHA-256 hashes, in hexadecimal, of the keys to remove.
+ *
+ * @return bool
+ *   TRUE when the stored key was removed.
+ */
+function _vactory_otp_clear_known_api_key(array $known_sha256): bool {
+  // The stored value, without the override of settings.php.
+  $config = \Drupal::configFactory()->getEditable('vactory_otp.settings');
+  $stored = (string) $config->get('api_key');
+  if ($stored === '') {
+    return FALSE;
+  }
+  $hash = hash('sha256', $stored);
+  foreach ($known_sha256 as $known) {
+    if (hash_equals($known, $hash)) {
+      $config->set('api_key', '')->save();
+      return TRUE;
+    }
+  }
+  return FALSE;
+}

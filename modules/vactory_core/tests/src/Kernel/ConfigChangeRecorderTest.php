@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\vactory_core\Functional\ConfigChangeRecorder;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Config changed by a test that fails is restored by the next one.
@@ -17,6 +18,7 @@ use Drupal\Tests\vactory_core\Functional\ConfigChangeRecorder;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class ConfigChangeRecorderTest extends KernelTestBase {
 
   /**

@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\vactory_core\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * The Twig function simplify_menu() runs with vactory_core alone.
  *
@@ -16,6 +18,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
  * @group vactory_core
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class SimplifyMenuDeclaredDependenciesTest extends ModuleInstallTestBase {
 
   /**

@@ -15,7 +15,7 @@ archive: false
 id: events_register
 title: 'Events register'
 description: 'Le formulaire d&#39;inscription aux &eacute;v&eacute;nements &agrave; venir.'
-category: ''
+categories: {  }
 elements: |-
   node_id:
     '#type': hidden

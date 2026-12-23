@@ -7,6 +7,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_dynamic_field\Element\DynamicViews;
 use Drupal\vactory_dynamic_field\Form\ModalForm;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class DynamicViewsModalTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

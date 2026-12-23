@@ -46,3 +46,87 @@ views.style.vactory_views_grid:
     row_class_custom:
       type: string
       label: 'Custom row classes'
+
+# Style vactory_views_slider: the options of
+# _vactory_views_slider_default_settings(), cast again by
+# _vactory_views_slider_format_settings() before they reach the slider.
+views.style.vactory_views_slider:
+  type: views_style
+  label: 'Slider (Vactory)'
+  mapping:
+    slidesToShow:
+      type: integer
+      label: 'Slides to show'
+    slidesToScroll:
+      type: integer
+      label: 'Slides to scroll'
+    speed:
+      type: integer
+      label: 'Speed (ms)'
+    infinite:
+      type: boolean
+      label: 'Infinite'
+    dots:
+      type: boolean
+      label: 'Dots'
+    arrows:
+      type: boolean
+      label: 'Arrows'
+    centerMode:
+      type: boolean
+      label: 'Center mode'
+    cssEase:
+      type: string
+      label: 'CSS easing'
+    responsive:
+      type: mapping
+      label: 'Mobile settings'
+      mapping:
+        breakpoint:
+          type: string
+          label: 'Breakpoint'
+        settings:
+          type: mapping
+          label: 'Settings below the breakpoint'
+          mapping:
+            slidesToShow:
+              type: integer
+              label: 'Slides to show'
+            slidesToScroll:
+              type: integer
+              label: 'Slides to scroll'
+            infinite:
+              type: boolean
+              label: 'Infinite'
+            dots:
+              type: boolean
+              label: 'Dots'
+            arrows:
+              type: boolean
+              label: 'Arrows'
+            centerMode:
+              type: boolean
+              label: 'Center mode'
+
+# Style vactory_views_masonry: the options of
+# _vactory_views_masonry_default_settings(), cast again by
+# _vactory_views_masonry_format_settings().
+views.style.vactory_views_masonry:
+  type: views_style
+  label: 'Masonry (Vactory)'
+  mapping:
+    transitionDuration:
+      type: string
+      label: 'Transition duration'
+    stagger:
+      type: integer
+      label: 'Stagger (ms)'
+    resize:
+      type: boolean
+      label: 'Resize'
+    horizontalOrder:
+      type: boolean
+      label: 'Horizontal order'
+    originTop:
+      type: boolean
+      label: 'Origin top'

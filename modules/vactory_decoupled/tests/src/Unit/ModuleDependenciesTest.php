@@ -64,7 +64,6 @@ class ModuleDependenciesTest extends UnitTestCase {
     $root = dirname(__DIR__, 3) . '/modules';
     return [
       'vactory_decoupled_flag' => [$root . '/vactory_decoupled_flag'],
-      'vactory_decoupled_search_ai' => [$root . '/vactory_decoupled_search/modules/vactory_decoupled_search_ai'],
     ];
   }
 

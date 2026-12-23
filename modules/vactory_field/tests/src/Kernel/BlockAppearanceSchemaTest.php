@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_field\Kernel;
 
 use Drupal\block\Entity\Block;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The appearance settings of a block (width, spacing) follow their schema.
@@ -15,6 +16,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_field
  */
+#[RunTestsInSeparateProcesses]
 class BlockAppearanceSchemaTest extends KernelTestBase {
 
   /**

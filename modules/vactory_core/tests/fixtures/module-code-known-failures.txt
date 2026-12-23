@@ -1,4 +1,3 @@
 # Modules whose code cannot be built even with their declared dependencies,
 # each with its ticket (ModuleInstallsAloneTest, Redmine #72855).
 # Format: module | ticket.
-vactory_decoupled_search_ai | #71102

@@ -2,73 +2,125 @@
 
 namespace Drupal\vactory_login_token\Controller;
 
-use DateTime;
+use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\user\Entity\User;
+use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * Class TokenGenerateController.
+ *
+ * A login link works once, for 24 hours at most, and only a hash of its token
+ * is stored on the account (Redmine #71850).
  *
  * @package Drupal\vactory_login_token\Controller
  */
 class TokenGenerateController extends ControllerBase {
 
   /**
-   * Return page content.
+   * Longest lifetime of a login link, in seconds.
+   */
+  public const MAX_LIFETIME = 86400;
+
+  /**
+   * Flood event of the failed openings of a link, per IP address.
+   */
+  public const FLOOD_IP_EVENT = 'vactory_login_token.failed_login_ip';
+
+  /**
+   * Flood event of the failed openings of a link, per account.
+   */
+  public const FLOOD_USER_EVENT = 'vactory_login_token.failed_login_user';
+
+  /**
+   * Generates a login link for the account and shows it once.
    */
   public function content($user) {
-    $_entity = User::load($user);
-    $_token = $_entity->get('field_token')->getValue();
-    if (empty($_token)) {
-      $this->generateToken($user, "generate");
-      $_entity = User::load($user);
-      $_token = $_entity->get('field_token')->getValue();
+    return $this->linkPage($user, 'generate');
+  }
+
+  /**
+   * Replaces the login link of the account and shows it once.
+   */
+  public function regenerer($user) {
+    return $this->linkPage($user, 'regeneated');
+  }
+
+  /**
+   * Page showing a new login link of the account.
+   */
+  protected function linkPage($user, string $from): array {
+    $token = $this->generateToken($user, $from);
+    if ($token === NULL) {
+      return ['#markup' => $this->t('Login links are not available for this account.')];
     }
     $reginererUrl = Url::fromRoute('vactory_login_token.regenerate_token', ['user' => $user])->toString();
-    $tokenUrl = Url::fromRoute('vactory_login_token.login_with_token', ['id' => $user, 'token' => $_token[0]['value']])->toString();
+    $tokenUrl = Url::fromRoute('vactory_login_token.login_with_token', ['id' => $user, 'token' => $token])->toString();
     return [
       '#theme' => 'token_details',
       '#content' => [
-        "token" => $_token[0]['value'],
+        'token' => $token,
         'url' => $reginererUrl,
         'token_url' => $tokenUrl,
       ],
+      '#cache' => ['max-age' => 0],
     ];
   }
 
   /**
-   * Function to regenerate Token.
+   * Generates a login link for the account; its previous link stops working.
+   *
+   * @return string|null
+   *   The token of the link, or NULL when the account cannot have one (unknown
+   *   account, or administration account).
    */
-  public function regenerer($user) {
-    $this->generateToken($user, "regeneated");
-    $token_url = Url::fromRoute('vactory_login_token.generate_token', ['user' => $user]);
-    $redirect = new RedirectResponse($token_url->toString());
-    $redirect->send();
+  public function generateToken($userId, $from) {
+    $entity = User::load($userId);
+    if (!$entity instanceof UserInterface || $entity->isAnonymous() || static::isAdministrationAccount($entity)) {
+      $this->messenger()->addMessage($this->t('Login links are not available for this account.'), MessengerInterface::TYPE_WARNING);
+      return NULL;
+    }
+    $token = Crypt::randomBytesBase64(64);
+    $entity->set('field_token', static::hashToken($token));
+    $entity->set('field_token_experation_date', \Drupal::time()->getCurrentTime() + $this->lifetime());
+    $entity->save();
+    if ($from == 'regeneated') {
+      $this->messenger()->addMessage($this->t('Your token has been regenrated.'), MessengerInterface::TYPE_STATUS);
+    }
+    elseif ($from == 'generate') {
+      $this->messenger()->addMessage($this->t('Your token has been generated.'), MessengerInterface::TYPE_STATUS);
+    }
+    return $token;
   }
 
   /**
-   * Function to generate Token.
+   * Lifetime of a new link: the configured one, 24 hours at most.
    */
-  public function generateToken($userId, $from) {
-    $config = $this->config('vactory_login_token.settings');
-    $expirationTime = $config->get('expiration_time');
-    $entity = User::load($userId);
-    $token = base64_encode(random_bytes(64));
-    $token = strtr($token, '+/', '-_');
-    $entity->set('field_token', $token);
-    $date = new DateTime();
-    $entity->set('field_token_experation_date', $date->getTimestamp() + (int) $expirationTime);
-    $entity->save();
-    if ($from == 'regeneated') {
-      \Drupal::messenger()->addMessage(t('Your token has been regenrated.'), MessengerInterface::TYPE_STATUS);
-    }
-    elseif ($from == 'generate') {
-      \Drupal::messenger()->addMessage(t('Your token has been generated.'), MessengerInterface::TYPE_STATUS);
-    }
+  protected function lifetime(): int {
+    $configured = (int) $this->config('vactory_login_token.settings')->get('expiration_time');
+    return $configured > 0 ? min($configured, static::MAX_LIFETIME) : static::MAX_LIFETIME;
+  }
 
+  /**
+   * Hash of a token, as stored on the account.
+   */
+  public static function hashToken(string $token): string {
+    return Crypt::hashBase64($token);
+  }
+
+  /**
+   * Whether the account administers accounts or login links.
+   *
+   * Such an account never logs in by a link. "administer users" is also held
+   * by the administrator role and by user 1.
+   */
+  public static function isAdministrationAccount(AccountInterface $account): bool {
+    return $account->hasPermission('administer users')
+      || $account->hasPermission('Administrer Token Login');
   }
 
   /**
@@ -81,47 +133,83 @@ class TokenGenerateController extends ControllerBase {
       $profile_url = Url::fromRoute('vactory_login_token.authentication_profile');
       return new RedirectResponse($profile_url->toString());
     }
-    else {
-      $config = $this->config('vactory_login_token.settings');
-      $experationStatus = $config->get('expirationStatus');
-      \Drupal::service('page_cache_kill_switch')->trigger();
-      $account = User::load($id);
-      if (!empty($account)) {
-        $tokenUser = $account->get('field_token')->getValue();
-        if (!empty($tokenUser)) {
-          $date = new DateTime();
-          $dateActuel = $date->getTimestamp();
-          $experationDate = $account->get('field_token_experation_date')
-            ->getValue();
-          if (strcmp($token, $tokenUser[0]['value']) == 0) {
-            if ($experationStatus == 1 || ($dateActuel < $experationDate[0]['value'])) {
-              user_login_finalize($account);
-              $destination = $config->get('destination');
-              $profile_url = Url::fromRoute('vactory_login_token.authentication_profile');
-              return new RedirectResponse(($destination == '') ? $profile_url->toString() : $destination);
-            }
-            else {
-              \Drupal::messenger()->addMessage(t('token experer'), MessengerInterface::TYPE_WARNING);
-            }
-          }
-          else {
-            \Drupal::messenger()->addMessage(t("token passer en parametre n'est pas valide"), MessengerInterface::TYPE_WARNING);
-          }
-        }
-        else {
-          \Drupal::messenger()->addMessage(t("token n'est pas encore générer"), MessengerInterface::TYPE_WARNING);
-        }
+    \Drupal::service('page_cache_kill_switch')->trigger();
+    $profile_url = Url::fromRoute('vactory_login_token.authentication_profile')->toString();
+
+    // Failed openings are limited like the login form (user.flood settings).
+    $flood = \Drupal::flood();
+    $flood_config = $this->config('user.flood');
+    $ip = (string) \Drupal::request()->getClientIp();
+    $user_identifier = mb_substr((string) $id, 0, 32) . ($flood_config->get('uid_only') ? '' : '-' . $ip);
+    $allowed = $flood->isAllowed(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_limit'), (int) $flood_config->get('ip_window'))
+      && $flood->isAllowed(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_limit'), (int) $flood_config->get('user_window'), $user_identifier);
+    // One opening at a time per account, so that a link works once.
+    $lock = \Drupal::lock();
+    $lock_name = 'vactory_login_token.login:' . mb_substr((string) $id, 0, 32);
+    $locked = $allowed && $lock->acquire($lock_name);
+    $account = $locked ? $this->accountOfLink((string) $id, (string) $token) : NULL;
+    if (!$account) {
+      if ($locked) {
+        $lock->release($lock_name);
       }
-      \Drupal::messenger()->addMessage(t("utilisateur n'existe pas"), MessengerInterface::TYPE_WARNING);
-      $profile_url = Url::fromRoute('vactory_login_token.authentication_profile');
-      return new RedirectResponse($profile_url->toString());
+      if ($allowed) {
+        $flood->register(static::FLOOD_IP_EVENT, (int) $flood_config->get('ip_window'));
+        $flood->register(static::FLOOD_USER_EVENT, (int) $flood_config->get('user_window'), $user_identifier);
+      }
+      // One message, whatever the reason.
+      $this->messenger()->addMessage($this->t('This login link is not valid or has expired.'), MessengerInterface::TYPE_WARNING);
+      return new RedirectResponse($profile_url);
     }
+
+    $flood->clear(static::FLOOD_USER_EVENT, $user_identifier);
+    // The link works once.
+    $account->set('field_token', NULL);
+    $account->set('field_token_experation_date', NULL);
+    $account->save();
+    $lock->release($lock_name);
+    user_login_finalize($account);
+    $destination = $this->config('vactory_login_token.settings')->get('destination');
+    return new RedirectResponse(empty($destination) ? $profile_url : $destination);
   }
 
   /**
-   * Function Generate Token En Masse.
+   * The account a link logs in, or NULL if the link is not valid.
    */
+  protected function accountOfLink(string $id, string $token): ?UserInterface {
+    // Read from the database: another opening may have just used the link.
+    $account = ctype_digit($id) ? $this->entityTypeManager()->getStorage('user')->loadUnchanged($id) : NULL;
+    if (!$account || $account->isAnonymous() || $account->isBlocked() || static::isAdministrationAccount($account)) {
+      return NULL;
+    }
+    $stored = (string) $account->get('field_token')->value;
+    $expires = (int) $account->get('field_token_experation_date')->value;
+    if ($stored === '' || $token === '' || $expires <= \Drupal::time()->getCurrentTime()) {
+      return NULL;
+    }
+    return hash_equals($stored, static::hashToken($token)) ? $account : NULL;
+  }
+
+  // phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
+
+  /**
+   * Generates a login link for active accounts, administration ones excepted.
+   *
+   * @param int|string $selected
+   *   Accounts: 0 without a link, 1 with a link, any other value all.
+   *
+   * @return string[]
+   *   The token of each new link, by account id: links are shown nowhere else.
+   *
+   * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+   *   vactory_starter_kit:3.5.0. Call generateToken() for each account, and
+   *   send the link built with the token it returns.
+   *
+   * @see https://github.com/voidagency/vactory_starter_kit/pull/1356
+   */
+  // phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
   public function generateTokenEnMasse($selected) {
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+    @trigger_error(__METHOD__ . '() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Call generateToken() for each account and send the link built with the token it returns. See https://github.com/voidagency/vactory_starter_kit/pull/1356', E_USER_DEPRECATED);
     $entity = \Drupal::entityTypeManager()->getStorage('user');
     $ids = $entity->getQuery()
       ->condition('status', 1)
@@ -134,17 +222,18 @@ class TokenGenerateController extends ControllerBase {
         break;
 
     }
-    $ids = $ids->execute();
-    $users = $entity->loadMultiple($ids);
-    if (empty($users)) {
+    $users = array_filter($entity->loadMultiple($ids->execute()), fn (UserInterface $user) => !static::isAdministrationAccount($user));
+    $tokens = [];
+    foreach ($users as $user) {
+      $tokens[$user->id()] = $this->generateToken($user->id(), '');
+    }
+    if (empty($tokens)) {
       \Drupal::messenger()->addMessage(t('0 token generated'), MessengerInterface::TYPE_WARNING);
     }
     else {
-      foreach ($users as $user) {
-        $this->generateToken($user->id(), '');
-      }
-      \Drupal::messenger()->addMessage('Your token has been generated for ' . count($users) . ' users.', MessengerInterface::TYPE_STATUS);
+      \Drupal::messenger()->addMessage('Your token has been generated for ' . count($tokens) . ' users.', MessengerInterface::TYPE_STATUS);
     }
+    return $tokens;
   }
 
 }

@@ -8,6 +8,7 @@ use Drupal\block_content\Entity\BlockContentType;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_decoupled\BlocksManager;
 use Drupal\vactory_decoupled\JsonApiClient;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class ThemeBlocksPerRequestTest extends KernelTestBase {
 
   /**

@@ -58,7 +58,7 @@ test('popin du template D14 : champ « Introduction » avec son libellé', async
   await dialog.locator('.form-item--template:visible')
     .filter({ has: page.locator(`input[type="radio"][value="${WIDGET_ID}"]`) })
     .locator('label').click();
-  const step = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/vactory_dynamic_field/'));
+  const step = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/admin/config/modal_form'));
   await dialogButton(dialog, 'Next').click();
   expect((await step).status(), 'réponse de « Next »').toBe(200);
   await waitAjax(page);
