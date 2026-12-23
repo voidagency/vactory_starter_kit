@@ -92,6 +92,18 @@ class NextCacheClearedHookTest extends KernelTestBase {
   }
 
   /**
+   * A failing implementation is logged; the save of the node goes on.
+   */
+  public function testFailingImplementation(): void {
+    $this->container->get('state')->set('vactory_decoupled_next_cache_test.fail', TRUE);
+    $node = Node::create(['type' => 'page', 'title' => 'Page', 'langcode' => 'en']);
+    $node->save();
+
+    $this->assertTrue(clear_next_cache(['invalidate' => 'node'], $node));
+    $this->assertCount(1, $this->calls());
+  }
+
+  /**
    * The whole cache: empty query, no entity; a failed purge is told too.
    */
   public function testWholeCacheAndFailure(): void {

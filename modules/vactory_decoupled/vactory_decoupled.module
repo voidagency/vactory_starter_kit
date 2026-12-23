@@ -851,7 +851,19 @@ function clear_next_cache($query = [], ?EntityInterface $entity = NULL) {
     return TRUE;
   }
   $cleared = _vactory_decoupled_clear_next_cache($query);
-  \Drupal::moduleHandler()->invokeAll('next_cache_cleared', [$query, $cleared, $entity]);
+  // A failing implementation (CDN unreachable...) is logged: it does not stop
+  // the save or the deletion of the entity, as a failed purge of the front.
+  \Drupal::moduleHandler()->invokeAllWith('next_cache_cleared', function (callable $hook, string $module) use ($query, $cleared, $entity) {
+    try {
+      $hook($query, $cleared, $entity);
+    }
+    catch (\Throwable $e) {
+      \Drupal::logger('clear_next_cache')->error('@module: hook_next_cache_cleared() failed: @message', [
+        '@module' => $module,
+        '@message' => $e->getMessage(),
+      ]);
+    }
+  });
   return $cleared;
 }
 
