@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_sondage\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_sondage\Services\SondageManager;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Vactory_sondage has the modules its services need declared.
@@ -16,6 +17,7 @@ use Drupal\vactory_sondage\Services\SondageManager;
  * @group vactory_sondage
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class SondageDependenciesTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

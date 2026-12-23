@@ -19,6 +19,7 @@ use Drupal\Core\Render\Element;
 use Drupal\jsonapi_extras\Entity\JsonapiResourceConfig;
 use Drupal\link\LinkItemInterface;
 use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Drupal\symfony_mailer\EmailInterface;
 use Drupal\system\Entity\Menu;
 use Drupal\user\UserInterface;
@@ -1026,14 +1027,45 @@ function vactory_decoupled_preprocess_html(&$variables) {
   if (!in_array($route_name, $excluded_routes) && !$is_path_excluded) {
     $langcode = Drupal::languageManager()->getCurrentLanguage()->getId();
     $current_path = \Drupal::service('path.current')->getPath();
+    $query = '';
+    $revision = _vactory_decoupled_iframe_revision($route_name);
+    if ($revision) {
+      // The front shows a revision at the address of the page, with
+      // ?revision=: it has no page for the internal revision paths.
+      $current_path = '/node/' . $revision->id();
+      $query = '?revision=' . $revision->getRevisionId();
+    }
     $alias = \Drupal::service('path_alias.manager')->getAliasByPath($current_path);
     $frontend_url = Settings::get('BASE_FRONTEND_URL', '');
     if (!empty($frontend_url)) {
-      $frontend_url = trim($frontend_url, '/') . "/{$langcode}" . $alias;
+      $frontend_url = trim($frontend_url, '/') . "/{$langcode}" . $alias . $query;
     }
     $variables['iframe_url'] = $frontend_url;
     $variables['is_decoupled'] = TRUE;
   }
+}
+
+/**
+ * The node revision shown by the latest version or revision route.
+ *
+ * @param string|null $route_name
+ *   The current route name.
+ *
+ * @return \Drupal\node\NodeInterface|null
+ *   The revision, or NULL on another route.
+ */
+function _vactory_decoupled_iframe_revision(?string $route_name): ?NodeInterface {
+  $route_match = \Drupal::routeMatch();
+  $revision = match ($route_name) {
+    // Content moderation loads the latest revision in the parameter.
+    'entity.node.latest_version' => $route_match->getParameter('node'),
+    'entity.node.revision' => $route_match->getParameter('node_revision'),
+    default => NULL,
+  };
+  if (is_numeric($revision)) {
+    $revision = \Drupal::entityTypeManager()->getStorage('node')->loadRevision($revision);
+  }
+  return $revision instanceof NodeInterface ? $revision : NULL;
 }
 
 /**

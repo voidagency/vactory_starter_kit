@@ -11,6 +11,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the answer to the download of a certificate (Redmine #71157).
@@ -24,6 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatDownloadResponseTest extends KernelTestBase {
 
   use UserCreationTrait;

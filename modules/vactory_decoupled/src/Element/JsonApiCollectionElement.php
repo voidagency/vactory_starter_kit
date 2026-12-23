@@ -101,13 +101,16 @@ class JsonApiCollectionElement extends FormElement {
       ],
     ];
 
+    // The entity queues of entityqueue, an optional module (Redmine #73185).
+    $has_entityqueue = \Drupal::moduleHandler()->moduleExists('entityqueue');
     $element['entity_queue'] = [
       '#disabled'           => !$has_access_administer_entityqueue,
       '#type'               => 'select',
+      '#access'             => $has_entityqueue,
       '#description'        => t('Use an already made queue or prefiltered one to load the nodes you need. <em>Choosing a queue will ignore the filters above.</em>'),
       '#title'              => t('Entity Queue'),
       '#empty_option'       => t('- Select -'),
-      '#options'            => self::getEntityQueues(),
+      '#options'            => $has_entityqueue ? self::getEntityQueues() : [],
       '#default_value'      => $element['#default_value']['entity_queue'] ?? '',
       '#wrapper_attributes' => [
         'style' => $has_access_administer_entityqueue ? NULL : 'display:none',
@@ -121,6 +124,7 @@ class JsonApiCollectionElement extends FormElement {
     $element['entity_queue_field_id'] = [
       '#disabled'           => !$has_access,
       '#type'               => 'textfield',
+      '#access'             => $has_entityqueue,
       '#title'              => t('Entity Queue - Field ID'),
       '#placeholder'        => 'drupal_internal__nid',
       '#description'        => t('The selected entity queue will return IDs as a result. Use this field match against them. Example: drupal_internal__nid'),

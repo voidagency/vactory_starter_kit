@@ -39,6 +39,8 @@ class DynamicViews extends FormElement {
    */
   public static function processElement(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $element['#tree'] = TRUE;
+    // The defaults of a template may declare only some keys (Redmine #73181).
+    $default_value = is_array($element['#default_value'] ?? NULL) ? $element['#default_value'] : [];
 
     $has_access = \Drupal::currentUser()
       ->hasPermission('administer field views dynamic field settings');
@@ -81,12 +83,6 @@ class DynamicViews extends FormElement {
         '#open' => TRUE,
       ];
 
-      /*$element['condition_filters'] = [
-        '#type' => 'details',
-        '#title' => t('Conditions des filtres'),
-        '#open' => false,
-      ];*/
-
       foreach ($element['args_filters'] as $key => $filter) {
         if ($filter['type'] === 'taxonomy') {
           $filter_default_value = NULL;
@@ -119,19 +115,6 @@ class DynamicViews extends FormElement {
             '#tags' => TRUE,
           ];
 
-          /*if ($filter['multiple']) {
-            $query_condition_value = $element['#default_value']['condition_filters'][$key] ?: 'OR';
-            $element['condition_filters'][$key] = [
-              '#title' => t('Condition pour @title', ['@title' => $filter['label']]),
-              '#type' => 'radios',
-              '#options' => [
-                'AND' => t('AND'),
-                'OR' => t('OR'),
-              ],
-              '#default_value' => $query_condition_value,
-            ];
-          }*/
-
         }
       }
     }
@@ -140,7 +123,7 @@ class DynamicViews extends FormElement {
       '#type' => 'textfield',
       '#title' => t('Args'),
       '#description' => t('Provide a comma separated list of arguments to pass to the view.'),
-      '#default_value' => $element['#default_value']['args'] ? self::convertArraytoCommaValue($element['#default_value']['args']) : '',
+      '#default_value' => !empty($default_value['args']) ? self::convertArraytoCommaValue($default_value['args']) : '',
       '#wrapper_attributes' => [
         'style' => $has_access ? NULL : 'display:none',
       ],
@@ -148,11 +131,13 @@ class DynamicViews extends FormElement {
 
     $element['entity_queue'] = [
       '#type' => 'select',
+      // The string is kept as it is translated.
+      // phpcs:ignore Drupal.Semantics.FunctionT.WhiteSpace
       '#description' => t('Use an already made queue or prefiltered one to load the nodes you need. <em>Choosing a queue will ignore the filters above.</em> '),
       '#title' => t('Entity Queue'),
       '#empty_option' => t('- Select -'),
       '#options' => self::getEntityQueues(),
-      '#default_value' => $element['#default_value']['entity_queue'] ? $element['#default_value']['entity_queue'] : '',
+      '#default_value' => $default_value['entity_queue'] ?? '',
       '#wrapper_attributes' => [
         'style' => $has_access_administer_entityqueue ? NULL : 'display:none',
       ],
@@ -166,7 +151,7 @@ class DynamicViews extends FormElement {
       '#required' => TRUE,
       '#title' => t('Fields'),
       '#description' => self::allowedValuesDescription(),
-      '#default_value' => $element['#default_value']['fields'] ? self::allowedValuesString($element['#default_value']['fields']) : '',
+      '#default_value' => !empty($default_value['fields']) ? self::allowedValuesString($default_value['fields']) : '',
       '#wrapper_attributes' => [
         'style' => $has_access ? NULL : 'display:none',
       ],
@@ -177,7 +162,7 @@ class DynamicViews extends FormElement {
       '#title' => t('Exposed Vocabularies'),
       '#description' => t('Terms in these vocabularies will be exposed by the API.'),
       '#options' => self::getVocabularyBundles(),
-      '#default_value' => $element['#default_value']['vocabularies'] ?? '',
+      '#default_value' => (array) ($default_value['vocabularies'] ?? []),
       '#wrapper_attributes' => [
         'style' => $has_access ? NULL : 'display:none',
       ],
@@ -185,20 +170,6 @@ class DynamicViews extends FormElement {
         'style' => $has_access ? NULL : 'display:none',
       ],
     ];
-
-    // $element['image_styles'] = [
-    //   '#type' => 'checkboxes',
-    //   '#title' => t('Image Styles'),
-    //   '#description' => t('Image styles to be applied on image fields.'),
-    //   '#options' => self::getImageStyles(),
-    //   '#default_value' => $element['#default_value']['image_styles'] ?? '',
-    //   '#wrapper_attributes' => [
-    //     'style' => $has_access ? NULL : 'display:none',
-    //   ],
-    //   '#attributes' => [
-    //     'style' => $has_access ? NULL : 'display:none',
-    //   ],
-    // ];
 
     return $element;
   }
@@ -214,6 +185,7 @@ class DynamicViews extends FormElement {
     $view = Views::getView($views_name);
     if (!$view) {
       $form_state->setError($element['views_id'], t("Views ID @views_id is not valid.", ['@views_id' => $views_name]));
+      return;
     }
 
     if ($view && !$view->access($views_display_name)) {
@@ -302,8 +274,10 @@ class DynamicViews extends FormElement {
    * Convert array to comma separated string.
    *
    * @param array $values
+   *   The values.
    *
    * @return string
+   *   The values, separated by commas.
    */
   protected static function convertArraytoCommaValue($values) {
     $values = array_map(static function ($item): ?string {
@@ -316,6 +290,7 @@ class DynamicViews extends FormElement {
 
   /**
    * Generates a string representation of an array.
+   *
    * This string format is suitable for edition in a textarea.
    *
    * @param array $values
