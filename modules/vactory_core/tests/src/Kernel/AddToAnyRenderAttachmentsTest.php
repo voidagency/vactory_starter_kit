@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * AddToAny script attached by the rendered buttons, not by every page.
@@ -12,6 +13,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class AddToAnyRenderAttachmentsTest extends KernelTestBase {
 
   /**

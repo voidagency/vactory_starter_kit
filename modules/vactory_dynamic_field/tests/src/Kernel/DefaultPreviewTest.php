@@ -9,6 +9,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_dynamic_field\Controller\StaticWidgetsListController;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Default preview of a widget without static.html.twig (Redmine #72725).
@@ -25,6 +26,7 @@ use Drupal\vactory_dynamic_field\Controller\StaticWidgetsListController;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class DefaultPreviewTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
@@ -183,26 +185,40 @@ class DefaultPreviewTest extends KernelTestBase {
    * The modal list drops the excluded widgets and numbers the names.
    *
    * Characterization of getModalWidgetsList(), split in methods for the
-   * cognitive complexity (Sonar php:S3776, PR #1228). The number goes on
-   * after an excluded widget: it counts the widgets read, not those listed.
+   * cognitive complexity (Sonar php:S3776, PR #1228). The widgets are listed
+   * by category, numbered in each category. The number goes on after an
+   * excluded widget: it counts the widgets read, not those listed. The
+   * expected lists derive from the widgets read, so that a widget added to the
+   * test module does not break the test (Redmine #73020).
    */
   public function testModalListExcludesAndNumbers(): void {
-    $this->config('vactory_dynamic_field.settings')
-      ->set('excluded_widgets', self::PLATFORM . ":\n  settings:\n    widgets:\n      - blank\n")
-      ->save();
     $manager = $this->container->get('vactory_dynamic_field.vactory_provider_manager');
-    $read = array_keys($manager->getWidgetsList()[self::PLATFORM]);
-    $content = $manager->getModalWidgetsList([self::PLATFORM => self::PLATFORM])['Content'];
+    $read = $manager->getWidgetsList()[self::PLATFORM];
+    // The first Content widget read is excluded: the order of the files
+    // depends on the filesystem, and a widget must come after the excluded
+    // one for the numbering to show.
+    $content = array_keys(array_filter($read, fn(array $data) => $data['category'] === 'Content'));
+    $this->assertGreaterThan(1, count($content));
+    $excluded = $content[0];
+    $this->config('vactory_dynamic_field.settings')
+      ->set('excluded_widgets', self::PLATFORM . ":\n  settings:\n    widgets:\n      - " . substr($excluded, strlen(self::PLATFORM) + 1) . "\n")
+      ->save();
+    $modal = $manager->getModalWidgetsList([self::PLATFORM => self::PLATFORM]);
 
     $expected = [];
-    foreach ($read as $position => $uuid) {
-      if ($uuid !== self::PLATFORM . ':blank') {
-        $widget = substr($uuid, strlen(self::PLATFORM) + 1);
-        $expected[$uuid] = ($position + 1) . ' - Preview test ' . $widget;
+    $position = [];
+    foreach ($read as $uuid => $data) {
+      $category = $data['category'];
+      $position[$category] = ($position[$category] ?? 0) + 1;
+      if ($uuid !== $excluded) {
+        $expected[$category][$uuid] = $position[$category] . ' - ' . $data['name'];
       }
     }
-    $this->assertCount(3, $expected);
-    $this->assertSame($expected, array_map(fn(array $data) => $data['name'], $content));
+
+    $listed = array_map(fn(array $items) => array_map(fn(array $data) => $data['name'], $items), $modal);
+    ksort($expected);
+    ksort($listed);
+    $this->assertSame($expected, $listed);
   }
 
   /**

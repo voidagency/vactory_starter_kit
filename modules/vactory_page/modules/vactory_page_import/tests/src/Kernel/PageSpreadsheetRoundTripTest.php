@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_page_import\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Exports pages to an Excel file, then reads the file back.
@@ -12,12 +13,18 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_page_import
  */
+#[RunTestsInSeparateProcesses]
 class PageSpreadsheetRoundTripTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'vactory_page_import'];
+  protected static $modules = [
+    'system',
+    // Declared dependency: PageImportService gets its template manager.
+    'vactory_dynamic_field',
+    'vactory_page_import',
+  ];
 
   /**
    * Private files directory, on disk.
