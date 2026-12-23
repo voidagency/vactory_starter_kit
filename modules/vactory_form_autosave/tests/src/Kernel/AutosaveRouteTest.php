@@ -119,6 +119,37 @@ class AutosaveRouteTest extends KernelTestBase {
   }
 
   /**
+   * The answers of the update, check by check, in their order.
+   *
+   * Characterization before the simplification of the controller (Redmine
+   * #73240): same status and body for each case.
+   */
+  public function testUpdateAnswers(): void {
+    $this->setCurrentUser($this->createUser(['access content']));
+    $answer = function (array $parameters): array {
+      $session_name = $this->container->get('session_configuration')->getOptions(Request::create('/'))['name'];
+      $request = Request::create('/vactory-form-autosave/update', 'POST', $parameters, [$session_name => 'session-id']);
+      $request->headers->set('X-CSRF-Token', $this->csrfToken());
+      $response = $this->handle($request);
+      return [$response->getStatusCode(), json_decode($response->getContent(), TRUE)];
+    };
+    // No form id: empty answer.
+    $this->assertSame([200, []], $answer(['formData' => '{}']));
+    // No data, checked before the form.
+    $this->assertSame([400, ['error' => 'Bad type of data param, expected string type']], $answer(['formId' => 'any_form']));
+    // Data not a scalar: refused by Symfony before the controller.
+    $this->assertSame(400, $answer(['formId' => 'contact_form', 'formData' => ['a']])[0]);
+    // Size, checked before the form.
+    $too_large = str_repeat('x', VactoryFormAutosaveController::MAX_DATA_LENGTH + 1);
+    $this->assertSame([413, ['error' => 'Draft too large']], $answer(['formId' => 'any_form', 'formData' => $too_large]));
+    $refused = $answer(['formId' => 'any_form', 'formData' => '{}']);
+    $this->assertSame([403, ['error' => 'No autosave for this form']], $refused);
+    $created = $answer(['formId' => 'contact_form', 'formData' => '{}']);
+    $this->assertSame([200, ['message' => 'Draft has been successfully created']], $created);
+    $this->assertSame(1, $this->countDrafts());
+  }
+
+  /**
    * Under the policy "every form but the listed ones", form ids are bounded.
    *
    * A form id is a machine name that fits the storage, and an account keeps a

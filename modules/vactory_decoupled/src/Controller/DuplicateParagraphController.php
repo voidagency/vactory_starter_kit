@@ -130,10 +130,14 @@ class DuplicateParagraphController extends ControllerBase {
     }
     catch (\Exception $e) {
       // A refused access stays a 403; the body is unchanged.
+      $status = $e->getCode() ?: 400;
+      if ($e instanceof AccessDeniedHttpException) {
+        $status = 403;
+      }
       return new JsonResponse([
         'status' => FALSE,
         'message' => $e->getMessage(),
-      ], $e instanceof AccessDeniedHttpException ? 403 : ($e->getCode() ?: 400));
+      ], $status);
     }
   }
 

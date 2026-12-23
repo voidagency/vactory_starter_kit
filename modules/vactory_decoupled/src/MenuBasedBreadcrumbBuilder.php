@@ -195,7 +195,7 @@ class MenuBasedBreadcrumbBuilder {
     // Look for links from path.
     if (empty($menuLinks)) {
       $path = $route_match->getCurrentRequest()->getPathInfo();
-      $pathLinks = $this->getPathLinks($path, $langcode);
+      $pathLinks = $this->getPathLinks($path);
       foreach ($pathLinks as $link) {
         $breadcrumb->addLink($link);
       }
@@ -224,7 +224,7 @@ class MenuBasedBreadcrumbBuilder {
         /** @var \Drupal\Core\Url $link */
         $link = $menuLink->getUrlObject();
         $link->setOption('language', $language);
-        // @todo homepage link > compare with site settings node and remove /hompage.
+        // Homepage link shown with its alias: see Redmine #73248.
         $links[] = Link::fromTextAndUrl($menuLink->label(), $link);
       }
     }
@@ -235,7 +235,7 @@ class MenuBasedBreadcrumbBuilder {
   /**
    * {@inheritdoc}
    */
-  private function getPathLinks($path, $langcode) {
+  private function getPathLinks($path) {
     $links = [];
     $path = urldecode($path);
     $path_elements = explode('/', $path);
@@ -314,7 +314,6 @@ class MenuBasedBreadcrumbBuilder {
    *   Either the current title string or NULL if unable to determine it.
    */
   private function getTitleString(Request $route_request, RouteMatchInterface $route_match) {
-    // @todo IOC
     $title = $this->titleResolver
       ->getTitle($route_request, $route_match->getRouteObject());
 

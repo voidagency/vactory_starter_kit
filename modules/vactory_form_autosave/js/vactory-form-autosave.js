@@ -4,19 +4,19 @@
 			if (context !== document) {
 				return;
 			}
-			var concernedForms = $('form.form-autosave');
+			const concernedForms = $('form.form-autosave');
 			concernedForms.each(function (index, form) {
 				// Load form draft if exist.
-				var form_id = $(this).attr('data-real-fid');
-				var data = drupalSettings.vactory_form_autosave[form_id].data;
+				const form_id = $(this).attr('data-real-fid');
+				const data = drupalSettings.vactory_form_autosave[form_id].data;
 				if (data) {
 					$(form).values(JSON.parse(data));
 				}
 			});
 			concernedForms.change(function (e) {
 				// Update form draft whenever it is changed.
-				var values = $(this).values();
-				var formId = $(this).attr('data-real-fid');
+				const values = $(this).values();
+				const formId = $(this).attr('data-real-fid');
 				// The route asks for the CSRF token of the session (Redmine #71360).
 				csrfToken().then(function (token) {
 					return $.ajax({
@@ -34,7 +34,7 @@
 	};
 
 	// CSRF token of the session, fetched once.
-	var tokenRequest = null;
+	let tokenRequest = null;
 	function csrfToken() {
 		if (!tokenRequest) {
 			tokenRequest = $.get(Drupal.url('session/token'));
@@ -44,7 +44,7 @@
 
 	// jQuery plugin to get/update form data.
 	$.fn.values = function(data) {
-		var els = $(this).find(':input').get();
+		const els = $(this).find(':input').get();
 		if(typeof data != 'object') {
 			// return all data
 			data = {};
