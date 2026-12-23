@@ -968,8 +968,12 @@ keycloak_start() {
   lock_take keycloak 300
   st="$(kc_state)"
   if [ "$st" = stopped ]; then
-    docker start "$KC_CONTAINER" >/dev/null
-  elif [ "$st" = absent ]; then
+    # Conteneur arrêté (redémarrage de Docker…) : recréé, pour un realm neuf
+    # (sans les clients d'une instance supprimée pendant l'arrêt).
+    docker rm -f "$KC_CONTAINER" >/dev/null
+    st=absent
+  fi
+  if [ "$st" = absent ]; then
     if port_in_use "$KC_PORT"; then
       lock_release keycloak
       die "port $KC_PORT déjà pris (autre Keycloak ?) : l'arrêter, ou VACTORY_STACK_KEYCLOAK_PORT."
