@@ -12,16 +12,17 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\file\Entity\File;
 use Drupal\vactory_icon\IcomoonArchive;
 use Drupal\vactory_icon\IcomoonArchiveException;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\vactory_icon\Attribute\VactoryIconProvider;
 use Drupal\vactory_icon\VactoryIconProviderBase;
 
 /**
  * Iconmoon icon provider plugin definition.
- *
- * @VactoryIconProvider(
- *   id="icomoon_icon_provider",
- *   description=@Translation("Icomoon")
- * )
  */
+#[VactoryIconProvider(
+  id: 'icomoon_icon_provider',
+  description: new TranslatableMarkup('Icomoon'),
+)]
 class IcomoonIconProvider extends VactoryIconProviderBase {
 
   /**
