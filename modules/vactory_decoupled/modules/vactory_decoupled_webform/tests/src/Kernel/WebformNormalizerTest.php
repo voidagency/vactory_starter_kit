@@ -1,22 +1,49 @@
 <?php
 
-namespace Drupal\vactory_decoupled\Tests\Functional;
+namespace Drupal\Tests\vactory_decoupled_webform\Kernel;
 
-use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\file\Entity\File;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\Tests\taxonomy\Traits\TaxonomyTestTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\webform\Entity\Webform;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test l'affichage et la soumission d’un webform - decoupled.
  *
+ * Kernel test since Redmine #73154: as a test of the existing site, it
+ * installed vactory_decoupled and vactory_decoupled_webform on the site
+ * shared by the other tests. The normalizer needs no HTTP request.
+ *
  * @group vactory_decoupled
  */
-class WebformNormalizerTest extends VactoryExistingSiteBase {
+#[RunTestsInSeparateProcesses]
+class WebformNormalizerTest extends KernelTestBase {
+
+  use TaxonomyTestTrait;
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
    */
-  protected array $modulesToInstall = [
+  protected static $modules = [
+    'system',
+    'user',
+    'field',
+    'file',
+    // VactoryPrivateFilesServices calls FileEntity::downloadUrl().
+    'file_entity',
+    'image',
+    'filter',
+    'text',
+    'taxonomy',
+    'path_alias',
+    'captcha',
+    'recaptcha',
     'webform',
-    'vactory_decoupled',
+    'vactory_private_files_decoupled',
     'vactory_decoupled_webform',
   ];
 
@@ -32,12 +59,53 @@ class WebformNormalizerTest extends VactoryExistingSiteBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('file');
+    $this->installEntitySchema('taxonomy_term');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('webform_submission');
+    $this->installSchema('file', ['file_usage']);
+    $this->installSchema('file_entity', ['file_metadata']);
+    $this->installSchema('webform', ['webform']);
+    $this->installConfig(['system', 'filter', 'webform']);
 
-    // Create and log in an admin user using DTT helper.
-    $admin = $this->createUser([], NULL, TRUE);
-    $this->drupalLogin($admin);
+    // An administrator, as the test of the existing site logged in.
+    $this->setUpCurrentUser([], [], TRUE);
 
     $this->normalizer = $this->container->get('vactory.webform.normalizer');
+  }
+
+  /**
+   * Creates a webform.
+   */
+  private function createWebform(array $values): Webform {
+    $webform = Webform::create($values);
+    $webform->save();
+    return $webform;
+  }
+
+  /**
+   * Creates a vocabulary.
+   */
+  private function createVocabularyType(array $values): Vocabulary {
+    $vocabulary = Vocabulary::create($values);
+    $vocabulary->save();
+    return $vocabulary;
+  }
+
+  /**
+   * Creates a file entity, with a red image for an image.
+   */
+  private function createFile(array $values): File {
+    if (($values['type'] ?? NULL) === 'image') {
+      $image = imagecreatetruecolor(10, 10);
+      imagefill($image, 0, 0, imagecolorallocate($image, 255, 0, 0));
+      imagejpeg($image, $this->container->get('file_system')->realpath($values['uri']));
+      imagedestroy($image);
+    }
+    $file = File::create($values);
+    $file->save();
+    return $file;
   }
 
   /**

@@ -7,6 +7,11 @@ use Drupal\Component\Annotation\Plugin;
 /**
  * Whatsapp webhook callback annotation.
  *
+ * Still read, as the core still reads annotations; new plugins use the
+ * attribute \Drupal\vactory_whatsapp\Attribute\WhatsappWebhookCallback.
+ *
+ * @see \Drupal\vactory_whatsapp\Attribute\WhatsappWebhookCallback
+ *
  * @Annotation
  */
 class WhatsappWebhookCallback extends Plugin {
