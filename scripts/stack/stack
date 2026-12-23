@@ -735,13 +735,24 @@ print(pm.split("@", 1)[1].split("+", 1)[0] if pm.startswith("yarn@") else "")' "
 }
 
 # Image du front des instances : celle avec laquelle la base de référence a
-# installé les node_modules (manifest), sinon celle du front source.
+# installé les node_modules (manifest). Base de référence d'avant ce champ :
+# l'image qu'elle utilisait (VACTORY_STACK_NODE_IMAGE ou DEFAULT_NODE_IMAGE),
+# jamais celle du .nvmrc actuel : les modules natifs suivent la version de
+# Node qui les a installés. Sans front de référence : celle du front source.
 instance_node_image() {
-  local log="$1" img=""
+  local log="$1" img="" state=""
   if [ -f "$BASELINE_DIR/manifest.json" ]; then
-    img="$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("front") or {}).get("node_image") or "")' "$BASELINE_DIR/manifest.json" 2>/dev/null || true)"
+    state="$(python3 -c 'import json,sys
+f = json.load(open(sys.argv[1])).get("front")
+print("none" if not f else (f.get("node_image") or "legacy"))' "$BASELINE_DIR/manifest.json" 2>/dev/null || true)"
   fi
-  [ -n "$img" ] || img="$(front_yarn_image "$log")"
+  case "$state" in
+    legacy)
+      img="${VACTORY_STACK_NODE_IMAGE:-$DEFAULT_NODE_IMAGE}"
+      warn "front de référence sans image notée (créé avant Redmine #72978) : $img, celle de son installation. « stack baseline --front-only » pour passer au Node du .nvmrc." ;;
+    ''|none) img="$(front_yarn_image "$log")" ;;
+    *) img="$state" ;;
+  esac
   [ -n "$img" ] || die "image du front introuvable (journal : $log)."
   printf '%s\n' "$img"
 }
@@ -787,9 +798,13 @@ baseline_front() {
     rm -rf "$tmp_src"
     die "des instances avec front ont démarré pendant l'installation : front de référence inchangé."
   fi
+  # La copie ne part qu'après une installation réussie ; si elle échoue, le
+  # volume temporaire est gardé pour diagnostic ; relancer refait le tout.
   docker volume rm -f "$FRONT_VOLUME" >>"$log" 2>&1 || true
-  run_logged "$log" docker volume create --label com.vactory.stack=front "$FRONT_VOLUME"
-  run_logged "$log" copy_volume "$tmp_volume" "$FRONT_VOLUME"
+  if ! run_logged "$log" docker volume create --label com.vactory.stack=front "$FRONT_VOLUME" \
+    || ! run_logged "$log" copy_volume "$tmp_volume" "$FRONT_VOLUME"; then
+    die "copie du front installé vers $FRONT_VOLUME en échec ; installation gardée dans $tmp_volume et $tmp_src : relancer « stack baseline --front-only » (journal : $log)."
+  fi
   docker volume rm -f "$tmp_volume" >>"$log" 2>&1 || true
   rm -rf "$dest/front"; mv "$tmp_src" "$dest/front"
   FRONT_BUILT_IMAGE="$image"
