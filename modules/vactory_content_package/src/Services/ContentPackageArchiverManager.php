@@ -51,6 +51,13 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
   protected $messenger;
 
   /**
+   * The entity field manager.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected $entityFieldManager;
+
+  /**
    * Vactory Content Package Service constructor.
    */
   public function __construct(FileSystemInterface $fileSystem, ArchiverManager $archiverManager, MessengerInterface $messenger, EntityTypeManagerInterface $entityTypeManager, EntityFieldManagerInterface $entityFieldManager) {
@@ -58,7 +65,6 @@ class ContentPackageArchiverManager implements ContentPackageArchiverManagerInte
     $this->archiverManager = $archiverManager;
     $this->messenger = $messenger;
     $this->entityTypeManager = $entityTypeManager;
-    $this->entityFieldManager = $entityFieldManager;
     $this->entityFieldManager = $entityFieldManager;
   }
 
