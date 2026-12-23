@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 
 use Drupal\Component\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * JS minifier of advagg shipped by the profile, and update 10404.
@@ -19,6 +20,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class AdvaggJsMinifierTest extends KernelTestBase {
 
   /**
