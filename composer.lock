@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a2cb7829825e0f2c05e1abb45fcb1058",
+    "content-hash": "c5efd3a4ee922d0166036eaf163ed501",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -19540,16 +19540,16 @@
         },
         {
             "name": "voidagency/cloudinary",
-            "version": "4.0.3",
+            "version": "4.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voidagency/cloudinary.git",
-                "reference": "8a6e6c58cffecf34efec3197f404842aadfe85ee"
+                "reference": "c0e9590dc2a1856fda2dbccaf1cb273afc6f2526"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voidagency/cloudinary/zipball/8a6e6c58cffecf34efec3197f404842aadfe85ee",
-                "reference": "8a6e6c58cffecf34efec3197f404842aadfe85ee",
+                "url": "https://api.github.com/repos/voidagency/cloudinary/zipball/c0e9590dc2a1856fda2dbccaf1cb273afc6f2526",
+                "reference": "c0e9590dc2a1856fda2dbccaf1cb273afc6f2526",
                 "shasum": ""
             },
             "require": {
@@ -19561,9 +19561,9 @@
             "description": "The module provides a library and stream wrapper of Cloudinary service.",
             "homepage": "https://www.drupal.org/project/cloudinary",
             "support": {
-                "source": "https://github.com/voidagency/cloudinary/tree/4.0.3"
+                "source": "https://github.com/voidagency/cloudinary/tree/4.1.0"
             },
-            "time": "2026-12-22T08:51:05+00:00"
+            "time": "2026-12-23T11:22:46+00:00"
         },
         {
             "name": "voidagency/easy_install",
