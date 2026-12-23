@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_decoupled;
 
+use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Field\FieldItemListInterface;
@@ -18,6 +19,11 @@ use Drupal\Core\Session\AccountInterface;
  * field comes from the browser, as JSON: for such an account, these settings
  * are taken from the saved value of the field, or else from the template,
  * whatever the browser sends (Redmine #73134).
+ *
+ * The same for the settings of a json_api_cross_bundles element (its entity
+ * type, not its bundles, which the form shows) and of a dynamic_views element
+ * (view, display, limit, arguments, fields, vocabularies), hidden the same way
+ * (Redmine #73144).
  */
 class JsonApiCollectionLock {
 
@@ -35,6 +41,41 @@ class JsonApiCollectionLock {
   ];
 
   /**
+   * Settings locked without the permission, by type of element.
+   *
+   * Paths in the value of the element. The entity queue is locked as well
+   * for an account without "administer entityqueue".
+   */
+  const LOCKED = [
+    'json_api_collection' => [
+      ['resource'],
+      ['filters'],
+      ['entity_queue_field_id'],
+      ['vocabularies'],
+      ['id'],
+      ['cache_tags'],
+      ['cache_contexts'],
+    ],
+    'json_api_cross_bundles' => [
+      ['resource', 'entity_type'],
+      ['filters'],
+      ['entity_queue_field_id'],
+      ['vocabularies'],
+      ['id'],
+      ['cache_tags'],
+      ['cache_contexts'],
+    ],
+    'dynamic_views' => [
+      ['views_id'],
+      ['views_display_id'],
+      ['limit'],
+      ['args'],
+      ['fields'],
+      ['vocabularies'],
+    ],
+  ];
+
+  /**
    * Settings locked for an account.
    *
    * @return string[]
@@ -44,6 +85,29 @@ class JsonApiCollectionLock {
     $locked = $account->hasPermission('administer field views dynamic field settings') ? [] : self::SETTINGS;
     if (!$account->hasPermission('administer entityqueue')) {
       $locked[] = 'entity_queue';
+    }
+    return $locked;
+  }
+
+  /**
+   * Settings locked for an account, by type of element.
+   *
+   * @return array
+   *   The paths of the settings the account may not change, keyed by type of
+   *   element; empty when the account may change them all.
+   */
+  public static function lockedPaths(AccountInterface $account): array {
+    $settings = $account->hasPermission('administer field views dynamic field settings');
+    $queue = $account->hasPermission('administer entityqueue');
+    $locked = [];
+    foreach (self::LOCKED as $type => $paths) {
+      $paths = $settings ? [] : $paths;
+      if (!$queue) {
+        $paths[] = ['entity_queue'];
+      }
+      if ($paths !== []) {
+        $locked[$type] = $paths;
+      }
     }
     return $locked;
   }
@@ -79,10 +143,11 @@ class JsonApiCollectionLock {
    * Element validate callback of the dynamic field widget.
    *
    * Runs on the submitted value of the item: the locked settings of each
-   * json_api_collection of the template are replaced.
+   * element of the template (json_api_collection, json_api_cross_bundles,
+   * dynamic_views) are replaced.
    */
   public static function validateWidget(array &$element, FormStateInterface $form_state): void {
-    $locked = self::lockedSettings(\Drupal::currentUser());
+    $locked = self::lockedPaths(\Drupal::currentUser());
     $value = $form_state->getValue($element['#parents']);
     if ($locked === [] || empty($value['widget_id']) || empty($value['widget_data']) || !is_string($value['widget_data'])) {
       return;
@@ -102,7 +167,7 @@ class JsonApiCollectionLock {
   }
 
   /**
-   * Replaces the locked settings of every collection of a widget value.
+   * Replaces the locked settings of every element of a widget value.
    *
    * @param array $data
    *   The value sent: components (numeric keys) and extra_field.
@@ -110,33 +175,33 @@ class JsonApiCollectionLock {
    *   The saved value of the same widget, or an empty array.
    * @param array $settings
    *   The settings of the template.
-   * @param string[] $locked
-   *   The keys of the locked settings.
+   * @param array $locked
+   *   The paths of the locked settings, keyed by type of element (see
+   *   lockedPaths()). A list of keys locks these settings of the
+   *   json_api_collection elements only, as before #73144.
    *
    * @return array
    *   The value, with the locked settings of the saved value or template.
    */
   public static function lockData(array $data, array $saved, array $settings, array $locked): array {
-    foreach (self::collectionPaths($settings) as [$section, $path, $template]) {
+    if (array_is_list($locked)) {
+      $locked = ['json_api_collection' => array_map(fn($key) => [$key], $locked)];
+    }
+    foreach (self::elementPaths($settings, array_keys($locked)) as [$section, $path, $type, $template]) {
       $keys = $section === 'extra_fields' ? [['extra_field']] : array_map(fn($key) => [$key], array_filter(array_keys($data), 'is_int'));
       foreach ($keys as $prefix) {
         $parents = array_merge($prefix, $path);
         $value = self::get($data, $parents);
         if ($value === NULL) {
-          // No collection sent: nothing is queried.
+          // No element value sent: nothing is queried.
           continue;
         }
-        // Not a collection value: only the locked settings are kept.
+        // Not an element value: only the locked settings are kept.
         $value = is_array($value) ? $value : [];
         $previous = self::get($saved, $parents);
-        $reference = is_array($previous) ? $previous + $template : $template;
-        foreach ($locked as $key) {
-          if (array_key_exists($key, $reference)) {
-            $value[$key] = $reference[$key];
-          }
-          else {
-            unset($value[$key]);
-          }
+        $previous = is_array($previous) ? $previous : [];
+        foreach ($locked[$type] as $setting) {
+          self::lockSetting($value, $setting, $previous, $template);
         }
         self::set($data, $parents, $value);
       }
@@ -145,13 +210,37 @@ class JsonApiCollectionLock {
   }
 
   /**
-   * The json_api_collection fields of a template.
+   * Sets a setting from the saved value, or the template, or removes it.
+   */
+  protected static function lockSetting(array &$value, array $setting, array $previous, array $template): void {
+    // A parent sent as something else than an array is replaced.
+    $parents = array_slice($setting, 0, -1);
+    if ($parents !== [] && !is_array(NestedArray::getValue($value, $parents))) {
+      NestedArray::setValue($value, $parents, [], TRUE);
+    }
+    foreach ([$previous, $template] as $reference) {
+      $found = NestedArray::getValue($reference, $setting, $exists);
+      if ($exists) {
+        NestedArray::setValue($value, $setting, $found, TRUE);
+        return;
+      }
+    }
+    NestedArray::unsetValue($value, $setting);
+  }
+
+  /**
+   * The elements of a template whose settings may be locked.
+   *
+   * @param array $settings
+   *   The settings of the template.
+   * @param string[] $types
+   *   The types of the elements.
    *
    * @return array
-   *   Section, path in a component (or in extra_field) and default value of
-   *   the template, for each collection.
+   *   Section, path in a component (or in extra_field), type and default value
+   *   of the template, for each element.
    */
-  protected static function collectionPaths(array $settings): array {
+  protected static function elementPaths(array $settings, array $types): array {
     $paths = [];
     foreach (['fields', 'extra_fields'] as $section) {
       foreach ($settings[$section] ?? [] as $name => $field) {
@@ -160,9 +249,10 @@ class JsonApiCollectionLock {
         }
         $fields = str_starts_with((string) $name, 'group_') ? $field : [NULL => $field];
         foreach ($fields as $key => $info) {
-          if (is_array($info) && ($info['type'] ?? NULL) === 'json_api_collection') {
+          if (is_array($info) && in_array($info['type'] ?? NULL, $types, TRUE)) {
             $default = $info['options']['#default_value'] ?? [];
-            $paths[] = [$section, $key === '' ? [$name] : [$name, $key], is_array($default) ? $default : []];
+            $path = $key === '' ? [$name] : [$name, $key];
+            $paths[] = [$section, $path, $info['type'], is_array($default) ? $default : []];
           }
         }
       }
