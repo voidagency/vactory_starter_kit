@@ -20,6 +20,14 @@ Ces consignes complètent les guides 3.4.0 et 3.4.1. Chaque puce garde sa porté
 - **Rôles d'édition sans la permission « view the administration theme »** : la modale des champs dynamiques leur est refusée (403) dès la montée ; à contrôler (étape 4, Redmine #73078).
 - **Fork `voidagency/yaml_editor` retiré du profil** : le premier `composer install` qui l'enlève efface aussi le dossier `modules/contrib/yaml_editor` de `drupal/yaml_editor` (module activé sans code, site en erreur) ; un second `composer install` le remet (étape 1, Redmine #73012).
 
+**Keycloak et connexions externes : touchés dans cette version, à faire et à vérifier** (détail dans les étapes citées ; Redmine #73029)
+- **À faire, si le front s'authentifie par jeton Keycloak (`KEYCLOAK_ISSUER` défini) :** `KEYCLOAK_ISSUER` doit viser le realm du projet, pas le realm de démonstration du modèle ; si le site n'utilise pas Keycloak, retirer la variable. Définir `KEYCLOAK_AUDIENCE` avec l'identifiant du client Keycloak du front (`KEYCLOAK_ID` de next-auth) (étape 0, Redmine #71367).
+- **À faire, si le site se connecte par Keycloak (`vactory_keycloak`) :** `drush cr` ; faire vérifier dans Keycloak l'e-mail des personnes qui ne se sont encore jamais connectées par Keycloak (étape 0, Redmine #72183).
+- **À faire, si le front se connecte par Google ou Facebook :** `GOOGLE_CLIENT_ID`, `FACEBOOK_APP_ID` et `FACEBOOK_APP_SECRET` côté Drupal, avant la montée (étape 0, Redmine #71742).
+- **À faire, si le front utilise le fournisseur `drupal` de next-auth (aperçu depuis le back-office) :** `@vactorynext/core` 3.2.0 déployé avec la montée (étape 1, Redmine #72871) ; scopes des rôles d'édition sur le client du front (étape 4, Redmine #72974).
+- **À faire, si le site active `vactory_sso` (`oauth_login_oauth2`) :** réexporter `oauth_login_oauth2.settings` après `drush updb` si elle est exportée (étape 3, Redmine #73039) ; ouvrir `/admin/config/vactory_sso` et enregistrer : une ligne de correspondance vers un champ inconnu du compte est refusée, à corriger (Redmine #73038).
+- **À vérifier en recette puis en production :** rapport d'état sans ligne « Keycloak: audience », « Google token: audience » ni « Facebook token: audience » ; connexion Keycloak du front avec un compte déjà connu et avec un nouveau compte ; connexion Keycloak du site ; connexion SSO (`vactory_sso`) avec les champs de la correspondance recopiés sur le compte ; connexion Google ou Facebook du front ; aperçu d'un brouillon par un éditeur. Après la montée, suivre les journaux `vactory_decoupled`, `vactory_keycloak` et `vactory_sso` (comptes non reliés, correspondances ignorées).
+
 **Procédure, dans cet ordre**
 ```
 # 0. Avant : réglages Google/Facebook et Keycloak déployés, e-mails Keycloak, clé du locator, contrib sans version D11
