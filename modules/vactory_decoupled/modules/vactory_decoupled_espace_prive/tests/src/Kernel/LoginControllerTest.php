@@ -1,33 +1,30 @@
 <?php
 
-namespace Drupal\vactory_decoupled\Tests\Functional;
+namespace Drupal\Tests\vactory_decoupled_espace_prive\Kernel;
 
-use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
-use Drupal\user\Entity\User;
-use Drupal\Core\Url;
-use GuzzleHttp\ClientInterface;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\vactory_core\Kernel\ModuleInstallTestBase;
 use Drupal\consumers\Entity\Consumer;
+use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Tests the login controller.
+ * Tests the login controller (/oauth/login-token).
+ *
+ * Kernel test since Redmine #73179: as a test of the existing site, it
+ * installed vactory_decoupled, simple_oauth, consumers and flood_control on
+ * the site shared by the other tests. The modules are installed here as
+ * "drush en" does, and each request goes through the HTTP kernel of the test
+ * site (route, controller, simple_oauth), in this process. Same assertions.
  *
  * @group vactory_decoupled
  */
-class LoginControllerTest extends VactoryExistingSiteBase {
+#[RunTestsInSeparateProcesses]
+class LoginControllerTest extends ModuleInstallTestBase {
 
-  /**
-   * {@inheritDoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'vactory_decoupled_espace_prive',
-    'simple_oauth',
-    'consumers',
-    'flood_control',
-  ];
+  use UserCreationTrait;
 
-  const SSL_KEYS_DIR = DRUPAL_ROOT . '/test-oauth-keys';
   const USER_PASSWORD = 'User@VOID123';
 
   /**
@@ -52,84 +49,58 @@ class LoginControllerTest extends VactoryExistingSiteBase {
   protected string $clientSecret;
 
   /**
-   * Consumer Entity.
-   *
-   * @var \Drupal\consumers\Entity\Consumer|null
+   * Directory of the signing keys generated for the test.
    */
-  protected ?Consumer $consumerEntity = NULL;
-
-  /**
-   * HTTP client used for requests.
-   *
-   * @var \GuzzleHttp\ClientInterface
-   */
-  protected ClientInterface $httpClient;
-
-  /**
-   * Settings override of simple_oauth.settings before the test.
-   *
-   * @var array|null
-   */
-  protected ?array $settingsOverrideBackup = NULL;
+  protected string $keysDir;
 
   /**
    * {@inheritDoc}
    */
   protected function setUp(): void {
     parent::setUp();
+    // vactory_user: the fields of the accounts (field_first_name…), read by
+    // vactory_decoupled when it answers, as on the sites of the profile.
+    $this->container->get('module_installer')->install([
+      'vactory_user',
+      'vactory_decoupled',
+      'simple_oauth',
+      'consumers',
+      'flood_control',
+    ]);
+    $this->container->get('router.builder')->rebuild();
 
-    $this->httpClient = \Drupal::httpClient();
-
-    // Login as ADMIN.
-    $admin = $this->createUser([], NULL, TRUE);
-    $this->drupalLogin($admin);
-
-    // Create and log in a user.
     $this->user = $this->createUser([], NULL, FALSE, ['pass' => self::USER_PASSWORD]);
 
-    // Génération des clés RSA.
-    $ssl_keys_dir = self::SSL_KEYS_DIR;
-    if (!is_dir($ssl_keys_dir)) {
-      mkdir($ssl_keys_dir, 0700, TRUE);
-    }
-
-    $publicKeyPath = $ssl_keys_dir . '/public_test.key';
-    $privateKeyPath = $ssl_keys_dir . '/private_test.key';
-
-    // Generate and persist a new RSA key pair private/public.
-    if (!file_exists($publicKeyPath) || !file_exists($privateKeyPath)) {
-      $res = openssl_pkey_new([
-        "private_key_bits" => 4096,
-        "private_key_type" => OPENSSL_KEYTYPE_RSA,
-      ]);
-      openssl_pkey_export($res, $privateKey);
-      $details = openssl_pkey_get_details($res);
-      $publicKey = $details['key'];
-
-      file_put_contents($privateKeyPath, $privateKey);
-      file_put_contents($publicKeyPath, $publicKey);
-
-      chmod($privateKeyPath, 0600);
-      chmod($publicKeyPath, 0644);
-    }
-
-    $this->modifyConfigValue('simple_oauth.settings', 'public_key', $publicKeyPath);
-    $this->modifyConfigValue('simple_oauth.settings', 'private_key', $privateKeyPath);
+    // Signing keys of simple_oauth.
+    $this->keysDir = $this->siteDirectory . '/oauth-keys';
+    mkdir($this->keysDir, 0700, TRUE);
+    $key = openssl_pkey_new([
+      'private_key_bits' => 2048,
+      'private_key_type' => OPENSSL_KEYTYPE_RSA,
+    ]);
+    openssl_pkey_export($key, $private_key);
+    file_put_contents($this->keysDir . '/private_test.key', $private_key);
+    file_put_contents($this->keysDir . '/public_test.key', openssl_pkey_get_details($key)['key']);
+    chmod($this->keysDir . '/private_test.key', 0600);
+    chmod($this->keysDir . '/public_test.key', 0644);
+    $this->config('simple_oauth.settings')
+      ->set('public_key', $this->keysDir . '/public_test.key')
+      ->set('private_key', $this->keysDir . '/private_test.key')
+      ->save();
 
     // Disable reCAPTCHA protection for tests by clearing protected routes.
-    $this->modifyConfigValue('vactory_decoupled.settings', 'routes', '');
+    $this->config('vactory_decoupled.settings')->set('routes', '')->save();
 
     $consumerData = $this->createTestConsumer();
     $this->clientId = $consumerData['client_id'];
     $this->clientSecret = $consumerData['client_secret'];
-    $this->consumerEntity = $consumerData['entity'];
   }
 
   /**
    * Test a valid login returns an access token.
    */
   public function testValidLogin(): void {
-    $response = $this->postJson('/oauth/login-token', [
+    $response = $this->handleInProcess('/oauth/login-token', [
       'grant_type' => 'password',
       'client_id' => $this->clientId,
       'client_secret' => $this->clientSecret,
@@ -149,7 +120,7 @@ class LoginControllerTest extends VactoryExistingSiteBase {
    * Test an invalid login with wrong credentials.
    */
   public function testInvalidLogin(): void {
-    $response = $this->postJson('/oauth/login-token', [
+    $response = $this->handleInProcess('/oauth/login-token', [
       'grant_type' => 'password',
       'client_id' => $this->clientId,
       'client_secret' => $this->clientSecret,
@@ -173,7 +144,7 @@ class LoginControllerTest extends VactoryExistingSiteBase {
     $this->user->block();
     $this->user->save();
 
-    $response = $this->postJson('/oauth/login-token', [
+    $response = $this->handleInProcess('/oauth/login-token', [
       'grant_type' => 'password',
       'client_id' => $this->clientId,
       'client_secret' => $this->clientSecret,
@@ -196,7 +167,7 @@ class LoginControllerTest extends VactoryExistingSiteBase {
     // On génère un client_id aléatoire qui ne correspond à aucun Consumer.
     $fakeClientId = 'nonexistent_consumer_' . uniqid();
 
-    $response = $this->postJson('/oauth/login-token', [
+    $response = $this->handleInProcess('/oauth/login-token', [
       'grant_type' => 'password',
       'client_id' => $fakeClientId,
       'client_secret' => 'wrong_secret',
@@ -249,11 +220,11 @@ class LoginControllerTest extends VactoryExistingSiteBase {
    */
   public function testFloodControlPerUser(): void {
     $userLimit = 3;
-    $this->modifyConfigValue('user.flood', 'user_limit', $userLimit);
+    $this->config('user.flood')->set('user_limit', $userLimit)->save();
 
     // Perform failed login attempts.
     for ($i = 0; $i < $userLimit; $i++) {
-      $this->postJson('/oauth/login-token', [
+      $this->handleInProcess('/oauth/login-token', [
         'grant_type' => 'password',
         'client_id' => $this->clientId,
         'client_secret' => $this->clientSecret,
@@ -262,7 +233,7 @@ class LoginControllerTest extends VactoryExistingSiteBase {
       ]);
     }
 
-    $response = $this->postJson('/oauth/login-token', [
+    $response = $this->handleInProcess('/oauth/login-token', [
       'grant_type' => 'password',
       'client_id' => $this->clientId,
       'client_secret' => $this->clientSecret,
@@ -282,13 +253,8 @@ class LoginControllerTest extends VactoryExistingSiteBase {
    * Crée un Consumer OAuth de test avec un client_id et client_secret.
    */
   protected function createTestConsumer(): array {
-    $storage = \Drupal::entityTypeManager()->getStorage('consumer');
-
-    // Génération du secret connu pour le test.
     $clientSecret = 'test_secret_' . uniqid();
-
-    // Création du consumer.
-    $consumer = $storage->create([
+    $consumer = Consumer::create([
       'label' => 'Test Consumer',
       'client_id' => 'test_consumer_' . uniqid(),
       'description' => 'This is a test consumer created programmatically for automated tests.',
@@ -298,75 +264,20 @@ class LoginControllerTest extends VactoryExistingSiteBase {
       // Simple OAuth 6: grants allowed for this client.
       'grant_types' => ['password', 'refresh_token'],
     ]);
-
-    // Save the consumer entity.
     $consumer->save();
-
-    $clientId = $consumer->client_id->value;
-
     return [
-      'client_id' => $clientId,
+      'client_id' => $consumer->client_id->value,
       'client_secret' => $clientSecret,
       'entity' => $consumer,
     ];
   }
 
   /**
-   * Helper to send a POST request with JSON response.
-   */
-  protected function postJson(string $path, array $data): array {
-    $url = Url::fromUserInput($path, ['absolute' => TRUE])
-      ->toString();
-    try {
-      $response = $this->httpClient->post($url, [
-        'form_params' => $data,
-        'headers' => ['Accept' => 'application/json'],
-        'http_errors' => FALSE,
-      ]);
-
-      $status = $response->getStatusCode();
-      $body = json_decode($response->getBody()->getContents(), TRUE) ?: [];
-
-      // Return both status and body.
-      return [
-        'status' => $status,
-        'body' => $body,
-      ];
-    }
-    catch (\Exception $e) {
-      return [
-        'status' => 0,
-        'body' => ['error' => $e->getMessage()],
-      ];
-    }
-  }
-
-  /**
    * Overrides the OAuth key paths as settings.php does ($config).
    */
   protected function overrideOauthKeys(string $public_key, string $private_key): void {
-    if (!isset($this->settingsOverrideBackup)) {
-      $this->settingsOverrideBackup = ['value' => $GLOBALS['config']['simple_oauth.settings'] ?? NULL];
-    }
     $GLOBALS['config']['simple_oauth.settings']['public_key'] = $public_key;
     $GLOBALS['config']['simple_oauth.settings']['private_key'] = $private_key;
-    \Drupal::configFactory()->reset('simple_oauth.settings');
-  }
-
-  /**
-   * Restores the settings override of the OAuth keys.
-   */
-  protected function restoreOauthKeys(): void {
-    if (!isset($this->settingsOverrideBackup)) {
-      return;
-    }
-    if ($this->settingsOverrideBackup['value'] === NULL) {
-      unset($GLOBALS['config']['simple_oauth.settings']);
-    }
-    else {
-      $GLOBALS['config']['simple_oauth.settings'] = $this->settingsOverrideBackup['value'];
-    }
-    $this->settingsOverrideBackup = NULL;
     \Drupal::configFactory()->reset('simple_oauth.settings');
   }
 
@@ -377,13 +288,13 @@ class LoginControllerTest extends VactoryExistingSiteBase {
     $request = Request::create($path, 'POST', $data, [], [], ['HTTP_ACCEPT' => 'application/json']);
     $http_kernel = $this->container->get('http_kernel');
     // A missing key file makes simple_oauth warn while it reads it
-    // (file_get_contents); on a site, the warning goes to the log. Any other
-    // warning fails the test.
+    // (file_get_contents; a notice for an empty path); on a site, it goes to
+    // the log. Any other warning fails the test.
     $warnings = [];
     set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
       $warnings[] = $message;
       return TRUE;
-    }, E_WARNING);
+    }, E_WARNING | E_NOTICE);
     try {
       $response = $http_kernel->handle($request);
       $http_kernel->terminate($request, $response);
@@ -404,15 +315,7 @@ class LoginControllerTest extends VactoryExistingSiteBase {
    * {@inheritDoc}
    */
   protected function tearDown(): void {
-    $this->restoreOauthKeys();
-
-    // Delete the test consumer.
-    if ($this->consumerEntity) {
-      $this->consumerEntity->delete();
-    }
-
-    $this->removeDirectory(self::SSL_KEYS_DIR);
-
+    unset($GLOBALS['config']['simple_oauth.settings']);
     parent::tearDown();
   }
 
