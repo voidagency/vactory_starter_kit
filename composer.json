@@ -162,7 +162,7 @@
     "voidagency/shortcode": "^2.2",
     "voidagency/mobile_native_share": "^2.1",
     "voidagency/amptheme": "^3.1.1",
-    "voidagency/cloudinary": "^4.0.3",
+    "voidagency/cloudinary": "^4.1.0",
     "drupal/block_list_override": "^1.0.3",
     "drupal/yaml_editor": "^1.2",
     "drupal/menu_manipulator": "^3.0",
@@ -239,9 +239,6 @@
       },
       "drupal/menu_manipulator": {
         "Pass the typed config manager to the settings form constructor (#3534366)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/76f505f09abbb5640b0cbd7164f0a4b92a59c0b4/patches/contrib/menu_manipulator-3534366-settings-form-typed-config.patch"
-      },
-      "voidagency/cloudinary": {
-        "Cloudinary video media library compatibility fix": "https://gist.githubusercontent.com/voidagency/21729df75ca350faace0f7883960bc37/raw/88e6ce0980cb3e01c95f74e1c79b4baddcdf884e/cloudinary-video-media-library-compatibility-fix.patch"
       },
       "drupal/jsonapi_cross_bundles": {
         "Fix jsonapi cross bundles": "https://gist.githubusercontent.com/ismail-void/7e56262e60c81fbbd43874d37f145a6d/raw/95b5db1a582cdfe5c9ff987443b5ebc7f76e7766/fix-jsonapi-cross-bundles.patch"
