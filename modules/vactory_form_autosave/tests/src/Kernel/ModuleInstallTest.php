@@ -3,12 +3,14 @@
 namespace Drupal\Tests\vactory_form_autosave\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The module and its default configuration can be installed.
  *
  * @group vactory_form_autosave
  */
+#[RunTestsInSeparateProcesses]
 class ModuleInstallTest extends KernelTestBase {
 
   /**
