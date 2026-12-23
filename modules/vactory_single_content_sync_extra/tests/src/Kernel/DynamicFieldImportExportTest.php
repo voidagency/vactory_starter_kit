@@ -1,25 +1,38 @@
 <?php
 
-namespace Drupal\Tests\vactory_decoupled_webform\Functional;
+namespace Drupal\Tests\vactory_single_content_sync_extra\Kernel;
 
-use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\file\Entity\File;
+use Drupal\media\Entity\Media;
+use Drupal\media\Entity\MediaType;
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
+use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\paragraphs\Entity\ParagraphsType;
+use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\vactory_core\Kernel\ModuleInstallTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Test decoupled Vactory page with WYSIWYG, DF, and assets.
+ * Export of a dynamic field by single_content_sync: media and WYSIWYG.
  *
- * @group vactory_decoupled_webform
+ * Kernel test since Redmine #73179: as a test of the existing site, it
+ * installed single_content_sync, vactory_single_content_sync_extra and
+ * vactory_decoupled on the site shared by the other tests. The export needs
+ * no HTTP request: the modules are installed here as "drush en" does, with
+ * the structure the test uses (page with paragraphs, component paragraph
+ * with a dynamic field, image media). Same assertions.
+ *
+ * @group vactory_single_content_sync_extra
  */
-class DynamicFieldImportExportTest extends VactoryExistingSiteBase {
+#[RunTestsInSeparateProcesses]
+class DynamicFieldImportExportTest extends ModuleInstallTestBase {
 
-  /**
-   * {@inheritDoc}
-   */
-  protected array $modulesToInstall = [
-    'single_content_sync',
-    'vactory_single_content_sync_extra',
-    'vactory_decoupled',
-  ];
-
+  use MediaTypeCreationTrait;
+  use UserCreationTrait;
 
   const COLLECTION_SETTING = [
     'name' => 'DF title',
@@ -53,10 +66,48 @@ class DynamicFieldImportExportTest extends VactoryExistingSiteBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->container->get('module_installer')->install([
+      'node',
+      'media',
+      'file_entity',
+      'paragraphs',
+      'vactory_dynamic_field',
+      'vactory_single_content_sync_extra',
+    ]);
 
-    // Create and log in an admin user using DTT helper.
-    $admin = $this->createUser([], NULL, TRUE);
-    $this->drupalLogin($admin);
+    // An image media type, a component paragraph with a dynamic field, a page
+    // with paragraphs: as on the sites of the profile.
+    // The image media type may come with the modules installed.
+    if (!MediaType::load('image')) {
+      $this->createMediaType('image', ['id' => 'image']);
+    }
+    ParagraphsType::create(['id' => 'vactory_component', 'label' => 'Component'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_vactory_component',
+      'entity_type' => 'paragraph',
+      'type' => 'field_wysiwyg_dynamic',
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_vactory_component',
+      'entity_type' => 'paragraph',
+      'bundle' => 'vactory_component',
+    ])->save();
+    NodeType::create(['type' => 'vactory_page', 'name' => 'Page'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_vactory_paragraphs',
+      'entity_type' => 'node',
+      'type' => 'entity_reference_revisions',
+      'cardinality' => -1,
+      'settings' => ['target_type' => 'paragraph'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_vactory_paragraphs',
+      'entity_type' => 'node',
+      'bundle' => 'vactory_page',
+    ])->save();
+
+    // An administrator, as the test of the existing site logged in.
+    $this->setUpCurrentUser([], [], TRUE);
   }
 
   /**
@@ -234,6 +285,57 @@ class DynamicFieldImportExportTest extends VactoryExistingSiteBase {
     $this->assertEquals('image', $embed_entity['bundle']);
 
     $this->assertArrayHasKey('base_fields', $embed_entity);
+  }
+
+  /**
+   * The id of a dynamic field template; the export does not read it.
+   */
+  protected function createVolatileDf(array $settings, string $name): string {
+    return 'vactory_single_content_sync_extra_test:' . $name;
+  }
+
+  /**
+   * Creates a file entity, with a red image for an image.
+   */
+  protected function createFile(array $values): File {
+    if (($values['type'] ?? NULL) === 'image') {
+      $image = imagecreatetruecolor($values['width'] ?? 10, $values['height'] ?? 10);
+      imagefill($image, 0, 0, imagecolorallocate($image, 255, 0, 0));
+      imagejpeg($image, $this->container->get('file_system')->realpath($values['uri']));
+      imagedestroy($image);
+      unset($values['width'], $values['height']);
+    }
+    $file = File::create($values);
+    $file->save();
+    return $file;
+  }
+
+  /**
+   * Creates a media.
+   */
+  protected function createMedia(array $values): Media {
+    $media = Media::create($values);
+    $media->save();
+    return $media;
+  }
+
+  /**
+   * Creates a paragraph.
+   */
+  protected function createParagraph(array $values): Paragraph {
+    $paragraph = Paragraph::create($values);
+    $paragraph->save();
+    return $paragraph;
+  }
+
+  /**
+   * Creates a node.
+   */
+  protected function createNode(array $values): Node {
+    unset($values['moderation_state']);
+    $node = Node::create($values);
+    $node->save();
+    return $node;
   }
 
 }
