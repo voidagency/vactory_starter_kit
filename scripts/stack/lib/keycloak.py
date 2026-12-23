@@ -25,6 +25,7 @@ import os
 import secrets
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -156,10 +157,23 @@ def api_client(name):
     }
 
 
+def user_id(username):
+    """Identifiant fixe du compte (claim « sub »), le même après un realm neuf.
+
+    Le site garde l'identifiant Keycloak d'un compte déjà relié et refuse
+    ensuite un autre identifiant pour ce compte (vactory_decoupled) : un
+    identifiant tiré au hasard à chaque realm neuf bloquerait les comptes de
+    test déjà connectés une fois.
+    """
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'vactory-stack-keycloak:' + username))
+
+
 def user_body(name, kind, password):
     first, last, verified, phone = USERS[kind]
+    username = '%s-%s' % (name, kind)
     return {
-        'username': '%s-%s' % (name, kind),
+        'id': user_id(username),
+        'username': username,
         'enabled': True,
         'email': '%s.%s@example.com' % (name, kind),
         'emailVerified': verified,
@@ -223,13 +237,18 @@ class Admin:
 
     def upsert_user(self, body):
         current = self.user(body['username'])
+        if current and current['id'] != body['id']:
+            # Compte créé avant les identifiants fixes : recréé.
+            self.call('DELETE', '/users/' + current['id'])
+            current = None
         if current:
             credentials = body['credentials']
             rest = {k: v for k, v in body.items() if k != 'credentials'}
             self.call('PUT', '/users/' + current['id'], dict(current, **rest))
             self.call('PUT', '/users/' + current['id'] + '/reset-password', credentials[0])
         else:
-            self.call('POST', '/users', body)
+            # Import partiel : seul chemin de l'API qui garde l'identifiant donné.
+            self.call('POST', '/partialImport', {'ifResourceExists': 'FAIL', 'users': [body]})
 
     def delete_client(self, client_id):
         current = self.client(client_id)

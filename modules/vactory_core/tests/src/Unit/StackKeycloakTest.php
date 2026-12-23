@@ -167,6 +167,11 @@ class StackKeycloakTest extends UnitTestCase {
     // Secrets never printed: the helper prints names and counts only.
     $helper = file_get_contents(self::STACK . '/lib/keycloak.py');
     $this->assertDoesNotMatchRegularExpression("/print\\([^)]*(SECRET|PASSWORD|access_token)/", $helper);
+    // Test accounts keep their id ("sub") across a new realm: the site
+    // refuses another id for an account already linked (vactory_decoupled).
+    $this->assertStringContainsString("'id': user_id(username),", $helper);
+    $this->assertStringContainsString("uuid.uuid5(", $helper);
+    $this->assertStringContainsString("'/partialImport'", $helper);
     // Client ids of two instances never collide: the suffix of the public
     // client has a character refused in an instance name ("vsk-a-api" would
     // be the site client of the instance "a-api").

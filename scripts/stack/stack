@@ -920,6 +920,22 @@ kc_state() {
   case "$st" in running) echo running ;; '') echo absent ;; *) echo stopped ;; esac
 }
 
+# Vrai si un service accepte les connexions sur 127.0.0.1:$KC_PORT.
+kc_port_listening() {
+  python3 - "$KC_PORT" <<'PY'
+import socket, sys
+s = socket.socket()
+s.settimeout(2)
+try:
+    s.connect(('127.0.0.1', int(sys.argv[1])))
+except OSError:
+    sys.exit(1)
+finally:
+    s.close()
+sys.exit(0)
+PY
+}
+
 kc_check_settings() {
   case "$KC_PORT" in ''|*[!0-9]*) die "VACTORY_STACK_KEYCLOAK_PORT : un numéro de port." ;; esac
   case "$KC_MB" in ''|*[!0-9]*) die "VACTORY_STACK_KEYCLOAK_MB : un nombre de Mo." ;; esac
@@ -974,7 +990,10 @@ keycloak_start() {
     st=absent
   fi
   if [ "$st" = absent ]; then
-    if port_in_use "$KC_PORT"; then
+    # Un service qui écoute déjà sur le port (et non un essai de bind, qui
+    # échoue tant que les connexions fermées par « keycloak down » sont en
+    # TIME_WAIT : constaté plus de 15 s après).
+    if kc_port_listening; then
       lock_release keycloak
       die "port $KC_PORT déjà pris (autre Keycloak ?) : l'arrêter, ou VACTORY_STACK_KEYCLOAK_PORT."
     fi
