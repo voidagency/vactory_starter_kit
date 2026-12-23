@@ -1,0 +1,7 @@
+# Copy of the profile module vactory_banner, as a project would keep it in
+# modules/custom (Redmine #71845). Discovered only by ProfileModuleCopiesTest:
+# extension discovery skips "fixtures" directories.
+name: Banner (project copy)
+type: module
+core_version_requirement: ^10.3 || ^11
+package: Testing

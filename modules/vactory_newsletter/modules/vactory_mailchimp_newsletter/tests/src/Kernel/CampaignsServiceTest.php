@@ -7,6 +7,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\mailchimp\ClientFactory;
 use Mailchimp\MailchimpCampaigns;
 use Psr\Log\LoggerInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The campaigns service gets the Mailchimp client from mailchimp.api.
@@ -18,6 +19,7 @@ use Psr\Log\LoggerInterface;
  * @coversDefaultClass \Drupal\vactory_mailchimp_newsletter\Services\CampaignsService
  * @group vactory_mailchimp_newsletter
  */
+#[RunTestsInSeparateProcesses]
 class CampaignsServiceTest extends KernelTestBase {
 
   /**

@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_sondage\Kernel;
 
 use Drupal\block_content\Entity\BlockContent;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the closing of a sondage at its close date (Redmine #71443).
@@ -13,6 +14,7 @@ use Drupal\block_content\Entity\BlockContent;
  *
  * @group vactory_sondage
  */
+#[RunTestsInSeparateProcesses]
 class SondageClosingTest extends SondageKernelTestBase {
 
   /**
