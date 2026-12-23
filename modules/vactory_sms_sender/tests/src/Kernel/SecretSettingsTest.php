@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_sms_sender\Kernel;
 
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\SchemaCheckTestTrait;
 use Drupal\vactory_sms_sender\Plugin\Form\VactorySmsSenderSettings;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -25,17 +26,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 class SecretSettingsTest extends KernelTestBase {
 
+  use SchemaCheckTestTrait;
+
   /**
    * {@inheritdoc}
    */
   protected static $modules = ['system', 'user', 'vactory_sms_sender'];
-
-  /**
-   * {@inheritdoc}
-   *
-   * The module ships no schema for vactory_sms_sender.settings.
-   */
-  protected $strictConfigSchema = FALSE;
 
   /**
    * Requests sent to the SMS API.
@@ -230,6 +226,30 @@ class SecretSettingsTest extends KernelTestBase {
       $this->assertSame('', $stored['basic_auth_password'], $preset);
       $this->assertDoesNotMatchRegularExpression('/[0-9a-f]{32}/', json_encode($stored), $preset);
     }
+  }
+
+  /**
+   * The settings follow their schema: saved by the form, preset, or older.
+   *
+   * Config saves are checked against the schema in kernel tests too.
+   */
+  public function testSettingsFollowSchema(): void {
+    $typed_config = $this->container->get('config.typed');
+    $this->submitForm(['authorization' => 'api_key', 'api_access_token' => 'typed']);
+    $this->assertConfigSchemaByName('vactory_sms_sender.settings');
+
+    $this->storeSettings('basic', '', 'pass-in-config');
+    $this->submitForm(['authorization' => 'basic', 'basic_auth_password' => '']);
+    $this->assertConfigSchemaByName('vactory_sms_sender.settings');
+
+    $form_object = $this->container->get('class_resolver')->getInstanceFromDefinition(VactorySmsSenderSettings::class);
+    $form = [];
+    $form_object->autoConfigurateSubmit($form, (new FormState())->setTriggeringElement(['#name' => 'twilio']));
+    $this->assertConfigSchemaByName('vactory_sms_sender.settings');
+
+    // Settings exported by sites never saved through the form.
+    $older = ['endpoint' => NULL, 'from' => NULL, 'authorization' => NULL] + $this->storedSettings();
+    $this->assertConfigSchema($typed_config, 'vactory_sms_sender.settings', $older);
   }
 
   /**
