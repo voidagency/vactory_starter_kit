@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Route;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the Keycloak attribute mapping done at SSO login.
@@ -26,6 +27,7 @@ use Symfony\Component\Routing\Route;
  *
  * @group vactory_sso
  */
+#[RunTestsInSeparateProcesses]
 class UserLoginMappingTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -215,11 +215,11 @@ class DynamicFieldManager {
    * Process.
    */
   public function process($data, $cacheability = NULL) {
+    // Without second argument, the cacheability gathered while processing is
+    // returned all the same (Redmine #73032): the output hook and the end of
+    // this method read the local variable.
+    $cacheability ??= new CacheableMetadata();
     $this->cacheability = $cacheability;
-
-    if (is_null($cacheability)) {
-      $this->cacheability = CacheableMetadata::createFromRenderArray([]);
-    }
 
     if (isset($data['widget_data']) && !empty($data['widget_data'])) {
       $widget_id = $data['widget_id'];
