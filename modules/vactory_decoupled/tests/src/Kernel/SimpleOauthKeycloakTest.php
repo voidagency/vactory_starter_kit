@@ -19,6 +19,7 @@ use Lcobucci\JWT\Token\DataSet;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Characterization of the Keycloak path of the Simple OAuth provider.
@@ -29,6 +30,7 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  * @coversDefaultClass \Drupal\vactory_decoupled\SimpleOauthAuthenticationProvider
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class SimpleOauthKeycloakTest extends KernelTestBase {
 
   /**

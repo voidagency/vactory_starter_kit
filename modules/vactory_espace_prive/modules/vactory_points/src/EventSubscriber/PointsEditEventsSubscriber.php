@@ -92,7 +92,7 @@ class PointsEditEventsSubscriber implements EventSubscriberInterface {
     EntityRepositoryInterface $entityRepository,
     LanguageManagerInterface $languageManager,
     ConfigFactoryInterface $configFactory,
-    ModuleHandlerInterface $moduleHandler
+    ModuleHandlerInterface $moduleHandler,
   ) {
     $this->account = $account;
     $this->entityTypeManager = $entityTypeManager;
@@ -127,7 +127,7 @@ class PointsEditEventsSubscriber implements EventSubscriberInterface {
     $user_points = !empty($this->user->get('field_user_points')->value) ? $this->user->get('field_user_points')->value : 0;
     $old_user_points = $user_points;
     $rules = $this->getSatisfiedRulesByAction($event, $action, $user_performed_actions);
-    $action = strpos($action, 'flag/') === 0 || strpos($action, 'unflag/') === 0 ? explode('/', $action)[0] : $action ;
+    $action = strpos($action, 'flag/') === 0 || strpos($action, 'unflag/') === 0 ? explode('/', $action)[0] : $action;
     if (!empty($rules)) {
       foreach ($rules as $index => $rule) {
         if ($rule['action']['no_repeat']) {
@@ -226,7 +226,9 @@ class PointsEditEventsSubscriber implements EventSubscriberInterface {
     $notification = $this->entityTypeManager->getStorage('notifications_entity')
       ->create($notification_data);
     $notification->save();
-    if ($notification_config->get('enable_toast')) {
+    // The toast is given by vactory_notifications, which vactory_points does
+    // not require (Redmine #73170).
+    if ($notification_config->get('enable_toast') && \Drupal::hasService('vactory_notifications.manager')) {
       // Trigger notification toast.
       \Drupal::service('vactory_notifications.manager')->triggerNotificationsToast($notification);
     }
