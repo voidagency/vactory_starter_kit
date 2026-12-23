@@ -209,6 +209,8 @@ class VactorySmsSenderSettings extends ConfigFormBase {
     return [
       '#type' => 'password',
       '#title' => $title,
+      // No password of the browser filled in, which would replace the secret.
+      '#attributes' => ['autocomplete' => 'new-password'],
       '#description' => $stored !== '' ? $this->t('A value is set; keep the field blank to keep it.') . ' ' . $help : $help,
     ];
   }

@@ -165,6 +165,7 @@ class SecretSettingsTest extends KernelTestBase {
     foreach (['api_access_token', 'basic_auth_password'] as $key) {
       $element = $form['authorization_settings'][$key];
       $this->assertSame('password', $element['#type'], $key);
+      $this->assertSame('new-password', $element['#attributes']['autocomplete'], $key);
       $this->assertStringNotContainsString('-in-config', json_encode($element), $key);
     }
 
