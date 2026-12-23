@@ -26,13 +26,6 @@ class InternalBlocksTest extends VactoryExistingSiteBase {
   ];
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-  ];
-
-  /**
    * Unsupported entities (not handled by helpers).
    *
    * @var array

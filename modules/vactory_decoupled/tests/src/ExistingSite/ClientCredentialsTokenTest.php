@@ -28,11 +28,7 @@ class ClientCredentialsTokenTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected array $modulesToInstall = [
-    'vactory_decoupled',
     'vactory_video_ask',
-    'simple_oauth',
-    'consumers',
-    'jsonapi',
   ];
 
   /**

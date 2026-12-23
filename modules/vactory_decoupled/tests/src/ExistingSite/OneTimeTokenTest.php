@@ -21,15 +21,6 @@ class OneTimeTokenTest extends VactoryExistingSiteBase {
   use OauthHttpTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'simple_oauth',
-    'consumers',
-  ];
-
-  /**
    * The account of the one-time link.
    *
    * @var \Drupal\user\UserInterface

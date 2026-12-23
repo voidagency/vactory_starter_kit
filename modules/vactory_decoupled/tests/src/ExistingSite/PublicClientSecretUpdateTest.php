@@ -26,16 +26,6 @@ class PublicClientSecretUpdateTest extends VactoryExistingSiteBase {
   use OauthHttpTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'simple_oauth',
-    'consumers',
-    'jsonapi',
-  ];
-
-  /**
    * Name of the post update.
    */
   private const UPDATE = 'vactory_decoupled_post_update_confidential_clients_with_secret';

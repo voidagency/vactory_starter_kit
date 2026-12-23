@@ -24,15 +24,6 @@ class PrivateFilesEndpointTest extends VactoryExistingSiteBase {
   use OauthHttpTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_private_files_decoupled',
-    'simple_oauth',
-    'consumers',
-  ];
-
-  /**
    * Content of the test files.
    */
   private const CONTENT = 'private endpoint content';

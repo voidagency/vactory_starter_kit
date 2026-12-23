@@ -29,8 +29,6 @@ class CrossContentCacheContextsTest extends CrossContentTestBase {
    */
   protected array $modulesToInstall = [
     'dblog',
-    'vactory_decoupled',
-    'vactory_cross_content',
     'vactory_decoupled_cross_content',
   ];
 

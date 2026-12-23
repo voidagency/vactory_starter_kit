@@ -23,8 +23,6 @@ class DynamicFieldEmptyMediaJsonApiTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected array $modulesToInstall = [
-    'vactory_dynamic_field',
-    'vactory_page',
     'vactory_content_sheets',
   ];
 

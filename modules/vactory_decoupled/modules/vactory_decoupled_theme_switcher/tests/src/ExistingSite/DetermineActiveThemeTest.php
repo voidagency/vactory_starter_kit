@@ -14,11 +14,6 @@ use Symfony\Component\Routing\Route;
 class DetermineActiveThemeTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = ['vactory_decoupled_theme_switcher'];
-
-  /**
    * Without a matching rule, the theme of a node is "default".
    */
   public function testNodeWithoutRuleGetsDefaultTheme(): void {

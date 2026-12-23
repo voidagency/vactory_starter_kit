@@ -16,8 +16,6 @@ class SearchControllerTest extends VactoryExistingSiteBase {
    * {@inheritDoc}
    */
   protected array $modulesToInstall = [
-    'vactory_decoupled_search',
-    'search_api',
     'vactory_news',
   ];
 

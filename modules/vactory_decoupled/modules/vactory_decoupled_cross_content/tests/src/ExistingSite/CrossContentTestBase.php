@@ -27,8 +27,6 @@ abstract class CrossContentTestBase extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'vactory_cross_content',
     'vactory_decoupled_cross_content',
   ];
 

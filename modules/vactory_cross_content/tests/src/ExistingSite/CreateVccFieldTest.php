@@ -20,11 +20,6 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 class CreateVccFieldTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = ['vactory_cross_content'];
-
-  /**
    * The field and both default displays are created, with the field.
    */
   public function testTypeWithoutDefaultDisplays(): void {

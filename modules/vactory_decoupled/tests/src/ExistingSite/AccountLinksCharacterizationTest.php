@@ -40,9 +40,6 @@ class AccountLinksCharacterizationTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'simple_oauth',
-    'consumers',
     'vactory_otp',
   ];
 

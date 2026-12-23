@@ -18,7 +18,6 @@ class ApiKeyAuthTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected array $modulesToInstall = [
-    'vactory_api_key_auth',
     'vactory_diff',
     'vactory_diff_config_server',
   ];

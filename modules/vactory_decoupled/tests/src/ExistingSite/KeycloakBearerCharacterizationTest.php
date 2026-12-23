@@ -25,11 +25,6 @@ use Drupal\user\Entity\User;
 class KeycloakBearerCharacterizationTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = ['vactory_decoupled', 'simple_oauth'];
-
-  /**
    * Test Keycloak settings.
    */
   private array $keycloak;

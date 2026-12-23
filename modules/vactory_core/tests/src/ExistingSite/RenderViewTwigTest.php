@@ -24,14 +24,6 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 class RenderViewTwigTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_dynamic_field',
-    'vactory_page',
-  ];
-
-  /**
    * Slots of the template: CSS class => vactory_render() arguments.
    */
   private const SLOTS = [

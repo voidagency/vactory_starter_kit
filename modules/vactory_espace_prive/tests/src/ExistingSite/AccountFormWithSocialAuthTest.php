@@ -17,11 +17,6 @@ use Drupal\user\UserInterface;
 class AccountFormWithSocialAuthTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = ['vactory_espace_prive', 'social_auth'];
-
-  /**
    * A signed-in user opens the profile page and gets the account form.
    */
   public function testProfilePageForAuthenticatedUser(): void {

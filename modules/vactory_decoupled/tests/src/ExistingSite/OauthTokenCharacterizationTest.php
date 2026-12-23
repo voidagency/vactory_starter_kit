@@ -26,11 +26,7 @@ class OauthTokenCharacterizationTest extends VactoryExistingSiteBase {
    * {@inheritdoc}
    */
   protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'simple_oauth',
     'simple_oauth_revoke',
-    'consumers',
-    'jsonapi',
   ];
 
   /**

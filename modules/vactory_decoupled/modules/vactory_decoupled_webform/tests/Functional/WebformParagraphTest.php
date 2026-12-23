@@ -17,15 +17,6 @@ use GuzzleHttp\ClientInterface;
 class WebformParagraphTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritDoc}
-   */
-  protected array $modulesToInstall = [
-    'webform',
-    'vactory_decoupled',
-    'vactory_decoupled_webform',
-  ];
-
-  /**
    * Default collection setting (webform case).
    */
   const DEFAULT_COLLECTION_SETTING = [

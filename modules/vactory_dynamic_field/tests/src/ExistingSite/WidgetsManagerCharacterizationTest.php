@@ -32,11 +32,6 @@ class WidgetsManagerCharacterizationTest extends VactoryExistingSiteBase {
   /**
    * {@inheritdoc}
    */
-  protected array $modulesToInstall = ['vactory_dynamic_field'];
-
-  /**
-   * {@inheritdoc}
-   */
   protected function tearDown(): void {
     $this->removePreviewScreenshot();
     parent::tearDown();

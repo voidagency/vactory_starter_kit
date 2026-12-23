@@ -62,7 +62,6 @@ class SmartSearchThemeFallbackTest extends VactoryExistingSiteBase {
     'vactory_glossary',
     'vactory_governance',
     'vactory_job_ads',
-    'vactory_page',
     'vactory_partner',
     'vactory_tender',
     'vactory_testimonials',

@@ -12,14 +12,6 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 class DynamicFieldMediaTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritDoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_dynamic_field',
-    'vactory_page',
-  ];
-
-  /**
    * Widget settings with image field.
    */
   const WIDGET_SETTINGS = [

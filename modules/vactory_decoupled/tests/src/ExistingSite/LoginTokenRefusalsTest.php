@@ -24,16 +24,6 @@ class LoginTokenRefusalsTest extends VactoryExistingSiteBase {
   use OauthHttpTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'simple_oauth',
-    'consumers',
-    'flood_control',
-  ];
-
-  /**
    * Password of the test accounts.
    */
   private const PASSWORD = 'Test-Pass-71357!';

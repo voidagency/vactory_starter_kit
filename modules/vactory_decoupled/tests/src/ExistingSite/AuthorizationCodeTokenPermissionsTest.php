@@ -35,17 +35,6 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
   use OauthHttpTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'vactory_decoupled_router',
-    'simple_oauth',
-    'consumers',
-    'jsonapi',
-  ];
-
-  /**
    * Password of the test accounts.
    */
   private const PASSWORD = 'Test-Pass-72974!';

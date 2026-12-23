@@ -34,15 +34,6 @@ class DynamicFieldTemplatesJsonCharacterizationTest extends VactoryExistingSiteB
   /**
    * {@inheritdoc}
    */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'vactory_dynamic_field',
-    'vactory_page',
-  ];
-
-  /**
-   * {@inheritdoc}
-   */
   protected function tearDown(): void {
     $this->removePreviewScreenshot();
     parent::tearDown();

@@ -18,11 +18,6 @@ use GuzzleHttp\Cookie\CookieJar;
 class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = ['vactory_decoupled', 'vactory_espace_prive'];
-
-  /**
    * Password of the test account.
    */
   private const PASSWORD = 'Test-Pass-72180!';

@@ -25,16 +25,6 @@ class ConfidentialClientGuardTest extends VactoryExistingSiteBase {
   use OauthHttpTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected array $modulesToInstall = [
-    'vactory_decoupled',
-    'simple_oauth',
-    'consumers',
-    'jsonapi',
-  ];
-
-  /**
    * Password of the test account, generated for each test.
    *
    * @var string
