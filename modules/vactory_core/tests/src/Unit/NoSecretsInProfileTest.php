@@ -26,6 +26,9 @@ class NoSecretsInProfileTest extends UnitTestCase {
     'private key' => '/-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/',
     // Google Maps and other Google Cloud API keys (Redmine #72414).
     'Google API key' => '/AIza[0-9A-Za-z_-]{35}/',
+    // SMS providers (Redmine #73176).
+    'Twilio account SID' => '/\bAC[0-9a-f]{32}\b/',
+    'Infobip API key' => '/\b[0-9a-f]{32}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/',
   ];
 
   /**

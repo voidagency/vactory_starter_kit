@@ -14,6 +14,7 @@ use Drush\Runtime\ServiceManager;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The Cloudinary SDK is configured before a Drush command (Redmine #72741).
@@ -26,6 +27,7 @@ use Symfony\Component\Console\Output\NullOutput;
  *
  * @group vactory_cloudinary
  */
+#[RunTestsInSeparateProcesses]
 class CloudinaryDrushInitTest extends KernelTestBase {
 
   /**

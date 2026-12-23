@@ -6,3 +6,5 @@ core_version_requirement: ^10.3 || ^11
 dependencies:
   - single_content_sync:single_content_sync
   - drupal:node
+  - drupal:media
+  - vactory_dynamic_field:vactory_dynamic_field

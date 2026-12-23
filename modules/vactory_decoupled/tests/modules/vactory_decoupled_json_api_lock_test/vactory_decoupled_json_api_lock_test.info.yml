@@ -1,0 +1,8 @@
+name: 'Vactory Decoupled JSON:API collection lock test'
+type: module
+description: 'Templates with JSON:API collections, cross bundles and views, and the widget alter of vactory_decoupled, for the tests of Redmine #73134 and #73144.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - vactory_dynamic_field

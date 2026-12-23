@@ -10,6 +10,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\Utility\Token;
 use Drupal\node\NodeInterface;
+use Drupal\user\UserInterface;
 use Drupal\vactory_quiz_certificat\Services\Exceptions\InvalidArgumentException;
 
 /**
@@ -76,7 +77,7 @@ class VactoryQuizCertificatManager {
     Token $token,
     StateInterface $state,
     LanguageManagerInterface $languageManager,
-    EntityRepositoryInterface $entityRepository
+    EntityRepositoryInterface $entityRepository,
   ) {
     $this->entityTypeManager = $entityTypeManager;
     $this->configFactory = $configFactory;
@@ -100,8 +101,10 @@ class VactoryQuizCertificatManager {
       $title = $translated_quiz->label();
       // Get current user infos.
       $user = $this->entityTypeManager->getStorage('user')->load($this->currentUser->id());
-      $first_name = $user->get('field_first_name')->value;
-      $last_name = $user->get('field_last_name')->value;
+      // The name fields come with vactory_user, which this module does not
+      // require: without them, the file name has no name part.
+      $first_name = $user->hasField('field_first_name') ? $user->get('field_first_name')->value : NULL;
+      $last_name = $user->hasField('field_last_name') ? $user->get('field_last_name')->value : NULL;
       $first_name = !empty($first_name) ? str_replace(' ', '', $first_name) : $first_name;
       $last_name = !empty($last_name) ? str_replace(' ', '', $last_name) : $last_name;
       // Get module settings.
@@ -122,7 +125,7 @@ class VactoryQuizCertificatManager {
         $mpdf_options['format'] = 'A4-L';
       }
       // Rpelace token in certificat body.
-      $html_output = $this->token->replace($certificat_body, ['quiz_title' => $title]);
+      $html_output = $this->token->replace($certificat_body, ['quiz_title' => $title] + $this->userNameTokens($user));
       // Generate file name.
       $output_file = $this->buildOutputFile($first_name, $last_name, $user->id(), new \DateTime('now'));
       return [
@@ -134,6 +137,27 @@ class VactoryQuizCertificatManager {
     else {
       throw new InvalidArgumentException('Invalid quiz ID argument "' . $quiz_nid . '"');
     }
+  }
+
+  /**
+   * Data of the name tokens of the certificate and of the mail.
+   *
+   * Tokens [quiz:user_first_name] and [quiz:user_last_name]. The name fields
+   * come with vactory_user, which this module does not require: without
+   * them, the first name is the display name and the last name is empty
+   * (Redmine #71442).
+   *
+   * @param \Drupal\user\UserInterface $user
+   *   The user who passed the quiz.
+   *
+   * @return array
+   *   Token data, keyed quiz_user_first_name and quiz_user_last_name.
+   */
+  public function userNameTokens(UserInterface $user): array {
+    return [
+      'quiz_user_first_name' => $user->hasField('field_first_name') ? $user->get('field_first_name')->value : $user->getDisplayName(),
+      'quiz_user_last_name' => $user->hasField('field_last_name') ? $user->get('field_last_name')->value : '',
+    ];
   }
 
   /**

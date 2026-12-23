@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_quiz_certificat\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the status report entry of the module (Redmine #71157).
@@ -11,6 +12,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_quiz_certificat
  */
+#[RunTestsInSeparateProcesses]
 class CertificatRequirementsTest extends KernelTestBase {
 
   /**
@@ -21,13 +23,6 @@ class CertificatRequirementsTest extends KernelTestBase {
     'user',
     'vactory_quiz_certificat',
   ];
-
-  /**
-   * The schema of the module settings does not describe every key.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE;
 
   /**
    * {@inheritdoc}

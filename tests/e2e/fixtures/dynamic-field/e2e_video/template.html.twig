@@ -1,0 +1,7 @@
+{# Template de test des parcours e2e du champ dynamique (Redmine #73160). #}
+<div class="e2e-video">
+  {% for item in content %}
+    <p data-e2e="title">{{ item.title }}</p>
+    <video data-e2e="video" src="{{ item.video.video_url }}" data-name="{{ item.video.name }}"></video>
+  {% endfor %}
+</div>

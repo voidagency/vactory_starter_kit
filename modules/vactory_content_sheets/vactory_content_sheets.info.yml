@@ -3,3 +3,5 @@ type: module
 description: "Provides functionality to store and update content sheets."
 package: Vactory
 core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:file

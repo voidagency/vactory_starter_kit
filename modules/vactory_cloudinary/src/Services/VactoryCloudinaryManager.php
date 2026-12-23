@@ -6,8 +6,8 @@ use Cloudinary\Api\Upload\UploadApi;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\File\Exception\FileWriteException;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystem;
-use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Drupal\file\FileInterface;
@@ -102,7 +102,7 @@ class VactoryCloudinaryManager {
     StreamWrapperManagerInterface $streamWrapperManager,
     LoggerChannelFactoryInterface $logger,
     ModuleHandlerInterface $moduleHandler,
-    ConfigFactoryInterface $configFactory
+    ConfigFactoryInterface $configFactory,
   ) {
     $this->fileSystem = $fileSystem;
     $this->streamWrapperManager = $streamWrapperManager;
@@ -158,7 +158,7 @@ class VactoryCloudinaryManager {
   /**
    * Move given source to destination without unlink source.
    */
-  public function moveFileWithoutUnlink($source, $destination, $replace = FileSystemInterface::EXISTS_RENAME) {
+  public function moveFileWithoutUnlink($source, $destination, $replace = FileExists::Rename) {
     // Rename destination file if already exist.
     $destination = $this->fileSystem->getDestinationFilename($destination, $replace);
 
@@ -190,7 +190,7 @@ class VactoryCloudinaryManager {
    * Get cloudinary public ID from URI.
    */
   public function getPublicId($cloudinaryUri) {
-    list($scheme, $target) = explode('://', $cloudinaryUri, 2);
+    [$scheme, $target] = explode('://', $cloudinaryUri, 2);
     // Remove erroneous leading or trailing, forward-slashes and backslashes.
     $public_id = trim($target, '\/');
     if (cloudinary_stream_wrapper_is_image($public_id)) {
