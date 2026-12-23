@@ -114,7 +114,7 @@ class OtpValidateTest extends KernelTestBase {
    */
   public static function providerNonStringCodes(): array {
     return [
-      'true' => [TRUE],
+      'boolean value' => [TRUE],
       'array' => [['0']],
       'zero' => [0],
       'empty string' => [''],

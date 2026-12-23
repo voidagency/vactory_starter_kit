@@ -197,7 +197,7 @@ class OtpController extends ControllerBase {
     $body = json_decode($request->getContent(), TRUE);
     $uid = is_array($body) ? $this->scalarString($body['uid'] ?? NULL) : NULL;
     $otp = is_array($body) ? $this->scalarString($body['otp'] ?? NULL) : NULL;
-    // The uid and the code are strings (an integer is accepted).
+    // The uid and the code are strings.
     if ($uid === NULL || $otp === NULL || $otp === '') {
       return new JsonResponse([
         'message' => $this->t('error occurred'),
