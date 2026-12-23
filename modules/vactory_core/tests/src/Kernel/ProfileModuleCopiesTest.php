@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\vactory_core\ProfileModuleCopies;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Status report: module of the profile replaced by a copy (Redmine #71845).
@@ -18,6 +19,7 @@ use Drupal\vactory_core\ProfileModuleCopies;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class ProfileModuleCopiesTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

@@ -7,6 +7,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The "last nodes" widget works on a site without entityqueue.
@@ -17,6 +18,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class LastNodesWithoutEntityqueueTest extends KernelTestBase {
 
   use UserCreationTrait;

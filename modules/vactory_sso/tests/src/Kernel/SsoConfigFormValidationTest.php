@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_sso\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_sso\Form\VactorySSOConfigForm;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The mapping form refuses a user field that does not exist.
@@ -14,6 +15,7 @@ use Drupal\vactory_sso\Form\VactorySSOConfigForm;
  *
  * @group vactory_sso
  */
+#[RunTestsInSeparateProcesses]
 class SsoConfigFormValidationTest extends KernelTestBase {
 
   /**

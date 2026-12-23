@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class MenusAdminLinkAccessTest extends KernelTestBase {
 
   use UserCreationTrait;

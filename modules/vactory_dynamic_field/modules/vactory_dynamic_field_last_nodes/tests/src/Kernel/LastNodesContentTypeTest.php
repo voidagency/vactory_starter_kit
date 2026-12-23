@@ -9,12 +9,14 @@ use Drupal\entityqueue\Entity\EntitySubqueue;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The nodes listed by the "last nodes" widget (Redmine #73188).
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class LastNodesContentTypeTest extends KernelTestBase {
 
   use UserCreationTrait;

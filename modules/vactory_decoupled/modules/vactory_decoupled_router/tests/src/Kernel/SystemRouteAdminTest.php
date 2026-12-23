@@ -7,12 +7,14 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\vactory_decoupled_router\Entity\Route;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The administration of the system routes: list and form (Redmine #71457).
  *
  * @group vactory_decoupled_router
  */
+#[RunTestsInSeparateProcesses]
 class SystemRouteAdminTest extends KernelTestBase {
 
   /**

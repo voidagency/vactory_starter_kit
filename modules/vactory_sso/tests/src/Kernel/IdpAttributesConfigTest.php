@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_sso\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * No identity provider value stays in oauth_login_oauth2.settings.
@@ -14,6 +15,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_sso
  */
+#[RunTestsInSeparateProcesses]
 class IdpAttributesConfigTest extends KernelTestBase {
 
   /**

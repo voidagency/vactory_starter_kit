@@ -11,6 +11,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\redirect\Entity\Redirect;
 use Drupal\vactory_decoupled_router\Entity\Route;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,6 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @coversDefaultClass \Drupal\vactory_decoupled_router\Controller\PathTranslator
  * @group vactory_decoupled_router
  */
+#[RunTestsInSeparateProcesses]
 class PathTranslatorErrorsTest extends KernelTestBase {
 
   /**
