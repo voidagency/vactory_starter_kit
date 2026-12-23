@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_mailchimp_newsletter\Kernel;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The install of the module keeps the Mailchimp settings of the site.
@@ -16,6 +17,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vactory_mailchimp_newsletter
  */
+#[RunTestsInSeparateProcesses]
 class ReplacedConfigInstallTest extends KernelTestBase {
 
   /**

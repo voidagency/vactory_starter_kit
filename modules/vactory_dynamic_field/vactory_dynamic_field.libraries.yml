@@ -34,20 +34,22 @@ dynamic.modal:
 #  js:
 #    https://cdn.jsdelivr.net/npm/@simonwep/selection-js/dist/selection.min.js: { type: external, minified: true }
 
+# Select2 shipped by the profile (npm package select2, files of dist/ as
+# published), compatible with the jQuery 4 of Drupal 11. Until 3.4.1 it was
+# read from /libraries/jquery.select2 of the site, often 4.0.x, which calls
+# jQuery.isArray(), removed in jQuery 4 (Redmine #73168).
 dynamic.libraries.jquery.select2:
-  remote: https://select2.github.io/
-  version: '4.0.5'
+  remote: https://select2.org/
+  version: '4.1.1'
   license:
     name: MIT
-    url: http://opensource.org/licenses/mit-license.php
+    url: https://github.com/select2/select2/blob/master/LICENSE.md
     gpl-compatible: true
-  cdn:
-    /libraries/jquery.select2/dist/: https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.5/
   css:
     component:
-      /libraries/jquery.select2/dist/css/select2.min.css: { minified: true }
+      libraries/select2/dist/css/select2.min.css: { minified: true }
   js:
-    /libraries/jquery.select2/dist/js/select2.min.js: { minified: true }
+    libraries/select2/dist/js/select2.min.js: { minified: true }
   dependencies:
     - core/jquery
 

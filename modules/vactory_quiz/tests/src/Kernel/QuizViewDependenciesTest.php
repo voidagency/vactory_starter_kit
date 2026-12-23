@@ -9,6 +9,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\views\Entity\View;
 use Drupal\views\Plugin\views\filter\StringFilter;
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The module declares what its shipped view uses (Redmine #71362).
@@ -21,6 +22,7 @@ use Drupal\views\Views;
  * @group vactory_quiz
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class QuizViewDependenciesTest extends KernelTestBase {
 
   /**

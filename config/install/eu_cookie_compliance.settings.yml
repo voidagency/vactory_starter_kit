@@ -3,8 +3,6 @@ domains_option: 0
 domains_list: 'http://vactory8.lapreprod.com'
 eu_only: null
 exclude_paths: "/admin\r\n/admin/*\r\n/batch\r\n/node/add*\r\n/node/*/*\r\n/user/*/*"
-export:
-  folder: custom
 langcode: fr
 popup_agreed:
   value: '<h2>Thank you for accepting cookies</h2><p>You can now hide this message or find out more about cookies.</p>'

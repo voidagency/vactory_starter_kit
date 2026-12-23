@@ -1,0 +1,22 @@
+# Template de test des parcours e2e du champ dynamique (Redmine #73160) :
+# élément dynamic_views sur la vue du cœur « Recent content » (content_recent,
+# bloc block_1, fournie par node), champs id, titre et URL. La limite est saisie
+# dans la popin. Copié dans les templates volatils par
+# fixtures/dynamic-field-setup.php.
+name: 'E2E views'
+multiple: FALSE
+category: 'E2E'
+enabled: TRUE
+fields:
+  views:
+    type: dynamic_views
+    label: 'E2E views'
+    options:
+      '#required': TRUE
+      '#default_value':
+        views_id: content_recent
+        views_display_id: block_1
+        fields:
+          id: id
+          title: title
+          url: url

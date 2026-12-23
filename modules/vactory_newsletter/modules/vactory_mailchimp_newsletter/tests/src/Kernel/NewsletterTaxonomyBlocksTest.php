@@ -11,6 +11,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\views\Entity\View;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The newsletter blocks filtered by taxonomy list newsletters.
@@ -22,6 +23,7 @@ use Drupal\views\Entity\View;
  *
  * @group vactory_mailchimp_newsletter
  */
+#[RunTestsInSeparateProcesses]
 class NewsletterTaxonomyBlocksTest extends KernelTestBase {
 
   /**
