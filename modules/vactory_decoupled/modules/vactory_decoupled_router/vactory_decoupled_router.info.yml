@@ -4,8 +4,7 @@ type: module
 core_version_requirement: ^10.3 || ^11
 dependencies:
   - vactory_decoupled
-  - decoupled_router
+  - drupal:jsonapi
+  - drupal:path_alias
   - redirect:redirect
-version: 8.x-1.0
 package: Vactory
-core_incompatible: false
