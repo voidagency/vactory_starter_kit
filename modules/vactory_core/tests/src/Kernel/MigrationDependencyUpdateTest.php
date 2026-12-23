@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\vactory_core\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Update 10005 of vactory_core: migrations removed with their module.
  *
@@ -11,6 +13,7 @@ namespace Drupal\Tests\vactory_core\Kernel;
  *
  * @group vactory_core
  */
+#[RunTestsInSeparateProcesses]
 class MigrationDependencyUpdateTest extends ModuleInstallTestBase {
 
   /**
