@@ -6,6 +6,7 @@ use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\views\FieldAPIHandlerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Each module of the profile installs alone, with its declared dependencies.
@@ -25,6 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group vactory_core
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class ModuleInstallsAloneTest extends ModuleInstallTestBase {
 
   /**
