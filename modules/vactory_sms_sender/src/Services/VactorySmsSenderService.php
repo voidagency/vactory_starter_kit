@@ -19,16 +19,15 @@ class VactorySmsSenderService {
     $endpoint = $config->get('endpoint');
     $from = $config->get('from');
     $authorization = $config->get('authorization');
-    $api_access_token = $config->get('api_access_token');
     $api_key_add_to = $config->get('api_key_add_to');
     $api_key_query_param_name = $config->get('api_key_query_param_name');
     $api_key_header_prefix = $config->get('api_key_header_prefix');
     $basic_auth_username = $config->get('basic_auth_username');
-    $basic_auth_password = $config->get('basic_auth_password');
     $api_content_type = $config->get('api_content_type');
     $data_keys = $config->get('data_keys');
 
-    // Prepare Authorization part.
+    // Prepare Authorization part. The secrets come from settings.php first.
+    $api_access_token = in_array($authorization, ['api_key', 'bearer'], TRUE) ? vactory_sms_sender_secret('api_access_token') : '';
     if ($authorization === 'api_key') {
       if ($api_key_add_to === 'query') {
         $options['query'] = [$api_key_query_param_name => $api_access_token];
@@ -41,7 +40,7 @@ class VactorySmsSenderService {
       $options['headers']['Authorization'] = 'Bearer ' . $api_access_token;
     }
     if ($authorization === 'basic') {
-      $options['headers']['Authorization'] = 'Basic ' . base64_encode($basic_auth_username . ':' . $basic_auth_password);
+      $options['headers']['Authorization'] = 'Basic ' . base64_encode($basic_auth_username . ':' . vactory_sms_sender_secret('basic_auth_password'));
     }
 
     // Prepare Data.
