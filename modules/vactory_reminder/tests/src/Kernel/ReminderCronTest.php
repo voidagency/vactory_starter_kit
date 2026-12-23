@@ -3,12 +3,14 @@
 namespace Drupal\Tests\vactory_reminder\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the cron of vactory_reminder outside Drush.
  *
  * @group vactory_reminder
  */
+#[RunTestsInSeparateProcesses]
 class ReminderCronTest extends KernelTestBase {
 
   /**

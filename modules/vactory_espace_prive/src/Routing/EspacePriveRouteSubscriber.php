@@ -6,7 +6,7 @@ use Drupal\Core\Routing\RouteSubscriberBase;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * Class EspacePriveRouteSubscriber.
+ * Sets the paths of the private space on the user routes.
  *
  * @package Drupal\vactory_espace_prive\Routing
  */
@@ -22,7 +22,7 @@ class EspacePriveRouteSubscriber extends RouteSubscriberBase {
     $espace_prive_settings = \Drupal::config('vactory_espace_prive.settings');
     if ($route = $collection->get('entity.user.canonical')) {
       $path_welcome = $espace_prive_settings->get('path_welcome');
-      $path_welcome = strpos($path_welcome, '/') !== 0 ? '/' . $path_welcome : $path_welcome;
+      $path_welcome = $this->leadingSlash($path_welcome);
       $path_user_view = $path_welcome . '/{user}';
       $route->setPath($path_user_view);
       // Route Requirements.
@@ -51,14 +51,14 @@ class EspacePriveRouteSubscriber extends RouteSubscriberBase {
     }
     if ($route = $collection->get('user.login')) {
       $path_login = $espace_prive_settings->get('path_login');
-      $path_login = strpos($path_login, '/') !== 0 ? '/' . $path_login : $path_login;
+      $path_login = $this->leadingSlash($path_login);
       $route->setPath($path_login);
       $route_espace_prive = $collection->get('vactory_espace_prive.login');
       $route_espace_prive->setPath($path_login);
     }
     if ($route = $collection->get('user.login.http')) {
       $path_login = $espace_prive_settings->get('path_login');
-      $path_login = strpos($path_login, '/') !== 0 ? '/' . $path_login : $path_login;
+      $path_login = $this->leadingSlash($path_login);
       $route->setPath($path_login);
       $route_espace_prive = $collection->get('vactory_espace_prive.login');
       $route_espace_prive->setMethods(['POST']);
@@ -66,7 +66,7 @@ class EspacePriveRouteSubscriber extends RouteSubscriberBase {
     }
     if ($route = $collection->get('user.register')) {
       $path_register = $espace_prive_settings->get('path_register');
-      $path_register = strpos($path_register, '/') !== 0 ? '/' . $path_register : $path_register;
+      $path_register = $this->leadingSlash($path_register);
       $route->setPath($path_register);
       $route_espace_prive = $collection->get('vactory_espace_prive.register');
       $route_espace_prive->setPath($path_register);
@@ -74,7 +74,7 @@ class EspacePriveRouteSubscriber extends RouteSubscriberBase {
     if ($route = $collection->get('user.pass')) {
       // Route Path.
       $path_password = $espace_prive_settings->get('path_password');
-      $path_password = strpos($path_password, '/') !== 0 ? '/' . $path_password : $path_password;
+      $path_password = $this->leadingSlash($path_password);
       $route->setPath($path_password);
 
       // Route Defaults.
@@ -89,7 +89,7 @@ class EspacePriveRouteSubscriber extends RouteSubscriberBase {
     }
     if ($route = $collection->get('entity.user.edit_form')) {
       $path_profile_settings = $espace_prive_settings->get('path_profile');
-      $path_profile_settings = strpos($path_profile_settings, '/') !== 0 ? '/' . $path_profile_settings : $path_profile_settings;
+      $path_profile_settings = $this->leadingSlash($path_profile_settings);
       $path_profile = $path_profile_settings . '/{user}';
       $route->setPath($path_profile);
 
@@ -117,6 +117,20 @@ class EspacePriveRouteSubscriber extends RouteSubscriberBase {
       $route_espace_prive_cleaned_profile = $collection->get('vactory_espace_prive.cleaned_profile');
       $route_espace_prive_cleaned_profile->setPath($path_profile_settings);
     }
+  }
+
+  /**
+   * The path with a leading slash.
+   *
+   * A path missing from the settings (NULL) gives "/", as before, without the
+   * PHP 8.1 deprecation of strpos() on NULL (Redmine #73059).
+   *
+   * @param mixed $path
+   *   A path of vactory_espace_prive.settings.
+   */
+  protected function leadingSlash(mixed $path): string {
+    $path = (string) $path;
+    return str_starts_with($path, '/') ? $path : '/' . $path;
   }
 
 }

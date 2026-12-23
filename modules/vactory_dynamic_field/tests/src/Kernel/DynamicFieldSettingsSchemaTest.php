@@ -8,6 +8,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\SchemaCheckTestTrait;
 use Drupal\vactory_dynamic_field\Plugin\Field\FieldType\VactoryDynamic;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The settings of a Dynamic Field have a config schema.
@@ -17,6 +18,7 @@ use Drupal\vactory_dynamic_field\Plugin\Field\FieldType\VactoryDynamic;
  *
  * @group vactory_dynamic_field
  */
+#[RunTestsInSeparateProcesses]
 class DynamicFieldSettingsSchemaTest extends KernelTestBase {
 
   use SchemaCheckTestTrait;

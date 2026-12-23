@@ -5,6 +5,7 @@
  * Install, update and uninstall functions for vactory_sso.
  */
 
+use Drupal\vactory_sso\EventSubscriber\IdpAttributesConfigSubscriber;
 use Drupal\vactory_sso\UnverifiedEmailTracker;
 
 /**
@@ -23,4 +24,15 @@ function vactory_sso_requirements($phase) {
       'severity' => $count ? REQUIREMENT_WARNING : REQUIREMENT_OK,
     ],
   ];
+}
+
+/**
+ * Empties the identity provider values saved by the test of oauth_login_oauth2.
+ */
+function vactory_sso_update_10001() {
+  // Attribute names are kept for the mapping form (Redmine #73039).
+  if (IdpAttributesConfigSubscriber::stripValues(\Drupal::configFactory())) {
+    return t('Identity provider values removed from oauth_login_oauth2.settings; re-export the config or feature that contains it.');
+  }
+  return t('No identity provider value in oauth_login_oauth2.settings.');
 }

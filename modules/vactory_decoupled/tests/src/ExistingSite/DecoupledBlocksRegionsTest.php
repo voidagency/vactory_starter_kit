@@ -17,7 +17,7 @@ use Drupal\vactory_decoupled\Controller\BlocksController;
  * the administration theme (which hides regions), with and without
  * visibility conditions, then compares the whole list of these blocks read
  * by an anonymous visitor over HTTP. BlocksController (no route since
- * vactory_decoupled 2.x, kept as a class) is called directly.
+ * vactory_decoupled 2.x, kept as a class, deprecated) is called directly.
  *
  * Characterization (Redmine #72292): written and passed on the code that
  * called system_region_list(), unchanged with CoreCompat::visibleRegions().
@@ -141,8 +141,9 @@ class DecoupledBlocksRegionsTest extends VactoryExistingSiteBase {
     $active = $theme_manager->getActiveTheme();
     $theme_manager->setActiveTheme(\Drupal::service('theme.initialization')->initTheme($theme));
     // The JSON:API subrequest made for the block content emits deprecations
-    // of core and contrib (PHP 8.1+) unrelated to this test.
-    $error_level = error_reporting(E_ALL & ~E_DEPRECATED);
+    // of core and contrib (PHP 8.1+) unrelated to this test; the class itself
+    // is deprecated (Redmine #72859), see BlocksControllerDeprecationTest.
+    $error_level = error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
     try {
       $response = \Drupal::classResolver(BlocksController::class)->index();
     }
