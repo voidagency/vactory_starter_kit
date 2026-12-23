@@ -69,10 +69,15 @@ export function nidByTitle(title: string): string {
 
 /**
  * Supprime les nœuds (et leurs paragraphes), puis les médias et fichiers dont
- * le nom commence par `prefix`.
+ * le nom commence par `prefix`. `titleContains` : aussi les pages dont le
+ * titre contient ce texte (page enregistrée mais pas encore notée par le
+ * parcours, quand il s'est arrêté avant).
  */
-export function cleanupContent(nids: string[], prefix: string) {
-  const ids = nids.filter((n) => /^\d+$/.test(n)).join(',');
+export function cleanupContent(nids: string[], prefix: string, titleContains = '') {
+  const byTitle = titleContains
+    ? phpJson<{ nids: string[] }>(`echo json_encode(['nids' => array_values(\\Drupal::entityQuery('node')->accessCheck(FALSE)->condition('type', 'vactory_page')->condition('title', ${JSON.stringify(titleContains)}, 'CONTAINS')->execute())]);`).nids
+    : [];
+  const ids = [...new Set([...nids, ...byTitle.map(String)])].filter((n) => /^\d+$/.test(n)).join(',');
   drush(['php:eval',
     `foreach ([${ids}] as $nid) { if ($n = \\Drupal\\node\\Entity\\Node::load($nid)) { foreach ($n->get('field_vactory_paragraphs')->referencedEntities() as $p) { $p->delete(); } $n->delete(); } }`
     + ` $s = \\Drupal::entityTypeManager()->getStorage('media');`

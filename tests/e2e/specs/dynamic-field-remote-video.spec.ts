@@ -49,7 +49,7 @@ test.afterAll(() => {
   // Médias nommés par la ressource oEmbed locale, et leurs vignettes.
   phpJson(`$s = \\Drupal::entityTypeManager()->getStorage('media');`
     + ` foreach ($s->loadByProperties(['bundle' => 'remote_video', 'name' => '${MEDIA_NAME}']) as $m) { $t = $m->get('thumbnail')->entity; $m->delete(); $t?->delete(); } echo '{}';`);
-  cleanupContent(createdNids, PREFIX);
+  cleanupContent(createdNids, PREFIX, RUN);
   extraRestore('oembed');
   fixtureScript('dynamic-field-cleanup.php');
 });

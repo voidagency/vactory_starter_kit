@@ -46,7 +46,7 @@ test.beforeAll(() => {
 
 test.afterAll(() => {
   if (!process.env.E2E_DRUSH) return;
-  cleanupContent(createdNids, PREFIX);
+  cleanupContent(createdNids, PREFIX, RUN);
   drush(['php:eval', `foreach (${JSON.stringify(Object.keys(FORMS)).replace(/"/g, "'")} as $id) { \\Drupal\\webform\\Entity\\Webform::load($id)?->delete(); }`]);
   fixtureScript('dynamic-field-modules.php', ['restore', enabled.join(',')]);
   fixtureScript('dynamic-field-cleanup.php');

@@ -33,7 +33,7 @@ test.beforeAll(() => {
 
 test.afterAll(() => {
   if (!process.env.E2E_DRUSH) return;
-  cleanupContent(createdNids, PREFIX);
+  cleanupContent(createdNids, PREFIX, RUN);
   fixtureScript('dynamic-field-cleanup.php');
 });
 

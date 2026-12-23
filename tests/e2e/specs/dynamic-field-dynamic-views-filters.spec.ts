@@ -64,7 +64,7 @@ test.beforeAll(() => {
 
 test.afterAll(() => {
   if (!process.env.E2E_DRUSH) return;
-  cleanupContent(createdNids, PREFIX);
+  cleanupContent(createdNids, PREFIX, RUN);
   if (terms.length) phpJson(`foreach ([${terms.map((t) => t.tid).join(',')}] as $tid) { \\Drupal\\taxonomy\\Entity\\Term::load($tid)?->delete(); } echo '{}';`);
   extraRestore('views');
   fixtureScript('dynamic-field-cleanup.php');
