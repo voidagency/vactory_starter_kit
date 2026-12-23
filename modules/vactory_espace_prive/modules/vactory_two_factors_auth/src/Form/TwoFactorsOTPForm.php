@@ -90,6 +90,20 @@ class TwoFactorsOTPForm extends FormBase {
   protected $currentRouteMatch;
 
   /**
+   * The time service.
+   *
+   * @var \Drupal\Component\Datetime\TimeInterface
+   */
+  protected $time;
+
+  /**
+   * The flood service.
+   *
+   * @var \Drupal\Core\Flood\FloodInterface
+   */
+  protected $flood;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(EntityTypeManagerInterface $entityTypeManager, PrivateTempStoreFactory $privateTempStoreFactory, VactoryOtpService $vactoryOTPManager, CurrentRouteMatch $currentRouteMatch) {
@@ -104,13 +118,17 @@ class TwoFactorsOTPForm extends FormBase {
    */
   public static function create(ContainerInterface $container) {
     // Instantiates this form class.
-    return new static(
+    $form = new static(
     // Load the service required to construct this class.
       $container->get('entity_type.manager'),
       $container->get('tempstore.private'),
       $container->get('vactory_otp.send_otp'),
       $container->get('current_route_match')
     );
+    $form->time = $container->get('datetime.time');
+    $form->flood = $container->get('flood');
+    $form->setMessenger($container->get('messenger'));
+    return $form;
   }
 
   /**
@@ -192,7 +210,7 @@ class TwoFactorsOTPForm extends FormBase {
       || !hash_equals((string) $pending['token'], $token)) {
       return NULL;
     }
-    if (\Drupal::time()->getRequestTime() - (int) $pending['created'] > static::PENDING_LIFETIME) {
+    if ($this->time->getRequestTime() - (int) $pending['created'] > static::PENDING_LIFETIME) {
       $this->getRequest()->getSession()->remove(static::SESSION_KEY);
       return NULL;
     }
@@ -299,12 +317,12 @@ class TwoFactorsOTPForm extends FormBase {
     $pending = $this->getPendingLogin();
     if ($result && $pending) {
       $pending['otp'] = $otp;
-      $pending['otp_created'] = \Drupal::time()->getRequestTime();
+      $pending['otp_created'] = $this->time->getRequestTime();
       // A new code does not reset the wrong attempts of this login.
       $pending['attempts'] = $pending['attempts'] ?? 0;
       $this->setPendingLogin($pending);
       $message = $this->t("Le code de verification est envoyé, merci de vérifier votre boîte @otp_mmehtod_label et de saisir le code ci-dessous.", ['@otp_mmehtod_label' => $otp_method_label]);
-      \Drupal::messenger()->addMessage($message);
+      $this->messenger()->addMessage($message);
       $form_state->set('current_step', 1);
       $form_state->setRebuild();
     }
@@ -312,7 +330,7 @@ class TwoFactorsOTPForm extends FormBase {
       $form_state->set('current_step', 0);
       $form_state->setRebuild();
       $message = $this->t("Une erreur est survenue lors de génération/envoie de code de confirmation, merci de réessayer.");
-      \Drupal::messenger()->addError($message);
+      $this->messenger()->addError($message);
     }
   }
 
@@ -325,7 +343,7 @@ class TwoFactorsOTPForm extends FormBase {
       return;
     }
     $pending = $this->getPendingLogin();
-    $flood = \Drupal::flood();
+    $flood = $this->flood;
     $flood_id = 'uid:' . $this->currentUserObject->id();
     if (!$pending || empty($pending['otp'])) {
       $form_state->setErrorByName('otp_code', $this->t("Le code saisi n'est plus valide, merci de vous reconnecter."));
@@ -338,7 +356,7 @@ class TwoFactorsOTPForm extends FormBase {
     }
     $config = $this->config('vactory_two_factors_auth.settings');
     $otp_lifetime = (int) $config->get('otp_lifetime') ?: static::DEFAULT_OTP_LIFETIME;
-    if (\Drupal::time()->getRequestTime() - (int) $pending['otp_created'] > $otp_lifetime) {
+    if ($this->time->getRequestTime() - (int) $pending['otp_created'] > $otp_lifetime) {
       unset($pending['otp']);
       $this->setPendingLogin($pending);
       $link = Link::createFromRoute($this->t('Essayer avec un autre code'), 'vactory_two_factors_auth.otp_form', ['uid' => $pending['token']]);
@@ -370,9 +388,9 @@ class TwoFactorsOTPForm extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
     $this->dropPendingLogin();
-    \Drupal::flood()->clear(static::FLOOD_EVENT, 'uid:' . $this->currentUserObject->id());
+    $this->flood->clear(static::FLOOD_EVENT, 'uid:' . $this->currentUserObject->id());
     $message = $this->t("Félicitaion votre identité a bien été vérifiée.");
-    \Drupal::messenger()->addMessage($message);
+    $this->messenger()->addMessage($message);
     $form_state->setRedirect('vactory_espace_prive.cleaned_profile');
     user_login_finalize($this->currentUserObject);
   }
