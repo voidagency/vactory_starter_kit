@@ -8,12 +8,14 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests vactory_social_network_preprocess_flag__liked_content().
  *
  * @group vactory_social_network
  */
+#[RunTestsInSeparateProcesses]
 class LikedContentPreprocessTest extends KernelTestBase {
 
   use UserCreationTrait;

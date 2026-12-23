@@ -10,6 +10,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_sondage\Services\SondageManager;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Installing vactory_sondage creates its body field.
@@ -20,6 +21,7 @@ use Drupal\vactory_sondage\Services\SondageManager;
  *
  * @group vactory_sondage
  */
+#[RunTestsInSeparateProcesses]
 class SondageInstallTest extends KernelTestBase {
 
   /**
