@@ -55,8 +55,10 @@ run behavior-change-check \
   env PR_BODY_FILE="$body_file" bash scripts/ci/behavior-change-check.sh "origin/${DRONE_TARGET_BRANCH}"
 run pr-description-check \
   env PR_TITLE="${DRONE_PULL_REQUEST_TITLE:-}" bash scripts/ci/pr-description-check.sh "$body_file"
+# Tags for the date of the latest release; the clone step fetches none.
+git fetch -q --tags origin >/dev/null 2>&1 || true
 run changelog-check \
-  bash scripts/ci/changelog-check.sh CHANGELOG.md
+  bash scripts/ci/changelog-check.sh CHANGELOG.md "origin/${DRONE_TARGET_BRANCH}"
 
 if [ "$failed" -ne 0 ]; then
   if [ "$blocking" = "true" ]; then

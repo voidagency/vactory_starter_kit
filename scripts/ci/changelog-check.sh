@@ -5,16 +5,21 @@
 #   in the order of RELEASING.md, none empty.
 # - No URL of a Redmine ticket: "Redmine #n".
 # - Latest released section "[x.y.z] - YYYY-MM-DD": the date is the date of
-#   the tag x.y.z if it exists (UTC), else, on the release PR before the tag,
-#   today (UTC): the 3.3.0 section had another date than its tag.
+#   the tag x.y.z if it exists (UTC; tagger date of an annotated tag, else
+#   date of the tagged commit). On the release PR, the section is new against
+#   the base branch and the tag is not there yet: the date must be today
+#   (UTC). The 3.3.0 section had another date than its tag.
 #
-# Usage: scripts/ci/changelog-check.sh [CHANGELOG.md]
+# Usage: scripts/ci/changelog-check.sh [CHANGELOG.md] [base ref]
+#   base ref (e.g. origin/3.x): a section already released there, without
+#   its tag in the clone, is not checked (no false warning without tags).
 #   TODAY=YYYY-MM-DD overrides the date of the day (tests).
 # Exit code: 0 if the form is right, 1 if something is wrong, 2 if the check
 # could not run.
 set -uo pipefail
 
 file="${1:-CHANGELOG.md}"
+base="${2:-}"
 if [ ! -r "$file" ]; then
   echo "changelog-check: $file not readable." >&2
   exit 2
@@ -89,10 +94,15 @@ if [ -n "$release" ]; then
   if [ -z "$date" ]; then
     problems+=("[$version]: heading \"## [$version] - YYYY-MM-DD\" expected, got \"$release\"")
   elif git rev-parse -q --verify "refs/tags/$version" >/dev/null 2>&1; then
-    tag_date="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "refs/tags/$version")"
+    tag_date="$(TZ=UTC git for-each-ref --format='%(taggerdate:format-local:%Y-%m-%d)' "refs/tags/$version")"
+    if [ -z "$tag_date" ]; then
+      tag_date="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "refs/tags/$version")"
+    fi
     if [ "$date" != "$tag_date" ]; then
       problems+=("[$version]: date $date, tag $version of $tag_date (RELEASING.md: date of the final tag)")
     fi
+  elif [ -n "$base" ] && [[ "$(git show "$base:CHANGELOG.md" 2>/dev/null)" == *"## [$version]"* ]]; then
+    : # Released on the base branch, tag not fetched: nothing to compare.
   elif [ "$date" != "$today" ]; then
     problems+=("[$version]: no tag $version yet (release PR): date $date, expected today $today, the day of the tag")
   fi
