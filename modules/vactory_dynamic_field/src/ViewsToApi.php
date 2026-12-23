@@ -189,7 +189,7 @@ class ViewsToApi {
    * @throws \Drupal\Core\Entity\EntityMalformedException
    */
   public function normalizeNode(NodeInterface $node, array $config = []) {
-    $fields = $config['fields'];
+    $fields = $config['fields'] ?? [];
     $imageStyles = [];
 
     $result = [];
