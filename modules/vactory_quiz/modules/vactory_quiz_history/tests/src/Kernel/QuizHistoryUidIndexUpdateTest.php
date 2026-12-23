@@ -3,12 +3,14 @@
 namespace Drupal\Tests\vactory_quiz_history\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the index on the user ID of the quiz history (Redmine #71440).
  *
  * @group vactory_quiz_history
  */
+#[RunTestsInSeparateProcesses]
 class QuizHistoryUidIndexUpdateTest extends KernelTestBase {
 
   /**

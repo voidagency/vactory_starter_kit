@@ -2,20 +2,24 @@ vactory_quiz_certificat.settings:
   type: config_object
   label: 'Vactory Quiz Certificat Settings'
   mapping:
+    dependencies:
+      type: config_dependencies
+      label: 'Dependencies'
+    method:
+      type: string
+      label: 'Certificate generate method'
+    orientation:
+      type: string
+      label: 'Document orientation'
+    enable_email:
+      type: boolean
+      label: 'Send the certificate by mail'
     email_subject:
       type: text
       label: "Email subject"
     email_body:
-      type: mapping
-      label: Email Body
-      mapping:
-        value:
-          type: text
-          label: "Certificat Body"
+      type: text_format
+      label: 'Email body'
     certificat_body:
-      type: mapping
-      label: Certificat
-      mapping:
-        value:
-          type: text
-          label: "Certificat Body"
+      type: text_format
+      label: 'Certificat body'
