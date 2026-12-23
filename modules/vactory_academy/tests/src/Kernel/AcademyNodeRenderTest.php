@@ -6,6 +6,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Rendering a course, with or without its instructor.
@@ -17,6 +18,7 @@ use Drupal\user\Entity\User;
  *
  * @group vactory_academy
  */
+#[RunTestsInSeparateProcesses]
 class AcademyNodeRenderTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;

@@ -15,6 +15,7 @@ use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The paste route of vactory_paragraph_clipboard, through the HTTP kernel.
@@ -24,6 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @group vactory_paragraph_clipboard
  */
+#[RunTestsInSeparateProcesses]
 class PasteRouteTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

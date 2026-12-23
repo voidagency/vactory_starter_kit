@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_core\Kernel;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Each module of the profile uninstalls, then installs again.
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group vactory_core
  * @group dependencies
  */
+#[RunTestsInSeparateProcesses]
 class ModuleReinstallsTest extends ModuleInstallTestBase {
 
   /**

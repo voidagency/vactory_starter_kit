@@ -10,6 +10,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Remote file download that replaces system_retrieve_file().
@@ -17,6 +18,7 @@ use GuzzleHttp\Psr7\Response;
  * @group vactory_content_package
  * @coversDefaultClass \Drupal\vactory_content_package\RemoteFileRetriever
  */
+#[RunTestsInSeparateProcesses]
 class RemoteFileRetrieverTest extends KernelTestBase {
 
   /**
