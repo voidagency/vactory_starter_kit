@@ -169,6 +169,48 @@ class SearchAiPackagesRemoverTest extends KernelTestBase {
   }
 
   /**
+   * A site that ran update 10004 before #71102 still lists the search module.
+   *
+   * Update 10004 cleaned vactory_redirect, vactory_seo_noindex and
+   * vactory_wysiwyg_301to200 on the sites that ran 3.x before
+   * vactory_decoupled_search_ai joined its list: it does not run again there,
+   * so update 10007 removes vactory_decoupled_search_ai too.
+   */
+  public function testSearchModuleLeftByAnEarlierUpdate10004(): void {
+    $this->listModules(['vactory_decoupled_search_ai', 'openai', 'search_api_ai']);
+    $this->codeOf([]);
+
+    vactory_core_update_10007();
+
+    $left = $this->config('core.extension')->get('module');
+    $schema = $this->container->get('keyvalue')->get('system.schema');
+    foreach (['vactory_decoupled_search_ai', 'openai', 'search_api_ai'] as $module) {
+      $this->assertArrayNotHasKey($module, $left, $module);
+      $this->assertFalse($schema->has($module), $module);
+    }
+    $this->assertStringContainsString('nothing to do', (string) vactory_core_update_10007());
+  }
+
+  /**
+   * A site in 3.4.1 runs update 10004, then 10007: everything is removed.
+   */
+  public function testSiteIn341RunsBothUpdates(): void {
+    $this->listModules(['vactory_decoupled_search_ai', 'openai', 'search_api_pinecone']);
+    $this->codeOf([]);
+
+    $first = (string) vactory_core_update_10004();
+    $second = (string) vactory_core_update_10007();
+
+    $left = $this->config('core.extension')->get('module');
+    foreach (['vactory_decoupled_search_ai', 'openai', 'search_api_pinecone'] as $module) {
+      $this->assertArrayNotHasKey($module, $left, $module);
+    }
+    $this->assertStringContainsString('vactory_decoupled_search_ai', $first);
+    $this->assertStringNotContainsString('vactory_decoupled_search_ai', $second);
+    $this->assertTrue($this->config('search_api.server.pinecone')->isNew());
+  }
+
+  /**
    * A module listed only by its schema version is removed too.
    */
   public function testModuleListedOnlyInSystemSchema(): void {

@@ -238,7 +238,11 @@ function vactory_core_update_10006() {
  * module whose code is gone (composer install runs before drush updb) is
  * removed from the stored data, as the module installer cannot uninstall it;
  * one whose code is there is kept, the project requiring the package itself.
+ * The cleanup of update 10004 runs again first: a site that ran 10004 before
+ * vactory_decoupled_search_ai joined its list still lists that module.
  */
 function vactory_core_update_10007() {
-  return SearchAiPackagesRemover::create()->remove();
+  $report = RemovedModulesCleaner::create()->clean();
+  $report[] = SearchAiPackagesRemover::create()->remove();
+  return implode(' ', $report);
 }
