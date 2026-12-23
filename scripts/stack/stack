@@ -952,12 +952,18 @@ kc_instances() {
   return 0
 }
 
-# Démarre Keycloak s'il ne tourne pas ; $1 = 1 : réinscrit les instances.
+# Démarre Keycloak s'il ne tourne pas, et attend qu'il réponde ; s'il vient
+# de démarrer (realm neuf), réinscrit les instances qui ont Keycloak.
 keycloak_start() {
-  local reregister="${1:-1}" st admin n
+  local st admin n
   kc_check_settings
   st="$(kc_state)"
-  if [ "$st" = running ]; then ok "Keycloak déjà démarré ($(kc_url))"; return 0; fi
+  if [ "$st" = running ]; then
+    # Conteneur lancé, peut-être encore en démarrage (un autre « up » en cours).
+    kc_py wait "$(kc_url)" "$KC_REALM" 240 || die "Keycloak ne répond pas (docker logs $KC_CONTAINER)."
+    ok "Keycloak démarré ($(kc_url))"
+    return 0
+  fi
   check_docker_memory "Démarrage de Keycloak" "$KC_MB"
   lock_take keycloak 300
   st="$(kc_state)"
@@ -992,9 +998,7 @@ keycloak_start() {
   fi
   lock_release keycloak
   ok "Keycloak prêt : $(kc_url) (conteneurs : $(kc_internal_url)), realm $KC_REALM"
-  if [ "$reregister" = 1 ]; then
-    for n in $(kc_instances); do keycloak_register "$n"; done
-  fi
+  for n in $(kc_instances); do keycloak_register "$n"; done
 }
 
 # Clients et comptes de l'instance dans le realm ; secrets dans son secrets.env.
@@ -1024,7 +1028,7 @@ cmd_keycloak() {
   local sub="${1:-status}"; [ $# -gt 0 ] && shift
   kc_check_settings
   case "$sub" in
-    up) keycloak_start 1 ;;
+    up) keycloak_start ;;
     down)
       if [ "$(kc_state)" = absent ]; then ok "Keycloak absent"; return 0; fi
       docker rm -f "$KC_CONTAINER" >/dev/null
@@ -1242,7 +1246,7 @@ cmd_up() {
   # Keycloak démarré d'abord : son garde-mémoire compte sa part (KC_MB),
   # puis celui de l'instance voit la mémoire qui reste.
   if [ "$keycloak" = 1 ] || { [ -d "$inst" ] && [ "$(meta_get "$inst" KEYCLOAK)" = 1 ]; }; then
-    keycloak_start 0
+    keycloak_start
   fi
   check_docker_memory "stack up"
   lock_take "inst-$name" 5
