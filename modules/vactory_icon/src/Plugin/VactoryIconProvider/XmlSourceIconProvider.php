@@ -5,17 +5,18 @@ namespace Drupal\vactory_icon\Plugin\VactoryIconProvider;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\vactory_icon\Attribute\VactoryIconProvider;
 use Drupal\vactory_icon\VactoryIconProviderBase;
 use Drupal\core\Site\Settings;
 
 /**
  * Xml source icon provider.
- *
- * @VactoryIconProvider(
- *   id="xml_icon_provider",
- *   description=@Translation("XML source")
- * )
  */
+#[VactoryIconProvider(
+  id: 'xml_icon_provider',
+  description: new TranslatableMarkup('XML source'),
+)]
 class XmlSourceIconProvider extends VactoryIconProviderBase {
 
   /**

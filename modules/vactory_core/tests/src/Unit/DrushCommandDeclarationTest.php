@@ -9,7 +9,8 @@ use Drupal\Tests\UnitTestCase;
  *
  * Drush 12 and 13 no longer read the drush.command tag of a service in a
  * module *.services.yml file: such a command is "not defined". Commands are
- * declared in src/Drush/Commands (static create()).
+ * declared in src/Drush/Commands (static create()), not in a drush.services.yml
+ * file either (Redmine #71774).
  *
  * @group vactory_core
  */
@@ -35,6 +36,26 @@ class DrushCommandDeclarationTest extends UnitTestCase {
       }
     }
     $this->assertSame([], $found, 'Declare Drush commands in src/Drush/Commands, not with the drush.command tag.');
+  }
+
+  /**
+   * No module of the profile ships a drush.services.yml file (#71774).
+   *
+   * Drush 13 still reads it, through a legacy instantiator deprecated since
+   * Drush 12; its services are not in the Drupal container, and Drush 14 drops
+   * the format.
+   */
+  public function testNoDrushServicesFile(): void {
+    $profile = dirname(__DIR__, 5);
+    $found = [];
+    $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($profile . '/modules', \FilesystemIterator::SKIP_DOTS));
+    foreach ($files as $file) {
+      if ($file->getFilename() === 'drush.services.yml') {
+        $found[] = substr($file->getPathname(), strlen($profile) + 1);
+      }
+    }
+    sort($found);
+    $this->assertSame([], $found, 'Declare Drush commands in src/Drush/Commands (static create()), not in drush.services.yml.');
   }
 
 }

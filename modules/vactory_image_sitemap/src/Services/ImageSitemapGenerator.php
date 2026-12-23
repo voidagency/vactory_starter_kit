@@ -3,6 +3,7 @@
 namespace Drupal\vactory_image_sitemap\Services;
 
 use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Url;
@@ -243,7 +244,7 @@ class ImageSitemapGenerator {
       \Drupal::service('file_system')->prepareDirectory($path, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
       $time = time();
       $filename = $langcode . '_image_sitemap.xml';
-      if (\Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileSystemInterface::EXISTS_REPLACE)) {
+      if (\Drupal::service('file_system')->saveData($output, $path . '/' . $filename, FileExists::Replace)) {
         \Drupal::configFactory()->getEditable('vactory_image_sitemap.settings')
           ->set('created', $time)
           ->set($langcode . '_number_of_urls', $total_urls)
