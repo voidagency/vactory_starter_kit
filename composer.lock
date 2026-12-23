@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b2f6078d6f08e529dcc6017eb7439fef",
+    "content-hash": "d84c9557015debf22bb1ea0d21fe8bc3",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -11046,10 +11046,10 @@
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/webform_import_tab.git",
-                "reference": "7a6114ed2a9ea5e02dfb4365a7c1b685e3e0c5ad"
+                "reference": "944b26c74a070b3c7f8fac086d9cadfa41fa494b"
             },
             "require": {
-                "drupal/core": "^8.8 || ^9 || ^10",
+                "drupal/core": "^8.8 || ^9 || ^10 || ^11",
                 "drupal/webform": "*"
             },
             "type": "drupal-module",
@@ -11059,7 +11059,7 @@
                 },
                 "drupal": {
                     "version": "1.0.x-dev",
-                    "datestamp": "1706911366",
+                    "datestamp": "1785174767",
                     "security-coverage": {
                         "status": "not-covered",
                         "message": "Project has not opted into security advisory coverage!"
