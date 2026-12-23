@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_otp\Kernel;
 
+use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Test\AssertMailTrait;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\vactory_core\CoreCompat;
@@ -158,6 +159,40 @@ class OtpValidateTest extends KernelTestBase {
     $response = $this->validate(['uid' => $this->uid(), 'otp' => $code]);
     $this->assertSame(429, $response['status']);
     $this->assertArrayNotHasKey('hash', $response['body']);
+  }
+
+  /**
+   * After too many wrong codes, a new code opens the session.
+   */
+  public function testNewCodeAfterTooManyAttempts(): void {
+    $code = $this->generate();
+    $other = $code === '11111' ? '22222' : '11111';
+    for ($i = 0; $i < 5; $i++) {
+      $this->assertSame(400, $this->validate(['uid' => $this->uid(), 'otp' => $other])['status']);
+    }
+    $this->assertSame(429, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
+
+    $code = $this->generate();
+    $response = $this->validate(['uid' => $this->uid(), 'otp' => $code]);
+    $this->assertSame(200, $response['status'], json_encode($response['body']));
+    $this->assertSame((int) $this->account->id(), $response['body']['uid']);
+  }
+
+  /**
+   * While another validation for the account runs, the code is refused.
+   */
+  public function testConcurrentValidationIsRefused(): void {
+    $code = $this->generate();
+    // Locks of a site (the test kernel has none), and another request that
+    // holds the lock of this account.
+    $this->container->set('lock', new DatabaseLockBackend($this->container->get('database')));
+    $other_request = new DatabaseLockBackend($this->container->get('database'));
+    $this->assertTrue($other_request->acquire('vactory_otp.validate:' . $this->uid()));
+    $response = $this->validate(['uid' => $this->uid(), 'otp' => $code]);
+    $this->assertSame(400, $response['status']);
+    $this->assertArrayNotHasKey('hash', $response['body']);
+    $other_request->release('vactory_otp.validate:' . $this->uid());
+    $this->assertSame(200, $this->validate(['uid' => $this->uid(), 'otp' => $code])['status']);
   }
 
   /**

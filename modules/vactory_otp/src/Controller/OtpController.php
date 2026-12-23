@@ -74,6 +74,13 @@ class OtpController extends ControllerBase {
   protected $keyValueExpirable;
 
   /**
+   * The lock backend: one validation at a time per account.
+   *
+   * @var \Drupal\Core\Lock\LockBackendInterface
+   */
+  protected $lock;
+
+  /**
    * Constructs a new ApiFlagging object.
    */
   public function __construct(TimeInterface $time, ConfigManager $config_manager, LoggerChannelFactoryInterface $logger) {
@@ -93,6 +100,7 @@ class OtpController extends ControllerBase {
     );
     $instance->flood = $container->get('flood');
     $instance->keyValueExpirable = $container->get('keyvalue.expirable');
+    $instance->lock = $container->get('lock');
     return $instance;
   }
 
@@ -187,6 +195,8 @@ class OtpController extends ControllerBase {
       ]);
       return FALSE;
     }
+    // A new code comes with a new count of wrong codes.
+    $this->flood->clear('vactory_otp.validate_account', (string) $user->id());
     return TRUE;
   }
 
@@ -218,8 +228,27 @@ class OtpController extends ControllerBase {
       ], 400);
     }
 
-    // Load user.
-    $user = User::load($uid);
+    // One validation at a time per account, so that a code is used once.
+    $lock_name = 'vactory_otp.validate:' . $uid;
+    if (!$this->lock->acquire($lock_name)) {
+      return new JsonResponse([
+        'message' => $this->t('OTP incorrect or expired'),
+      ], 400);
+    }
+    try {
+      return $this->validateLocked($uid, $otp);
+    }
+    finally {
+      $this->lock->release($lock_name);
+    }
+  }
+
+  /**
+   * Checks the code of the account, under the lock of the account.
+   */
+  protected function validateLocked(string $uid, string $otp): JsonResponse {
+    // Read again: another validation may have used the code.
+    $user = $this->entityTypeManager()->getStorage('user')->loadUnchanged($uid);
     if (!$user instanceof UserInterface || !$user->isActive()) {
       return new JsonResponse([
         'message' => $this->t('error occurred'),
@@ -236,11 +265,13 @@ class OtpController extends ControllerBase {
         'message' => $this->t('Too many attempts, please request a new code.', [], ['context' => '_FRONTEND']),
       ], 429);
     }
+    // The attempt counts before the check; a right code clears the count.
+    $this->flood->register('vactory_otp.validate_account', $window, $uid);
 
     if ($this->codeMatches($user, $otp, $expiration)) {
       // A code is used once.
-      $this->flood->clear('vactory_otp.validate_account', $uid);
       $this->clearCode($user);
+      $this->flood->clear('vactory_otp.validate_account', $uid);
       $request_time = $this->time->getRequestTime();
       return new JsonResponse([
         'uid' => (int) $user->id(),
@@ -250,7 +281,6 @@ class OtpController extends ControllerBase {
     }
 
     $this->flood->register('vactory_otp.validate_ip', 3600);
-    $this->flood->register('vactory_otp.validate_account', $window, $uid);
     return new JsonResponse([
       'message' => $this->t('OTP incorrect or expired'),
     ], 400);
