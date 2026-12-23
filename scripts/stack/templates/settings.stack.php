@@ -56,15 +56,67 @@ $settings['BASE_FRONTEND_URL'] = getenv('BASE_FRONTEND_URL') ?: NULL;
 $settings['FRONTEND_CACHE_KEY'] = NULL;
 
 // Secrets de l'instance, montés en lecture seule.
+$stack_env = [];
 $stack_secrets_file = '/var/www/stack/secrets.env';
 if (is_readable($stack_secrets_file)) {
   foreach (file($stack_secrets_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $stack_line) {
-    if (str_starts_with($stack_line, 'FRONTEND_CACHE_KEY=')) {
-      $settings['FRONTEND_CACHE_KEY'] = substr($stack_line, strlen('FRONTEND_CACHE_KEY='));
+    if ($stack_line[0] !== '#' && str_contains($stack_line, '=')) {
+      [$stack_key, $stack_value] = explode('=', $stack_line, 2);
+      $stack_env[$stack_key] = $stack_value;
     }
   }
 }
-unset($stack_secrets_file, $stack_line);
+if (isset($stack_env['FRONTEND_CACHE_KEY'])) {
+  $settings['FRONTEND_CACHE_KEY'] = $stack_env['FRONTEND_CACHE_KEY'];
+}
+
+// Keycloak partagé des instances (« stack up <nom> --keycloak », Redmine
+// #71573). Adresse publique (navigateur, émetteur des jetons) et adresse
+// vue du conteneur (host.docker.internal) pour les appels du serveur.
+if (!empty($stack_env['STACK_KC_CLIENT_SECRET']) && !empty($stack_env['STACK_KC_PUBLIC_URL'])) {
+  $stack_kc_public = $stack_env['STACK_KC_PUBLIC_URL'] . '/realms/' . $stack_env['STACK_KC_REALM'];
+  $stack_kc_internal = $stack_env['STACK_KC_INTERNAL_URL'] . '/realms/' . $stack_env['STACK_KC_REALM'];
+  $settings['KEYCLOAK_ISSUER'] = $stack_kc_public;
+  $settings['KEYCLOAK_JWKS_URI'] = $stack_kc_internal . '/protocol/openid-connect/certs';
+  // Jetons des tests : client public de l'instance (azp).
+  $settings['KEYCLOAK_AUDIENCE'] = $stack_env['STACK_KC_API_CLIENT_ID'];
+  // Tests ExistingSite du chemin Keycloak (KeycloakBrowserTrait).
+  $settings['vactory_test_keycloak'] = [
+    'token_url' => $stack_kc_internal . '/protocol/openid-connect/token',
+    'client_id' => $stack_env['STACK_KC_API_CLIENT_ID'],
+    'server_url' => $stack_env['STACK_KC_INTERNAL_URL'],
+    'frontend_url' => $stack_env['STACK_KC_PUBLIC_URL'],
+    'realm' => $stack_env['STACK_KC_REALM'],
+    'confidential_client' => [$stack_env['STACK_KC_CLIENT_ID'], $stack_env['STACK_KC_CLIENT_SECRET']],
+    'users' => [
+      'verified' => [$stack_env['STACK_KC_USER_VERIFIED'], $stack_env['STACK_KC_USER_VERIFIED_PASSWORD']],
+      'unverified' => [$stack_env['STACK_KC_USER_UNVERIFIED'], $stack_env['STACK_KC_USER_UNVERIFIED_PASSWORD']],
+    ],
+  ];
+  // Connexion SSO (vactory_sso, oauth_login_oauth2), prise en compte dès
+  // que le module est actif. Surcharge : rien n'est écrit dans la base ; le
+  // formulaire du module montre les valeurs enregistrées, pas celles-ci.
+  $stack_kc_oidc = $stack_kc_internal . '/protocol/openid-connect';
+  $config['oauth_login_oauth2.settings'] = [
+    'miniorange_oauth_enable_login_with_oauth' => TRUE,
+    'miniorange_oauth_send_with_header_oauth' => FALSE,
+    'miniorange_oauth_send_with_body_oauth' => TRUE,
+    'miniorange_oauth_login_config_status' => 'review_config',
+    'miniorange_oauth_login_config_application' => 'Keycloak',
+    'miniorange_auth_client_app_name' => 'Keycloak',
+    'miniorange_auth_client_display_link' => 'Login with Keycloak',
+    'miniorange_auth_client_callback_uri' => $stack_env['STACK_KC_SITE_URL'] . '/mo_login',
+    'miniorange_auth_client_client_id' => $stack_env['STACK_KC_CLIENT_ID'],
+    'miniorange_auth_client_client_secret' => $stack_env['STACK_KC_CLIENT_SECRET'],
+    'miniorange_auth_client_scope' => 'openid email profile',
+    'miniorange_auth_client_authorize_endpoint' => $stack_kc_public . '/protocol/openid-connect/auth',
+    'miniorange_auth_client_access_token_ep' => $stack_kc_oidc . '/token',
+    'miniorange_auth_client_user_info_ep' => $stack_kc_oidc . '/userinfo',
+    'miniorange_oauth_client_email_attr_val' => 'email',
+  ] + ($config['oauth_login_oauth2.settings'] ?? []);
+  unset($stack_kc_public, $stack_kc_internal, $stack_kc_oidc);
+}
+unset($stack_secrets_file, $stack_line, $stack_key, $stack_value, $stack_env);
 
 // Réglages locaux de l'instance (scripts/stack/keycloak-test-settings…).
 if (is_readable(__DIR__ . '/settings.stack.local.php')) {

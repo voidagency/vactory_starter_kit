@@ -44,6 +44,7 @@ stack up d --profile ~/dev/mon-arbre   # arbre du profil existant (jamais suppri
 stack up a --front                 # avec le front Next et Redis
 stack up a --no-oauth              # sans clés ni clients OAuth (comptes de test créés)
 stack up a --no-cache              # caches de rendu, de page et de page dynamique coupés, Twig debug (débogage)
+stack up a --keycloak              # branchée sur le Keycloak de test partagé (voir « Keycloak de test »)
 
 stack ls                           # instances, état, branche, adresses
 stack info a [--json]              # détail ; --json : le contenu de stack.json
@@ -118,9 +119,11 @@ Limites : le code et les dépendances composer sont ceux de l'instance (pas de p
 ~/.config/vactory/stack.env        emplacements locaux (hors dépôt)
 ~/dev/.vactory-stacks/
   _baseline/                       base de référence : snapshot/, db.sql.gz, manifest.json, front/
+  _keycloak/admin.env              compte admin du Keycloak partagé (600)
   <nom>/
     stack.json                     description de l'instance
-    secrets.env                    secrets (600) : clients OAuth, mots de passe des comptes, secrets du front
+    secrets.env                    secrets (600) : clients OAuth, mots de passe des comptes, secrets du front, Keycloak (STACK_KC_*)
+    keycloak/                      jetons écrits par « stack keycloak token » (600)
     keys/                          clés de signature OAuth
     profile/                       arbre de travail du profil
     drupal/                        copie du site (dont .ddev/)
@@ -137,7 +140,7 @@ Les secrets ne sont jamais affichés. Pour un mot de passe : l'ouvrir dans `secr
 - **Une instance par personne, par agent et par branche.** Nom court et parlant : ticket ou initiales (`71475`, `hb-menus`, `agent-2`).
 - **Jamais l'instance d'un autre**, ni le site local habituel pour des tests qui changent la base.
 - Chaque instance a son site, sa base, son Mailpit, ses comptes, son front et son Redis : rien n'est partagé à part le routeur ddev et la base de référence (lue seulement).
-- Deux `stack up` de noms différents peuvent tourner en même temps (verrous sur git, les ports et la base de référence). `up` copie la base et le front de référence sous le verrou de `stack baseline` : une `stack baseline` (ou `--front-only`) lancée pendant un `up` attend la fin de la copie, et un `up` attend la fin d'une `baseline` en cours ; une source de copie disparue arrête `up` au lieu de donner une copie incomplète. Ordre de prise des verrous, sans interblocage : instance → baseline → git → ports → ddev-start. Les `ddev start` passent un par un (verrou, voir Dépannage) : mesuré le 24/11 avec cinq `up` lancés presque ensemble, `ddev start` en 60 s pour le premier, 95 s pour le suivant, 220 s pour le cinquième ; `up` complet en 2 min 40 à 3 min 10 pour deux instances lancées à 2 s d'écart.
+- Deux `stack up` de noms différents peuvent tourner en même temps (verrous sur git, les ports et la base de référence). `up` copie la base et le front de référence sous le verrou de `stack baseline` : une `stack baseline` (ou `--front-only`) lancée pendant un `up` attend la fin de la copie, et un `up` attend la fin d'une `baseline` en cours ; une source de copie disparue arrête `up` au lieu de donner une copie incomplète. Ordre de prise des verrous, sans interblocage : instance → baseline → git → ports → ddev-start ; le verrou `keycloak` (démarrage du Keycloak partagé) est pris seul. Les `ddev start` passent un par un (verrou, voir Dépannage) : mesuré le 24/11 avec cinq `up` lancés presque ensemble, `ddev start` en 60 s pour le premier, 95 s pour le suivant, 220 s pour le cinquième ; `up` complet en 2 min 40 à 3 min 10 pour deux instances lancées à 2 s d'écart.
 - Chaque nom nouveau coupe tous les sites ddev de 2 à 4 s (recréation du routeur) : cinq coupures mesurées pour cinq noms nouveaux, aucune pour les commandes suivantes.
 - `stack <commande> --help` affiche l'aide.
 
@@ -153,15 +156,51 @@ Consigne à donner à un agent :
 
 > Monte ta propre instance : `scripts/stack/stack up <nom> --branch <branche> [--front]` (nom : 1 à 20 caractères a-z, 0-9, -, ni `baseline` ni `front`). Lis `~/dev/.vactory-stacks/<nom>/stack.json` pour les adresses et les chemins. Travaille et committe dans le dossier `profile` de ton instance. Lance tes tests avec `stack test <nom> <chemin>` (pas de tests `tests/Functional`), ton phpcs avec `stack phpcs <nom> <chemins>`, tes vérifications avec `stack drush <nom> …` et les adresses de ton instance. N'utilise jamais une autre instance ni le site local habituel. N'affiche jamais le contenu de `secrets.env`, des `.env*`, d'une clé ou d'un cookie. À la fin, pousse ta branche puis `stack rm <nom> --yes`.
 
-## Keycloak de test
+## Keycloak de test : `--keycloak`
 
-Les tests du chemin Keycloak (`KeycloakBearerCharacterizationTest`, `KeycloakLoginCharacterizationTest`, groupe `vactory_auth_characterization`) passent par un vrai Keycloak ; sans lui ils sont ignorés (`skipped`), en CI comme en local.
+Désactivé par défaut. `stack up <nom> --keycloak` (sur une instance neuve ou existante) branche l'instance sur un Keycloak de test **partagé** par toutes les instances (Redmine #71573). Il sert à la connexion SSO (`vactory_sso`, `oauth_login_oauth2`), à `vactory_keycloak`, à l'authentification par jeton de `vactory_decoupled` (`X-Auth-Provider: keycloak`) et aux tests du groupe `vactory_auth_characterization` (`KeycloakBearerCharacterizationTest`, `KeycloakLoginCharacterizationTest`), ignorés (`skipped`) sans lui.
 
-1. Lancer un Keycloak local de test : conteneur `quay.io/keycloak/keycloak` en mode dev sur `:8080`, realm `vactory-test` importé au démarrage (client public `vactory-api-test` avec accès direct, client confidentiel, un compte à e-mail vérifié et un à e-mail non vérifié), ses mots de passe dans un `secrets.env` local jamais affiché ni commité.
-2. `scripts/stack/keycloak-test-settings <instance> <dossier-du-keycloak>` : écrit `sites/default/settings.stack.local.php` (600) dans l'instance (réglages `KEYCLOAK_ISSUER`, `KEYCLOAK_JWKS_URI` et `vactory_test_keycloak`), et ajoute `http://localhost/*` aux adresses de retour du client confidentiel par l'API d'administration (à refaire si le conteneur est recréé).
-3. `stack test <instance> modules/vactory_decoupled/tests/src/ExistingSite/KeycloakBearerCharacterizationTest.php` (et `modules/vactory_keycloak/tests/src/ExistingSite`).
+```sh
+stack up a --keycloak                  # démarre Keycloak s'il ne tourne pas, inscrit l'instance
+stack keycloak status                  # état, adresses, mémoire, instances inscrites
+stack keycloak token a [verified|unverified]   # jeton d'accès écrit dans <instance>/keycloak/<compte>.token (600), jamais affiché
+stack keycloak down && stack keycloak up       # realm neuf ; les instances qui ont Keycloak sont réinscrites
+```
 
-Les jetons sont émis pour `http://localhost:8080` (adresse publique du Keycloak) ; le site et les tests l'appellent par `http://host.docker.internal:8080` depuis le conteneur web.
+**Le Keycloak.** Un seul conteneur, `vsk-keycloak`, image figée `quay.io/keycloak/keycloak:26.8.2` (`VACTORY_STACK_KEYCLOAK_IMAGE` pour une autre), en mode dev sur `127.0.0.1:8080` (`VACTORY_STACK_KEYCLOAK_PORT`). Realm `vactory-test` importé au démarrage depuis `scripts/stack/templates/keycloak-realm.json` (profil utilisateur avec l'attribut `phone`, sans client ni compte). Base jetable, dans le conteneur : `stack keycloak down` le supprime, `stack keycloak up` repart d'un realm neuf et réinscrit les instances qui ont `--keycloak` (mêmes secrets : rien à refaire côté site). Compte admin généré une fois dans `~/dev/.vactory-stacks/_keycloak/admin.env` (600). Le port pris (un autre Keycloak, celui d'un montage à la main) arrête la commande.
+
+**Par instance**, dans le realm :
+- client confidentiel `vsk-<nom>` : connexion du site, adresses de retour `https://vsk-<nom>.ddev.site/*` (`/mo_callback`, `/mo_login` et leurs préfixes de langue, retour de `vactory_keycloak`) et `http://localhost/*` (le site vu de son conteneur, pour les tests ExistingSite) ;
+- client public `vsk-<nom>-api` : jeton par mot de passe (tests de l'API, `stack keycloak token`) ;
+- comptes `<nom>-verified` (e-mail vérifié) et `<nom>-unverified` (e-mail non vérifié), e-mails `<nom>.verified@example.com` et `<nom>.unverified@example.com`, prénom, nom et téléphone (pour la correspondance des champs de `vactory_sso`).
+
+Secrets générés une fois (secret du client, mots de passe des deux comptes), rangés dans `secrets.env` de l'instance (`STACK_KC_*`), jamais affichés. Deux instances ont chacune leurs clients et leurs comptes : un jeton d'une instance est refusé par l'autre (`KEYCLOAK_AUDIENCE`). `stack rm` retire les clients et les comptes de l'instance (rien à faire si Keycloak est arrêté : il repart neuf).
+
+**Réglages de l'instance** (`settings.stack.php`, lus dans `secrets.env` à chaque requête) :
+- `KEYCLOAK_ISSUER` : `http://localhost:8080/realms/vactory-test`, adresse publique, celle du navigateur et de l'émetteur des jetons ;
+- `KEYCLOAK_JWKS_URI` : `http://host.docker.internal:8080/realms/vactory-test/protocol/openid-connect/certs`, adresse vue du conteneur web ;
+- `KEYCLOAK_AUDIENCE` : `vsk-<nom>-api` (client des jetons de test ; pas de ligne « Keycloak: audience » au rapport d'état) ;
+- `vactory_test_keycloak` : réglages des tests ExistingSite (`KeycloakBrowserTrait`) ;
+- `oauth_login_oauth2.settings` en surcharge (`$config`), active dès que `vactory_sso` est activé : client `vsk-<nom>`, autorisation sur l'adresse publique, jeton et userinfo sur l'adresse du conteneur, retour `/mo_login`. Rien n'est écrit dans la base : le formulaire du module montre les valeurs enregistrées, pas la surcharge.
+
+**Adresses.** Le navigateur parle à `http://localhost:8080` ; le site, depuis son conteneur, à `http://host.docker.internal:8080`. Keycloak garde `localhost:8080` comme émetteur pour les deux (`KC_HOSTNAME`, `KC_HOSTNAME_BACKCHANNEL_DYNAMIC`).
+
+**Tests.**
+```sh
+stack drush a pm:install vactory_keycloak -y   # si besoin
+stack test a modules/vactory_decoupled/tests/src/ExistingSite/KeycloakBearerCharacterizationTest.php
+stack test a modules/vactory_keycloak/tests/src/ExistingSite
+stack keycloak token a verified && curl -sk -H "Authorization: Bearer $(cat ~/dev/.vactory-stacks/a/keycloak/verified.token)" -H 'X-Auth-Provider: keycloak' "$(stack url a)/user/login_status?_format=json"   # 1
+```
+La connexion navigateur (SSO de `vactory_sso`) se rejoue avec Playwright : page de connexion du site, lien « Login with Keycloak » (`/moLogin`), formulaire de Keycloak sur `localhost:8080`, retour sur le site.
+
+**Mémoire.** Garde-mémoire : quand `stack up --keycloak` ou `stack keycloak up` doit démarrer Keycloak, le seuil de mémoire libre est augmenté de `VACTORY_STACK_KEYCLOAK_MB` (600 Mo par défaut) ; le conteneur est limité à 1 Go (`VACTORY_STACK_KEYCLOAK_LIMIT`). `stack keycloak status` affiche sa mémoire.
+
+**Limites.**
+- `vactory_keycloak` (social_auth) n'a qu'une adresse de serveur, pour le navigateur et pour le site : ses tests passent par l'adresse du conteneur et réécrivent les pages de Keycloak (`KeycloakBrowserTrait`) ; une connexion `vactory_keycloak` dans un vrai navigateur n'est pas branchée.
+- Le front (`--front`) n'est pas branché sur Keycloak (next-auth).
+- Pas de HTTPS ni de Keycloak exposé hors de la machine (`127.0.0.1`).
+- Un Keycloak monté à la main ailleurs reste utilisable : `scripts/stack/keycloak-test-settings <instance> <dossier-du-keycloak>` écrit `settings.stack.local.php`, lu après les réglages de `--keycloak`.
 
 ## Dépannage
 
@@ -181,4 +220,4 @@ Les jetons sont émis pour `http://localhost:8080` (adresse publique du Keycloak
 - Le front tourne en mode dev (`next dev`) : la première visite de chaque page compile.
 - Le projet Drupal source fixe le code de Drupal et des modules contrib (son `vendor/`) ; seul le profil change d'une instance à l'autre. Une branche qui change `composer.json` demande un projet source à jour.
 - `stack up` et `stack baseline` confrontent d'abord le `vendor/` du projet source aux contraintes `require` du `composer.json` du profil monté (Redmine #72198). `drupal/simple_oauth` hors contrainte (par exemple une source en simple_oauth 5, Drupal 10, pour une branche en simple_oauth 6, Drupal 11) arrête la commande avant toute copie, avec le paquet, la contrainte et la version installée ; sinon l'échec arrivait pendant `drush updb`. Les autres écarts (3.x souvent en avance sur la source entre deux releases) sont affichés sans bloquer ; détail dans le journal de l'instance. Source attendue pour 3.x : vactory8 `develop` (Drupal 11), avec son `composer install` à jour. Contrôle fait par `php` sur l'hôte (`stack doctor` le dit s'il manque).
-- Pas de Solr, de Memcache ni de Keycloak dans l'instance (Keycloak : voir « Keycloak de test »).
+- Pas de Solr ni de Memcache dans l'instance. Keycloak : partagé, avec `--keycloak` (voir « Keycloak de test »).

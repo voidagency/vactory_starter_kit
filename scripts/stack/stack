@@ -29,6 +29,16 @@ DEFAULT_YARN_VERSION="1.22.22"
 REDIS_IMAGE="${VACTORY_STACK_REDIS_IMAGE:-redis:7.4.11-alpine}"
 FRONT_VOLUME="vsk-front-node-modules"
 DB_VOLUME="vsk-baseline-db"
+# Keycloak partagé (--keycloak, Redmine #71573) : version figée, un seul
+# conteneur pour toutes les instances, base jetable (H2 du conteneur).
+KC_IMAGE="${VACTORY_STACK_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.2}"
+KC_CONTAINER="vsk-keycloak"
+KC_REALM="vactory-test"
+KC_PORT="${VACTORY_STACK_KEYCLOAK_PORT:-8080}"
+# Mémoire comptée par le garde-mémoire quand Keycloak va démarrer (mesurée : voir docs/dev-stack.md).
+KC_MB="${VACTORY_STACK_KEYCLOAK_MB:-600}"
+# Limite de mémoire du conteneur.
+KC_LIMIT="${VACTORY_STACK_KEYCLOAK_LIMIT:-1g}"
 BASE_PROJECT="vskbase"
 HELD_LOCKS=""
 CLEANUP_NAME=""
@@ -474,7 +484,8 @@ write_stack_json() {
   S_DRUPAL_HOST="$(drupal_host "$name")" S_FRONT_HOST="$(front_host "$name")" \
   S_FRONT="$(meta_get "$inst" FRONT)" S_PORT="$(meta_get "$inst" FRONT_PORT)" \
   S_PROJECT="$(project_of "$name")" S_OAUTH="$(meta_get "$inst" OAUTH)" S_BASELINE="$(meta_get "$inst" BASELINE)" \
-  S_NO_CACHE="$(meta_get "$inst" NO_CACHE)" \
+  S_NO_CACHE="$(meta_get "$inst" NO_CACHE)" S_KEYCLOAK="$(meta_get "$inst" KEYCLOAK)" \
+  S_KC_ISSUER="$(kc_url)/realms/$KC_REALM" S_KC_INTERNAL="$(kc_internal_url)/realms/$KC_REALM" \
   python3 - "$inst/stack.json" <<'PY'
 import json, os, sys
 e = os.environ
@@ -498,6 +509,11 @@ d = {
   "secrets": e["S_INST"] + "/secrets.env",
   "baseline": e["S_BASELINE"],
   "cache": e["S_NO_CACHE"] != "1",
+  # Sans secret : identifiants des clients et des comptes, mots de passe dans secrets.
+  "keycloak": {"enabled": True, "issuer": e["S_KC_ISSUER"], "internal": e["S_KC_INTERNAL"],
+               "client_id": "vsk-" + e["S_NAME"], "api_client_id": "vsk-" + e["S_NAME"] + "-api",
+               "users": [e["S_NAME"] + "-verified", e["S_NAME"] + "-unverified"],
+               "tokens": e["S_INST"] + "/keycloak"} if e["S_KEYCLOAK"] == "1" else {"enabled": False},
 }
 with open(sys.argv[1], "w") as f:
     json.dump(d, f, indent=2, ensure_ascii=False)
@@ -513,6 +529,7 @@ summary() {
   [ "$(json_field "$f" front.enabled)" = "True" ] && say "  Front   : $(json_field "$f" front.url)"
   say "  Mailpit : $(json_field "$f" mailpit)"
   say "  Caches  : $(cache_label "$name")"
+  [ "$(json_field "$f" keycloak.enabled)" = "True" ] && say "  Keycloak: $(json_field "$f" keycloak.issuer) ; client $(json_field "$f" keycloak.client_id), comptes $(json_field "$f" keycloak.users | tr -d "[]'")"
   say "  Profil  : $(json_field "$f" profile.path) ($(json_field "$f" profile.branch) $(json_field "$f" profile.commit | cut -c1-8))"
   say "  Comptes : stack_user, stack_editor ; mots de passe$([ "$(json_field "$f" oauth)" = "True" ] && echo ' et clients OAuth') dans $(json_field "$f" secrets)"
   say "  Détail  : $f"
@@ -860,16 +877,19 @@ ddev_start_locked() {
 # Mémoire disponible de la VM Docker (MemAvailable, lue dans un conteneur
 # jetable de l'image Redis, déjà présente : jamais téléchargée ici). Refus
 # sous le seuil : deux suites lourdes en parallèle ont fait planter la VM.
+# $2 : mémoire en plus, en Mo, d'un service que la commande va démarrer
+# (Keycloak : KC_MB), ajoutée au seuil.
 check_docker_memory() {
-  local what="$1" need="${VACTORY_STACK_MIN_FREE_MB:-3072}" kb mb
+  local what="$1" extra="${2:-0}" need="${VACTORY_STACK_MIN_FREE_MB:-3072}" kb mb
   [ -z "${VACTORY_STACK_SKIP_MEMORY_CHECK:-}" ] || return 0
   case "$need" in ''|*[!0-9]*) die "VACTORY_STACK_MIN_FREE_MB : un nombre de Mo." ;; esac
+  need=$((need + extra))
   kb="$(docker run --rm --pull never --network none "$REDIS_IMAGE" cat /proc/meminfo 2>/dev/null | awk '/^MemAvailable:/{print $2}')" || kb=""
   case "$kb" in
     ''|*[!0-9]*) warn "mémoire libre de la VM Docker illisible : vérification sautée."; return 0 ;;
   esac
   mb=$((kb / 1024))
-  [ "$mb" -ge "$need" ] || die "$what refusé : $mb Mo libres dans la VM Docker, seuil $need Mo. Libérer de la mémoire (docker stats, « stack stop » sur les instances inutilisées, une seule suite lourde à la fois) ; forcer avec VACTORY_STACK_SKIP_MEMORY_CHECK=1, seuil réglable par VACTORY_STACK_MIN_FREE_MB."
+  [ "$mb" -ge "$need" ] || die "$what refusé : $mb Mo libres dans la VM Docker, seuil $need Mo$([ "$extra" = 0 ] || printf ' (dont %s Mo pour Keycloak)' "$extra"). Libérer de la mémoire (docker stats, « stack stop » sur les instances inutilisées, une seule suite lourde à la fois) ; forcer avec VACTORY_STACK_SKIP_MEMORY_CHECK=1, seuil réglable par VACTORY_STACK_MIN_FREE_MB."
 }
 
 copy_volume() {
@@ -878,6 +898,158 @@ copy_volume() {
 }
 
 in_drupal_path() { local d="$1"; shift; ( cd "$d" && "$@" ); }
+
+# --- Keycloak partagé (--keycloak, Redmine #71573) -------------------------------
+# Un seul conteneur (KC_CONTAINER) pour toutes les instances, realm KC_REALM
+# importé au démarrage depuis templates/keycloak-realm.json, base H2 du
+# conteneur : « keycloak down » puis « keycloak up » redonne un realm neuf,
+# où « up » réinscrit les instances qui ont Keycloak. Compte admin dans
+# $STACKS_DIR/_keycloak/admin.env (600), jamais affiché.
+# Adresses : publique (navigateur, émetteur des jetons) http://localhost:<port>,
+# interne (conteneurs ddev) http://host.docker.internal:<port>.
+
+kc_dir() { printf '%s/_keycloak' "$STACKS_DIR"; }
+kc_url() { printf 'http://localhost:%s' "$KC_PORT"; }
+kc_internal_url() { printf 'http://host.docker.internal:%s' "$KC_PORT"; }
+kc_py() { python3 "$STACK_LIB/keycloak.py" "$@"; }
+
+# running / stopped / absent : conteneur de la pile seulement (nom et étiquette).
+kc_state() {
+  local st
+  st="$(docker ps -a --filter "name=^${KC_CONTAINER}$" --filter "label=com.vactory.stack=keycloak" --format '{{.State}}' 2>/dev/null || true)"
+  case "$st" in running) echo running ;; '') echo absent ;; *) echo stopped ;; esac
+}
+
+kc_check_settings() {
+  case "$KC_PORT" in ''|*[!0-9]*) die "VACTORY_STACK_KEYCLOAK_PORT : un numéro de port." ;; esac
+  case "$KC_MB" in ''|*[!0-9]*) die "VACTORY_STACK_KEYCLOAK_MB : un nombre de Mo." ;; esac
+}
+
+# Compte admin du Keycloak, généré une fois.
+kc_admin_env() {
+  local d; d="$(kc_dir)"
+  mkdir -p "$d"; chmod 700 "$d"
+  if [ ! -s "$d/admin.env" ]; then
+    ( umask 077
+      { echo "# Compte admin du Keycloak de la pile (stack keycloak). Ne pas afficher."
+        echo "KC_BOOTSTRAP_ADMIN_USERNAME=admin"
+        echo "KC_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 24)"
+      } >"$d/admin.env" )
+  fi
+  chmod 600 "$d/admin.env"
+  printf '%s/admin.env' "$d"
+}
+
+# Instances qui ont Keycloak (créées, prêtes).
+kc_instances() {
+  local f n
+  for f in "$STACKS_DIR"/*/.stack-meta; do
+    [ -f "$f" ] || continue
+    n="$(basename "$(dirname "$f")")"
+    [ -z "$(name_error "$n")" ] || continue
+    [ "$(meta_get "$(dirname "$f")" KEYCLOAK)" = 1 ] && [ "$(meta_get "$(dirname "$f")" STATE)" = ready ] && printf '%s\n' "$n"
+  done
+  return 0
+}
+
+# Démarre Keycloak s'il ne tourne pas ; $1 = 1 : réinscrit les instances.
+keycloak_start() {
+  local reregister="${1:-1}" st admin n
+  kc_check_settings
+  st="$(kc_state)"
+  if [ "$st" = running ]; then ok "Keycloak déjà démarré ($(kc_url))"; return 0; fi
+  check_docker_memory "Démarrage de Keycloak" "$KC_MB"
+  lock_take keycloak 300
+  st="$(kc_state)"
+  if [ "$st" = stopped ]; then
+    docker start "$KC_CONTAINER" >/dev/null
+  elif [ "$st" = absent ]; then
+    if port_in_use "$KC_PORT"; then
+      lock_release keycloak
+      die "port $KC_PORT déjà pris (autre Keycloak ?) : l'arrêter, ou VACTORY_STACK_KEYCLOAK_PORT."
+    fi
+    admin="$(kc_admin_env)"
+    step "Keycloak : démarrage ($KC_IMAGE, realm $KC_REALM)"
+    # KC_HOSTNAME : adresse publique (pages, émetteur des jetons) ;
+    # KC_HOSTNAME_BACKCHANNEL_DYNAMIC : les appels de serveur à serveur
+    # (jeton, userinfo, jwks) gardent l'adresse par laquelle ils arrivent,
+    # http://host.docker.internal:<port> depuis les conteneurs ddev.
+    docker run -d --name "$KC_CONTAINER" \
+      --label com.vactory.stack=keycloak \
+      --memory "$KC_LIMIT" \
+      -p "127.0.0.1:${KC_PORT}:8080" \
+      --env-file "$admin" \
+      -e KC_HOSTNAME="$(kc_url)" \
+      -e KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true \
+      -e KC_HTTP_ENABLED=true \
+      -v "$STACK_TPL/keycloak-realm.json:/opt/keycloak/data/import/$KC_REALM-realm.json:ro" \
+      "$KC_IMAGE" start-dev --import-realm >/dev/null
+  fi
+  if ! kc_py wait "$(kc_url)" "$KC_REALM" 240; then
+    docker logs --tail 30 "$KC_CONTAINER" >&2 2>&1 || true
+    lock_release keycloak
+    die "Keycloak ne répond pas (docker logs $KC_CONTAINER)."
+  fi
+  lock_release keycloak
+  ok "Keycloak prêt : $(kc_url) (conteneurs : $(kc_internal_url)), realm $KC_REALM"
+  if [ "$reregister" = 1 ]; then
+    for n in $(kc_instances); do keycloak_register "$n"; done
+  fi
+}
+
+# Clients et comptes de l'instance dans le realm ; secrets dans son secrets.env.
+keycloak_register() {
+  local name="$1" inst out; inst="$(inst_dir "$name")"
+  out="$(kc_py register "$(kc_url)" "$(kc_admin_env)" "$KC_REALM" "$name" "$inst/secrets.env" \
+    "https://$(drupal_host "$name")" "$(kc_internal_url)")" || die "Keycloak : inscription de « $name » impossible."
+  chmod 600 "$inst/secrets.env"
+  ok "Keycloak, « $name » : $out"
+}
+
+# Retire les clients et les comptes de l'instance ; sans effet si Keycloak est arrêté.
+keycloak_unregister() {
+  local name="$1" out
+  if [ "$(kc_state)" != running ]; then
+    say "  Keycloak arrêté : rien à retirer pour « $name » (realm neuf au prochain démarrage)"
+    return 0
+  fi
+  if out="$(kc_py unregister "$(kc_url)" "$(kc_admin_env)" "$KC_REALM" "$name")"; then
+    ok "Keycloak, « $name » : $out"
+  else
+    warn "Keycloak : clients de « $name » non retirés (stack keycloak status)."
+  fi
+}
+
+cmd_keycloak() {
+  local sub="${1:-status}"; [ $# -gt 0 ] && shift
+  kc_check_settings
+  case "$sub" in
+    up) keycloak_start 1 ;;
+    down)
+      if [ "$(kc_state)" = absent ]; then ok "Keycloak absent"; return 0; fi
+      docker rm -f "$KC_CONTAINER" >/dev/null
+      ok "Keycloak arrêté et supprimé (realm neuf au prochain « stack keycloak up »)" ;;
+    status)
+      local st n mem; st="$(kc_state)"
+      say "Keycloak : $st ($KC_CONTAINER, $KC_IMAGE)"
+      [ "$st" = running ] || return 0
+      say "  Adresse publique  : $(kc_url)/realms/$KC_REALM"
+      say "  Adresse conteneur : $(kc_internal_url)/realms/$KC_REALM"
+      mem="$(docker stats --no-stream --format '{{.MemUsage}}' "$KC_CONTAINER" 2>/dev/null || true)"
+      say "  Mémoire           : ${mem:-?}"
+      n="$(kc_py instances "$(kc_url)" "$(kc_admin_env)" "$KC_REALM" | tr '\n' ' ')" || n="?"
+      say "  Instances         : ${n:-aucune}" ;;
+    token)
+      local name="${1:-}" who="${2:-verified}" inst file
+      need_instance "$name"; inst="$(inst_dir "$name")"
+      [ "$(meta_get "$inst" KEYCLOAK)" = 1 ] || die "« $name » sans Keycloak : « stack up $name --keycloak »."
+      [ "$(kc_state)" = running ] || die "Keycloak arrêté : « stack keycloak up »."
+      file="$inst/keycloak/$who.token"
+      kc_py token "$(kc_url)" "$KC_REALM" "$inst/secrets.env" "$who" "$file" || die "jeton non obtenu."
+      ;;
+    *) die "keycloak up | down | status | token <nom> [verified|unverified]" ;;
+  esac
+}
 
 # --- Commande : up ---------------------------------------------------------------
 
@@ -1042,7 +1214,7 @@ check_same_code() {
 cmd_up() {
   local name="${1:-}"; [ -n "$name" ] || die "usage : stack up <nom> [options]"; shift
   valid_name "$name"
-  local branch="" ref="" ext="" front=0 oauth=1 no_cache=0
+  local branch="" ref="" ext="" front=0 oauth=1 no_cache=0 keycloak=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --branch) branch="${2:-}"; [ -n "$branch" ] || die "--branch <branche>"; shift 2 ;;
@@ -1051,6 +1223,7 @@ cmd_up() {
       --front) front=1; shift ;;
       --no-oauth) oauth=0; shift ;;
       --no-cache) no_cache=1; shift ;;
+      --keycloak) keycloak=1; shift ;;
       *) die "up : option inconnue $1" ;;
     esac
   done
@@ -1065,8 +1238,13 @@ cmd_up() {
       die "--front : front de référence absent (stack baseline --front-only)."
     fi
   fi
-  check_docker_memory "stack up"
   local inst t0 project; inst="$(inst_dir "$name")"; t0="$(now)"; project="$(project_of "$name")"
+  # Keycloak démarré d'abord : son garde-mémoire compte sa part (KC_MB),
+  # puis celui de l'instance voit la mémoire qui reste.
+  if [ "$keycloak" = 1 ] || { [ -d "$inst" ] && [ "$(meta_get "$inst" KEYCLOAK)" = 1 ]; }; then
+    keycloak_start 0
+  fi
+  check_docker_memory "stack up"
   lock_take "inst-$name" 5
 
   if [ -d "$inst" ]; then
@@ -1079,6 +1257,8 @@ cmd_up() {
     check_same_code "$name" "$ref" "$ext"
     step "« $name » existe : démarrage et remise à niveau"
     mkdir -p "$inst/logs"
+    [ "$keycloak" = 0 ] || meta_set "$inst" KEYCLOAK 1
+    [ "$(meta_get "$inst" KEYCLOAK)" != 1 ] || keycloak_register "$name"
     write_ddev_config "$name"
     meta_set "$inst" NO_CACHE "$no_cache"
     write_drupal_settings "$name"
@@ -1154,6 +1334,8 @@ cmd_up() {
   write_drupal_settings "$name"
   gen_secrets "$inst" "$name"
   ok "copie du site en $(since "$t")"
+  meta_set "$inst" KEYCLOAK "$keycloak"
+  [ "$keycloak" = 0 ] || keycloak_register "$name"
 
   # 4. Base (copie du volume de référence, avant le démarrage de ddev) et
   # front de référence, sous le verrou baseline : « stack baseline » remplace
@@ -1526,6 +1708,8 @@ remove_instance() {
       fi
     fi
   fi
+  # Clients et comptes Keycloak de l'instance (--keycloak).
+  [ "$(meta_get "$inst" KEYCLOAK)" != 1 ] || keycloak_unregister "$name"
   rm -rf "${inst:?}"
   ok "« $name » supprimée"
 }
@@ -1685,7 +1869,8 @@ stack : pile locale complète et isolée par instance (docs/dev-stack.md).
   stack init                       configuration locale (emplacements des sources)
   stack doctor                     vérifie les prérequis
   stack baseline [--fresh | --from-dump <fichier>] [--no-front | --front-only]
-  stack up <nom> [--branch <b> | --ref <commit>] [--profile <chemin>] [--front] [--no-oauth] [--no-cache]
+  stack up <nom> [--branch <b> | --ref <commit>] [--profile <chemin>] [--front] [--no-oauth] [--no-cache] [--keycloak]
+  stack keycloak up | down | status | token <nom> [verified|unverified]
   stack ls | info <nom> [--json] | url <nom> [front|mail]
   stack drush <nom> <args>         stack exec <nom> <commande>
   stack uli <nom> [utilisateur]    stack test <nom> <chemin>... | --testsuite <suite>
@@ -1719,6 +1904,7 @@ main() {
     restore) cmd_restore "$@" ;;
     logs) cmd_logs "$@" ;;
     smoke) cmd_smoke "$@" ;;
+    keycloak) cmd_keycloak "$@" ;;
     stop) cmd_stop "$@" ;;
     start) cmd_start "$@" ;;
     rm) cmd_rm "$@" ;;
