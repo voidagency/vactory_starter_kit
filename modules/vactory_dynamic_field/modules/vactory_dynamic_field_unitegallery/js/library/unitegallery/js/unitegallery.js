@@ -1,4 +1,16 @@
 // Unite Gallery, Version: 1.7.45, released 27 Feb 2017 
+// Patched by vactory_starter_kit for jQuery 4 (Drupal 11), which removed the
+// isNumeric, now, trim and type functions of jQuery: ugIsNumeric(),
+// Date.now(), String.prototype.trim() and Array.isArray() replace them
+// (Redmine #73174). Upstream is no longer maintained.
+
+/**
+ * Same test as the isNumeric function of jQuery 3.
+ */
+function ugIsNumeric(value){
+	var type = typeof value;
+	return (type === "number" || type === "string") && !isNaN(value - parseFloat(value));
+}
 
 
 
@@ -825,7 +837,7 @@ function UGFunctions(){
 	this.placeElement = function(element, left, top, offsetLeft, offsetTop, objParent){
 		
 		
-		if(jQuery.isNumeric(left) == false || jQuery.isNumeric(top) == false){
+		if(ugIsNumeric(left) == false || ugIsNumeric(top) == false){
 			
 			if(!objParent)
 				var objParent = element.parent();
@@ -835,7 +847,7 @@ function UGFunctions(){
 		}
 		
 		//select left position
-		if(jQuery.isNumeric(left) == false){
+		if(ugIsNumeric(left) == false){
 			
 			switch(left){
 				case "left":
@@ -857,7 +869,7 @@ function UGFunctions(){
 		}
 		
 		//select top position
-		if(jQuery.isNumeric(top) == false){
+		if(ugIsNumeric(top) == false){
 			
 			switch(top){
 				case "top":
@@ -1557,7 +1569,7 @@ function UGFunctions(){
 	this.storeEventData = function(event, id, addData){
 				
 		var mousePos = t.getMousePosition(event);
-		var time = jQuery.now();
+		var time = Date.now();
 		
 		var obj = {
 				startTime: time,
@@ -1593,7 +1605,7 @@ function UGFunctions(){
 		var obj = g_temp.dataCache[id];
 		
 		var mousePos = t.getMousePosition(event);
-		obj.lastTime = jQuery.now();
+		obj.lastTime = Date.now();
 		
 		if(mousePos.pageX !== undefined){
 			obj.lastMouseX = mousePos.pageX;
@@ -1772,7 +1784,7 @@ function UGFunctions(){
 	 * get css size parameter, like width. if % given, leave it, if number without px - add px.
 	 */
 	this.getCssSizeParam = function(sizeParam){
-		if(jQuery.isNumeric(sizeParam))
+		if(ugIsNumeric(sizeParam))
 			return(sizeParam + "px");
 			
 		return(sizeParam);
@@ -1845,7 +1857,7 @@ function UGFunctions(){
 	 * start time debug
 	 */
 	this.startTimeDebug = function(){
-		g_temp.starTime = jQuery.now();
+		g_temp.starTime = Date.now();
 	}
 	
 	/**
@@ -1853,7 +1865,7 @@ function UGFunctions(){
 	 */
 	this.showTimeDebug = function(){
 		
-		var endTime = jQuery.now();
+		var endTime = Date.now();
 		var diffTime = endTime - g_temp.starTime;
 		
 		debugLine({"Time Passed": diffTime},true);
@@ -1970,7 +1982,7 @@ function UGFunctions(){
 		if(!timeLimit)
 			var timeLimit = 100;
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		if(g_temp.timeCache.hasOwnProperty(handlerName) == false)
 			lastTime = 0;
 		else
@@ -2015,14 +2027,14 @@ function UGFunctions(){
 		
 		var returnVal = true;
 		
-		var diff = jQuery.now() - g_temp.lastEventTime;
+		var diff = Date.now() - g_temp.lastEventTime;
 		
 		//debugLine({lastType:g_temp.lastEventType, diff:diff},true, true);
 		
 		if(eventType == "click" && g_temp.lastEventType == "touchstart" && diff < 1000)
 			returnVal = false;
 		
-		g_temp.lastEventTime = jQuery.now();
+		g_temp.lastEventTime = Date.now();
 		g_temp.lastEventType = eventType;
 		
 		return(returnVal);
@@ -2109,7 +2121,7 @@ function UGFunctions(){
 				objElement.addClass("ug-nohover");
 							
 				g_temp.lastTouchStartElement = jQuery(this);
-				g_temp.lastEventTime = jQuery.now();
+				g_temp.lastEventTime = Date.now();
 			});
 			
 			objButton.on("touchend", function(event){
@@ -2123,7 +2135,7 @@ function UGFunctions(){
 				if(!g_temp.lastEventTime)
 					return(true);
 				
-				var timePassed = jQuery.now() - g_temp.lastEventTime;
+				var timePassed = Date.now() - g_temp.lastEventTime;
 				if(timePassed > g_temp.touchThreshold)
 					return(true);
 				
@@ -4613,7 +4625,7 @@ function UGTouchThumbsControl(){
 	 */
 	function getActionVars(){
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 
 		var obj = {};
 		obj.passedTime = g_temp.lastTime - g_temp.startTime;
@@ -4720,7 +4732,7 @@ function UGTouchThumbsControl(){
 		g_temp.lastDeltaPos = 0;
 		
 		//init position and time related variables
-		g_temp.startTime = jQuery.now();
+		g_temp.startTime = Date.now();
 		g_temp.startPos = g_temp.innerPos;
 		
 		g_temp.lastTime = g_temp.startTime;
@@ -4735,7 +4747,7 @@ function UGTouchThumbsControl(){
 	function storeTouchPortionData(){
 				
 		//calc speed
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		var deltaTime = currentTime - g_temp.lastTime;
 		
 		if(deltaTime >= g_serviceParams.touch_portion_time){
@@ -4768,7 +4780,7 @@ function UGTouchThumbsControl(){
 		
 		var currentInnerPos = g_parent.getInnerStripPos();
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		var deltaTime = currentTime - g_temp.lastTime;
 		var deltaPos = currentInnerPos - g_temp.lastPortionPos;
 		
@@ -4915,7 +4927,7 @@ function UGTouchThumbsControl(){
 		if(g_temp.isControlEnabled == false)
 			return(true);
 				
-		g_temp.buttonReleaseTime = jQuery.now();
+		g_temp.buttonReleaseTime = Date.now();
 		
 		if(g_temp.touch_active == false){
 			endStripTouchLoop(event);
@@ -15118,7 +15130,7 @@ function UGTextPanel(){
 		//place description
 		var textDesc = "";
 		if(g_objDesc)
-			textDesc = jQuery.trim(g_objDesc.text());
+			textDesc = g_objDesc.text().trim();
 		
 		if(textDesc != ""){
 			
@@ -15171,7 +15183,7 @@ function UGTextPanel(){
 		if(g_objDesc){
 			var textDesc = "";
 			if(g_objDesc)
-				textDesc = jQuery.trim(g_objDesc.text());
+				textDesc = g_objDesc.text().trim();
 			
 			if(textDesc != ""){
 				if(g_objTitle)
@@ -16489,7 +16501,7 @@ function UGTouchSliderControl(){
 			//return(false);
 				
 		//check time. Short time always move
-		var endTime = jQuery.now();
+		var endTime = Date.now();
 		var diffTime = endTime - g_temp.startTime;
 		
 		//debugLine("time: " + diffTime, true);
@@ -16528,7 +16540,7 @@ function UGTouchSliderControl(){
 		var diffY = Math.abs(g_temp.lastMouseY - g_temp.startMouseY);
 		
 		//check by time
-		var endTime = jQuery.now();
+		var endTime = Date.now();
 		var diffTime = endTime - g_temp.startTime;
 		
 		//combine move and time
@@ -16752,7 +16764,7 @@ function UGTouchSliderControl(){
 		
 		g_temp.lastMouseX = g_temp.startMouseX;
 		g_temp.lastMouseY = g_temp.startMouseY;
-		g_temp.startTime = jQuery.now();
+		g_temp.startTime = Date.now();
 		
 		var arrTouches = g_functions.getArrTouches(event);		
 		g_temp.startArrTouches = g_functions.getArrTouchPositions(arrTouches);
@@ -17054,7 +17066,7 @@ function UGZoomSliderControl(){
 	function storeCurrentImage(){		
 		
 		//prevent continious image storring
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		var diff = currentTime - g_temp.storeImageLastTime;
 		
 		if(diff < 20)
@@ -17077,7 +17089,7 @@ function UGZoomSliderControl(){
 		
 		g_temp.objFitImageSize = g_functions.getImageInsideParentDataByImage(g_temp.objImage, scaleMode, objPadding);
 		
-		var currentTime = jQuery.now();
+		var currentTime = Date.now();
 		g_temp.storeImageLastTime = currentTime;
 		
 		return(true);
@@ -19849,7 +19861,7 @@ function UniteGalleryMain(){
 			 //throw new Error("Wrong theme function: " + g_options.theme.toString());
 		 
 		 //validate height and width
-		 if(jQuery.isNumeric(g_options.gallery_height) && g_options.gallery_height < g_options.gallery_min_height)
+		 if(ugIsNumeric(g_options.gallery_height) && g_options.gallery_height < g_options.gallery_min_height)
 			 throw new Error("The <b>gallery_height</b> option must be bigger then <b>gallery_min_height option</b>");
 		 
 		 if(g_options.gallery_width < g_options.gallery_min_width)
@@ -21180,7 +21192,7 @@ function UniteGalleryMain(){
 	 */
 	function advanceNextStep(){
 		
-		var timeNow = jQuery.now();
+		var timeNow = Date.now();
 		var timeDiff = timeNow - g_temp.playTimeLastStep;
 		g_temp.playTimeLastStep = timeNow;
 		
@@ -21219,7 +21231,7 @@ function UniteGalleryMain(){
 		g_temp.isPlayModePaused = false;
 		
 		g_temp.playTimePassed = 0;
-		g_temp.playTimeLastStep = jQuery.now();
+		g_temp.playTimeLastStep = Date.now();
 		
 		g_temp.playHandle = setInterval(advanceNextStep, g_temp.playStepInterval);
 		
@@ -21249,7 +21261,7 @@ function UniteGalleryMain(){
 			return(true);
 		
 		g_temp.playTimePassed = 0;
-		g_temp.playTimeLastStep = jQuery.now();
+		g_temp.playTimeLastStep = Date.now();
 	}
 	
 	
@@ -21277,7 +21289,7 @@ function UniteGalleryMain(){
 			return(true);
 		
 		g_temp.isPlayModePaused = false;
-		g_temp.playTimeLastStep = jQuery.now();
+		g_temp.playTimeLastStep = Date.now();
 		g_temp.playHandle = setInterval(advanceNextStep, g_temp.playStepInterval);
 		
 	}
@@ -21724,7 +21736,7 @@ function UniteGalleryMain(){
 		if(!arrParams)
 			g_objGallery.trigger(event);
 		else{
-			if(jQuery.type(arrParams) != "array")
+			if(!Array.isArray(arrParams))
 				arrParams = [arrParams];
 			
 			g_objGallery.trigger(event, arrParams);
@@ -24268,7 +24280,7 @@ function UGCarousel(){
 		
 		t.pauseAutoplay();
 		
-		g_temp.startTime = jQuery.now();	
+		g_temp.startTime = Date.now();	
 		g_temp.startMousePos = getMousePos(event);
 		g_temp.startInnerPos = getInnerPos();
 		g_temp.lastTime = g_temp.startTime;

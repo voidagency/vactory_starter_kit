@@ -23,7 +23,7 @@
                 var $grid = $(this);
 
                 // Grab views masonry settings.
-                var $settings_views = $.parseJSON($grid.attr('data-settings'));
+                var $settings_views = JSON.parse($grid.attr('data-settings'));
 
                 // Default settings.
                 var $settings_defaults = {

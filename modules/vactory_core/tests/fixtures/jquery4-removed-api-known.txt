@@ -1,0 +1,7 @@
+# JavaScript files of the profile that still call a function removed from
+# jQuery 4 (Drupal 11): "<file relative to the profile> | <ticket>".
+# Read by JqueryRemovedApiTest: a file listed here does not fail the test.
+# Only third-party files that no library of the profile loads belong here.
+# Fix or remove the file, then remove the line. Do not add a line without a
+# ticket.
+modules/vactory_dynamic_field/modules/vactory_dynamic_field_unitegallery/js/library/unitegallery/js/unitegallery.min.js | #73174
