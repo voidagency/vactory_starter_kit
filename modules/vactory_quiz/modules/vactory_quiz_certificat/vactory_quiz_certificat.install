@@ -56,25 +56,20 @@ function vactory_quiz_certificat_install($is_syncing) {
  * Implements hook_uninstall().
  */
 function vactory_quiz_certificat_uninstall($is_syncing) {
-  // Remove certificat field from quiz content type.
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.default')
-    ->removeComponent('field_enable_certificat')
-    ->removeComponent('field_certificat_require')
-    ->save();
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_view_display')
-    ->load('node.vactory_quiz.card')
-    ->removeComponent('field_enable_certificat')
-    ->removeComponent('field_certificat_require')
-    ->save();
-  \Drupal::entityTypeManager()
-    ->getStorage('entity_form_display')
-    ->load('node.vactory_quiz.default')
-    ->removeComponent('field_enable_certificat')
-    ->removeComponent('field_certificat_require')
-    ->save();
+  // Remove certificat field from quiz content type. A display deleted by the
+  // site is skipped (Redmine #73059).
+  $displays = [
+    'entity_view_display' => ['node.vactory_quiz.default', 'node.vactory_quiz.card'],
+    'entity_form_display' => ['node.vactory_quiz.default'],
+  ];
+  $entity_type_manager = \Drupal::entityTypeManager();
+  foreach ($displays as $entity_type_id => $ids) {
+    foreach ($entity_type_manager->getStorage($entity_type_id)->loadMultiple($ids) as $display) {
+      $display->removeComponent('field_enable_certificat')
+        ->removeComponent('field_certificat_require')
+        ->save();
+    }
+  }
   // Remove fonts directories state.
   \Drupal::state()->delete('vactory_quiz_certificat_font_dirs');
 }

@@ -10,6 +10,7 @@ use Drupal\user\RoleInterface;
 use Drupal\vactory_form_autosave\Controller\VactoryFormAutosaveController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * The draft routes of vactory_form_autosave, through the HTTP kernel.
@@ -19,6 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @group vactory_form_autosave
  */
+#[RunTestsInSeparateProcesses]
 class AutosaveRouteTest extends KernelTestBase {
 
   use UserCreationTrait;

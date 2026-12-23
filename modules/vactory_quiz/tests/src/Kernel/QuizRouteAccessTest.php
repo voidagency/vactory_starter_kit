@@ -7,12 +7,14 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\user\Entity\Role;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the access to the routes of vactory_quiz.
  *
  * @group vactory_quiz
  */
+#[RunTestsInSeparateProcesses]
 class QuizRouteAccessTest extends KernelTestBase {
 
   use UserCreationTrait;
