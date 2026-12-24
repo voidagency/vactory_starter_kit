@@ -9,6 +9,7 @@ use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
 use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -95,6 +96,50 @@ class CoreJsonUserRoutesTest extends KernelTestBase {
     $this->assertCount(0, $this->getMails(), 'No password reset mail is sent');
     $this->assertSame(403, $this->post('/user/register', $this->registration()));
     $this->assertEmpty($this->userStorage()->loadByProperties(['name' => 'newcomer']), 'No account is created');
+  }
+
+  /**
+   * Spellings of the query parameter that PHP turns into "_format".
+   *
+   * PHP replaces "." and " " in a parameter name by "_", drops leading
+   * spaces, and decodes the name first ("%2E" is ".", "%66" is "f").
+   */
+  public static function formatVariantProvider(): array {
+    $cases = [];
+    foreach (['/user/login', '/user/password'] as $path) {
+      foreach (['.format=json', '%2Eformat=json', '+_format=json', '_%66ormat=json'] as $query) {
+        $cases["$path?$query"] = [$path, $query];
+      }
+    }
+    return $cases;
+  }
+
+  /**
+   * The refusal holds whatever spelling of "_format" reaches the route.
+   *
+   * The routes are denied by name, so a request that core routes to them is
+   * denied, however the parameter is written.
+   */
+  #[DataProvider('formatVariantProvider')]
+  public function testFormatVariantsDenied(string $path, string $query): void {
+    $body = $path === '/user/login' ? ['name' => 'member', 'pass' => self::PASSWORD] : ['name' => 'member'];
+    $request = Request::create($path . '?' . $query, 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($body));
+    // Request::create() parses the query with parse_str(), which normalizes
+    // the names as PHP does for $_GET.
+    $this->assertSame(['_format' => 'json'], $request->query->all(), 'PHP normalizes the name to _format');
+    $this->assertSame(403, $this->container->get('http_kernel')->handle($request)->getStatusCode());
+    $this->assertCount(0, $this->getMails(), 'No password reset mail is sent');
+  }
+
+  /**
+   * Control: with the routes reopened, the same requests reach core.
+   */
+  #[DataProvider('formatVariantProvider')]
+  public function testFormatVariantsReachCoreWhenReopened(string $path, string $query): void {
+    $this->reopen(TRUE);
+    $body = $path === '/user/login' ? ['name' => 'member', 'pass' => self::PASSWORD] : ['name' => 'member'];
+    $request = Request::create($path . '?' . $query, 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($body));
+    $this->assertSame(200, $this->container->get('http_kernel')->handle($request)->getStatusCode());
   }
 
   /**
