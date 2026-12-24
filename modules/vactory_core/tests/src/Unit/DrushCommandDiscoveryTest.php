@@ -38,6 +38,7 @@ class DrushCommandDiscoveryTest extends UnitTestCase {
     'vactory-migrate-import' => ['vmim'],
     'vactory_diff_config_compare' => ['vf-compare'],
     'vactory_diff_content_fetch' => ['vcd-fetch'],
+    'vactory-decoupled:front-client-scopes' => [],
   ];
 
   /**
