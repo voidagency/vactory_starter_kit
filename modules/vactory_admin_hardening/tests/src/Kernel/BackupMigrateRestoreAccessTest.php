@@ -13,7 +13,8 @@ use Symfony\Component\HttpFoundation\Request;
  * Restore, download, manual backup and source/destination edits are closed.
  *
  * Redmine #73308: requests to the real routes of backup_migrate, by an
- * administrator who has every permission.
+ * administrator who has every permission. Skipped where backup_migrate is not
+ * in the codebase (the CI of the profile): the profile no longer requires it.
  *
  * @group vactory_admin_hardening
  */
@@ -29,7 +30,6 @@ class BackupMigrateRestoreAccessTest extends KernelTestBase {
     'system',
     'user',
     'file',
-    'backup_migrate',
     'vactory_admin_hardening',
   ];
 
@@ -38,6 +38,16 @@ class BackupMigrateRestoreAccessTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    if (!$this->container->get('extension.list.module')->exists('backup_migrate')) {
+      // The profile no longer requires backup_migrate: the relay only acts on
+      // a project that requires it itself. The Unit test of the route
+      // subscriber covers the denied routes without the module.
+      $this->markTestSkipped('backup_migrate is not in the codebase: the profile no longer requires it.');
+    }
+    // vactory_admin_hardening is found in the profile, as on a site, when the
+    // container is rebuilt.
+    $this->setInstallProfile('vactory_starter_kit');
+    $this->enableModules(['backup_migrate']);
     $this->installEntitySchema('user');
     $this->installEntitySchema('file');
     $this->installSchema('user', ['users_data']);
