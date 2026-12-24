@@ -367,36 +367,65 @@ class EditLiveMode extends ControllerBase {
    * Edit live mode image.
    */
   public function editImage(Request $request) {
+    $file = $request->files->get('file');
+    $body = $request->request->all();
+    $response = $this->checkImageRequest($file, $body);
+    if (!$response) {
+      $file_entity = $this->saveImage($file);
+      $response = $file_entity instanceof JsonResponse ? $file_entity : $this->setImage($file, $file_entity, $body);
+    }
+    return $response;
+  }
+
+  /**
+   * Checks an image request before anything is saved.
+   *
+   * @param mixed $file
+   *   The uploaded file, if any.
+   * @param array $body
+   *   The request parameters.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse|null
+   *   The error response, or NULL if the image can be saved.
+   */
+  private function checkImageRequest($file, array $body): ?JsonResponse {
+    $response = NULL;
     $user_id = \Drupal::currentUser()->id();
     $user = $this->entityTypeManager()->getStorage('user')->load($user_id);
-    $user_granted = $user->hasPermission('edit content live mode');
-
-    if (!$user_granted) {
-      return new JsonResponse([
+    if (!$user->hasPermission('edit content live mode')) {
+      $response = new JsonResponse([
         'status' => FALSE,
         'message' => $this->t('edit content live mode permission is required'),
       ], 400);
     }
-    $file = $request->files->get('file');
-    $body = $request->request->all();
-    if (!$file instanceof UploadedFile) {
-      return new JsonResponse([
+    elseif (!$file instanceof UploadedFile) {
+      $response = new JsonResponse([
         'error' => 'No file uploaded',
       ], Response::HTTP_BAD_REQUEST);
     }
     // The target is checked before the file and the media are created.
-    $error = $this->checkImageTarget($body);
-    if ($error) {
-      return new JsonResponse([
+    elseif ($error = $this->checkImageTarget($body)) {
+      $response = new JsonResponse([
         'message' => $error['message'],
       ], $error['code']);
     }
+    return $response;
+  }
 
-    $file_entity = $this->saveImage($file);
-    if ($file_entity instanceof JsonResponse) {
-      return $file_entity;
-    }
-
+  /**
+   * Creates the media of a saved image and sets it on the target.
+   *
+   * @param \Symfony\Component\HttpFoundation\File\UploadedFile $file
+   *   The uploaded file.
+   * @param \Drupal\file\FileInterface $file_entity
+   *   The saved file.
+   * @param array $body
+   *   The request parameters.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse
+   *   The response.
+   */
+  private function setImage(UploadedFile $file, FileInterface $file_entity, array $body): JsonResponse {
     // Create the media entity.
     $media = Media::create([
       'bundle' => 'image',
@@ -410,8 +439,6 @@ class EditLiveMode extends ControllerBase {
     ]);
     $media->save();
 
-    $is_multiple_paragraph = isset($body['paragraphTabId']) && isset($body['templateDelta']);
-
     $body['content'] = [
       uniqid() => [
         'selection' => [
@@ -423,13 +450,8 @@ class EditLiveMode extends ControllerBase {
     ];
     if ($res = $this->isDfBlock($body['id'])) {
       $result = $this->handleDfBlock($res, $body);
-      if (is_array($result) && isset($result['code']) && isset($result['message'])) {
-        return new JsonResponse([
-          'message' => $result['message'],
-        ], $result['code']);
-      }
     }
-    elseif (!$is_multiple_paragraph) {
+    elseif (!isset($body['paragraphTabId']) || !isset($body['templateDelta'])) {
       $result = $this->handleParagraphComponent($body);
     }
     else {
@@ -437,16 +459,17 @@ class EditLiveMode extends ControllerBase {
     }
 
     if (is_array($result) && isset($result['code']) && isset($result['message'])) {
-      return new JsonResponse([
+      $response = new JsonResponse([
         'message' => $result['message'],
       ], $result['code']);
     }
-
-    return new JsonResponse([
-      'status' => TRUE,
-      'message' => $this->t('Image updated !'),
-    ], 200);
-
+    else {
+      $response = new JsonResponse([
+        'status' => TRUE,
+        'message' => $this->t('Image updated !'),
+      ], 200);
+    }
+    return $response;
   }
 
   /**
@@ -462,33 +485,51 @@ class EditLiveMode extends ControllerBase {
   private function checkImageTarget(array $body): ?array {
     $id = $body['id'] ?? NULL;
     if (!is_string($id) || $id === '') {
-      return [
-        'code' => 400,
-        'message' => $this->t('Missing target id'),
-      ];
+      return $this->targetError($this->t('Missing target id'));
     }
     if ($res = $this->isDfBlock($id)) {
-      $block = $this->loadDfBlock($res['block_id']);
-      if (!$block) {
-        return [
-          'code' => 400,
-          'message' => $this->t('Cannot find target block !'),
-        ];
-      }
-      $widget_data = $block->get('field_dynamic_block_components')->getValue()[0]['widget_data'] ?? NULL;
-      return $this->checkWidgetField($widget_data, $res['id']);
+      return $this->checkBlockTarget($res);
     }
+    return $this->checkParagraphTarget($body, $id);
+  }
+
+  /**
+   * Checks the block and the field targeted by an image.
+   *
+   * @return array|null
+   *   An error ('code', 'message'), or NULL if the field exists.
+   */
+  private function checkBlockTarget(array $res): ?array {
+    $block = $this->loadDfBlock($res['block_id']);
+    if (!$block) {
+      return $this->targetError($this->t('Cannot find target block !'));
+    }
+    $widget_data = $block->get('field_dynamic_block_components')->getValue()[0]['widget_data'] ?? NULL;
+    return $this->checkWidgetField($widget_data, $res['id']);
+  }
+
+  /**
+   * Checks the paragraph and the field targeted by an image.
+   *
+   * @return array|null
+   *   An error ('code', 'message'), or NULL if the field exists.
+   */
+  private function checkParagraphTarget(array $body, string $id): ?array {
     if (!is_scalar($body['nid'] ?? NULL) || !is_scalar($body['paragraphId'] ?? NULL)) {
-      return [
-        'code' => 400,
-        'message' => $this->t('Cannot get target paragraph'),
-      ];
+      return $this->targetError($this->t('Cannot get target paragraph'));
     }
     $widget_data = $this->paragraphWidgetData($body);
-    if (is_array($widget_data)) {
-      return $widget_data;
-    }
-    return $this->checkWidgetField($widget_data, $id);
+    return is_array($widget_data) ? $widget_data : $this->checkWidgetField($widget_data, $id);
+  }
+
+  /**
+   * An error of the target of an image: code 400 and the message.
+   */
+  private function targetError($message): array {
+    return [
+      'code' => 400,
+      'message' => $message,
+    ];
   }
 
   /**
@@ -500,20 +541,19 @@ class EditLiveMode extends ControllerBase {
   private function paragraphWidgetData(array $body): string|array|null {
     if (!isset($body['paragraphTabId']) || !isset($body['templateDelta'])) {
       $paragraph = $this->fetchParagraph($this->componentParagraphQuery($body));
-      if (!$paragraph instanceof Paragraph) {
-        return $paragraph;
-      }
-      return $paragraph->get('field_vactory_component')->getValue()[0]['widget_data'] ?? NULL;
+      $field = 'field_vactory_component';
+      $delta = 0;
     }
-    $main = $this->fetchParagraph($this->mainParagraphQuery($body));
-    if (!$main instanceof Paragraph) {
-      return $main;
+    else {
+      $main = $this->fetchParagraph($this->mainParagraphQuery($body));
+      $paragraph = $main instanceof Paragraph ? $this->fetchParagraph($this->tabParagraphQuery($body)) : $main;
+      $field = 'field_tab_templates';
+      $delta = $body['templateDelta'];
     }
-    $tab = $this->fetchParagraph($this->tabParagraphQuery($body));
-    if (!$tab instanceof Paragraph) {
-      return $tab;
+    if (!$paragraph instanceof Paragraph) {
+      return $paragraph;
     }
-    return $tab->get('field_tab_templates')->getValue()[$body['templateDelta']]['widget_data'] ?? NULL;
+    return $paragraph->get($field)->getValue()[$delta]['widget_data'] ?? NULL;
   }
 
   /**
@@ -525,10 +565,7 @@ class EditLiveMode extends ControllerBase {
   private function checkWidgetField(?string $widget_data, string $key): ?array {
     $data = json_decode($widget_data ?? '', TRUE);
     if (!is_array($data) || !$this->editData($data, $key, NULL)) {
-      return [
-        'code' => 400,
-        'message' => $this->t('Cannot find concerned field'),
-      ];
+      return $this->targetError($this->t('Cannot find concerned field'));
     }
     return NULL;
   }
