@@ -12,17 +12,7 @@ dependencies:
 third_party_settings:
   jsonapi_defaults:
     page_limit: 50
-  vactory_decoupled:
-    roles:
-      anonymous: 0
-      authenticated: 0
-      administrator: 0
-      super_administrator: 0
-      master: 0
-      webmaster: 0
-      vactory_academy_instructor: 0
-      editeur_forum: 0
-      expert_forum: 0
+  vactory_decoupled: {  }
 id: node--vactory_business
 disabled: false
 path: node/fiche_business

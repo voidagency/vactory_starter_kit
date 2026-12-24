@@ -60,11 +60,7 @@ display:
           expose_sort_order: true
           sort_asc_label: Ascendant
           sort_desc_label: Descendant
-          bef:
-            created:
-              bef_format: bef_datepicker
-              more_options:
-                is_secondary: true
+          bef: {  }
       pager:
         type: mini
         options:
@@ -1252,10 +1248,6 @@ display:
               secondary_label: 'Options avancées'
               autosubmit: false
               autosubmit_hide: false
-            created:
-              bef_format: bef_datepicker
-              more_options:
-                is_secondary: true
           text_input_required_format: restricted_html
       arguments: {  }
       enabled: true

@@ -60,36 +60,6 @@ display:
               autosubmit: false
               autosubmit_exclude_textfield: false
               autosubmit_hide: false
-            tid:
-              bef_format: default
-              more_options:
-                bef_select_all_none: false
-                bef_collapsible: false
-                is_secondary: false
-                rewrite:
-                  filter_rewrite_values: ''
-            tid_1:
-              bef_format: default
-              more_options:
-                bef_select_all_none: false
-                bef_collapsible: false
-                is_secondary: false
-                rewrite:
-                  filter_rewrite_values: ''
-            uid:
-              bef_format: default
-              more_options:
-                bef_select_all_none: false
-                bef_collapsible: false
-                is_secondary: false
-                placeholder_text: ''
-                rewrite:
-                  filter_rewrite_values: ''
-            appointment_date:
-              bef_format: default
-              more_options:
-                is_secondary: false
-                placeholder_text: ''
           text_input_required_format: basic_html
       pager:
         type: full

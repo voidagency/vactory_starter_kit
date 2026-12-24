@@ -21,8 +21,8 @@ entity_settings:
     auto_create: false
     auto_create_bundle: ''
     auto_entityqueue:
-      auto_add: 0
-      insert_front: 0
+      auto_add: false
+      insert_front: false
 queue_settings:
   min_size: 0
   max_size: 0
