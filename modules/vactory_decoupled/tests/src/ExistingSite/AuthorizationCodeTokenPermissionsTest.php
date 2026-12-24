@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
+use Drupal\Component\Utility\Crypt;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
@@ -254,13 +255,21 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
    */
   private function authorizationCodeToken(UserInterface $account, string $scope): array {
     // One-time login link: the JSON login route of core is closed by
-    // vactory_admin_hardening (Redmine #73383).
+    // vactory_admin_hardening (Redmine #73383). A fresh browser session: a
+    // second call in the same test must not reuse the first account.
+    $this->getSession()->reset();
     $this->drupalGet(user_pass_reset_url($account) . '/login', [
       'query' => ['destination' => 'session/token'],
     ]);
     $cookie = \Drupal::service('session_configuration')->getOptions(\Drupal::request())['name'];
-    $session_id = $this->getSession()->getCookie($cookie);
-    $this->assertNotEmpty($session_id, 'The account is logged in');
+    $session_id = (string) $this->getSession()->getCookie($cookie);
+    $this->assertNotSame('', $session_id, 'A session is open');
+    $uid = \Drupal::database()->select('sessions', 's')
+      ->fields('s', ['uid'])
+      ->condition('sid', Crypt::hashBase64($session_id))
+      ->execute()
+      ->fetchField();
+    $this->assertSame((int) $account->id(), (int) $uid, 'The session belongs to ' . $account->getAccountName());
     $jar = CookieJar::fromArray([$cookie => $session_id], (string) parse_url($this->baseUrl, PHP_URL_HOST));
 
     $location = Url::fromRoute('oauth2_token.authorize', [], [

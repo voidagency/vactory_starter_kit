@@ -4,6 +4,7 @@ namespace Drupal\vactory_admin_hardening\Routing;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
 use Drupal\Core\Site\Settings;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -24,14 +25,17 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * The JSON routes of core that log in, send a password reset mail or create an
  * account are denied too: they do not apply the captcha of the matching forms.
- * The OAuth token route of the decoupled fronts and the HTML forms are not
- * touched. A site that needs some of them sets, in settings.php:
+ * The login route of the decoupled fronts ("POST /oauth/login-token") and the
+ * HTML forms are not touched. A site that needs some of them lists them in
+ * settings.php, then rebuilds the router ("drush cr"):
  *
  * @code
  * $settings['vactory_admin_hardening_allow_core_json_user_routes'] = ['user.login.http'];
  * @endcode
  *
- * TRUE reopens all of them.
+ * Only the boolean TRUE reopens all of them; any other value is read as a list
+ * of route names, and a name that is not one of these routes is logged as a
+ * warning on the "vactory_admin_hardening" channel.
  */
 class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
 
@@ -82,6 +86,15 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
   protected const ALLOW_CORE_JSON_USER_ROUTES_SETTING = 'vactory_admin_hardening_allow_core_json_user_routes';
 
   /**
+   * Constructs the subscriber.
+   *
+   * @param \Psr\Log\LoggerInterface|null $logger
+   *   The "vactory_admin_hardening" logger channel.
+   */
+  public function __construct(protected ?LoggerInterface $logger = NULL) {
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function alterRoutes(RouteCollection $collection) {
@@ -105,10 +118,19 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
    */
   protected function deniedCoreJsonUserRoutes(): array {
     $allowed = Settings::get(self::ALLOW_CORE_JSON_USER_ROUTES_SETTING, []);
+    // Strictly TRUE: "1", 1 or "all" are read as route names.
     if ($allowed === TRUE) {
       return [];
     }
-    return array_values(array_diff(self::CORE_JSON_USER_ROUTES, (array) $allowed));
+    $allowed = array_map('strval', (array) $allowed);
+    foreach (array_diff($allowed, self::CORE_JSON_USER_ROUTES) as $unknown) {
+      $this->logger?->warning('Unknown route "@route" in $settings[\'@setting\']: it reopens nothing. Expected: @expected, or TRUE.', [
+        '@route' => $unknown,
+        '@setting' => self::ALLOW_CORE_JSON_USER_ROUTES_SETTING,
+        '@expected' => implode(', ', self::CORE_JSON_USER_ROUTES),
+      ]);
+    }
+    return array_values(array_diff(self::CORE_JSON_USER_ROUTES, $allowed));
   }
 
   /**

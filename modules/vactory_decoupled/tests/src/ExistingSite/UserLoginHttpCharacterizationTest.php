@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
+use Drupal\Core\Site\Settings;
 use Drupal\Core\Url;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use GuzzleHttp\Cookie\CookieJar;
@@ -9,10 +10,11 @@ use GuzzleHttp\Cookie\CookieJar;
 /**
  * Characterization of the cookie login over HTTP (user.login.http).
  *
- * Login, session status and logout in JSON, and the espace privé login page
- * (Redmine #72180, before simple_oauth 6 and social_auth 4). The behavior of
- * core is checked without vactory_admin_hardening, which closes the login and
- * password routes (Redmine #73383).
+ * The JSON login and password routes of core answer 403 with
+ * vactory_admin_hardening, on the login path of the espace privé too
+ * (Redmine #73383). The behavior of core when they are reopened is covered by
+ * the kernel test CoreJsonUserRoutesTest of vactory_admin_hardening. Before
+ * that, this test froze the login, status and logout in JSON (Redmine #72180).
  *
  * @group vactory_decoupled
  * @group vactory_auth_characterization
@@ -34,41 +36,30 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
   private const PASSWORD = 'Test-Pass-72180!';
 
   /**
-   * Whether this test uninstalled vactory_admin_hardening.
-   */
-  private bool $hardeningUninstalled = FALSE;
-
-  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
     parent::setUp();
+    if (Settings::get('vactory_admin_hardening_allow_core_json_user_routes')) {
+      $this->markTestSkipped('The site reopens core JSON user routes in settings.php.');
+    }
     // No reCAPTCHA on the login routes for the test.
     $this->modifyConfigValue('vactory_decoupled.settings', 'routes', '');
   }
 
   /**
-   * {@inheritdoc}
-   */
-  protected function tearDown(): void {
-    try {
-      if ($this->hardeningUninstalled) {
-        $this->container->get('module_installer')->install(['vactory_admin_hardening']);
-        $this->container = \Drupal::getContainer();
-      }
-    }
-    finally {
-      parent::tearDown();
-    }
-  }
-
-  /**
-   * With vactory_admin_hardening, login and password answer 403.
+   * Login and password answer 403, on the espace privé login path too.
    *
    * The session status stays open.
    */
   public function testClosedByAdminHardening(): void {
     $account = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
+    // vactory_espace_prive moves the JSON login route to its login path.
+    $this->assertSame(
+      $this->path('vactory_espace_prive.login', [], NULL),
+      $this->path('user.login.http', [], NULL),
+      'The JSON login route is on the espace privé login path',
+    );
     $login = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
       'name' => $account->getAccountName(),
       'pass' => self::PASSWORD,
@@ -82,61 +73,12 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Login, status, logout; wrong password and blocked account refused.
-   */
-  public function testLoginStatusLogout(): void {
-    $this->withoutAdminHardening();
-    $account = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
-    $jar = new CookieJar();
-
-    $this->assertSame('0', $this->send('GET', $this->path('user.login_status.http'), $jar)['raw']);
-
-    $login = $this->send('POST', $this->path('user.login.http'), $jar, [
-      'name' => $account->getAccountName(),
-      'pass' => self::PASSWORD,
-    ]);
-    $this->assertSame(200, $login['status'], $login['raw']);
-    $this->assertSame((string) $account->id(), (string) $login['body']['current_user']['uid']);
-    $this->assertNotEmpty($login['body']['csrf_token']);
-    $this->assertNotEmpty($login['body']['logout_token']);
-    $this->assertSame('1', $this->send('GET', $this->path('user.login_status.http'), $jar)['raw']);
-
-    $logout = $this->send('POST', $this->path('user.logout.http', ['token' => $login['body']['logout_token']]), $jar);
-    $this->assertSame(204, $logout['status'], $logout['raw']);
-    $this->assertSame('0', $this->send('GET', $this->path('user.login_status.http'), $jar)['raw']);
-
-    $wrong = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
-      'name' => $account->getAccountName(),
-      'pass' => 'wrong',
-    ]);
-    $this->assertSame(400, $wrong['status'], $wrong['raw']);
-
-    $account->block()->save();
-    $blocked = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
-      'name' => $account->getAccountName(),
-      'pass' => self::PASSWORD,
-    ]);
-    $this->assertSame(400, $blocked['status'], $blocked['raw']);
-  }
-
-  /**
    * The espace privé login page answers.
    */
   public function testEspacePriveLoginPage(): void {
     $page = $this->send('GET', $this->path('vactory_espace_prive.login', [], NULL), new CookieJar());
     $this->assertSame(200, $page['status']);
     $this->assertStringContainsString('user-login-form', $page['raw']);
-  }
-
-  /**
-   * Uninstalls vactory_admin_hardening for the test; tearDown() reinstalls it.
-   */
-  private function withoutAdminHardening(): void {
-    if ($this->container->get('module_handler')->moduleExists('vactory_admin_hardening')) {
-      $this->container->get('module_installer')->uninstall(['vactory_admin_hardening']);
-      $this->container = \Drupal::getContainer();
-      $this->hardeningUninstalled = TRUE;
-    }
   }
 
   /**
