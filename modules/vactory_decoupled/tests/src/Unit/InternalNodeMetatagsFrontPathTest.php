@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_decoupled\Unit;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Cache\Context\CacheContextsManager;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Language\Language;
 use Drupal\Core\Site\Settings;
 use Drupal\Tests\UnitTestCase;
 use Drupal\vactory_decoupled\Plugin\Field\InternalNodeMetatagsFieldItemList;
@@ -74,6 +75,13 @@ final class InternalNodeMetatagsFrontPathTest extends UnitTestCase {
          */
         public function isNew() {
           return FALSE;
+        }
+
+        /**
+         * {@inheritdoc}
+         */
+        public function language() {
+          return new Language(['id' => 'fr']);
         }
 
         /**
