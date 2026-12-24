@@ -319,7 +319,7 @@ modules/vactory_video_ask/modules/vactory_onboarding_video/config/install/core.e
 modules/vactory_whatsapp/config/install/vactory_whatsapp.settings.yml | (no schema) | missing schema
 
 # Config of config/optional that the module alone does not install, checked
-# with the schema of every module of the codebase since Redmine #73257.
+# with the schema of every module of the codebase. Ticket: #73263 (Redmine).
 modules/vactory_annual_report/config/optional/core.entity_form_display.node.vactory_annual_report.default.yml | core.entity_form_display.node.vactory_annual_report.default:content.field_ar_background_color.settings.color | missing schema
 modules/vactory_annual_report/config/optional/core.entity_form_display.node.vactory_annual_report.default.yml | core.entity_form_display.node.vactory_annual_report.default:content.field_border_color.settings.color | missing schema
 modules/vactory_faq/config/optional/views.view.vactory_faq.yml | views.view.vactory_faq:display.default.display_options.query.options.bypass_access | missing schema
