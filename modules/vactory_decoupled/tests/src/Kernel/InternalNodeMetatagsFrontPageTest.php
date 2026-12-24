@@ -146,6 +146,40 @@ class InternalNodeMetatagsFrontPageTest extends KernelTestBase {
   }
 
   /**
+   * A front page without a translation in the current language.
+   *
+   * Under /ar, a front page with only an English translation is served in
+   * English: its URL is /en/home. Its English alias is still the front page
+   * alias, so the URL is reduced to /en.
+   */
+  public function testFrontPageServedInFallbackLanguage(): void {
+    ConfigurableLanguage::createFromLangcode('ar')->save();
+    $this->config('language.negotiation')->set('url.prefixes.en', 'en')->save();
+    $home = Node::create(['type' => 'page', 'title' => 'Home', 'langcode' => 'en']);
+    $home->save();
+    PathAlias::create([
+      'path' => '/node/' . $home->id(),
+      'alias' => '/home',
+      'langcode' => 'en',
+    ])->save();
+    $this->config('system.site')->set('page.front', '/node/' . $home->id())->save();
+
+    // A request of the front, in Arabic.
+    $request_stack = $this->container->get('request_stack');
+    $request = Request::create('http://localhost/ar/node/' . $home->id());
+    $request->setSession($request_stack->getCurrentRequest()->getSession());
+    $request_stack->push($request);
+    $language_manager = $this->container->get('language_manager');
+    $language_manager->reset();
+    $this->assertSame('ar', $language_manager->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)->getId());
+
+    $this->assertSame([
+      'canonical_url' => 'http://localhost/en',
+      'og_url' => 'https://front.test/en',
+    ], $this->urls($home));
+  }
+
+  /**
    * Creates a French page with an alias.
    */
   protected function createPage(string $title, string $alias): NodeInterface {

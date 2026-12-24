@@ -131,7 +131,9 @@ class InternalNodeMetatagsFieldItemList extends FieldItemList {
     $media_url = Settings::get('BASE_MEDIA_URL', 'media_url');
     $site_config = $this->configFactory->get('system.site');
     $front_page = $site_config->get('page.front');
-    $front_page_alias = $this->aliasManager->getAliasByPath($front_page);
+    // The URLs of the tags carry the alias of the translation served, which
+    // may be a fallback when the current language has no translation.
+    $front_page_alias = $this->aliasManager->getAliasByPath($front_page, $entity->language()->getId());
     foreach ($tags as $key => &$tag) {
       foreach ($tag['#attributes'] as $attribute => &$value) {
         $concerned_attr = in_array($attribute, ['href', 'content']);
