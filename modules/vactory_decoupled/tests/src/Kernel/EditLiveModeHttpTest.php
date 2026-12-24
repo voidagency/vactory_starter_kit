@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\block_content\Entity\BlockContent;
+use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Site\Settings;
@@ -13,8 +14,12 @@ use Drupal\media\Entity\Media;
 use Drupal\media\Entity\MediaType;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\simple_oauth\Entity\Oauth2Scope;
+use Drupal\simple_oauth\Oauth2ScopeInterface;
+use Drupal\Tests\simple_oauth\Functional\SimpleOauthTestTrait;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -37,6 +42,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EditLiveModeHttpTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;
+  use SimpleOauthTestTrait;
   use UserCreationTrait;
 
   /**
@@ -73,6 +79,16 @@ class EditLiveModeHttpTest extends KernelTestBase {
   ];
 
   /**
+   * Password of the test accounts.
+   */
+  private const PASSWORD = 'Test-Pass-73379!';
+
+  /**
+   * Secret of the clients.
+   */
+  private const SECRET = 'secret-73379';
+
+  /**
    * The block whose dynamic field receives the image.
    */
   protected BlockContent $block;
@@ -100,8 +116,12 @@ class EditLiveModeHttpTest extends KernelTestBase {
   /**
    * Public files in a real folder.
    *
-   * The controller moved the upload with Symfony's UploadedFile::move(),
-   * which cannot rename a file into the virtual file system of the tests.
+   * The uploads of the tests are files of the system temporary folder. PHP's
+   * rename() cannot move them into the virtual file system (vfs://) that
+   * kernel tests use for public files, whatever moves them: Symfony's
+   * UploadedFile::move() in the controller of 3.4.1, or
+   * UploadedFileTestFileSystem::moveUploadedFile() for the upload handler of
+   * core.
    */
   protected string $publicDirectory;
 
@@ -139,6 +159,7 @@ class EditLiveModeHttpTest extends KernelTestBase {
     }
     $this->installEntitySchema('user');
     $this->installConfig(['system', 'user']);
+    $this->installSchema('user', ['users_data']);
     $this->container->get('module_installer')->install([
       'decoupled_router',
       'simple_oauth',
@@ -260,6 +281,98 @@ class EditLiveModeHttpTest extends KernelTestBase {
   }
 
   /**
+   * The front sends the image with a Bearer token, as the front does.
+   *
+   * The token of a client that has the role of the editor as scope uploads;
+   * the token of a client without that scope gets a 403, for the same editor.
+   */
+  public function testBearerToken(): void {
+    $this->setUpOauth();
+    Role::create(['id' => 'live_editor', 'label' => 'Live editor'])
+      ->grantPermission('edit content live mode')->save();
+    $editor = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD, 'roles' => ['live_editor']]);
+    $role_scope = $this->createScope('live_editor', Oauth2ScopeInterface::GRANULARITY_ROLE, 'live_editor');
+    $other_scope = $this->createScope('content_reader', Oauth2ScopeInterface::GRANULARITY_PERMISSION, 'access content');
+
+    $token = $this->passwordToken($this->createClient('front_role', $role_scope), $editor);
+    $response = $this->upload(NULL, $this->pngFile('bearer.png'), NULL, $token);
+    $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+    $file = File::load($this->lastMedia()->get('field_media_image')->target_id);
+    $this->assertSame('public://live-mode-images/bearer.png', $file->getFileUri());
+    $this->assertSame((int) $editor->id(), (int) $file->getOwnerId());
+
+    $token = $this->passwordToken($this->createClient('front_other', $other_scope), $editor);
+    $response = $this->upload(NULL, $this->pngFile('bearer-refused.png'), NULL, $token);
+    $this->assertSame(403, $response->getStatusCode(), $response->getContent());
+    $this->assertFileDoesNotExist('public://live-mode-images/bearer-refused.png');
+  }
+
+  /**
+   * Targets that do not exist: 400, and no file nor media is created.
+   */
+  public static function providerInvalidTargets(): array {
+    return [
+      'block field' => [['id' => 'BLOCK|missing.key'], 'Cannot find concerned field'],
+      'block' => [['id' => 'block:999999|0.image'], 'Cannot find target block !'],
+      'paragraph' => [['id' => '0.image', 'paragraphId' => '999999', 'nid' => '999999'], 'Cannot get target paragraph'],
+      'no paragraph id' => [['id' => '0.image'], 'Cannot get target paragraph'],
+      'no id' => [[], 'Missing target id'],
+    ];
+  }
+
+  /**
+   * An image for a target that does not exist leaves nothing behind.
+   */
+  #[DataProvider('providerInvalidTargets')]
+  public function testInvalidTargetCreatesNothing(array $parameters, string $message): void {
+    if (isset($parameters['id'])) {
+      $parameters['id'] = str_replace('BLOCK', 'block:' . $this->block->id(), $parameters['id']);
+    }
+    $response = $this->upload($this->editor, $this->pngFile('orphan.png'), $parameters);
+    $this->assertSame(400, $response->getStatusCode(), $response->getContent());
+    $this->assertSame(['message' => $message], json_decode($response->getContent(), TRUE));
+    $this->assertNull($this->lastMedia());
+    $this->assertSame([], File::loadMultiple());
+    $this->assertFileDoesNotExist('public://live-mode-images/orphan.png');
+  }
+
+  /**
+   * Text edit of a paragraph field that does not exist: 400, nothing saved.
+   *
+   * The error was returned under "status" instead of "code": the route
+   * answered 200 "Field updated !" without changing anything.
+   */
+  public function testEditRouteUnknownParagraphField(): void {
+    $paragraph = Paragraph::create([
+      'type' => 'vactory_component',
+      'field_vactory_component' => [
+        'widget_id' => 'vactory_dynamic_field_dummy:test',
+        'widget_data' => json_encode(['0' => ['title' => 'Title']]),
+      ],
+    ]);
+    $paragraph->save();
+    $node = Node::create([
+      'type' => 'vactory_page',
+      'title' => 'Live mode page',
+      'field_vactory_paragraphs' => [$paragraph],
+    ]);
+    $node->save();
+    $revision = $paragraph->getRevisionId();
+
+    $body = json_encode([
+      'id' => '0.missing',
+      'content' => 'Text',
+      'paragraphId' => $paragraph->id(),
+      'nid' => $node->id(),
+    ]);
+    $request = Request::create('/api/edit_live_mode', 'POST', [], [], [], [], $body);
+    $response = $this->send($request, $this->editor);
+    $this->assertSame(400, $response->getStatusCode(), $response->getContent());
+    $this->assertSame(['message' => 'Cannot find concerned field'], json_decode($response->getContent(), TRUE));
+    $this->assertEquals($revision, Paragraph::load($paragraph->id())->getRevisionId());
+  }
+
+  /**
    * The file belongs to the account that uploads it.
    */
   public function testFileOwnerIsTheUploader(): void {
@@ -364,9 +477,12 @@ class EditLiveModeHttpTest extends KernelTestBase {
   /**
    * Sends an upload to the image route.
    */
-  protected function upload(?AccountInterface $account, UploadedFile $file, ?array $parameters = NULL): Response {
+  protected function upload(?AccountInterface $account, UploadedFile $file, ?array $parameters = NULL, ?string $token = NULL): Response {
     $parameters ??= ['id' => 'block:' . $this->block->id() . '|0.image'];
     $request = Request::create('/api/edit_live_mode_image', 'POST', $parameters, [], ['file' => $file]);
+    if ($token) {
+      $request->headers->set('Authorization', 'Bearer ' . $token);
+    }
     return $this->send($request, $account);
   }
 
@@ -385,6 +501,72 @@ class EditLiveModeHttpTest extends KernelTestBase {
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
     return $response;
+  }
+
+  /**
+   * Keys of simple_oauth, as on a site.
+   */
+  protected function setUpOauth(): void {
+    mkdir($this->siteDirectory . '/keys', 0775);
+    foreach (['public' => $this->publicKey, 'private' => $this->privateKey] as $name => $key) {
+      $path = "{$this->siteDirectory}/keys/$name.key";
+      file_put_contents($path, $key);
+      chmod($path, 0660);
+      $this->config('simple_oauth.settings')->set($name . '_key', $path)->save();
+    }
+    // No captcha on the login route in the test.
+    $this->config('vactory_decoupled.settings')->set('routes', '')->save();
+  }
+
+  /**
+   * A scope open to the password grant.
+   */
+  protected function createScope(string $name, string $granularity, string $value): Oauth2Scope {
+    $scope = Oauth2Scope::create([
+      'name' => $name,
+      'description' => $name,
+      'grant_types' => [
+        'password' => ['status' => TRUE],
+        'refresh_token' => ['status' => TRUE],
+      ],
+      'granularity_id' => $granularity,
+      'granularity_configuration' => [$granularity => $value],
+    ]);
+    $scope->save();
+    return $scope;
+  }
+
+  /**
+   * A client of the front with one default scope.
+   */
+  protected function createClient(string $client_id, Oauth2Scope $scope): Consumer {
+    // Long expiry: the request time of a kernel test is the time it started.
+    $client = Consumer::create([
+      'label' => $client_id,
+      'client_id' => $client_id,
+      'secret' => self::SECRET,
+      'grant_types' => ['password', 'refresh_token'],
+      'scopes' => [['scope_id' => $scope->id()]],
+      'access_token_expiration' => 86400,
+    ]);
+    $client->save();
+    return $client;
+  }
+
+  /**
+   * Requests a password token without scope, as the front does.
+   */
+  protected function passwordToken(Consumer $client, AccountInterface $account): string {
+    $request = Request::create('/oauth/token', 'POST', [
+      'grant_type' => 'password',
+      'client_id' => $client->get('client_id')->value,
+      'client_secret' => self::SECRET,
+      'username' => $account->getAccountName(),
+      'password' => self::PASSWORD,
+    ]);
+    $response = $this->container->get('http_kernel')->handle($request);
+    $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    return json_decode((string) $response->getContent(), TRUE)['access_token'];
   }
 
   /**

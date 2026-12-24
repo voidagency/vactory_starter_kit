@@ -16,6 +16,7 @@ use Drupal\locale\StringDatabaseStorage;
 use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\File\Exception\FileException as SymfonyFileException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -132,16 +133,13 @@ class EditLiveMode extends ControllerBase {
       }
     }
     else {
-      $paragraph_query = $this->entityTypeManager()->getStorage('paragraph')->getQuery();
-      $paragraph_query->accessCheck(FALSE);
-
       $is_multiple_paragraph = isset($body['paragraphTabId']) && isset($body['templateDelta']);
       $result = NULL;
       if (!$is_multiple_paragraph) {
-        $result = $this->handleParagraphComponent($paragraph_query, $body);
+        $result = $this->handleParagraphComponent($body);
       }
       else {
-        $result = $this->handleParagraphMultiple($paragraph_query, $body);
+        $result = $this->handleParagraphMultiple($body);
       }
 
       if (is_array($result) && isset($result['code']) && isset($result['message'])) {
@@ -161,13 +159,8 @@ class EditLiveMode extends ControllerBase {
   /**
    * Edit component paragraph data.
    */
-  private function handleParagraphComponent($paragraph_query, $body) {
-    $paragraph_query->condition('id', $body['paragraphId'])
-      ->condition('parent_id', $body['nid'])
-      ->condition('parent_type', 'node')
-      ->condition('type', 'vactory_component');
-
-    $result = $this->fetchParagraph($paragraph_query);
+  private function handleParagraphComponent($body) {
+    $result = $this->fetchParagraph($this->componentParagraphQuery($body));
     if (!$result instanceof Paragraph) {
       return $result;
     }
@@ -177,7 +170,7 @@ class EditLiveMode extends ControllerBase {
     $edited = $this->editData($component_data, $body['id'], $body['content']);
     if (!$edited) {
       return [
-        'status' => 400,
+        'code' => 400,
         'message' => $this->t('Cannot find concerned field'),
       ];
     }
@@ -193,13 +186,8 @@ class EditLiveMode extends ControllerBase {
   /**
    * Edit multiple paragraph data.
    */
-  private function handleParagraphMultiple($paragraph_query, $body) {
-    $paragraph_query->condition('id', $body['paragraphTabId'])
-      ->condition('parent_id', $body['paragraphId'])
-      ->condition('parent_type', 'paragraph')
-      ->condition('type', 'vactory_paragraph_tab');
-
-    $result = $this->fetchParagraph($paragraph_query);
+  private function handleParagraphMultiple($body) {
+    $result = $this->fetchParagraph($this->tabParagraphQuery($body));
     if (!$result instanceof Paragraph) {
       return $result;
     }
@@ -222,14 +210,7 @@ class EditLiveMode extends ControllerBase {
     $last_paragraph_revision = $paragraph->getRevisionId();
 
     // Loading the main paragraph.
-    $main_paragraph_query = $this->entityTypeManager()->getStorage('paragraph')->getQuery();
-    $main_paragraph_query->accessCheck(FALSE);
-    $main_paragraph_query->condition('id', $body['paragraphId'])
-      ->condition('parent_id', $body['nid'])
-      ->condition('parent_type', 'node')
-      ->condition('type', 'vactory_paragraph_multi_template');
-
-    $result = $this->fetchParagraph($main_paragraph_query);
+    $result = $this->fetchParagraph($this->mainParagraphQuery($body));
     if (!$result instanceof Paragraph) {
       return $result;
     }
@@ -248,6 +229,39 @@ class EditLiveMode extends ControllerBase {
     $main_paragraph->save();
     $last_main_paragraph_revision = $main_paragraph->getRevisionId();
     $this->handleNodeRevision($body, $body['paragraphId'], $last_main_paragraph_revision);
+  }
+
+  /**
+   * Query of the component paragraph of a page.
+   */
+  private function componentParagraphQuery(array $body) {
+    return $this->paragraphQuery($body['paragraphId'], $body['nid'], 'node', 'vactory_component');
+  }
+
+  /**
+   * Query of the tab paragraph of a multiple paragraph.
+   */
+  private function tabParagraphQuery(array $body) {
+    return $this->paragraphQuery($body['paragraphTabId'], $body['paragraphId'], 'paragraph', 'vactory_paragraph_tab');
+  }
+
+  /**
+   * Query of the multiple paragraph of a page.
+   */
+  private function mainParagraphQuery(array $body) {
+    return $this->paragraphQuery($body['paragraphId'], $body['nid'], 'node', 'vactory_paragraph_multi_template');
+  }
+
+  /**
+   * Query of a paragraph by id, parent and type, without access check.
+   */
+  private function paragraphQuery($id, $parent_id, string $parent_type, string $type) {
+    return $this->entityTypeManager()->getStorage('paragraph')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('id', $id)
+      ->condition('parent_id', $parent_id)
+      ->condition('parent_type', $parent_type)
+      ->condition('type', $type);
   }
 
   /**
@@ -370,6 +384,13 @@ class EditLiveMode extends ControllerBase {
         'error' => 'No file uploaded',
       ], Response::HTTP_BAD_REQUEST);
     }
+    // The target is checked before the file and the media are created.
+    $error = $this->checkImageTarget($body);
+    if ($error) {
+      return new JsonResponse([
+        'message' => $error['message'],
+      ], $error['code']);
+    }
 
     $file_entity = $this->saveImage($file);
     if ($file_entity instanceof JsonResponse) {
@@ -388,9 +409,6 @@ class EditLiveMode extends ControllerBase {
       ],
     ]);
     $media->save();
-
-    $paragraph_query = $this->entityTypeManager()->getStorage('paragraph')->getQuery();
-    $paragraph_query->accessCheck(FALSE);
 
     $is_multiple_paragraph = isset($body['paragraphTabId']) && isset($body['templateDelta']);
 
@@ -412,10 +430,10 @@ class EditLiveMode extends ControllerBase {
       }
     }
     elseif (!$is_multiple_paragraph) {
-      $result = $this->handleParagraphComponent($paragraph_query, $body);
+      $result = $this->handleParagraphComponent($body);
     }
     else {
-      $result = $this->handleParagraphMultiple($paragraph_query, $body);
+      $result = $this->handleParagraphMultiple($body);
     }
 
     if (is_array($result) && isset($result['code']) && isset($result['message'])) {
@@ -429,6 +447,90 @@ class EditLiveMode extends ControllerBase {
       'message' => $this->t('Image updated !'),
     ], 200);
 
+  }
+
+  /**
+   * Checks the target of an image before anything is saved.
+   *
+   * @param array $body
+   *   The request parameters: id, and for a paragraph nid, paragraphId,
+   *   and for a multiple paragraph paragraphTabId and templateDelta.
+   *
+   * @return array|null
+   *   An error ('code' and 'message'), or NULL if the field to edit exists.
+   */
+  private function checkImageTarget(array $body): ?array {
+    $id = $body['id'] ?? NULL;
+    if (!is_string($id) || $id === '') {
+      return [
+        'code' => 400,
+        'message' => $this->t('Missing target id'),
+      ];
+    }
+    if ($res = $this->isDfBlock($id)) {
+      $block = $this->loadDfBlock($res['block_id']);
+      if (!$block) {
+        return [
+          'code' => 400,
+          'message' => $this->t('Cannot find target block !'),
+        ];
+      }
+      $widget_data = $block->get('field_dynamic_block_components')->getValue()[0]['widget_data'] ?? NULL;
+      return $this->checkWidgetField($widget_data, $res['id']);
+    }
+    if (!is_scalar($body['nid'] ?? NULL) || !is_scalar($body['paragraphId'] ?? NULL)) {
+      return [
+        'code' => 400,
+        'message' => $this->t('Cannot get target paragraph'),
+      ];
+    }
+    $widget_data = $this->paragraphWidgetData($body);
+    if (is_array($widget_data)) {
+      return $widget_data;
+    }
+    return $this->checkWidgetField($widget_data, $id);
+  }
+
+  /**
+   * Dynamic field data of the target paragraph of an image.
+   *
+   * @return string|array|null
+   *   The JSON data of the dynamic field, or an error ('code', 'message').
+   */
+  private function paragraphWidgetData(array $body): string|array|null {
+    if (!isset($body['paragraphTabId']) || !isset($body['templateDelta'])) {
+      $paragraph = $this->fetchParagraph($this->componentParagraphQuery($body));
+      if (!$paragraph instanceof Paragraph) {
+        return $paragraph;
+      }
+      return $paragraph->get('field_vactory_component')->getValue()[0]['widget_data'] ?? NULL;
+    }
+    $main = $this->fetchParagraph($this->mainParagraphQuery($body));
+    if (!$main instanceof Paragraph) {
+      return $main;
+    }
+    $tab = $this->fetchParagraph($this->tabParagraphQuery($body));
+    if (!$tab instanceof Paragraph) {
+      return $tab;
+    }
+    return $tab->get('field_tab_templates')->getValue()[$body['templateDelta']]['widget_data'] ?? NULL;
+  }
+
+  /**
+   * Checks that a key path exists in the data of a dynamic field.
+   *
+   * @return array|null
+   *   An error ('code', 'message'), or NULL if the field exists.
+   */
+  private function checkWidgetField(?string $widget_data, string $key): ?array {
+    $data = json_decode($widget_data ?? '', TRUE);
+    if (!is_array($data) || !$this->editData($data, $key, NULL)) {
+      return [
+        'code' => 400,
+        'message' => $this->t('Cannot find concerned field'),
+      ];
+    }
+    return NULL;
   }
 
   /**
@@ -453,9 +555,11 @@ class EditLiveMode extends ControllerBase {
       'FileSizeLimit' => ['fileLimit' => self::IMAGE_MAX_SIZE],
     ];
     try {
-      $result = $this->fileUploadHandler->handleFileUpload(new FormUploadedFile($file), $validators, $destination, FileExists::Rename);
+      // Drupal 10: without $throw = FALSE, an upload error throws; Drupal 11
+      // has no such argument and returns the violations.
+      $result = $this->fileUploadHandler->handleFileUpload(new FormUploadedFile($file), $validators, $destination, FileExists::Rename, FALSE);
     }
-    catch (FileException | LockAcquiringException $e) {
+    catch (FileException | SymfonyFileException | LockAcquiringException $e) {
       $this->getLogger('vactory_decoupled')->error('Live mode image upload: @message', ['@message' => $e->getMessage()]);
       return new JsonResponse([
         'error' => 'The file could not be saved.',
@@ -538,20 +642,12 @@ class EditLiveMode extends ControllerBase {
    * @throws \Drupal\Core\Entity\EntityStorageException
    */
   private function handleDfBlock(array $res, array $body) {
-    $block = BlockContent::load($res['block_id']);
+    $block = $this->loadDfBlock($res['block_id']);
     if (!$block) {
       return [
         'code' => 400,
         'message' => $this->t('Cannot find target block !'),
       ];
-    }
-
-    $language_manager = $this->languageManager();
-    $current_language = $language_manager->getCurrentLanguage()->getId();
-    $default_language = $language_manager->getDefaultLanguage()->getId();
-
-    if ($current_language !== $default_language && $block->hasTranslation($current_language)) {
-      $block = $block->getTranslation($current_language);
     }
 
     $component = $block->get('field_dynamic_block_components')->getValue();
@@ -578,6 +674,26 @@ class EditLiveMode extends ControllerBase {
       'code' => 200,
       'message' => $this->t('Block updated !'),
     ];
+  }
+
+  /**
+   * Loads a block of the live mode, in the current language if translated.
+   *
+   * @return \Drupal\block_content\Entity\BlockContent|null
+   *   The block, or NULL if it does not exist.
+   */
+  private function loadDfBlock($block_id): ?BlockContent {
+    $block = BlockContent::load($block_id);
+    if (!$block) {
+      return NULL;
+    }
+    $language_manager = $this->languageManager();
+    $current_language = $language_manager->getCurrentLanguage()->getId();
+    $default_language = $language_manager->getDefaultLanguage()->getId();
+    if ($current_language !== $default_language && $block->hasTranslation($current_language)) {
+      $block = $block->getTranslation($current_language);
+    }
+    return $block;
   }
 
   /**
