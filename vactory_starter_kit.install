@@ -12,6 +12,7 @@ use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
 use Drupal\shortcut\Entity\Shortcut;
 use Drupal\node\Entity\Node;
+use Drupal\user\UserInterface;
 
 /**
  * Implements hook_install().
@@ -20,6 +21,14 @@ function vactory_starter_kit_install() {
   // log_stdout 3 prints only up to its severity_level (3 = errors by
   // default); log_stdout 1.x printed every level: keep that.
   _vactory_starter_kit_log_stdout_all_levels(TRUE);
+
+  // Only administrators create accounts on a new site (Redmine #73386).
+  // user_registrationpassword, installed with the profile, opens registration
+  // to visitors in its hook_install(), after config/install/user.settings.yml
+  // is applied: set it back here, once all the modules are installed.
+  \Drupal::configFactory()->getEditable('user.settings')
+    ->set('register', UserInterface::REGISTER_ADMINISTRATORS_ONLY)
+    ->save(TRUE);
 
   // Assign user 1 the "administrator" role.
   $user = User::load(1);

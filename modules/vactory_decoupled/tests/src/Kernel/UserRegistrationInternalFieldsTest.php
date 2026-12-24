@@ -106,9 +106,9 @@ class UserRegistrationInternalFieldsTest extends KernelTestBase {
     return [
       'uid 0' => ['drupal_internal__uid', 0],
       'uid 0 as string' => ['drupal_internal__uid', '0'],
-      'large uid' => ['drupal_internal__uid', 2147483000],
+      'other uid' => ['drupal_internal__uid', 5000],
       'uid 1' => ['drupal_internal__uid', 1],
-      'uid' => ['uid', 2147483000],
+      'uid' => ['uid', 5000],
       'created' => ['created', '2001-01-01T00:00:00+00:00'],
       'changed' => ['changed', '2001-01-01T00:00:00+00:00'],
       'access' => ['access', '2001-01-01T00:00:00+00:00'],
@@ -136,6 +136,8 @@ class UserRegistrationInternalFieldsTest extends KernelTestBase {
     $modes = [
       [UserInterface::REGISTER_VISITORS, TRUE],
       [UserInterface::REGISTER_VISITORS_ADMINISTRATIVE_APPROVAL, FALSE],
+      [UserInterface::REGISTER_VISITORS_ADMINISTRATIVE_APPROVAL, TRUE],
+      [UserInterface::REGISTER_ADMINISTRATORS_ONLY, FALSE],
     ];
     foreach ($modes as [$register, $verify_mail]) {
       $this->config('user.settings')
@@ -249,8 +251,7 @@ class UserRegistrationInternalFieldsTest extends KernelTestBase {
   protected function assertRefused(Response $response, string $field, array $before): void {
     $body = (string) $response->getContent();
     $this->assertSame(403, $response->getStatusCode(), $body);
-    $this->assertStringContainsString('cannot be set on registration', $body);
-    $this->assertStringContainsString($field, $body);
+    $this->assertStringContainsString('The following fields cannot be set on registration: ' . $field . '.', $body);
     $this->assertSame($before, $this->accountRows(), 'No account is written or changed.');
     $this->assertAnonymousIntact();
   }

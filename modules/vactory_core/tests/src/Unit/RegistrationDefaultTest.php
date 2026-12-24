@@ -9,9 +9,11 @@ use Drupal\user\UserInterface;
 /**
  * A new installation of the profile lets administrators only create accounts.
  *
- * The profile ships user.settings:register as "admin_only" and its
- * hook_install() does not open registration to visitors. A site that wants
- * visitors to register opens it in its own settings (Redmine #73386).
+ * The profile ships user.settings:register as "admin_only". A site that wants
+ * visitors to register opens it in its own settings (Redmine #73386). The
+ * installed site is checked by NewSiteRegistrationSettingTest (ExistingSite).
+ *
+ * @see \Drupal\Tests\vactory_core\ExistingSite\NewSiteRegistrationSettingTest
  *
  * @group vactory_core
  */
@@ -30,14 +32,6 @@ class RegistrationDefaultTest extends UnitTestCase {
   public function testShippedRegistrationIsAdministratorsOnly(): void {
     $settings = Yaml::decode(file_get_contents($this->profileRoot() . '/config/install/user.settings.yml'));
     $this->assertSame(UserInterface::REGISTER_ADMINISTRATORS_ONLY, $settings['register']);
-  }
-
-  /**
-   * The profile install hook does not change the registration setting.
-   */
-  public function testInstallDoesNotOpenRegistration(): void {
-    $install = file_get_contents($this->profileRoot() . '/vactory_starter_kit.install');
-    $this->assertDoesNotMatchRegularExpression("/->set\\(\\s*'register'/", $install);
   }
 
 }
