@@ -1,0 +1,6 @@
+name: 'Vactory Decoupled internal types test'
+type: module
+description: 'Runs hook_entity_type_alter() of vactory_decoupled without its dependencies.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11

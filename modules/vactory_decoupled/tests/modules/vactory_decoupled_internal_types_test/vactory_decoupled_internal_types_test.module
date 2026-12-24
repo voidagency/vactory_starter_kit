@@ -1,0 +1,15 @@
+<?php
+
+/**
+ * @file
+ * Test module for vactory_decoupled.
+ */
+
+use Drupal\vactory_decoupled\InternalEntityTypes;
+
+/**
+ * Implements hook_entity_type_alter().
+ */
+function vactory_decoupled_internal_types_test_entity_type_alter(array &$entity_types) {
+  InternalEntityTypes::close($entity_types);
+}
