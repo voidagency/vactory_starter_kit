@@ -10,7 +10,9 @@ use GuzzleHttp\Cookie\CookieJar;
  * Characterization of the cookie login over HTTP (user.login.http).
  *
  * Login, session status and logout in JSON, and the espace privé login page
- * (Redmine #72180, before simple_oauth 6 and social_auth 4).
+ * (Redmine #72180, before simple_oauth 6 and social_auth 4). The behavior of
+ * core is checked without vactory_admin_hardening, which closes the login and
+ * password routes (Redmine #73383).
  *
  * @group vactory_decoupled
  * @group vactory_auth_characterization
@@ -20,12 +22,21 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
   /**
    * {@inheritdoc}
    */
-  protected array $modulesToInstall = ['vactory_decoupled', 'vactory_espace_prive'];
+  protected array $modulesToInstall = [
+    'vactory_decoupled',
+    'vactory_espace_prive',
+    'vactory_admin_hardening',
+  ];
 
   /**
    * Password of the test account.
    */
   private const PASSWORD = 'Test-Pass-72180!';
+
+  /**
+   * Whether this test uninstalled vactory_admin_hardening.
+   */
+  private bool $hardeningUninstalled = FALSE;
 
   /**
    * {@inheritdoc}
@@ -37,9 +48,44 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    try {
+      if ($this->hardeningUninstalled) {
+        $this->container->get('module_installer')->install(['vactory_admin_hardening']);
+        $this->container = \Drupal::getContainer();
+      }
+    }
+    finally {
+      parent::tearDown();
+    }
+  }
+
+  /**
+   * With vactory_admin_hardening, login and password answer 403.
+   *
+   * The session status stays open.
+   */
+  public function testClosedByAdminHardening(): void {
+    $account = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
+    $login = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
+      'name' => $account->getAccountName(),
+      'pass' => self::PASSWORD,
+    ]);
+    $this->assertSame(403, $login['status'], $login['raw']);
+    $pass = $this->send('POST', $this->path('user.pass.http'), new CookieJar(), [
+      'name' => $account->getAccountName(),
+    ]);
+    $this->assertSame(403, $pass['status'], $pass['raw']);
+    $this->assertSame('0', $this->send('GET', $this->path('user.login_status.http'), new CookieJar())['raw']);
+  }
+
+  /**
    * Login, status, logout; wrong password and blocked account refused.
    */
   public function testLoginStatusLogout(): void {
+    $this->withoutAdminHardening();
     $account = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
     $jar = new CookieJar();
 
@@ -80,6 +126,17 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
     $page = $this->send('GET', $this->path('vactory_espace_prive.login', [], NULL), new CookieJar());
     $this->assertSame(200, $page['status']);
     $this->assertStringContainsString('user-login-form', $page['raw']);
+  }
+
+  /**
+   * Uninstalls vactory_admin_hardening for the test; tearDown() reinstalls it.
+   */
+  private function withoutAdminHardening(): void {
+    if ($this->container->get('module_handler')->moduleExists('vactory_admin_hardening')) {
+      $this->container->get('module_installer')->uninstall(['vactory_admin_hardening']);
+      $this->container = \Drupal::getContainer();
+      $this->hardeningUninstalled = TRUE;
+    }
   }
 
   /**

@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_admin_hardening\Unit;
 
 use Drupal\Core\Routing\RouteBuildEvent;
+use Drupal\Core\Site\Settings;
 use Drupal\Tests\UnitTestCase;
 use Drupal\vactory_admin_hardening\Routing\SensitiveAdminRouteSubscriber;
 use Symfony\Component\Routing\Route;
@@ -20,6 +21,28 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
    * Requirement set on the untouched fixture routes.
    */
   const PERMISSION = 'administer site configuration';
+
+  /**
+   * Core JSON user routes, keyed by route name, and the core path.
+   */
+  const CORE_JSON_USER_ROUTES = [
+    'user.login.http' => '/user/login',
+    'user.pass.http' => '/user/password',
+    'rest.user_registration.POST' => '/user/register',
+    'user.login_status.http' => '/user/login_status',
+    'user.logout.http' => '/user/logout',
+    'user.login' => '/user/login',
+    'user.pass' => '/user/password',
+    'user.register' => '/user/register',
+  ];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    new Settings([]);
+  }
 
   /**
    * Builds a collection, runs the subscriber on it and returns it.
@@ -157,6 +180,71 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
     $this->assertSame(self::PERMISSION, $collection->get('config.sync')->getRequirement('_permission'));
     $this->assertUntouched($collection, 'features.admin');
     $this->assertUntouched($collection, 'system.admin');
+  }
+
+  /**
+   * Core JSON login, password and registration routes are denied by default.
+   *
+   * Status and logout, and the HTML forms on the same paths, are not.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testCoreJsonUserRoutesDenied(): void {
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES);
+    $this->assertDenied($collection, 'user.login.http');
+    $this->assertDenied($collection, 'user.pass.http');
+    $this->assertDenied($collection, 'rest.user_registration.POST');
+    foreach (['user.login_status.http', 'user.logout.http', 'user.login', 'user.pass', 'user.register'] as $name) {
+      $this->assertUntouched($collection, $name);
+    }
+  }
+
+  /**
+   * Matched by name: the login route moved by vactory_espace_prive is denied.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testMovedLoginRouteDenied(): void {
+    $collection = $this->alter(['user.login.http' => '/espace-prive/login']);
+    $this->assertDenied($collection, 'user.login.http');
+  }
+
+  /**
+   * A route missing from the collection (REST resource off) is skipped.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testMissingCoreJsonUserRoutes(): void {
+    $collection = $this->alter(['user.login.http' => '/user/login']);
+    $this->assertCount(1, $collection);
+    $this->assertNull($collection->get('rest.user_registration.POST'));
+  }
+
+  /**
+   * Routes listed in settings.php stay open, the others are denied.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testCoreJsonUserRoutesReopenedByName(): void {
+    new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => ['user.login.http']]);
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES);
+    $this->assertUntouched($collection, 'user.login.http');
+    $this->assertDenied($collection, 'user.pass.http');
+    $this->assertDenied($collection, 'rest.user_registration.POST');
+  }
+
+  /**
+   * TRUE in settings.php reopens all of them; admin surfaces stay denied.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testCoreJsonUserRoutesReopenedAll(): void {
+    new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => TRUE]);
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES + ['config.sync' => '/admin/config/development/configuration']);
+    $this->assertUntouched($collection, 'user.login.http');
+    $this->assertUntouched($collection, 'user.pass.http');
+    $this->assertUntouched($collection, 'rest.user_registration.POST');
+    $this->assertDenied($collection, 'config.sync');
   }
 
 }

@@ -253,12 +253,15 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
    *   The token response: access_token, refresh_token...
    */
   private function authorizationCodeToken(UserInterface $account, string $scope): array {
-    $jar = new CookieJar();
-    $login = $this->request('POST', Url::fromRoute('user.login.http', [], ['query' => ['_format' => 'json']])->toString(), [
-      'cookies' => $jar,
-      'json' => ['name' => $account->getAccountName(), 'pass' => self::PASSWORD],
+    // One-time login link: the JSON login route of core is closed by
+    // vactory_admin_hardening (Redmine #73383).
+    $this->drupalGet(user_pass_reset_url($account) . '/login', [
+      'query' => ['destination' => 'session/token'],
     ]);
-    $this->assertSame(200, $login['status'], $login['raw']);
+    $cookie = \Drupal::service('session_configuration')->getOptions(\Drupal::request())['name'];
+    $session_id = $this->getSession()->getCookie($cookie);
+    $this->assertNotEmpty($session_id, 'The account is logged in');
+    $jar = CookieJar::fromArray([$cookie => $session_id], (string) parse_url($this->baseUrl, PHP_URL_HOST));
 
     $location = Url::fromRoute('oauth2_token.authorize', [], [
       'query' => [

@@ -3,6 +3,7 @@
 namespace Drupal\vactory_admin_hardening\Routing;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
+use Drupal\Core\Site\Settings;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -20,6 +21,17 @@ use Symfony\Component\Routing\RouteCollection;
  *   intentionally NOT blocked.
  *
  * Every matching route is denied for everyone, including uid 1.
+ *
+ * The JSON routes of core that log in, send a password reset mail or create an
+ * account are denied too: they do not apply the captcha of the matching forms.
+ * The OAuth token route of the decoupled fronts and the HTML forms are not
+ * touched. A site that needs some of them sets, in settings.php:
+ *
+ * @code
+ * $settings['vactory_admin_hardening_allow_core_json_user_routes'] = ['user.login.http'];
+ * @endcode
+ *
+ * TRUE reopens all of them.
  */
 class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
 
@@ -51,6 +63,25 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
   ];
 
   /**
+   * JSON routes of core that take credentials or create accounts.
+   *
+   * Login, password reset mail and REST registration (when the
+   * "user_registration" resource is enabled). "user.login_status.http" (reads
+   * whether the session is logged in) and "user.logout.http" (needs a session
+   * and its CSRF token) take no credentials and stay open.
+   */
+  protected const CORE_JSON_USER_ROUTES = [
+    'user.login.http',
+    'user.pass.http',
+    'rest.user_registration.POST',
+  ];
+
+  /**
+   * Setting that reopens core JSON user routes: TRUE or a list of route names.
+   */
+  protected const ALLOW_CORE_JSON_USER_ROUTES_SETTING = 'vactory_admin_hardening_allow_core_json_user_routes';
+
+  /**
    * {@inheritdoc}
    */
   protected function alterRoutes(RouteCollection $collection) {
@@ -60,6 +91,24 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
         $route->setRequirement('_access', 'FALSE');
       }
     }
+    foreach ($this->deniedCoreJsonUserRoutes() as $name) {
+      // By name: vactory_espace_prive moves "user.login.http" to its own path.
+      $collection->get($name)?->setRequirement('_access', 'FALSE');
+    }
+  }
+
+  /**
+   * The core JSON user routes to deny, minus those reopened in settings.php.
+   *
+   * @return string[]
+   *   Route names.
+   */
+  protected function deniedCoreJsonUserRoutes(): array {
+    $allowed = Settings::get(self::ALLOW_CORE_JSON_USER_ROUTES_SETTING, []);
+    if ($allowed === TRUE) {
+      return [];
+    }
+    return array_values(array_diff(self::CORE_JSON_USER_ROUTES, (array) $allowed));
   }
 
   /**
