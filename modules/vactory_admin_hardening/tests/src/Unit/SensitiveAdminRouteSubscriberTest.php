@@ -141,6 +141,58 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
   }
 
   /**
+   * Restore, download, manual backup, source and destination edits denied.
+   *
+   * Routes of backup_migrate 5.x (Redmine #73308).
+   *
+   * @covers ::alterRoutes
+   */
+  public function testBackupMigrateRoutes(): void {
+    $base = '/admin/config/development/backup_migrate';
+    $destination = "$base/settings/destination/backups/{backup_migrate_destination}";
+    $collection = $this->alter([
+      'backup_migrate.restore' => "$base/restore",
+      'entity.backup_migrate_destination.backup_restore' => "$destination/restore/{backup_id}",
+      'backup_migrate.quick_backup' => $base,
+      'backup_migrate.advanced_backup' => "$base/advanced",
+      'backup_migrate.backups' => "$base/backups",
+      'entity.backup_migrate_destination.backups' => $destination,
+      'entity.backup_migrate_destination.backup_download' => "$destination/download/{backup_id}",
+      'entity.backup_migrate_destination.backup_delete' => "$destination/delete/{backup_id}",
+      'entity.backup_migrate_schedule.collection' => "$base/schedule",
+      'entity.backup_migrate_settings.collection' => "$base/settings",
+      'entity.backup_migrate_destination.collection' => "$base/settings/destination",
+      'entity.backup_migrate_destination.add_form' => "$base/settings/destination/add",
+      'entity.backup_migrate_destination.edit_form' => "$base/settings/destination/edit/{backup_migrate_destination}",
+      'entity.backup_migrate_destination.delete_form' => "$base/settings/destination/delete/{backup_migrate_destination}",
+      'entity.backup_migrate_source.collection' => "$base/settings/source",
+      'entity.backup_migrate_source.add_form' => "$base/settings/source/add",
+      'entity.backup_migrate_source.edit_form' => "$base/settings/source/edit/{backup_migrate_source}",
+      'entity.backup_migrate_source.delete_form' => "$base/settings/source/delete/{backup_migrate_source}",
+      'entity.backup_migrate_schedule.add' => "$base/schedule/add",
+      'entity.backup_migrate_schedule.edit_form' => "$base/schedule/edit/{backup_migrate_schedule}",
+      'backup_migrate.restore.other' => "$base/restore/other",
+    ]);
+    $denied = [
+      'backup_migrate.quick_backup',
+      'backup_migrate.advanced_backup',
+      'backup_migrate.restore',
+      'entity.backup_migrate_destination.backup_restore',
+      'entity.backup_migrate_destination.backup_download',
+      'entity.backup_migrate_destination.add_form',
+      'entity.backup_migrate_destination.edit_form',
+      'entity.backup_migrate_source.add_form',
+      'entity.backup_migrate_source.edit_form',
+    ];
+    foreach ($denied as $name) {
+      $this->assertDenied($collection, $name);
+    }
+    foreach (array_diff(array_keys($collection->all()), $denied) as $name) {
+      $this->assertUntouched($collection, $name);
+    }
+  }
+
+  /**
    * Denying replaces nothing else and leaves the rest of the collection alone.
    *
    * @covers ::alterRoutes
