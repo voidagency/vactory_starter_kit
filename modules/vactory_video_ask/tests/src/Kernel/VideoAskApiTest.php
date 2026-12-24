@@ -77,20 +77,63 @@ class VideoAskApiTest extends AuthorizedRequestBase {
   }
 
   /**
-   * A body over the limit is refused with a 413, nothing written.
+   * Answers are bounded: 3072 bytes accepted, one more refused.
+   *
+   * The answers are copied into each OAuth token of the account (claim
+   * profile.videoask): at the limit, the token must still fit in one request
+   * header (8 KB, the default buffer of nginx).
    */
-  public function testBodyTooLarge(): void {
+  public function testBodySizeLimit(): void {
     $token = $this->accessToken();
-    $body = json_encode(['screen-1' => str_repeat('a', 65536)]);
-    $response = $this->post($body, $token);
+    $limit = 3072;
+
+    $response = $this->post($this->jsonOfLength($limit + 1), $token);
     $this->assertSame(413, $response->getStatusCode(), (string) $response->getContent());
     $this->assertNull($this->storedAnswers((int) $this->user->id()));
 
-    // Just under the limit: accepted.
-    $body = json_encode(['screen-1' => str_repeat('a', 65536 - 20)]);
-    $this->assertLessThanOrEqual(65536, strlen($body));
+    $body = $this->jsonOfLength($limit);
     $response = $this->post($body, $token);
     $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame($body, $this->storedAnswers((int) $this->user->id()));
+
+    // The token issued now carries the answers and fits in a header line.
+    $token = $this->accessToken();
+    $claims = json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), TRUE);
+    $this->assertSame(json_decode($body, TRUE), $claims['profile']['videoask'] ?? NULL);
+    // Under 8 KB with room left for the claims a site adds.
+    $this->assertLessThan(6144, strlen('Authorization: Bearer ' . $token));
+
+    // Within the limit as sent, over it once escaped as in the token.
+    $escaped = '{"k":"' . str_repeat('/', $limit - 8) . '"}';
+    $this->assertSame(413, $this->post($escaped, $token)->getStatusCode());
+
+    // A body announced larger than the limit is refused before it is read.
+    $request = Request::create('/videoask/post', 'POST', [], [], [], [], '{"a":1}');
+    $request->headers->set('Authorization', 'Bearer ' . $token);
+    $request->headers->set('Content-Length', (string) (10 * $limit));
+    $this->container->get('current_user')->setAccount(new AnonymousUserSession());
+    $this->assertSame(413, $this->httpKernel->handle($request)->getStatusCode());
+  }
+
+  /**
+   * The route checks the CSRF header of a session, not of a token.
+   */
+  public function testCsrfHeaderRequiredWithSessionCookie(): void {
+    $request = Request::create('/videoask/post', 'POST', [], [], [], [], '{"a":1}');
+    $name = $this->container->get('session_configuration')->getOptions($request)['name'];
+    $request->cookies->set($name, 'session-73382');
+    $request->headers->set('Authorization', 'Bearer ' . $this->accessToken());
+    $this->container->get('current_user')->setAccount(new AnonymousUserSession());
+    $response = $this->httpKernel->handle($request);
+    $this->assertSame(403, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertNull($this->storedAnswers((int) $this->user->id()));
+  }
+
+  /**
+   * A JSON object of exactly $length bytes.
+   */
+  private function jsonOfLength(int $length): string {
+    return '{"k":"' . str_repeat('a', $length - 8) . '"}';
   }
 
   /**

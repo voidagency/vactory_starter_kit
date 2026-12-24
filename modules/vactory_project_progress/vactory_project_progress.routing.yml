@@ -5,6 +5,7 @@ vactory_project_progress.post:
   methods: [POST]
   requirements:
     _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
 vactory_project_progress.get:
   path: 'project-progress/get'
   defaults:

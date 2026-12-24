@@ -182,6 +182,10 @@ class ProjectProgressApiTest extends AuthorizedRequestBase {
       // The front sends data as a JSON string; an object is refused.
       '{"uuid":"' . $uuid . '","data":{"x":1}}',
       '{"data":["x"]}',
+      // The uuid must be a string.
+      '{"uuid":{"a":1},"data":"{\\"x\\":1}"}',
+      '{"uuid":["' . $uuid . '"],"data":"{\\"x\\":1}"}',
+      '{"uuid":42,"data":"{\\"x\\":1}"}',
     ];
     foreach ($bodies as $body) {
       $request = Request::create('/project-progress/post', 'POST', [], [], [], [], $body);
@@ -191,6 +195,76 @@ class ProjectProgressApiTest extends AuthorizedRequestBase {
       $this->assertSame(400, $response->getStatusCode(), $body . ' : ' . $response->getContent());
     }
     $this->assertNull($this->storedProgress($this->user));
+  }
+
+  /**
+   * The "administer users" permission counts only when the token carries it.
+   *
+   * The account has the permission, its token has only the default scopes:
+   * the permission of the token (scopes and roles) decides, not the roles of
+   * the account.
+   */
+  public function testUserAdministratorTokenWithoutScopeDenied(): void {
+    $admin = $this->drupalCreateUser(['administer users']);
+    $admin->setPassword($this->password)->save();
+    $token = $this->accessToken($admin);
+    $before = $this->storedProgress($this->other);
+
+    $response = $this->send('POST', '/project-progress/post', ['data' => '{"x":1}', 'uuid' => $this->other->uuid()], $token);
+    $this->assertSame(403, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame($before, $this->storedProgress($this->other));
+
+    $response = $this->send('GET', '/project-progress/get?uuid=' . $this->other->uuid(), NULL, $token);
+    $this->assertSame(403, $response->getStatusCode());
+  }
+
+  /**
+   * Progress data is bounded: 32768 bytes accepted, one more refused.
+   */
+  public function testDataSizeLimit(): void {
+    $token = $this->accessToken();
+    $limit = 32768;
+
+    $response = $this->send('POST', '/project-progress/post', ['data' => $this->jsonOfLength($limit + 1)], $token);
+    $this->assertSame(413, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertNull($this->storedProgress($this->user));
+
+    $data = $this->jsonOfLength($limit);
+    $response = $this->send('POST', '/project-progress/post', ['data' => $data], $token);
+    $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame($data, $this->storedProgress($this->user));
+
+    // A body announced larger than the limit is refused before it is read.
+    $request = Request::create('/project-progress/post', 'POST', [], [], [], [], '{"data":"{\\"x\\":1}"}');
+    $request->headers->set('Authorization', 'Bearer ' . $token);
+    $request->headers->set('Content-Length', (string) (10 * $limit));
+    $this->container->get('current_user')->setAccount(new AnonymousUserSession());
+    $this->assertSame(413, $this->httpKernel->handle($request)->getStatusCode());
+  }
+
+  /**
+   * The save route checks the CSRF header of a session, not of a token.
+   *
+   * The token alone is accepted (the other tests); the same request with a
+   * session cookie and without X-CSRF-Token is refused.
+   */
+  public function testCsrfHeaderRequiredWithSessionCookie(): void {
+    $token = $this->accessToken();
+    $request = Request::create('/project-progress/post', 'POST', [], [], [], [], json_encode(['data' => '{"x":1}']));
+    $name = $this->container->get('session_configuration')->getOptions($request)['name'];
+    $request->cookies->set($name, 'session-73382');
+    $request->headers->set('Authorization', 'Bearer ' . $token);
+    $this->container->get('current_user')->setAccount(new AnonymousUserSession());
+    $response = $this->httpKernel->handle($request);
+    $this->assertSame(403, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertNull($this->storedProgress($this->user));
+  }
+
+  /**
+   * A JSON object of exactly $length bytes.
+   */
+  private function jsonOfLength(int $length): string {
+    return '{"k":"' . str_repeat('a', $length - 8) . '"}';
   }
 
   /**

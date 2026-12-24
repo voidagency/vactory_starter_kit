@@ -5,4 +5,5 @@ vactory_video_ask.post:
   methods: [POST]
   requirements:
     _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
 

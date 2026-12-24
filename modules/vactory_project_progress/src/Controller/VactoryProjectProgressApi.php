@@ -19,6 +19,16 @@ use Symfony\Component\HttpFoundation\Request;
 class VactoryProjectProgressApi extends ControllerBase {
 
   /**
+   * Largest accepted progress data (JSON string), in bytes.
+   *
+   * The front stores one entry per completed step and per category, keyed by
+   * the uuid of the taxonomy term: about 60 bytes each. 32 KB holds more than
+   * 500 entries, far above the steps of a project; the field of each account
+   * stays bounded.
+   */
+  public const MAX_DATA_BYTES = 32768;
+
+  /**
    * Entity repository interface.
    *
    * @var \Drupal\Core\Entity\EntityRepositoryInterface
@@ -38,6 +48,11 @@ class VactoryProjectProgressApi extends ControllerBase {
    * Saves the project progress of the current account.
    */
   public function postResult(Request $request) {
+    // The data is a JSON string inside the JSON body: escaping may double it.
+    $max_body = 2 * self::MAX_DATA_BYTES + 1024;
+    if ((int) $request->headers->get('Content-Length') > $max_body || strlen((string) $request->getContent()) > $max_body) {
+      return new JsonResponse(['message' => 'Data too large'], 413);
+    }
     $req = json_decode($request->getContent());
     if (!is_object($req) || empty((array) $req)) {
       return new JsonResponse([
@@ -45,7 +60,12 @@ class VactoryProjectProgressApi extends ControllerBase {
         'req' => $req,
       ], 400);
     }
-    $user = $this->targetAccount(isset($req->uuid) ? (string) $req->uuid : NULL);
+    if (isset($req->uuid) && !is_string($req->uuid)) {
+      return new JsonResponse([
+        'resources' => $this->t('Invalid user uuid!'),
+      ], 400);
+    }
+    $user = $this->targetAccount($req->uuid ?? NULL);
     if ($user instanceof JsonResponse) {
       return $user;
     }
@@ -58,6 +78,9 @@ class VactoryProjectProgressApi extends ControllerBase {
       return new JsonResponse([
         'resources' => $this->t('Data is required!'),
       ], 400);
+    }
+    if (is_string($req->data) && strlen($req->data) > self::MAX_DATA_BYTES) {
+      return new JsonResponse(['message' => 'Data too large'], 413);
     }
     // The front sends the progress as a JSON string.
     if (!is_string($req->data) || empty(json_decode($req->data, TRUE))) {
