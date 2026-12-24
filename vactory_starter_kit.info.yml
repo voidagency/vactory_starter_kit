@@ -88,7 +88,6 @@ install:
   - hreflang
   - addtoany
   - editor_advanced_link
-  - backup_migrate
   - block_class
   - coffee
   - components

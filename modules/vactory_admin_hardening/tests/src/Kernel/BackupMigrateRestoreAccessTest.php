@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Restore, download and manual backup of backup_migrate go through Drush.
+ * Restore, download, manual backup and source/destination edits are closed.
  *
  * Redmine #73308: requests to the real routes of backup_migrate, by an
  * administrator who has every permission.
@@ -59,15 +59,23 @@ class BackupMigrateRestoreAccessTest extends KernelTestBase {
     $this->assertSame(403, $this->statusOf("$base/settings/destination/backups/private_files/download/backup.mysql.gz"));
     $this->assertSame(403, $this->statusOf($base));
     $this->assertSame(403, $this->statusOf("$base/advanced"));
+    $this->assertSame(403, $this->statusOf("$base/settings/destination/add"));
+    $this->assertSame(403, $this->statusOf("$base/settings/destination/edit/private_files"));
+    $this->assertSame(403, $this->statusOf("$base/settings/source/add"));
+    $this->assertSame(403, $this->statusOf("$base/settings/source/edit/default_db"));
     $this->assertSame(200, $this->statusOf("$base/backups"));
     $this->assertSame(200, $this->statusOf("$base/schedule"));
     $this->assertSame(200, $this->statusOf("$base/settings"));
     $this->assertSame(200, $this->statusOf("$base/settings/destination"));
     $this->assertSame(200, $this->statusOf("$base/settings/source"));
+    $this->assertSame(200, $this->statusOf("$base/settings/destination/delete/private_files"));
+    $this->assertSame(200, $this->statusOf("$base/settings/source/delete/default_db"));
+    $this->assertSame(200, $this->statusOf("$base/schedule/add"));
+    $this->assertSame(200, $this->statusOf("$base/schedule/edit/daily_schedule"));
   }
 
   /**
-   * The super user is denied restore, download and manual backup too.
+   * The super user is denied the closed routes too.
    */
   public function testSuperUserDenied(): void {
     $access = $this->container->get('access_manager');
@@ -81,7 +89,13 @@ class BackupMigrateRestoreAccessTest extends KernelTestBase {
     $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.backup_download', $backup, $super_user));
     $this->assertFalse($access->checkNamedRoute('backup_migrate.quick_backup', [], $super_user));
     $this->assertFalse($access->checkNamedRoute('backup_migrate.advanced_backup', [], $super_user));
+    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.add_form', [], $super_user));
+    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.edit_form', ['backup_migrate_destination' => 'private_files'], $super_user));
+    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_source.add_form', [], $super_user));
+    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_source.edit_form', ['backup_migrate_source' => 'default_db'], $super_user));
     $this->assertTrue($access->checkNamedRoute('backup_migrate.backups', [], $super_user));
+    $this->assertTrue($access->checkNamedRoute('entity.backup_migrate_destination.collection', [], $super_user));
+    $this->assertTrue($access->checkNamedRoute('entity.backup_migrate_source.collection', [], $super_user));
     $this->assertTrue($access->checkNamedRoute('entity.backup_migrate_schedule.collection', [], $super_user));
   }
 

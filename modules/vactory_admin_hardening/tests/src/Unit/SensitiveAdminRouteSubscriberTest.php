@@ -141,7 +141,7 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
   }
 
   /**
-   * Restore, download and manual backup of backup_migrate are denied.
+   * Restore, download, manual backup, source and destination edits denied.
    *
    * Routes of backup_migrate 5.x (Redmine #73308).
    *
@@ -162,7 +162,15 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
       'entity.backup_migrate_schedule.collection' => "$base/schedule",
       'entity.backup_migrate_settings.collection' => "$base/settings",
       'entity.backup_migrate_destination.collection' => "$base/settings/destination",
+      'entity.backup_migrate_destination.add_form' => "$base/settings/destination/add",
+      'entity.backup_migrate_destination.edit_form' => "$base/settings/destination/edit/{backup_migrate_destination}",
+      'entity.backup_migrate_destination.delete_form' => "$base/settings/destination/delete/{backup_migrate_destination}",
       'entity.backup_migrate_source.collection' => "$base/settings/source",
+      'entity.backup_migrate_source.add_form' => "$base/settings/source/add",
+      'entity.backup_migrate_source.edit_form' => "$base/settings/source/edit/{backup_migrate_source}",
+      'entity.backup_migrate_source.delete_form' => "$base/settings/source/delete/{backup_migrate_source}",
+      'entity.backup_migrate_schedule.add' => "$base/schedule/add",
+      'entity.backup_migrate_schedule.edit_form' => "$base/schedule/edit/{backup_migrate_schedule}",
       'backup_migrate.restore.other' => "$base/restore/other",
     ]);
     $denied = [
@@ -171,6 +179,10 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
       'backup_migrate.restore',
       'entity.backup_migrate_destination.backup_restore',
       'entity.backup_migrate_destination.backup_download',
+      'entity.backup_migrate_destination.add_form',
+      'entity.backup_migrate_destination.edit_form',
+      'entity.backup_migrate_source.add_form',
+      'entity.backup_migrate_source.edit_form',
     ];
     foreach ($denied as $name) {
       $this->assertDenied($collection, $name);

@@ -129,7 +129,6 @@ class FrontClientScopesTest extends KernelTestBase {
       'user_registrationpassword',
       'ultimate_cron',
       'vactory_dynamic_field_dummy',
-      'backup_migrate',
       'captcha',
       'editor',
       'file_entity',
