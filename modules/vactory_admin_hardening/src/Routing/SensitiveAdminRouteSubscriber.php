@@ -24,7 +24,7 @@ use Symfony\Component\Routing\RouteCollection;
  * Every matching route is denied for everyone, including uid 1.
  *
  * The JSON routes of core that log in, send a password reset mail or create an
- * account are denied too: they do not apply the captcha of the matching forms.
+ * account are denied too (Redmine #73383).
  * The login route of the decoupled fronts ("POST /oauth/login-token") and the
  * HTML forms are not touched. A site that needs some of them lists them in
  * settings.php, then rebuilds the router ("drush cr"):
