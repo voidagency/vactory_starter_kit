@@ -197,7 +197,7 @@ vactory_decoupled.edit_live_mode:
     _controller: '\Drupal\vactory_decoupled\Controller\EditLiveMode::edit'
   methods: [POST]
   requirements:
-    _access: 'TRUE'
+    _permission: 'edit content live mode'
 
 vactory_decoupled.edit_live_mode_image:
   path: /api/edit_live_mode_image
@@ -205,7 +205,7 @@ vactory_decoupled.edit_live_mode_image:
     _controller: '\Drupal\vactory_decoupled\Controller\EditLiveMode::editImage'
   methods: [POST]
   requirements:
-    _access: 'TRUE'
+    _permission: 'edit content live mode'
 
 vactory_decoupled.duplicate_paragraph:
   path: /api/paragraph/duplicate

@@ -5,9 +5,13 @@ namespace Drupal\vactory_decoupled\Controller;
 use Drupal\block_content\Entity\BlockContent;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\File\Exception\FileException;
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
-use Drupal\Core\StreamWrapper\PublicStream;
-use Drupal\file\Entity\File;
+use Drupal\Core\Lock\LockAcquiringException;
+use Drupal\file\FileInterface;
+use Drupal\file\Upload\FileUploadHandlerInterface;
+use Drupal\file\Upload\FormUploadedFile;
 use Drupal\locale\StringDatabaseStorage;
 use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
@@ -21,6 +25,21 @@ use Symfony\Component\HttpFoundation\Response;
  * Edit Live Mode Endpoint.
  */
 class EditLiveMode extends ControllerBase {
+
+  /**
+   * Folder of the images uploaded in live mode.
+   */
+  const IMAGE_DESTINATION = 'public://live-mode-images';
+
+  /**
+   * Extensions of the images accepted in live mode.
+   */
+  const IMAGE_EXTENSIONS = 'png gif jpg jpeg webp';
+
+  /**
+   * Largest image accepted in live mode, in bytes (10 MB).
+   */
+  const IMAGE_MAX_SIZE = 10485760;
 
   /**
    * Language manager service.
@@ -37,14 +56,28 @@ class EditLiveMode extends ControllerBase {
   protected $fileSystem;
 
   /**
+   * The file upload handler of core.
+   *
+   * @var \Drupal\file\Upload\FileUploadHandlerInterface
+   */
+  protected $fileUploadHandler;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(
     StringDatabaseStorage $stringDatabaseStorage,
     FileSystemInterface $file_system,
+    ?FileUploadHandlerInterface $file_upload_handler = NULL,
   ) {
     $this->stringDatabaseStorage = $stringDatabaseStorage;
     $this->fileSystem = $file_system;
+    if (!$file_upload_handler) {
+      // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+      @trigger_error('Calling ' . __METHOD__ . '() without the $file_upload_handler argument is deprecated in vactory_starter_kit:3.4.2 and is required in vactory_starter_kit:4.0.0. Pass the file.upload_handler service. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
+      $file_upload_handler = \Drupal::service('file.upload_handler');
+    }
+    $this->fileUploadHandler = $file_upload_handler;
   }
 
   /**
@@ -53,7 +86,8 @@ class EditLiveMode extends ControllerBase {
   public static function create(ContainerInterface $container) {
     return new static(
       $container->get('locale.storage'),
-      $container->get('file_system')
+      $container->get('file_system'),
+      $container->get('file.upload_handler')
     );
   }
 
@@ -337,16 +371,10 @@ class EditLiveMode extends ControllerBase {
       ], Response::HTTP_BAD_REQUEST);
     }
 
-    // Move the file to Drupal's public file system.
-    $directory = PublicStream::basePath() . '/live-mode-images';
-    $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
-    $file->move($directory, $file->getClientOriginalName());
-
-    // Create the file entity.
-    $file_entity = File::create([
-      'uri' => 'public://live-mode-images/' . $file->getClientOriginalName(),
-    ]);
-    $file_entity->save();
+    $file_entity = $this->saveImage($file);
+    if ($file_entity instanceof JsonResponse) {
+      return $file_entity;
+    }
 
     // Create the media entity.
     $media = Media::create([
@@ -401,6 +429,51 @@ class EditLiveMode extends ControllerBase {
       'message' => $this->t('Image updated !'),
     ], 200);
 
+  }
+
+  /**
+   * Saves an uploaded image with the file upload handler of core.
+   *
+   * The file must be a png, gif, jpg, jpeg or webp image of at most 10 MB.
+   * Its name is sanitized by core, renamed if a file has the same name, and
+   * the file belongs to the current user.
+   *
+   * @param \Symfony\Component\HttpFoundation\File\UploadedFile $file
+   *   The uploaded file.
+   *
+   * @return \Drupal\file\FileInterface|\Symfony\Component\HttpFoundation\JsonResponse
+   *   The permanent file, or the error response.
+   */
+  protected function saveImage(UploadedFile $file): FileInterface|JsonResponse {
+    $destination = self::IMAGE_DESTINATION;
+    $this->fileSystem->prepareDirectory($destination, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+    $validators = [
+      'FileExtension' => ['extensions' => self::IMAGE_EXTENSIONS],
+      'FileIsImage' => [],
+      'FileSizeLimit' => ['fileLimit' => self::IMAGE_MAX_SIZE],
+    ];
+    try {
+      $result = $this->fileUploadHandler->handleFileUpload(new FormUploadedFile($file), $validators, $destination, FileExists::Rename);
+    }
+    catch (FileException | LockAcquiringException $e) {
+      $this->getLogger('vactory_decoupled')->error('Live mode image upload: @message', ['@message' => $e->getMessage()]);
+      return new JsonResponse([
+        'error' => 'The file could not be saved.',
+      ], Response::HTTP_INTERNAL_SERVER_ERROR);
+    }
+    if ($result->hasViolations()) {
+      $messages = [];
+      foreach ($result->getViolations() as $violation) {
+        $messages[] = strip_tags((string) $violation->getMessage());
+      }
+      return new JsonResponse([
+        'error' => implode(' ', $messages),
+      ], Response::HTTP_BAD_REQUEST);
+    }
+    $file_entity = $result->getFile();
+    $file_entity->setPermanent();
+    $file_entity->save();
+    return $file_entity;
   }
 
   /**
