@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_admin_hardening\Kernel;
 
+use Drupal\Core\Menu\MenuTreeParameters;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\User;
@@ -9,7 +10,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Restore and download of backup_migrate go through Drush only.
+ * Restore, download and manual backup of backup_migrate go through Drush.
  *
  * Redmine #73308: requests to the real routes of backup_migrate, by an
  * administrator who has every permission.
@@ -49,34 +50,58 @@ class BackupMigrateRestoreAccessTest extends KernelTestBase {
   }
 
   /**
-   * Restore and download answer 403, backup pages 200.
+   * Restore, download and manual backup answer 403, the other pages 200.
    */
   public function testRestoreDeniedBackupAllowed(): void {
     $base = '/admin/config/development/backup_migrate';
     $this->assertSame(403, $this->statusOf("$base/restore"));
     $this->assertSame(403, $this->statusOf("$base/settings/destination/backups/private_files/restore/backup.mysql.gz"));
     $this->assertSame(403, $this->statusOf("$base/settings/destination/backups/private_files/download/backup.mysql.gz"));
-    $this->assertSame(200, $this->statusOf($base));
+    $this->assertSame(403, $this->statusOf($base));
+    $this->assertSame(403, $this->statusOf("$base/advanced"));
     $this->assertSame(200, $this->statusOf("$base/backups"));
+    $this->assertSame(200, $this->statusOf("$base/schedule"));
     $this->assertSame(200, $this->statusOf("$base/settings"));
+    $this->assertSame(200, $this->statusOf("$base/settings/destination"));
+    $this->assertSame(200, $this->statusOf("$base/settings/source"));
   }
 
   /**
-   * The super user is denied restore and download too.
+   * The super user is denied restore, download and manual backup too.
    */
   public function testSuperUserDenied(): void {
     $access = $this->container->get('access_manager');
     $super_user = User::load(1);
+    $backup = [
+      'backup_migrate_destination' => 'private_files',
+      'backup_id' => 'backup.mysql.gz',
+    ];
     $this->assertFalse($access->checkNamedRoute('backup_migrate.restore', [], $super_user));
-    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.backup_restore', [
-      'backup_migrate_destination' => 'private_files',
-      'backup_id' => 'backup.mysql.gz',
-    ], $super_user));
-    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.backup_download', [
-      'backup_migrate_destination' => 'private_files',
-      'backup_id' => 'backup.mysql.gz',
-    ], $super_user));
-    $this->assertTrue($access->checkNamedRoute('backup_migrate.quick_backup', [], $super_user));
+    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.backup_restore', $backup, $super_user));
+    $this->assertFalse($access->checkNamedRoute('entity.backup_migrate_destination.backup_download', $backup, $super_user));
+    $this->assertFalse($access->checkNamedRoute('backup_migrate.quick_backup', [], $super_user));
+    $this->assertFalse($access->checkNamedRoute('backup_migrate.advanced_backup', [], $super_user));
+    $this->assertTrue($access->checkNamedRoute('backup_migrate.backups', [], $super_user));
+    $this->assertTrue($access->checkNamedRoute('entity.backup_migrate_schedule.collection', [], $super_user));
+  }
+
+  /**
+   * The "Backup and Migrate" entry leaves the administration menu.
+   *
+   * Its parent link points to the manual backup form, so its children (saved
+   * backups, schedule, settings) go with it; their pages stay reachable.
+   */
+  public function testAdminMenuEntryHidden(): void {
+    $this->container->get('plugin.manager.menu.link')->rebuild();
+    $tree = $this->container->get('menu.link_tree');
+    $parameters = (new MenuTreeParameters())->setRoot('system.admin_config_development')->excludeRoot();
+    $manipulators = [
+      ['callable' => 'menu.default_tree_manipulators:checkAccess'],
+    ];
+    $tree_items = $tree->transform($tree->load('admin', $parameters), $manipulators);
+    $visible = array_keys(array_filter($tree_items, fn ($item) => $item->access->isAllowed()));
+    $this->assertContains('system.performance_settings', $visible);
+    $this->assertNotContains('backup_migrate.quick_backup', $visible);
   }
 
   /**

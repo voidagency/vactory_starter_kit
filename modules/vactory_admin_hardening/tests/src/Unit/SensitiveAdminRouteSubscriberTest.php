@@ -141,7 +141,7 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
   }
 
   /**
-   * Restore and download of backup_migrate are denied, the rest is not.
+   * Restore, download and manual backup of backup_migrate are denied.
    *
    * Routes of backup_migrate 5.x (Redmine #73308).
    *
@@ -166,6 +166,8 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
       'backup_migrate.restore.other' => "$base/restore/other",
     ]);
     $denied = [
+      'backup_migrate.quick_backup',
+      'backup_migrate.advanced_backup',
       'backup_migrate.restore',
       'entity.backup_migrate_destination.backup_restore',
       'entity.backup_migrate_destination.backup_download',
