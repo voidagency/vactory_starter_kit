@@ -105,7 +105,9 @@ class WebformConfigurationAccessTest extends VactoryExistingSiteBase {
       'headers' => ['Accept' => 'application/vnd.api+json'],
       'http_errors' => FALSE,
     ]);
-    $this->assertSame(403, $response->getStatusCode());
+    // The webform entity type is internal (Redmine #73265): JSON:API has no
+    // resource for it, so the request gets 404, not 403.
+    $this->assertSame(404, $response->getStatusCode());
     $this->assertStringNotContainsString('Config access test', (string) $response->getBody());
   }
 
