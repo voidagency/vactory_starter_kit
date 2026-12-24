@@ -2,9 +2,9 @@ vactory_project_progress.post:
   path: 'project-progress/post'
   defaults:
     _controller: '\Drupal\vactory_project_progress\Controller\VactoryProjectProgressApi::postResult'
-  methods:  [POST]
+  methods: [POST]
   requirements:
-    _access: 'TRUE'
+    _user_is_logged_in: 'TRUE'
 vactory_project_progress.get:
   path: 'project-progress/get'
   defaults:
@@ -12,6 +12,6 @@ vactory_project_progress.get:
     _disable_route_normalizer: 'TRUE'
   methods: [GET]
   requirements:
-   _permission: 'access content'
+    _user_is_logged_in: 'TRUE'
   options:
     _is_jsonapi: 1
