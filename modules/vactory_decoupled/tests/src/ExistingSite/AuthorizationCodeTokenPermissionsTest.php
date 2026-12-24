@@ -258,6 +258,10 @@ class AuthorizationCodeTokenPermissionsTest extends VactoryExistingSiteBase {
     // vactory_admin_hardening (Redmine #73383). A fresh browser session: a
     // second call in the same test must not reuse the first account.
     $this->getSession()->reset();
+    // The link signs the last login time: a previous login in the same test
+    // makes the hash of the in-memory account stale (core reloads it too, in
+    // UiHelperTrait::drupalLogin()).
+    $account = \Drupal::entityTypeManager()->getStorage('user')->loadUnchanged($account->id());
     $this->drupalGet(user_pass_reset_url($account) . '/login', [
       'query' => ['destination' => 'session/token'],
     ]);
