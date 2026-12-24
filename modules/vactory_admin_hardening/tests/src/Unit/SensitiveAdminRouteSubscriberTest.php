@@ -141,6 +141,43 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
   }
 
   /**
+   * The restoration of backup_migrate is denied, the rest of it is not.
+   *
+   * Routes of backup_migrate 5.x (Redmine #73308).
+   *
+   * @covers ::alterRoutes
+   */
+  public function testBackupMigrateRoutes(): void {
+    $base = '/admin/config/development/backup_migrate';
+    $destination = "$base/settings/destination/backups/{backup_migrate_destination}";
+    $collection = $this->alter([
+      'backup_migrate.restore' => "$base/restore",
+      'entity.backup_migrate_destination.backup_restore' => "$destination/restore/{backup_id}",
+      'backup_migrate.quick_backup' => $base,
+      'backup_migrate.advanced_backup' => "$base/advanced",
+      'backup_migrate.backups' => "$base/backups",
+      'entity.backup_migrate_destination.backups' => $destination,
+      'entity.backup_migrate_destination.backup_download' => "$destination/download/{backup_id}",
+      'entity.backup_migrate_destination.backup_delete' => "$destination/delete/{backup_id}",
+      'entity.backup_migrate_schedule.collection' => "$base/schedule",
+      'entity.backup_migrate_settings.collection' => "$base/settings",
+      'entity.backup_migrate_destination.collection' => "$base/settings/destination",
+      'entity.backup_migrate_source.collection' => "$base/settings/source",
+      'backup_migrate.restore.other' => "$base/restore/other",
+    ]);
+    $denied = [
+      'backup_migrate.restore',
+      'entity.backup_migrate_destination.backup_restore',
+    ];
+    foreach ($denied as $name) {
+      $this->assertDenied($collection, $name);
+    }
+    foreach (array_diff(array_keys($collection->all()), $denied) as $name) {
+      $this->assertUntouched($collection, $name);
+    }
+  }
+
+  /**
    * Denying replaces nothing else and leaves the rest of the collection alone.
    *
    * @covers ::alterRoutes

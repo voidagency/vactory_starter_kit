@@ -18,6 +18,12 @@ use Symfony\Component\Routing\RouteCollection;
  *   arbitrary config entities. Features has its own UI under
  *   "/admin/config/development/features" (routes named "features.*") which is
  *   intentionally NOT blocked.
+ * - The restoration of backup_migrate (Redmine #73308): its restore page,
+ *   which takes an uploaded file, and the restore of a backup kept in a
+ *   destination. Both replace the database. Backup, the list of backups and
+ *   the settings stay reachable. backup_migrate 5.x has no Drush command to
+ *   restore: restore a dump with "drush sql:cli < backup.sql" (gunzip it
+ *   first if it is compressed).
  *
  * Every matching route is denied for everyone, including uid 1.
  */
@@ -28,7 +34,8 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
    *
    * "/admin/config/development/configuration" matches the core config UI but
    * not "/admin/config/development/features" (Features), nor
-   * "/admin/config/development/backup_migrate" (the unrelated backup module).
+   * "/admin/config/development/backup_migrate" (backup_migrate: only its
+   * restore routes are denied, by name).
    */
   protected const DENIED_PATH_PREFIXES = [
     // Migrate framework UI.
@@ -48,6 +55,17 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
   protected const DENIED_ROUTE_NAME_PREFIXES = [
     'jsonapi.migration--',
     'jsonapi.migration_group--',
+  ];
+
+  /**
+   * Route names denied over HTTP, matched exactly.
+   *
+   * The restore routes of backup_migrate 5.x: upload of a file to restore, and
+   * restore of a backup kept in a destination.
+   */
+  protected const DENIED_ROUTE_NAMES = [
+    'backup_migrate.restore',
+    'entity.backup_migrate_destination.backup_restore',
   ];
 
   /**
@@ -75,9 +93,12 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
   }
 
   /**
-   * Whether a route name starts with one of the denied prefixes.
+   * Whether a route name is denied, or starts with a denied prefix.
    */
   protected function matchesName(string $name): bool {
+    if (in_array($name, self::DENIED_ROUTE_NAMES, TRUE)) {
+      return TRUE;
+    }
     foreach (self::DENIED_ROUTE_NAME_PREFIXES as $prefix) {
       if (str_starts_with($name, $prefix)) {
         return TRUE;
