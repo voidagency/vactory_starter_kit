@@ -8,6 +8,7 @@ use Drupal\Core\Site\Settings;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\symfony_mailer\Entity\MailerTransport;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @coversDefaultClass \Drupal\vactory_decoupled\InternalEntityTypes
  * @group vactory_decoupled
  */
+#[RunTestsInSeparateProcesses]
 class InternalEntityTypesTest extends KernelTestBase {
 
   use UserCreationTrait;
