@@ -2,7 +2,8 @@ vactory_video_ask.post:
   path: 'videoask/post'
   defaults:
     _controller: '\Drupal\vactory_video_ask\Controller\VactoryVideoAskApi::postResult'
-  methods:  [POST]
+  methods: [POST]
   requirements:
-    _access: 'TRUE'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
 
