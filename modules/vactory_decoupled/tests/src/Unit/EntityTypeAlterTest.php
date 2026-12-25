@@ -65,6 +65,10 @@ class EntityTypeAlterTest extends UnitTestCase {
     vactory_decoupled_entity_type_alter($entity_types);
     $this->assertTrue($entity_types['mailer_transport']->isInternal());
     $this->assertTrue($entity_types['webform']->isInternal());
+    $this->assertTrue($entity_types['backup_migrate_destination']->isInternal());
+    $this->assertTrue($entity_types['backup_migrate_settings']->isInternal());
+    $this->assertTrue($entity_types['backup_migrate_schedule']->isInternal());
+    $this->assertTrue($entity_types['backup_migrate_source']->isInternal());
     $this->assertFalse($entity_types['block']->isInternal());
   }
 
@@ -84,7 +88,16 @@ class EntityTypeAlterTest extends UnitTestCase {
    */
   private function configEntityTypes(): array {
     $entity_types = ['node' => $this->entityTypeExpectingConstraint()];
-    foreach (['block', 'mailer_transport', 'webform'] as $id) {
+    $ids = [
+      'block',
+      'mailer_transport',
+      'webform',
+      'backup_migrate_destination',
+      'backup_migrate_schedule',
+      'backup_migrate_settings',
+      'backup_migrate_source',
+    ];
+    foreach ($ids as $id) {
       $entity_types[$id] = new ConfigEntityType(['id' => $id, 'provider' => 'test', 'config_prefix' => $id]);
     }
     return $entity_types;

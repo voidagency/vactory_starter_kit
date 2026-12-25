@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
+use Drupal\Core\Site\Settings;
 use Drupal\Core\Url;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use GuzzleHttp\Cookie\CookieJar;
@@ -9,8 +10,11 @@ use GuzzleHttp\Cookie\CookieJar;
 /**
  * Characterization of the cookie login over HTTP (user.login.http).
  *
- * Login, session status and logout in JSON, and the espace privé login page
- * (Redmine #72180, before simple_oauth 6 and social_auth 4).
+ * The JSON login and password routes of core answer 403 with
+ * vactory_admin_hardening, on the login path of the espace privé too
+ * (Redmine #73383). The behavior of core when they are reopened is covered by
+ * the kernel test CoreJsonUserRoutesTest of vactory_admin_hardening. Before
+ * that, this test froze the login, status and logout in JSON (Redmine #72180).
  *
  * @group vactory_decoupled
  * @group vactory_auth_characterization
@@ -20,7 +24,11 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
   /**
    * {@inheritdoc}
    */
-  protected array $modulesToInstall = ['vactory_decoupled', 'vactory_espace_prive'];
+  protected array $modulesToInstall = [
+    'vactory_decoupled',
+    'vactory_espace_prive',
+    'vactory_admin_hardening',
+  ];
 
   /**
    * Password of the test account.
@@ -32,45 +40,36 @@ class UserLoginHttpCharacterizationTest extends VactoryExistingSiteBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    if (Settings::get('vactory_admin_hardening_allow_core_json_user_routes')) {
+      $this->markTestSkipped('The site reopens core JSON user routes in settings.php.');
+    }
     // No reCAPTCHA on the login routes for the test.
     $this->modifyConfigValue('vactory_decoupled.settings', 'routes', '');
   }
 
   /**
-   * Login, status, logout; wrong password and blocked account refused.
+   * Login and password answer 403, on the espace privé login path too.
+   *
+   * The session status stays open.
    */
-  public function testLoginStatusLogout(): void {
+  public function testClosedByAdminHardening(): void {
     $account = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD]);
-    $jar = new CookieJar();
-
-    $this->assertSame('0', $this->send('GET', $this->path('user.login_status.http'), $jar)['raw']);
-
-    $login = $this->send('POST', $this->path('user.login.http'), $jar, [
+    // vactory_espace_prive moves the JSON login route to its login path.
+    $this->assertSame(
+      $this->path('vactory_espace_prive.login', [], NULL),
+      $this->path('user.login.http', [], NULL),
+      'The JSON login route is on the espace privé login path',
+    );
+    $login = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
       'name' => $account->getAccountName(),
       'pass' => self::PASSWORD,
     ]);
-    $this->assertSame(200, $login['status'], $login['raw']);
-    $this->assertSame((string) $account->id(), (string) $login['body']['current_user']['uid']);
-    $this->assertNotEmpty($login['body']['csrf_token']);
-    $this->assertNotEmpty($login['body']['logout_token']);
-    $this->assertSame('1', $this->send('GET', $this->path('user.login_status.http'), $jar)['raw']);
-
-    $logout = $this->send('POST', $this->path('user.logout.http', ['token' => $login['body']['logout_token']]), $jar);
-    $this->assertSame(204, $logout['status'], $logout['raw']);
-    $this->assertSame('0', $this->send('GET', $this->path('user.login_status.http'), $jar)['raw']);
-
-    $wrong = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
+    $this->assertSame(403, $login['status'], $login['raw']);
+    $pass = $this->send('POST', $this->path('user.pass.http'), new CookieJar(), [
       'name' => $account->getAccountName(),
-      'pass' => 'wrong',
     ]);
-    $this->assertSame(400, $wrong['status'], $wrong['raw']);
-
-    $account->block()->save();
-    $blocked = $this->send('POST', $this->path('user.login.http'), new CookieJar(), [
-      'name' => $account->getAccountName(),
-      'pass' => self::PASSWORD,
-    ]);
-    $this->assertSame(400, $blocked['status'], $blocked['raw']);
+    $this->assertSame(403, $pass['status'], $pass['raw']);
+    $this->assertSame('0', $this->send('GET', $this->path('user.login_status.http'), new CookieJar())['raw']);
   }
 
   /**
