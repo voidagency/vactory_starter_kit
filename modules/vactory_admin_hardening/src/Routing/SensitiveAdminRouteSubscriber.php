@@ -47,6 +47,16 @@ use Symfony\Component\Routing\RouteCollection;
  * Only the boolean TRUE reopens all of them; any other value is read as a list
  * of route names, and a name that is not one of these routes is logged as a
  * warning on the "vactory_admin_hardening" channel.
+ *
+ * The page of a file (File Entity) is an administration page: it asks for the
+ * "access administration pages" permission on top of the access to the file
+ * (Redmine #73393). The file itself stays at its own address. A project that
+ * publishes these pages opens them again in settings.php, then rebuilds the
+ * router:
+ *
+ * @code
+ * $settings['vactory_admin_hardening_public_file_pages'] = TRUE;
+ * @endcode
  */
 class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
 
@@ -118,6 +128,16 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
   protected const ALLOW_CORE_JSON_USER_ROUTES_SETTING = 'vactory_admin_hardening_allow_core_json_user_routes';
 
   /**
+   * Page of a file, from File Entity.
+   */
+  protected const FILE_PAGE_ROUTE = 'entity.file.canonical';
+
+  /**
+   * Setting that gives the pages of files back to everyone: TRUE only.
+   */
+  protected const PUBLIC_FILE_PAGES_SETTING = 'vactory_admin_hardening_public_file_pages';
+
+  /**
    * Constructs the subscriber.
    *
    * @param \Psr\Log\LoggerInterface|null $logger
@@ -139,6 +159,9 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
     foreach ($this->deniedCoreJsonUserRoutes() as $name) {
       // By name: vactory_espace_prive moves "user.login.http" to its own path.
       $collection->get($name)?->setRequirement('_access', 'FALSE');
+    }
+    if (Settings::get(self::PUBLIC_FILE_PAGES_SETTING, FALSE) !== TRUE) {
+      $collection->get(self::FILE_PAGE_ROUTE)?->setRequirement('_permission', 'access administration pages');
     }
   }
 
