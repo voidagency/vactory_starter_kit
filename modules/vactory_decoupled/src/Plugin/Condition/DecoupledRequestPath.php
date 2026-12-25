@@ -32,8 +32,14 @@ class DecoupledRequestPath extends RequestPath
 
     $path = $this->getContextValue('path');
 
-    // Do not trim a trailing slash if that is the complete path.
-    $path = $path === '/' ? $path : rtrim($path, '/');
+    // An absent block context must not match the front page.
+    if ($path === NULL || $path === '') {
+      return FALSE;
+    }
+    $path = rtrim($path, '/');
+    if ($path === '') {
+      $path = '/';
+    }
     $path_alias = mb_strtolower($this->aliasManager->getAliasByPath($path));
 
     return $this->pathMatcher->matchPath($path_alias, $pages) || (($path != $path_alias) && $this->pathMatcher->matchPath($path, $pages));
