@@ -549,7 +549,7 @@ class EditLiveMode extends ControllerBase {
    * Whether a value is a template delta: an integer zero or greater.
    */
   private function isTemplateDelta($delta): bool {
-    return is_int($delta) ? $delta >= 0 : is_string($delta) && preg_match('/^(0|[1-9][0-9]*)$/', $delta) === 1;
+    return is_int($delta) ? $delta >= 0 : is_string($delta) && preg_match('/^(0|[1-9]\d*)$/D', $delta) === 1;
   }
 
   /**
