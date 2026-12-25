@@ -66,6 +66,17 @@ services:
     tags:
       - { name: event_subscriber }
 
+  vactory_decoupled.jsonapi_user_flood_subscriber:
+    class: Drupal\vactory_decoupled\EventSubscriber\JsonApiUserFloodSubscriber
+    arguments: ['@flood', '@logger.factory', '@settings']
+    tags:
+      - { name: event_subscriber }
+
+  vactory_decoupled.user_resources_route_subscriber:
+    class: Drupal\vactory_decoupled\Routing\UserResourcesRouteSubscriber
+    tags:
+      - { name: event_subscriber }
+
   vactory_decoupled.user_registration_fields_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
     arguments: ['@config.factory', '@entity_field.manager', '@jsonapi.resource_type.repository']

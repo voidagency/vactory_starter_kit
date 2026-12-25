@@ -4,6 +4,7 @@ namespace Drupal\vactory_decoupled\EventSubscriber;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Logger\LoggerChannelFactory;
 use Drupal\jsonapi\JsonApiResource\ErrorCollection;
 use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
@@ -11,8 +12,10 @@ use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\NullIncludedData;
 use Drupal\jsonapi\ResourceResponse;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Routing\Route;
 use ReCaptcha\ReCaptcha;
 use Drupal\recaptcha\ReCaptcha\RequestMethod\Drupal8Post;
 use Drupal\jsonapi\Exception\EntityAccessDeniedHttpException;
@@ -50,7 +53,7 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
+  public static function getSubscribedEvents(): array {
     $events = [];
     $events[KernelEvents::REQUEST][] = ['onKernelRequest'];
     return $events;
@@ -69,22 +72,12 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
       return;
     }
 
-    $secure_routes_raw = $this->config->get('vactory_decoupled.settings')
-      ->get('routes', '');
-    $secure_routes = is_string($secure_routes_raw) ? explode("\n", $secure_routes_raw) : [];
-    $secure_routes = array_map(function ($route) {
-      return trim($route);
-    }, $secure_routes);
-
-    $path = $request->getPathInfo();
-    $is_path_protected = array_search($path, $secure_routes) !== FALSE;
-
-    if (!$is_path_protected) {
+    if (!$this->isProtected($request)) {
       return;
     }
 
     $payload = json_decode($request->getContent(), TRUE);
-    $recaptcha_token = isset($payload['g-recaptcha-response']) ? $payload['g-recaptcha-response'] : $request->get('g-recaptcha-response', "");
+    $recaptcha_token = $payload['g-recaptcha-response'] ?? $request->get('g-recaptcha-response', "");
     $isValid = $this->isValidRecaptchaToken($recaptcha_token);
 
     // Bail out.
@@ -99,6 +92,81 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
     ]);
     // Calling RequestEvent::setResponse() also stops propagation of event.
     $event->setResponse($response);
+  }
+
+  /**
+   * Tells whether the request is protected (vactory_decoupled.settings:routes).
+   *
+   * Each line of the setting is a path or a route name. A path matches
+   * without its language prefix, whatever its case and its trailing slash:
+   * "/fr/api/user/user" protects /api/user/user in every language. It is
+   * compared with the requested path and with the path of the matched route.
+   * A line without a leading slash is a route name, compared with the matched
+   * route. Redmine #73384.
+   *
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The request, after routing.
+   *
+   * @return bool
+   *   TRUE if a line of the setting matches the request.
+   */
+  public function isProtected(Request $request): bool {
+    $lines = $this->config->get('vactory_decoupled.settings')->get('routes');
+    $lines = array_filter(array_map('trim', explode("\n", is_string($lines) ? $lines : '')));
+    if (!$lines) {
+      return FALSE;
+    }
+    $prefixes = $this->languagePrefixes();
+    $paths = [$this->normalizePath($request->getPathInfo(), $prefixes)];
+    $route = $request->attributes->get(RouteObjectInterface::ROUTE_OBJECT);
+    if ($route instanceof Route) {
+      $paths[] = $this->normalizePath($route->getPath(), []);
+    }
+    $route_name = $request->attributes->get(RouteObjectInterface::ROUTE_NAME);
+    foreach ($lines as $line) {
+      $matches = str_starts_with($line, '/')
+        ? in_array($this->normalizePath($line, $prefixes), $paths, TRUE)
+        : $line === $route_name;
+      if ($matches) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Returns a path lower-cased, without trailing slash nor language prefix.
+   *
+   * @param string $path
+   *   The path.
+   * @param string[] $prefixes
+   *   The language prefixes, lower-cased.
+   *
+   * @return string
+   *   The normalized path.
+   */
+  protected function normalizePath(string $path, array $prefixes): string {
+    $segments = explode('/', trim(mb_strtolower($path), '/'));
+    if (count($segments) > 1 && in_array($segments[0], $prefixes, TRUE)) {
+      array_shift($segments);
+    }
+    return '/' . implode('/', $segments);
+  }
+
+  /**
+   * Returns the language prefixes of the site, lower-cased.
+   *
+   * @return string[]
+   *   The non-empty path prefixes of language.negotiation:url.prefixes, none
+   *   when languages are negotiated by domain.
+   */
+  protected function languagePrefixes(): array {
+    $negotiation = $this->config->get('language.negotiation');
+    if (($negotiation->get('url.source') ?? 'path_prefix') !== 'path_prefix') {
+      return [];
+    }
+    $prefixes = $negotiation->get('url.prefixes') ?? [];
+    return array_values(array_filter(array_map('mb_strtolower', (array) $prefixes)));
   }
 
   /**

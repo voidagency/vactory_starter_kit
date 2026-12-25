@@ -24,11 +24,19 @@ class DecoupledSettingsForm extends ConfigFormBase {
   protected $registrationFields;
 
   /**
+   * The route provider.
+   *
+   * @var \Drupal\Core\Routing\RouteProviderInterface
+   */
+  protected $routeProvider;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
     $instance = parent::create($container);
     $instance->registrationFields = $container->get('vactory_decoupled.user_registration_fields_subscriber');
+    $instance->routeProvider = $container->get('router.route_provider');
     return $instance;
   }
 
@@ -96,7 +104,7 @@ class DecoupledSettingsForm extends ConfigFormBase {
       '#type' => 'textarea',
       '#title' => t('Routes'),
       '#default_value' => $config->get('routes'),
-      '#description' => t("Enter one value per line. <b>E.g</b>: /en/api/user/register"),
+      '#description' => t("POST requests on these routes need a valid reCAPTCHA token. Enter one value per line: a path, which matches in every language (<b>E.g</b>: /api/user/register), or a route name (<b>E.g</b>: jsonapi_user_resources.password_reset)."),
     ];
 
     $node_types = NodeType::loadMultiple();
@@ -170,6 +178,28 @@ class DecoupledSettingsForm extends ConfigFormBase {
     ];
 
     return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A line of the reCAPTCHA routes without leading slash must be the name of
+   * an existing route.
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state) {
+    parent::validateForm($form, $form_state);
+    $lines = array_filter(array_map('trim', explode("\n", (string) $form_state->getValue('routes'))));
+    $names = array_values(array_filter($lines, static fn(string $line) => !str_starts_with($line, '/')));
+    if (!$names) {
+      return;
+    }
+    $found = array_keys($this->routeProvider->getRoutesByNames($names));
+    $unknown = array_diff($names, $found);
+    if ($unknown) {
+      $form_state->setErrorByName('routes', $this->t('Unknown route name: @names. Enter a path starting with "/" or the name of an existing route.', [
+        '@names' => implode(', ', $unknown),
+      ]));
+    }
   }
 
   /**
