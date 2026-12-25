@@ -97,7 +97,7 @@ class UserRegistrationRolesSubscriber implements EventSubscriberInterface {
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
+  public static function getSubscribedEvents(): array {
     // Run early (high priority) so roles are set before any other subscriber
     // acts on the account.
     return [

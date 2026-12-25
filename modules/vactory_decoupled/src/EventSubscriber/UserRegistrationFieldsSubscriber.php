@@ -2,12 +2,16 @@
 
 namespace Drupal\vactory_decoupled\EventSubscriber;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\jsonapi_user_resources\Events\RegistrationEvent;
 use Drupal\jsonapi_user_resources\Events\UserResourcesEvents;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Limits the fields a JSON:API registration may set on the new account.
@@ -19,7 +23,12 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * Roles and status stay accepted but are decided by the site (roles by
  * UserRegistrationRolesSubscriber, status by the registration resource).
  * Any other field sent is refused with a 403 response naming the fields, as
- * JSON:API does when a field may not be set.
+ * JSON:API does when a field may not be set. The account number and the UUID
+ * are never accepted: the site assigns them.
+ *
+ * The payload is checked on the request, before the registration resource
+ * builds the account, then again on the registration validate event, before
+ * the account is saved.
  *
  * @see \Drupal\vactory_decoupled\EventSubscriber\UserRegistrationRolesSubscriber
  * @see \Drupal\jsonapi_user_resources\Resource\Registration
@@ -50,6 +59,11 @@ class UserRegistrationFieldsSubscriber implements EventSubscriberInterface {
   protected $configFactory;
 
   /**
+   * Route of the JSON:API registration resource.
+   */
+  const ROUTE = 'jsonapi_user_resources.registration';
+
+  /**
    * The entity field manager.
    *
    * @var \Drupal\Core\Entity\EntityFieldManagerInterface
@@ -57,11 +71,56 @@ class UserRegistrationFieldsSubscriber implements EventSubscriberInterface {
   protected $entityFieldManager;
 
   /**
+   * The JSON:API resource type repository.
+   *
+   * @var \Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface
+   */
+  protected $resourceTypeRepository;
+
+  /**
    * Constructs the subscriber.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, EntityFieldManagerInterface $entity_field_manager) {
+  public function __construct(ConfigFactoryInterface $config_factory, EntityFieldManagerInterface $entity_field_manager, ResourceTypeRepositoryInterface $resource_type_repository) {
     $this->configFactory = $config_factory;
     $this->entityFieldManager = $entity_field_manager;
+    $this->resourceTypeRepository = $resource_type_repository;
+  }
+
+  /**
+   * Refuses a registration request whose payload sets a field not accepted.
+   *
+   * Runs before the registration resource builds the account from the
+   * payload, so a refused field never reaches the account.
+   *
+   * @param \Symfony\Component\HttpKernel\Event\RequestEvent $event
+   *   The request event.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+   *   When the payload sets a field that is not accepted, or the UUID.
+   */
+  public function onRequest(RequestEvent $event) {
+    $request = $event->getRequest();
+    if ($request->attributes->get('_route') !== self::ROUTE) {
+      return;
+    }
+    $data = Json::decode((string) $request->getContent())['data'] ?? NULL;
+    if (!is_array($data)) {
+      return;
+    }
+    $public_names = array_merge(
+      array_keys((array) ($data['attributes'] ?? [])),
+      array_keys((array) ($data['relationships'] ?? []))
+    );
+    $refused = isset($data['id']) ? ['id'] : [];
+    $resource_type = $this->resourceTypeRepository->get('user', 'user');
+    $accepted = $this->acceptedFields();
+    foreach ($public_names as $public_name) {
+      $internal_name = $resource_type ? $resource_type->getInternalName($public_name) : $public_name;
+      if (!in_array($internal_name, $accepted, TRUE)) {
+        $refused[] = $public_name;
+      }
+    }
+    $this->refuse($refused);
   }
 
   /**
@@ -86,6 +145,19 @@ class UserRegistrationFieldsSubscriber implements EventSubscriberInterface {
         $refused[] = $public_name;
       }
     }
+    $this->refuse($refused);
+  }
+
+  /**
+   * Refuses the registration when fields were refused.
+   *
+   * @param string[] $refused
+   *   Public names of the refused fields.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+   *   When at least one field is refused.
+   */
+  protected function refuse(array $refused): void {
     if ($refused) {
       throw new AccessDeniedHttpException(sprintf('The following fields cannot be set on registration: %s.', implode(', ', $refused)));
     }
@@ -125,10 +197,12 @@ class UserRegistrationFieldsSubscriber implements EventSubscriberInterface {
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
-    // Run before UserRegistrationRolesSubscriber (1000) and any other
-    // subscriber: a refused payload stops the registration first.
+  public static function getSubscribedEvents(): array {
+    // On the request, after routing (32). On validate, before
+    // UserRegistrationRolesSubscriber (1000) and any other subscriber: a
+    // refused payload stops the registration first.
     return [
+      KernelEvents::REQUEST => ['onRequest', 0],
       UserResourcesEvents::REGISTRATION_VALIDATE => [
         'onRegistrationValidate',
         1010,

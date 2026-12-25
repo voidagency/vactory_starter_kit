@@ -104,9 +104,6 @@ class JsonapiSettingsInstallTest extends KernelTestBase {
       'user_registrationpassword',
       'ultimate_cron',
       'vactory_dynamic_field_dummy',
-      // Needed by the JSON:API resources of vactory_decoupled; installed by
-      // the profile in a site install.
-      'backup_migrate',
       'captcha',
       'editor',
       'file_entity',

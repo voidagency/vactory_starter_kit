@@ -1,5 +1,5 @@
 name: 'Vactory Admin Hardening'
 type: module
-description: 'Denies web access to sensitive administration surfaces (migrate UI and core configuration import/export/sync UI) and to the core JSON login, password reset and registration routes. Administration goes through the command line (Drush) or Features; the JSON user routes can be reopened in settings.php.'
+description: 'Denies web access to sensitive administration surfaces (migrate UI, core configuration import/export/sync UI, restore, download and manual backup forms of backup_migrate) and to the core JSON login, password reset and registration routes. Administration goes through the command line (Drush) or Features; the JSON user routes can be reopened in settings.php.'
 package: Vactory
 core_version_requirement: ^10.3 || ^11
