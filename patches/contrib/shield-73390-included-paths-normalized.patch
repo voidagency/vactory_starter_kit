@@ -1,0 +1,166 @@
+shield 8.x-1.11: included paths are compared with the normalized path.
+
+With "only protect the listed paths" (method: 1), a listed path is compared,
+without regard to case, with the requested path and with its decoded forms,
+and with the alias and system path stored for them: the forms core resolves
+a path from. The other mode (method: 0) and paths that are not listed are
+unchanged. Redmine #73390.
+
+diff --git a/src/ShieldMiddleware.php b/src/ShieldMiddleware.php
+--- a/src/ShieldMiddleware.php
++++ b/src/ShieldMiddleware.php
+@@ -688,6 +688,12 @@
+       }
+     }
+ 
++    // In include mode the configured paths are what Shield protects, so they
++    // are compared with the path in every form core resolves it from.
++    if ($method == self::INCLUDE_METHOD) {
++      return !$this->matchIncludedPath($request->getPathInfo(), $paths_to_check);
++    }
++
+     // Shield runs before Drupal's own kernel_pre_handle middleware, so the
+     // incoming URL is all that can safely be inspected here. Anything routed
+     // through the path alias manager, the language manager or the path matcher
+@@ -719,6 +725,112 @@
+   }
+ 
+   /**
++   * Checks whether one of the included paths names the requested path.
++   *
++   * Core decodes the requested path, strips the language prefix, resolves the
++   * alias and matches the routes without regard to case. The included paths
++   * are therefore compared, without regard to case, with the path as it was
++   * requested and with its decoded forms, and with the alias and the system
++   * path the storage holds for each of them.
++   *
++   * Exclude mode does not come here: its paths open the site up, so they keep
++   * being compared with the path as it was requested.
++   *
++   * @param string $requested_path
++   *   The path of the request, as sent by the client.
++   * @param string $patterns
++   *   The configured paths.
++   *
++   * @return bool
++   *   TRUE if the requested path is one of the included paths.
++   */
++  protected function matchIncludedPath(string $requested_path, string $patterns): bool {
++    foreach ($this->getPathForms($requested_path) as $form) {
++      [$path, $langcode] = $this->splitLanguagePrefix($form);
++      $path = rtrim($path, '/');
++      $path = $path === '' ? '/' : $path;
++
++      if ($this->matchPatterns($path, $patterns, TRUE, TRUE)) {
++        return TRUE;
++      }
++      foreach ($this->getStoredSpellings($path, $langcode) as $spelling) {
++        if ($this->matchPatterns($spelling, $patterns, TRUE, TRUE)) {
++          return TRUE;
++        }
++      }
++    }
++
++    return FALSE;
++  }
++
++  /**
++   * Lists the forms core may resolve a requested path from.
++   *
++   * @param string $requested_path
++   *   The path of the request, as sent by the client.
++   *
++   * @return string[]
++   *   The path itself, then its decoded forms: decoded by the inbound path
++   *   processor, decoded again by the router, and decoded without reading a
++   *   plus sign as a space. Each form is also given with repeated slashes
++   *   reduced to one.
++   *
++   * @see \Drupal\Core\PathProcessor\PathProcessorDecode::processInbound()
++   * @see \Drupal\Core\Routing\Router::matchRequest()
++   */
++  protected function getPathForms(string $requested_path): array {
++    $processed = urldecode($requested_path);
++    $forms = [
++      $requested_path,
++      $processed,
++      rawurldecode($processed),
++      rawurldecode($requested_path),
++    ];
++    foreach ($forms as $form) {
++      $forms[] = preg_replace('@/{2,}@', '/', $form) ?? $form;
++    }
++
++    return array_values(array_unique($forms));
++  }
++
++  /**
++   * Finds the alias and the system path stored for a path.
++   *
++   * Unlike ::getPathSpellings(), both columns of a stored alias are returned.
++   * The storage compares with its own collation, which may hold as equal
++   * strings that differ: the stored values are the ones the configured paths
++   * were written from.
++   *
++   * @param string $path
++   *   A form of the requested path, without its language prefix.
++   * @param string $langcode
++   *   The language the request path is in.
++   *
++   * @return string[]
++   *   The stored alias and system path of each match. Empty when the path is
++   *   neither an alias nor a system path with an alias.
++   */
++  protected function getStoredSpellings(string $path, string $langcode): array {
++    // A string that is not valid UTF-8 names no stored path, and not every
++    // database accepts it in a query.
++    if ($path === '/' || !mb_check_encoding($path, 'UTF-8') || str_contains($path, "\0")) {
++      return [];
++    }
++
++    $spellings = [];
++    $matches = [
++      $this->aliasRepository->lookupBySystemPath($path, $langcode),
++      $this->aliasRepository->lookupByAlias($path, $langcode),
++    ];
++    foreach (array_filter($matches) as $alias) {
++      $spellings[] = $alias['alias'];
++      $spellings[] = $alias['path'];
++    }
++
++    return $spellings;
++  }
++
++  /**
+    * Finds the other spellings a requested path is reachable under.
+    *
+    * The alias manager cannot be used here: it negotiates the language, which
+@@ -842,11 +954,15 @@
+    * @param bool $is_path
+    *   Whether the value is a path, in which case <front> matches the site
+    *   root.
++   * @param bool $ignore_case
++   *   Whether to match without regard to case, the way the router of core
++   *   matches a path: letters fold as Unicode defines it. Without it the
++   *   match is literal.
+    *
+    * @return bool
+    *   TRUE if one of the patterns matches the value.
+    */
+-  protected function matchPatterns(string $value, string $patterns, bool $is_path = FALSE): bool {
++  protected function matchPatterns(string $value, string $patterns, bool $is_path = FALSE, bool $ignore_case = FALSE): bool {
+     foreach (preg_split('/\R/u', $patterns) ?: [] as $pattern) {
+       $pattern = trim($pattern);
+       if ($pattern === '') {
+@@ -856,6 +972,11 @@
+         $pattern = '/';
+       }
+       $regex = '/^' . str_replace('\*', '.*', preg_quote($pattern, '/')) . '$/';
++      if ($ignore_case) {
++        // Unicode folding needs valid UTF-8 on both sides; anything else
++        // folds as ASCII. A wildcard also covers a line break here.
++        $regex .= mb_check_encoding($pattern . $value, 'UTF-8') ? 'isu' : 'is';
++      }
+       if (preg_match($regex, $value)) {
+         return TRUE;
+       }
