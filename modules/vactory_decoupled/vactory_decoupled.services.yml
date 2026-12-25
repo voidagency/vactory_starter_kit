@@ -68,7 +68,7 @@ services:
 
   vactory_decoupled.user_registration_fields_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\UserRegistrationFieldsSubscriber
-    arguments: ['@config.factory', '@entity_field.manager']
+    arguments: ['@config.factory', '@entity_field.manager', '@jsonapi.resource_type.repository']
     tags:
       - { name: event_subscriber }
 

@@ -11,8 +11,9 @@ use Drupal\Core\Site\Settings;
  *
  * JSON:API publishes every entity type, configuration included. These ones
  * belong to the back office (mail, translation providers, keys, OAuth clients,
- * migrations, webforms) and no front reads them through JSON:API: the front
- * gets its webforms from the dynamic field and logs in through /oauth/token.
+ * migrations, webforms, backups) and no front reads them through JSON:API:
+ * the front gets its webforms from the dynamic field and logs in through
+ * /oauth/token.
  * Marked internal, they have no JSON:API resource.
  *
  * The module closes other resources with jsonapi_extras config. It is not
@@ -48,6 +49,11 @@ class InternalEntityTypes {
     // Webforms and their submissions.
     'webform',
     'webform_submission',
+    // Destinations, sources, schedules and settings of backup_migrate.
+    'backup_migrate_destination',
+    'backup_migrate_schedule',
+    'backup_migrate_settings',
+    'backup_migrate_source',
   ];
 
   /**

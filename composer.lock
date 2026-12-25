@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "319a67683b023a4339ed10d29cccbcd2",
+    "content-hash": "dd3c0e64e64a0d297ad01c7bfc0d6840",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -1207,69 +1207,6 @@
             "homepage": "https://drupal.org/project/auto_entityqueue",
             "support": {
                 "source": "https://git.drupalcode.org/project/auto_entityqueue"
-            }
-        },
-        {
-            "name": "drupal/backup_migrate",
-            "version": "dev-5.1.x",
-            "source": {
-                "type": "git",
-                "url": "https://git.drupalcode.org/project/backup_migrate.git",
-                "reference": "bf0e9f1b1fdc74b28465514fb8038a46d06273cd"
-            },
-            "require": {
-                "drupal/core": "^9.3 || ^10"
-            },
-            "suggest": {
-                "defuse/php-encryption": "Optional encryption of saved backups."
-            },
-            "type": "drupal-module",
-            "extra": {
-                "branch-alias": {
-                    "dev-5.1.x": "5.1.x-dev"
-                },
-                "drupal": {
-                    "version": "5.1.x-dev",
-                    "datestamp": "1696241464",
-                    "security-coverage": {
-                        "status": "not-covered",
-                        "message": "Dev releases are not covered by Drupal security advisories."
-                    }
-                }
-            },
-            "notification-url": "https://packages.drupal.org/8/downloads",
-            "license": [
-                "GPL-2.0-or-later"
-            ],
-            "authors": [
-                {
-                    "name": "See contributors",
-                    "homepage": "https://www.drupal.org/node/189065/committers",
-                    "role": "Developer"
-                },
-                {
-                    "name": "DamienMcKenna",
-                    "homepage": "https://www.drupal.org/user/108450"
-                },
-                {
-                    "name": "dgorton",
-                    "homepage": "https://www.drupal.org/user/19044"
-                },
-                {
-                    "name": "ikit-claw",
-                    "homepage": "https://www.drupal.org/user/3285813"
-                },
-                {
-                    "name": "ronan",
-                    "homepage": "https://www.drupal.org/user/72815"
-                }
-            ],
-            "description": "Backup and Migrate Drupal Module",
-            "homepage": "https://www.drupal.org/project/backup_migrate",
-            "support": {
-                "source": "https://git.drupalcode.org/project/backup_migrate",
-                "issues": "https://www.drupal.org/project/issues/backup_migrate",
-                "slack": "https://drupal.slack.com/messages/C7C4M4QJV/details/"
             }
         },
         {

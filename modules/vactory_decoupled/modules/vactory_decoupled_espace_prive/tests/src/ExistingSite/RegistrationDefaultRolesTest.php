@@ -34,6 +34,13 @@ class RegistrationDefaultRolesTest extends ExistingSiteBase {
   protected $originalSettings;
 
   /**
+   * Original "user.settings:register" value, when it was changed.
+   *
+   * @var string|null
+   */
+  protected $originalRegister;
+
+  /**
    * Mail of the account registered by the test.
    *
    * @var string
@@ -47,6 +54,13 @@ class RegistrationDefaultRolesTest extends ExistingSiteBase {
     parent::setUp();
     if (!\Drupal::moduleHandler()->moduleExists('vactory_decoupled_espace_prive')) {
       $this->markTestSkipped('vactory_decoupled_espace_prive is not installed on this site.');
+    }
+    // A new site lets administrators only create accounts (Redmine #73386):
+    // the webform registration answers "Registration is closed" then.
+    $config = \Drupal::configFactory()->getEditable('user.settings');
+    if ($config->get('register') === UserInterface::REGISTER_ADMINISTRATORS_ONLY) {
+      $this->originalRegister = $config->get('register');
+      $config->set('register', UserInterface::REGISTER_VISITORS_ADMINISTRATIVE_APPROVAL)->save();
     }
     $this->originalSettings = \Drupal::config('vactory_decoupled.settings')->getRawData();
     $this->mail = strtolower('ep_roles_' . $this->randomMachineName(8)) . '@example.com';
@@ -69,6 +83,10 @@ class RegistrationDefaultRolesTest extends ExistingSiteBase {
         ->setData($this->originalSettings)
         ->save();
       $this->restoreMailSettings();
+    }
+    if ($this->originalRegister !== NULL) {
+      \Drupal::configFactory()->getEditable('user.settings')
+        ->set('register', $this->originalRegister)->save();
     }
     parent::tearDown();
   }

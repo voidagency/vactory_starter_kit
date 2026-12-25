@@ -86,7 +86,7 @@ class KeycloakLoginCharacterizationTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Registration with admin approval (profile default): blocked account.
+   * Registration with admin approval: blocked account.
    */
   public function testCreatesPendingAccount(): void {
     $this->modifyConfigValue('user.settings', 'register', 'visitors_admin_approval');
