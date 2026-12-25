@@ -172,7 +172,14 @@ class VccController extends ControllerBase {
 
     try {
       $pages = mb_strtolower($request_path['pages']);
-      $path = $input_path === '/' ? $input_path : rtrim($input_path, '/');
+      // An absent block context must not match the front page.
+      if ($input_path === NULL || $input_path === '') {
+        return FALSE;
+      }
+      $path = rtrim($input_path, '/');
+      if ($path === '') {
+        $path = '/';
+      }
       $path_alias = mb_strtolower($this->pathAliasManager->getAliasByPath($path));
       $internal_path_alias = '/' . mb_strtolower(Url::fromUserInput($path_alias)
           ->getInternalPath());
