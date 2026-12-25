@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dd3c0e64e64a0d297ad01c7bfc0d6840",
+    "content-hash": "9e3bb0e2cc8a3f449ec449d3cc61e75d",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -5277,20 +5277,20 @@
         },
         {
             "name": "drupal/jsonapi_resources",
-            "version": "1.9.0",
+            "version": "1.10.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/jsonapi_resources.git",
-                "reference": "8.x-1.9"
+                "reference": "8.x-1.10"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/jsonapi_resources-8.x-1.9.zip",
-                "reference": "8.x-1.9",
-                "shasum": "07e252100eb5ddbb7e64e81d4d737bed281cede7"
+                "url": "https://ftp.drupal.org/files/projects/jsonapi_resources-8.x-1.10.zip",
+                "reference": "8.x-1.10",
+                "shasum": "facc161f44f06e4d4c00cd34902062cc7e8df3b4"
             },
             "require": {
-                "drupal/core": "^9.1 || ^10 || ^11"
+                "drupal/core": "^9.1 || ^10 || ^11 || ^12"
             },
             "require-dev": {
                 "drupal/jsonapi_extras": "^3.28"
@@ -5298,8 +5298,8 @@
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "8.x-1.9",
-                    "datestamp": "1796077088",
+                    "version": "8.x-1.10",
+                    "datestamp": "1797446617",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -5336,21 +5336,22 @@
             ],
             "support": {
                 "source": "https://git.drupalcode.org/project/jsonapi_resources"
-            }
+            },
+            "published-time": "2026-12-16T15:12:40+00:00"
         },
         {
             "name": "drupal/jsonapi_search_api",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/jsonapi_search_api.git",
-                "reference": "8.x-1.0"
+                "reference": "8.x-1.1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/jsonapi_search_api-8.x-1.0.zip",
-                "reference": "8.x-1.0",
-                "shasum": "46721c0b101b40efdf46f07a3be958460c1951ee"
+                "url": "https://ftp.drupal.org/files/projects/jsonapi_search_api-8.x-1.1.zip",
+                "reference": "8.x-1.1",
+                "shasum": "ea48d7ae7532ebac03a32e1eaf0e157bdc97e1d9"
             },
             "require": {
                 "drupal/core": "^9.1 || ^10 || ^11",
@@ -5363,8 +5364,8 @@
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "8.x-1.0",
-                    "datestamp": "1795559168",
+                    "version": "8.x-1.1",
+                    "datestamp": "1797447228",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -5398,7 +5399,8 @@
             "support": {
                 "source": "https://git.drupalcode.org/project/jsonapi_search_api",
                 "issues": "https://www.drupal.org/project/issues/jsonapi_search_api"
-            }
+            },
+            "published-time": "2026-12-16T18:53:08+00:00"
         },
         {
             "name": "drupal/jsonapi_user_resources",
@@ -20991,29 +20993,29 @@
     "stability-flags": {
         "drupal/components": 10,
         "drupal/config_update": 15,
+        "drupal/default_content": 15,
+        "drupal/domain": 10,
         "drupal/email_registration": 5,
+        "drupal/filefield_paths": 10,
+        "drupal/google_news_sitemap": 20,
+        "drupal/jsonapi_user_resources": 10,
         "drupal/lang_dropdown": 10,
+        "drupal/migrate_file": 15,
+        "drupal/seven": 10,
         "drupal/sitemap": 10,
+        "drupal/styleguide": 10,
+        "drupal/symfony_mailer": 15,
         "drupal/taxonomy_import": 15,
         "drupal/ultimate_cron": 15,
         "drupal/viewsreference": 10,
         "drupal/votingapi": 10,
-        "drupal/domain": 10,
-        "drupal/filefield_paths": 10,
-        "drupal/jsonapi_user_resources": 10,
-        "drupal/symfony_mailer": 15,
-        "drupal/default_content": 15,
-        "drupal/migrate_file": 15,
-        "drupal/seven": 10,
-        "drupal/google_news_sitemap": 20,
-        "drupal/webform_import_tab": 20,
-        "drupal/styleguide": 10
+        "drupal/webform_import_tab": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
         "php": ">=7.3"
     },
-    "platform-dev": [],
-    "plugin-api-version": "2.6.0"
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
 }
