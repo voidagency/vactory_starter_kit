@@ -3,8 +3,10 @@
 namespace Drupal\Tests\vactory_admin_hardening\Unit;
 
 use Drupal\Core\Routing\RouteBuildEvent;
+use Drupal\Core\Site\Settings;
 use Drupal\Tests\UnitTestCase;
 use Drupal\vactory_admin_hardening\Routing\SensitiveAdminRouteSubscriber;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -22,20 +24,44 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
   const PERMISSION = 'administer site configuration';
 
   /**
+   * Core JSON user routes, keyed by route name, and the core path.
+   */
+  const CORE_JSON_USER_ROUTES = [
+    'user.login.http' => '/user/login',
+    'user.pass.http' => '/user/password',
+    'rest.user_registration.POST' => '/user/register',
+    'user.login_status.http' => '/user/login_status',
+    'user.logout.http' => '/user/logout',
+    'user.login' => '/user/login',
+    'user.pass' => '/user/password',
+    'user.register' => '/user/register',
+  ];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    new Settings([]);
+  }
+
+  /**
    * Builds a collection, runs the subscriber on it and returns it.
    *
    * @param array $routes
    *   Paths keyed by route name.
+   * @param \Psr\Log\LoggerInterface|null $logger
+   *   The logger given to the subscriber.
    *
    * @return \Symfony\Component\Routing\RouteCollection
    *   The altered collection.
    */
-  protected function alter(array $routes): RouteCollection {
+  protected function alter(array $routes, ?LoggerInterface $logger = NULL): RouteCollection {
     $collection = new RouteCollection();
     foreach ($routes as $name => $path) {
       $collection->add($name, new Route($path, [], ['_permission' => self::PERMISSION]));
     }
-    (new SensitiveAdminRouteSubscriber())->onAlterRoutes(new RouteBuildEvent($collection));
+    (new SensitiveAdminRouteSubscriber($logger))->onAlterRoutes(new RouteBuildEvent($collection));
     return $collection;
   }
 
@@ -209,6 +235,117 @@ class SensitiveAdminRouteSubscriberTest extends UnitTestCase {
     $this->assertSame(self::PERMISSION, $collection->get('config.sync')->getRequirement('_permission'));
     $this->assertUntouched($collection, 'features.admin');
     $this->assertUntouched($collection, 'system.admin');
+  }
+
+  /**
+   * Core JSON login, password and registration routes are denied by default.
+   *
+   * Status and logout, and the HTML forms on the same paths, are not.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testCoreJsonUserRoutesDenied(): void {
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES);
+    $this->assertDenied($collection, 'user.login.http');
+    $this->assertDenied($collection, 'user.pass.http');
+    $this->assertDenied($collection, 'rest.user_registration.POST');
+    foreach (['user.login_status.http', 'user.logout.http', 'user.login', 'user.pass', 'user.register'] as $name) {
+      $this->assertUntouched($collection, $name);
+    }
+  }
+
+  /**
+   * Matched by name: the login route moved by vactory_espace_prive is denied.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testMovedLoginRouteDenied(): void {
+    $collection = $this->alter(['user.login.http' => '/espace-prive/login']);
+    $this->assertDenied($collection, 'user.login.http');
+  }
+
+  /**
+   * A route missing from the collection (REST resource off) is skipped.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testMissingCoreJsonUserRoutes(): void {
+    $collection = $this->alter(['user.login.http' => '/user/login']);
+    $this->assertCount(1, $collection);
+    $this->assertNull($collection->get('rest.user_registration.POST'));
+  }
+
+  /**
+   * Routes listed in settings.php stay open, the others are denied.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testCoreJsonUserRoutesReopenedByName(): void {
+    new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => ['user.login.http']]);
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES);
+    $this->assertUntouched($collection, 'user.login.http');
+    $this->assertDenied($collection, 'user.pass.http');
+    $this->assertDenied($collection, 'rest.user_registration.POST');
+  }
+
+  /**
+   * TRUE in settings.php reopens all of them; admin surfaces stay denied.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testCoreJsonUserRoutesReopenedAll(): void {
+    new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => TRUE]);
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES + ['config.sync' => '/admin/config/development/configuration']);
+    $this->assertUntouched($collection, 'user.login.http');
+    $this->assertUntouched($collection, 'user.pass.http');
+    $this->assertUntouched($collection, 'rest.user_registration.POST');
+    $this->assertDenied($collection, 'config.sync');
+  }
+
+  /**
+   * An unknown route name in the list is logged and reopens nothing.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testUnknownReopenedRouteLogged(): void {
+    new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => ['user.login.http', 'user.login']]);
+    $logger = $this->createMock(LoggerInterface::class);
+    $logger->expects($this->once())
+      ->method('warning')
+      ->with($this->stringContains('Unknown route'), $this->callback(fn(array $context) => $context['@route'] === 'user.login'));
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES, $logger);
+    $this->assertUntouched($collection, 'user.login.http');
+    $this->assertUntouched($collection, 'user.login');
+    $this->assertDenied($collection, 'user.pass.http');
+  }
+
+  /**
+   * Only the boolean TRUE reopens all; "1" is an unknown route name.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testTrueIsStrict(): void {
+    new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => '1']);
+    $logger = $this->createMock(LoggerInterface::class);
+    $logger->expects($this->once())->method('warning');
+    $collection = $this->alter(self::CORE_JSON_USER_ROUTES, $logger);
+    $this->assertDenied($collection, 'user.login.http');
+    $this->assertDenied($collection, 'user.pass.http');
+    $this->assertDenied($collection, 'rest.user_registration.POST');
+  }
+
+  /**
+   * Known names and TRUE log nothing.
+   *
+   * @covers ::alterRoutes
+   */
+  public function testKnownReopenedRoutesNotLogged(): void {
+    foreach ([['user.login.http', 'user.pass.http'], TRUE, []] as $value) {
+      new Settings(['vactory_admin_hardening_allow_core_json_user_routes' => $value]);
+      $logger = $this->createMock(LoggerInterface::class);
+      $logger->expects($this->never())->method('warning');
+      $this->alter(self::CORE_JSON_USER_ROUTES, $logger);
+    }
   }
 
 }

@@ -3,6 +3,8 @@
 namespace Drupal\vactory_admin_hardening\Routing;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
+use Drupal\Core\Site\Settings;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -31,6 +33,20 @@ use Symfony\Component\Routing\RouteCollection;
  *   requires it itself.
  *
  * Every matching route is denied for everyone, including uid 1.
+ *
+ * The JSON routes of core that log in, send a password reset mail or create an
+ * account are denied too (Redmine #73383).
+ * The login route of the decoupled fronts ("POST /oauth/login-token") and the
+ * HTML forms are not touched. A site that needs some of them lists them in
+ * settings.php, then rebuilds the router ("drush cr"):
+ *
+ * @code
+ * $settings['vactory_admin_hardening_allow_core_json_user_routes'] = ['user.login.http'];
+ * @endcode
+ *
+ * Only the boolean TRUE reopens all of them; any other value is read as a list
+ * of route names, and a name that is not one of these routes is logged as a
+ * warning on the "vactory_admin_hardening" channel.
  */
 class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
 
@@ -83,6 +99,34 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
   ];
 
   /**
+   * JSON routes of core that take credentials or create accounts.
+   *
+   * Login, password reset mail and REST registration (when the
+   * "user_registration" resource is enabled). "user.login_status.http" (reads
+   * whether the session is logged in) and "user.logout.http" (needs a session
+   * and its CSRF token) take no credentials and stay open.
+   */
+  protected const CORE_JSON_USER_ROUTES = [
+    'user.login.http',
+    'user.pass.http',
+    'rest.user_registration.POST',
+  ];
+
+  /**
+   * Setting that reopens core JSON user routes: TRUE or a list of route names.
+   */
+  protected const ALLOW_CORE_JSON_USER_ROUTES_SETTING = 'vactory_admin_hardening_allow_core_json_user_routes';
+
+  /**
+   * Constructs the subscriber.
+   *
+   * @param \Psr\Log\LoggerInterface|null $logger
+   *   The "vactory_admin_hardening" logger channel.
+   */
+  public function __construct(protected ?LoggerInterface $logger = NULL) {
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function alterRoutes(RouteCollection $collection) {
@@ -92,6 +136,33 @@ class SensitiveAdminRouteSubscriber extends RouteSubscriberBase {
         $route->setRequirement('_access', 'FALSE');
       }
     }
+    foreach ($this->deniedCoreJsonUserRoutes() as $name) {
+      // By name: vactory_espace_prive moves "user.login.http" to its own path.
+      $collection->get($name)?->setRequirement('_access', 'FALSE');
+    }
+  }
+
+  /**
+   * The core JSON user routes to deny, minus those reopened in settings.php.
+   *
+   * @return string[]
+   *   Route names.
+   */
+  protected function deniedCoreJsonUserRoutes(): array {
+    $allowed = Settings::get(self::ALLOW_CORE_JSON_USER_ROUTES_SETTING, []);
+    // Strictly TRUE: "1", 1 or "all" are read as route names.
+    if ($allowed === TRUE) {
+      return [];
+    }
+    $allowed = array_map('strval', (array) $allowed);
+    foreach (array_diff($allowed, self::CORE_JSON_USER_ROUTES) as $unknown) {
+      $this->logger?->warning('Unknown route "@route" in $settings[\'@setting\']: it reopens nothing. Expected: @expected, or TRUE.', [
+        '@route' => $unknown,
+        '@setting' => self::ALLOW_CORE_JSON_USER_ROUTES_SETTING,
+        '@expected' => implode(', ', self::CORE_JSON_USER_ROUTES),
+      ]);
+    }
+    return array_values(array_diff(self::CORE_JSON_USER_ROUTES, $allowed));
   }
 
   /**

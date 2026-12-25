@@ -1,5 +1,9 @@
 services:
+  logger.channel.vactory_admin_hardening:
+    parent: logger.channel_base
+    arguments: ['vactory_admin_hardening']
   vactory_admin_hardening.route_subscriber:
     class: Drupal\vactory_admin_hardening\Routing\SensitiveAdminRouteSubscriber
+    arguments: ['@logger.channel.vactory_admin_hardening']
     tags:
       - { name: event_subscriber }
