@@ -160,7 +160,7 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
     $response = $this->post('/api/user/password/reset', [
       'data' => [
         'type' => 'user--password-reset',
-        'attributes' => ['mail' => ''],
+        'attributes' => (object) [],
       ],
     ]);
     $this->assertSame(422, $response->getStatusCode(), (string) $response->getContent());
@@ -217,6 +217,80 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
   }
 
   /**
+   * A name or mail that is not a non-empty string is refused, without mail.
+   */
+  public function testNonStringAccountRefused(): void {
+    $cases = [
+      'mail list' => ['mail' => ['member@example.com']],
+      'name list' => ['name' => ['member']],
+      'name integer' => ['name' => 123],
+      'decoy mail, name list' => ['mail' => 'decoy@example.com', 'name' => ['member']],
+      'empty mail' => ['mail' => ''],
+      'empty name, valid mail' => ['mail' => 'member@example.com', 'name' => ' '],
+    ];
+    foreach ($cases as $case => $attributes) {
+      for ($i = 1; $i <= 6; $i++) {
+        $response = $this->post('/api/user/password/reset', [
+          'data' => ['type' => 'user--password-reset', 'attributes' => $attributes],
+        ]);
+        $this->assertSame(422, $response->getStatusCode(), "$case, request $i: " . $response->getContent());
+      }
+    }
+    $this->assertSame([], $this->getMails());
+    $response = $this->post('/api/user/register', [
+      'data' => [
+        'type' => 'user--user',
+        'attributes' => ['name' => 'visitor', 'mail' => ['visitor@example.com'], 'pass' => 'Visitor-secret-1'],
+      ],
+    ]);
+    $this->assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * Two spellings of the same account share the per-account limit.
+   *
+   * The account is also counted by its id, with the limit of core's password
+   * form (user.flood: user_limit per user_window, counter
+   * user.password_request_user). Over it the answer stays the same, without
+   * mail. SQLite cannot show the MySQL collation case (accents, full width
+   * characters loading the same account): name and mail stand for it here.
+   */
+  public function testResetLimitPerAccountAcrossSpellings(): void {
+    $this->config('user.flood')->set('user_limit', 4)->set('user_window', 7200)->save();
+    for ($i = 1; $i <= 3; $i++) {
+      $this->assertSame(202, $this->postReset('member@example.com')->getStatusCode(), "Mail $i");
+      $response = $this->postResetByName('member');
+      $this->assertSame(202, $response->getStatusCode(), "Name $i");
+      $this->assertSame(self::RESET_ACCEPTED, $this->body($response));
+    }
+    $this->assertCount(4, $this->getMails(), 'No mail over the per-account limit.');
+    // Core's counter of the account holds the 4 mails sent.
+    $flood = $this->container->get('flood');
+    $this->assertTrue($flood->isAllowed('user.password_request_user', 5, 7200, $this->memberId()));
+    $this->assertFalse($flood->isAllowed('user.password_request_user', 4, 7200, $this->memberId()));
+    $rows = $this->container->get('database')
+      ->query("SELECT message, variables FROM {watchdog} WHERE type = 'vactory_decoupled'")
+      ->fetchAll(FetchAs::Associative);
+    $this->assertNotEmpty($rows);
+    $this->assertStringNotContainsStringIgnoringCase('member@example.com', serialize($rows));
+  }
+
+  /**
+   * A failure while sending the mail is logged, the answer stays 202.
+   */
+  public function testMailFailureKeepsAnswer(): void {
+    $GLOBALS['config']['system.mail']['interface']['default'] = 'vactory_missing_mailer';
+    $this->container->get('config.factory')->reset('system.mail');
+    $response = $this->postReset('member@example.com');
+    $this->assertSame(202, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame(self::RESET_ACCEPTED, $this->body($response));
+    $count = $this->container->get('database')
+      ->query("SELECT COUNT(*) FROM {watchdog} WHERE type = 'user' AND severity = 3")
+      ->fetchField();
+    $this->assertSame(1, (int) $count);
+  }
+
+  /**
    * The refusal is logged without the e-mail, the IP address is not counted.
    */
   public function testRefusalLogged(): void {
@@ -260,13 +334,14 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
     $this->setSetting('reverse_proxy_addresses', ['10.0.0.1']);
     $this->setSetting('vactory_decoupled_user_flood', [
       'password_reset' => ['ip_limit' => 2, 'ip_window' => 120],
-      'server_addresses' => ['10.0.0.9'],
+      'server_addresses' => ['10.0.0.9', '198.18.0.0/15'],
     ]);
     $front_direct = ['REMOTE_ADDR' => '10.0.0.9'];
     $front_proxied = ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '10.0.0.9'];
     $other_direct = ['REMOTE_ADDR' => '198.51.100.7'];
+    $front_range = ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '198.19.4.2'];
     $visitor = ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '203.0.113.5'];
-    foreach ([$front_direct, $front_proxied, $other_direct] as $n => $server) {
+    foreach ([$front_direct, $front_proxied, $other_direct, $front_range] as $n => $server) {
       for ($i = 1; $i <= 3; $i++) {
         $response = $this->postReset("user$n-$i@example.com", $server);
         $this->assertSame(202, $response->getStatusCode(), "Untrusted address $n, request $i");
@@ -323,6 +398,26 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
         'attributes' => ['mail' => $mail],
       ],
     ], $server);
+  }
+
+  /**
+   * Posts a password reset request by account name.
+   */
+  protected function postResetByName(string $name): Response {
+    return $this->post('/api/user/password/reset', [
+      'data' => [
+        'type' => 'user--password-reset',
+        'attributes' => ['name' => $name],
+      ],
+    ]);
+  }
+
+  /**
+   * Returns the id of the member account.
+   */
+  protected function memberId(): string {
+    $accounts = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'member']);
+    return (string) reset($accounts)->id();
   }
 
   /**

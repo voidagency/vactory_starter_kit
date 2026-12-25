@@ -5,10 +5,13 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Form\FormState;
 use Drupal\Core\Test\AssertMailTrait;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
+use Drupal\path_alias\Entity\PathAlias;
 use Drupal\user\Entity\User;
+use Drupal\vactory_decoupled\Form\DecoupledSettingsForm;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
@@ -40,6 +43,7 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
     'vactory_decoupled.jsonapi_recaptcha_subscriber',
     'vactory_decoupled.jsonapi_user_flood_subscriber',
     'vactory_decoupled.user_resources_route_subscriber',
+    'vactory_decoupled.user_registration_fields_subscriber',
   ];
 
   /**
@@ -51,6 +55,7 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
     'field',
     'file',
     'language',
+    'path_alias',
     'serialization',
     'jsonapi',
     'jsonapi_resources',
@@ -86,6 +91,7 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
     parent::setUp();
     $this->installEntitySchema('user');
     $this->installEntitySchema('configurable_language');
+    $this->installEntitySchema('path_alias');
     $this->installConfig(['system', 'user', 'language', 'jsonapi']);
     $this->config('jsonapi.settings')->set('read_only', FALSE)->save();
     $this->config('system.site')->set('mail', 'site@example.com')->save();
@@ -137,16 +143,58 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
   }
 
   /**
-   * Paths not listed are not protected, the request is handled.
+   * Paths and route names not listed leave the password reset unprotected.
    */
   public function testOtherPathsNotProtected(): void {
     $this->protect("/api/user/user\n/fr/oauth/login-token\n\n  \njsonapi_user_resources.registration");
     foreach (['/api/user/password/reset', '/fr/api/user/password/reset'] as $path) {
       $this->assertSame(202, $this->postReset($path)->getStatusCode(), $path);
     }
-    // The token, sent at the top level of the document, is accepted.
+    // A g-recaptcha-response member at the top level of the document (where
+    // the front sends the token) does not break the JSON:API request. The
+    // path is not protected here: the token itself is not checked.
     $response = $this->postReset('/fr/api/user/password/reset', ['g-recaptcha-response' => 'token']);
     $this->assertSame(202, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * A listed path matches the path of the route reached through an alias.
+   *
+   * The requested path (/reset-alias) is not listed: only the comparison
+   * with the path of the matched route protects it.
+   */
+  public function testMatchedRoutePath(): void {
+    PathAlias::create([
+      'path' => '/api/user/password/reset',
+      'alias' => '/reset-alias',
+      'langcode' => 'und',
+    ])->save();
+    $this->protect('/api/user/password/reset');
+    $response = $this->postReset('/reset-alias');
+    $this->assertSame(403, $response->getStatusCode(), (string) $response->getContent());
+    $this->protect('/api/user/user');
+    $this->assertSame(202, $this->postReset('/reset-alias')->getStatusCode(), 'The alias reaches the reset route.');
+  }
+
+  /**
+   * The settings form refuses a line that is neither a path nor a route.
+   */
+  public function testFormRefusesUnknownRouteName(): void {
+    $form_object = $this->container->get('class_resolver')
+      ->getInstanceFromDefinition(DecoupledSettingsForm::class);
+    $errors = [];
+    foreach ([
+      'unknown' => "/api/user/user\njsonapi_user_resources.password_rest",
+      'known' => "/api/user/user\njsonapi_user_resources.password_reset\n\n/fr/x",
+    ] as $case => $routes) {
+      $form = [];
+      $form_state = (new FormState())->setValues(['routes' => $routes]);
+      $form_object->validateForm($form, $form_state);
+      $errors[$case] = array_map('strval', $form_state->getErrors());
+    }
+    $this->assertSame(['known' => []], array_intersect_key($errors, ['known' => 1]));
+    $this->assertCount(1, $errors['unknown']);
+    $this->assertStringContainsString('jsonapi_user_resources.password_rest', reset($errors['unknown']));
   }
 
   /**

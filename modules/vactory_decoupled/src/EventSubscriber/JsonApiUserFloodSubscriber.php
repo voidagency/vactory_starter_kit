@@ -10,7 +10,9 @@ use Drupal\Core\Site\Settings;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
@@ -24,13 +26,15 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * targets (the e-mail, or the name for a reset by name), lower-cased and
  * hashed. A request is counted whether the account exists or not. Over the
  * limit, the request is refused with a JSON:API 429 response and a
- * Retry-After header.
+ * Retry-After header equal to the whole window (the flood service does not
+ * tell when the oldest attempt expires: the header is an upper bound).
  *
  * A second count, keyed by the client IP address, is off by default. When a
  * site turns it on, it only applies to an address that Drupal can trust: a
  * reverse proxy is configured and the address comes from it, and the address
- * is not one of the servers listed in "server_addresses" (a decoupled front
- * that calls Drupal from its own server, for every visitor).
+ * is not one of the servers listed in "server_addresses" (addresses or CIDR
+ * ranges: a decoupled front that calls Drupal from its own server, for every
+ * visitor).
  *
  * Limits and windows are set in settings.php:
  * @code
@@ -214,30 +218,46 @@ class JsonApiUserFloodSubscriber implements EventSubscriberInterface {
    *
    * @return string|null
    *   "name:" or "mail:" followed by the lower-cased value, NULL if the
-   *   request names no account. The name is used first, as the resources do.
+   *   request names no account. The name is used first for a reset, the mail
+   *   first for a registration, as the resources do.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
+   *   When name or mail is sent but is not a non-empty string.
    */
   protected function target(Request $request): ?string {
     $attributes = Json::decode((string) $request->getContent())['data']['attributes'] ?? NULL;
     if (!is_array($attributes)) {
       return NULL;
     }
-    $targets = [];
-    foreach (['mail', 'name'] as $key) {
-      $value = $attributes[$key] ?? NULL;
-      if (is_string($value) && trim($value) !== '') {
-        $targets[$key] = $key . ':' . mb_strtolower(trim($value));
-      }
-    }
+    self::assertAccountAttributes($attributes);
     $route = $request->attributes->get('_route');
-    // The reset resource looks the account up by name first, registration
-    // creates the account of the e-mail.
     $order = $route === 'jsonapi_user_resources.password_reset' ? ['name', 'mail'] : ['mail', 'name'];
     foreach ($order as $key) {
-      if (isset($targets[$key])) {
-        return $targets[$key];
+      if (isset($attributes[$key])) {
+        return $key . ':' . mb_strtolower(trim($attributes[$key]));
       }
     }
     return NULL;
+  }
+
+  /**
+   * Refuses a name or mail attribute that is not a non-empty string.
+   *
+   * A list would be looked up as several accounts at once, a number or an
+   * empty value names no account. Shared with the password reset resource.
+   *
+   * @param array $attributes
+   *   The attributes of the request document.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
+   *   When name or mail is sent but is not a non-empty string.
+   */
+  public static function assertAccountAttributes(array $attributes): void {
+    foreach (['name', 'mail'] as $key) {
+      if (array_key_exists($key, $attributes) && (!is_string($attributes[$key]) || trim($attributes[$key]) === '')) {
+        throw new UnprocessableEntityHttpException(sprintf('The %s attribute must be a non-empty string.', $key));
+      }
+    }
   }
 
   /**
@@ -249,7 +269,8 @@ class JsonApiUserFloodSubscriber implements EventSubscriberInterface {
    * @return string|null
    *   The address given by a configured reverse proxy, NULL when there is no
    *   reverse proxy, when the address is the one of the direct peer (no
-   *   forwarded address), of a proxy, or of a listed server.
+   *   forwarded address), of a proxy, or of a listed server (addresses or
+   *   CIDR ranges).
    */
   public function trustedClientIp(Request $request): ?string {
     if (!$this->settings->get('reverse_proxy', FALSE)) {
@@ -261,7 +282,8 @@ class JsonApiUserFloodSubscriber implements EventSubscriberInterface {
       (array) $this->settings->get('reverse_proxy_addresses', []),
       (array) ($this->settings->get(self::SETTING, [])['server_addresses'] ?? [])
     );
-    return $ip && !in_array($ip, $excluded, TRUE) ? $ip : NULL;
+    $excluded = array_values(array_filter($excluded, 'is_string'));
+    return $ip && !IpUtils::checkIp($ip, $excluded) ? $ip : NULL;
   }
 
 }

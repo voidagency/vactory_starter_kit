@@ -35,22 +35,28 @@ parameter); otherwise Drupal answers 403, with the JSON:API error pointer
   slash: `/api/user/password/reset` (or `/fr/api/user/password/reset`)
   protects the route in every language;
 - a line without leading slash is a route name, for example
-  `jsonapi_user_resources.password_reset`.
+  `jsonapi_user_resources.password_reset`; the form refuses an unknown one.
 
 ### Password reset and registration limits
 `POST /{prefix}/user/password/reset` and `POST /{prefix}/user/register`
 (jsonapi_user_resources) are limited per targeted account (e-mail, or name
 for a reset by name): 5 requests per hour by default, counted whether the
 account exists or not. Over the limit, Drupal answers 429 (JSON:API error,
-`Retry-After` header in seconds) and logs a warning in the
-`vactory_decoupled` channel, without the e-mail. The password reset answers
-202 with the same body whether the account exists or not.
+`Retry-After` header: the whole window in seconds, an upper bound) and logs
+a warning in the `vactory_decoupled` channel, without the e-mail. A `name`
+or `mail` that is not a non-empty string is refused (422). The password reset
+answers 202 with the same body whether the account exists or not; it also
+counts the account found by its id, with the counter and the limit of core's
+password form (`user.password_request_user`, `user.flood`: `user_limit` per
+`user_window`): over that limit, the answer is the same and no mail is sent.
+Registration creates a new account per address: its limit only covers
+repeated requests for the same address, the reCAPTCHA covers the rest.
 
 A limit per client IP address is off by default: a decoupled front that calls
 Drupal from its server would share one address for all its visitors. When
 turned on, it only counts an address given by a configured reverse proxy
 (`reverse_proxy` setting), never the direct peer, a proxy, or a server listed
-in `server_addresses`. Settings, in `settings.php` (a limit of 0 turns the
+in `server_addresses` (addresses or CIDR ranges). Settings, in `settings.php` (a limit of 0 turns the
 count off):
 ```php
 $settings['vactory_decoupled_user_flood'] = [
