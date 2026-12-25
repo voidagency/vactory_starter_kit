@@ -46,7 +46,7 @@
     "drupal/pathauto": "^1.10",
     "drupal/persistent_login": "^1.3 || ^2.0",
     "drupal/responsive_preview": "^2.1",
-    "drupal/shield": "^1.2.0",
+    "drupal/shield": "^1.10",
     "drupal/sitemap": "^2.0@beta",
     "drupal/social_media_links": "^2.11",
     "drupal/taxonomy_import": "^2.0@alpha",
@@ -233,6 +233,9 @@
       },
       "drupal/simple_oauth_password_grant": {
         "Per-user flood control for any name (Redmine #73030)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/2441c65e4c0a78aafd025f79b1a311dc873db6ac/patches/contrib/simple_oauth_password_grant-73030-flood-unknown-name.patch"
+      },
+      "drupal/shield": {
+        "Compare the included paths with the normalized path (Redmine #73390)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/7212eaa30edea451fb82907c20128cc41c6e103b/patches/contrib/shield-73390-included-paths-normalized.patch"
       },
       "drupal/menu_manipulator": {
         "Pass the typed config manager to the settings form constructor (#3534366)": "https://raw.githubusercontent.com/voidagency/vactory_starter_kit/76f505f09abbb5640b0cbd7164f0a4b92a59c0b4/patches/contrib/menu_manipulator-3534366-settings-form-typed-config.patch"
