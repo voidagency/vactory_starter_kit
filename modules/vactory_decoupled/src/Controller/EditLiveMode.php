@@ -17,6 +17,10 @@ use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\File\Exception\FileException as SymfonyFileException;
+use Symfony\Component\HttpFoundation\File\Exception\FormSizeFileException;
+use Symfony\Component\HttpFoundation\File\Exception\IniSizeFileException;
+use Symfony\Component\HttpFoundation\File\Exception\NoFileException;
+use Symfony\Component\HttpFoundation\File\Exception\PartialFileException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -626,10 +630,7 @@ class EditLiveMode extends ControllerBase {
       $result = $this->fileUploadHandler->handleFileUpload(new FormUploadedFile($file), $validators, $destination, FileExists::Rename, FALSE);
     }
     catch (FileException | SymfonyFileException | LockAcquiringException $e) {
-      $this->getLogger('vactory_decoupled')->error('Live mode image upload: @message', ['@message' => $e->getMessage()]);
-      return new JsonResponse([
-        'error' => 'The file could not be saved.',
-      ], Response::HTTP_INTERNAL_SERVER_ERROR);
+      return $this->uploadErrorResponse($e);
     }
     if ($result->hasViolations()) {
       $messages = [];
@@ -644,6 +645,30 @@ class EditLiveMode extends ControllerBase {
     $file_entity->setPermanent();
     $file_entity->save();
     return $file_entity;
+  }
+
+  /**
+   * Response to an exception of the file upload handler.
+   *
+   * An upload refused by PHP (file larger than its limits, partial upload,
+   * no file) is an error of the request: 400 with its message. Any other
+   * exception (file not written, lock not acquired) is an error of the
+   * server: 500, logged.
+   *
+   * @param \Exception $e
+   *   The exception.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse
+   *   The error response.
+   */
+  private function uploadErrorResponse(\Exception $e): JsonResponse {
+    $refused_upload = $e instanceof IniSizeFileException || $e instanceof FormSizeFileException || $e instanceof PartialFileException || $e instanceof NoFileException;
+    if (!$refused_upload) {
+      $this->getLogger('vactory_decoupled')->error('Live mode image upload: @message', ['@message' => $e->getMessage()]);
+    }
+    return new JsonResponse([
+      'error' => $refused_upload ? $e->getMessage() : 'The file could not be saved.',
+    ], $refused_upload ? Response::HTTP_BAD_REQUEST : Response::HTTP_INTERNAL_SERVER_ERROR);
   }
 
   /**
