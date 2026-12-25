@@ -96,7 +96,7 @@ class DecoupledSettingsForm extends ConfigFormBase {
       '#type' => 'textarea',
       '#title' => t('Routes'),
       '#default_value' => $config->get('routes'),
-      '#description' => t("Enter one value per line. <b>E.g</b>: /en/api/user/register"),
+      '#description' => t("POST requests on these routes need a valid reCAPTCHA token. Enter one value per line: a path, which matches in every language (<b>E.g</b>: /api/user/register), or a route name (<b>E.g</b>: jsonapi_user_resources.password_reset)."),
     ];
 
     $node_types = NodeType::loadMultiple();

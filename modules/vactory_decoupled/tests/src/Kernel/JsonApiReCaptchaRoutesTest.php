@@ -19,7 +19,10 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Goes through the HTTP kernel and the real password reset route of
  * jsonapi_user_resources, on a site with language prefixes. No reCAPTCHA
- * secret key is set: a protected request is always refused. Redmine #73384.
+ * secret key is set: a protected request is always refused. The
+ * vactory_decoupled module has too many dependencies to be installed in a
+ * Kernel test: its services are registered from its own services.yml.
+ * Redmine #73384.
  *
  * @see \Drupal\vactory_decoupled\EventSubscriber\JsonApiReCaptchaSubscriber
  *
@@ -35,6 +38,8 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
    */
   const SERVICES = [
     'vactory_decoupled.jsonapi_recaptcha_subscriber',
+    'vactory_decoupled.jsonapi_user_flood_subscriber',
+    'vactory_decoupled.user_resources_route_subscriber',
   ];
 
   /**
@@ -54,19 +59,15 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
-   *
-   * The module is not installed, so its config schema is not loaded.
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
-   * {@inheritdoc}
    */
   public function register(ContainerBuilder $container) {
     parent::register($container);
     $container->setParameter('jsonapi.base_path', '/api');
     $services = Yaml::decode(file_get_contents(dirname(__DIR__, 3) . '/vactory_decoupled.services.yml'));
     foreach (static::SERVICES as $id) {
+      if (!isset($services['services'][$id])) {
+        continue;
+      }
       $definition = $services['services'][$id];
       $arguments = array_map(
         static fn(string $argument) => new Reference(ltrim($argument, '@')),
@@ -102,20 +103,70 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
 
   /**
    * Sets the protected paths, one per line, as in the back office.
+   *
+   * Set as a settings.php override: the module is not installed, its config
+   * schema is not loaded.
    */
   protected function protect(string ...$paths): void {
-    $this->config('vactory_decoupled.settings')
-      ->set('routes', implode("\n", $paths))
-      ->save();
+    $GLOBALS['config']['vactory_decoupled.settings']['routes'] = implode("\n", $paths);
+    $this->container->get('config.factory')->reset('vactory_decoupled.settings');
   }
 
   /**
-   * Current matching: each spelling of the path routed and checked.
+   * Every spelling of a listed path is protected, in every language.
    */
-  public function testCurrentMatching(): void {
+  public function testEverySpellingProtected(): void {
     $this->protect('/api/user/password/reset', '/fr/api/user/password/reset');
+    $this->assertProtected();
+  }
+
+  /**
+   * A path listed for one language only protects every language.
+   */
+  public function testPathListedWithPrefix(): void {
+    $this->protect('/fr/api/user/password/reset');
+    $this->assertProtected();
+  }
+
+  /**
+   * A line without leading slash is a route name.
+   */
+  public function testRouteName(): void {
+    $this->protect('jsonapi_user_resources.password_reset');
+    $this->assertProtected();
+  }
+
+  /**
+   * Paths not listed are not protected, the request is handled.
+   */
+  public function testOtherPathsNotProtected(): void {
+    $this->protect("/api/user/user\n/fr/oauth/login-token\n\n  \njsonapi_user_resources.registration");
+    foreach (['/api/user/password/reset', '/fr/api/user/password/reset'] as $path) {
+      $this->assertSame(202, $this->postReset($path)->getStatusCode(), $path);
+    }
+    // The token, sent at the top level of the document, is accepted.
+    $response = $this->postReset('/fr/api/user/password/reset', ['g-recaptcha-response' => 'token']);
+    $this->assertSame(202, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * A request refused by the captcha is not counted by the attempt limit.
+   */
+  public function testRefusalNotCounted(): void {
+    $this->protect('/api/user/password/reset');
+    for ($i = 1; $i <= 6; $i++) {
+      $this->assertSame(403, $this->postReset('/api/user/password/reset')->getStatusCode(), "Request $i");
+    }
+    $this->protect('');
+    $this->assertSame(202, $this->postReset('/api/user/password/reset')->getStatusCode());
+  }
+
+  /**
+   * Asserts the password reset is refused on every spelling of its path.
+   */
+  protected function assertProtected(): void {
     $codes = [];
-    foreach ([
+    $paths = [
       '/api/user/password/reset',
       '/en/api/user/password/reset',
       '/fr/api/user/password/reset',
@@ -124,19 +175,12 @@ class JsonApiReCaptchaRoutesTest extends KernelTestBase {
       '/fr/api/user/password/reset/',
       '/API/user/password/reset',
       '/fr/API/User/Password/Reset',
-    ] as $path) {
+    ];
+    foreach ($paths as $path) {
       $codes[$path] = $this->postReset($path)->getStatusCode();
     }
-    $this->assertSame([
-      '/api/user/password/reset' => 403,
-      '/en/api/user/password/reset' => 202,
-      '/fr/api/user/password/reset' => 403,
-      '/ar/api/user/password/reset' => 202,
-      '/api/user/password/reset/' => 202,
-      '/fr/api/user/password/reset/' => 202,
-      '/API/user/password/reset' => 202,
-      '/fr/API/User/Password/Reset' => 202,
-    ], $codes);
+    $this->assertSame(array_fill_keys($paths, 403), $codes);
+    $this->assertSame([], $this->getMails());
   }
 
   /**

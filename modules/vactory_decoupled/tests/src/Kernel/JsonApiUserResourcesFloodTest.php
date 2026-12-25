@@ -3,21 +3,31 @@
 namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\Component\Serialization\Json;
+use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Test\AssertMailTrait;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Password reset and registration through JSON:API (jsonapi_user_resources).
  *
- * Characterization: goes through the HTTP kernel and the real routes
- * (POST /api/user/password/reset, POST /api/user/register), as an anonymous
- * visitor. Redmine #73384.
+ * Goes through the HTTP kernel and the real routes (POST
+ * /api/user/password/reset, POST /api/user/register), as an anonymous
+ * visitor: limit of attempts per account (e-mail or name), optional limit per
+ * client IP address, same answer to a reset whatever the account. The
+ * vactory_decoupled module has too many dependencies to be installed in a
+ * Kernel test: its services are registered from its own services.yml.
+ * Redmine #73384.
+ *
+ * @see \Drupal\vactory_decoupled\EventSubscriber\JsonApiUserFloodSubscriber
+ * @see \Drupal\vactory_decoupled\Resource\UserPasswordReset
  *
  * @group vactory_decoupled
  */
@@ -27,6 +37,24 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
   use AssertMailTrait;
 
   /**
+   * Services of vactory_decoupled.services.yml under test.
+   */
+  const SERVICES = [
+    'vactory_decoupled.jsonapi_user_flood_subscriber',
+    'vactory_decoupled.user_resources_route_subscriber',
+    'vactory_decoupled.user_registration_fields_subscriber',
+    'vactory_decoupled.user_registration_roles_subscriber',
+  ];
+
+  /**
+   * Body of every accepted reset request.
+   */
+  const RESET_ACCEPTED = [
+    'data' => [],
+    'meta' => ['message' => 'If an active account matches, a password reset e-mail has been sent.'],
+  ];
+
+  /**
    * {@inheritdoc}
    */
   protected static $modules = [
@@ -34,6 +62,7 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
     'user',
     'field',
     'file',
+    'dblog',
     'serialization',
     'jsonapi',
     'jsonapi_resources',
@@ -46,6 +75,20 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
   public function register(ContainerBuilder $container) {
     parent::register($container);
     $container->setParameter('jsonapi.base_path', '/api');
+    $services = Yaml::decode(file_get_contents(dirname(__DIR__, 3) . '/vactory_decoupled.services.yml'));
+    foreach (self::SERVICES as $id) {
+      if (!isset($services['services'][$id])) {
+        continue;
+      }
+      $definition = $services['services'][$id];
+      $arguments = array_map(
+        static fn(string $argument) => new Reference(ltrim($argument, '@')),
+        $definition['arguments'] ?? []
+      );
+      $container->register($id, $definition['class'])
+        ->setArguments($arguments)
+        ->addTag('event_subscriber');
+    }
   }
 
   /**
@@ -54,6 +97,7 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('user');
+    $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'user', 'jsonapi']);
     $this->config('jsonapi.settings')->set('read_only', FALSE)->save();
     $this->config('system.site')->set('mail', 'site@example.com')->save();
@@ -64,51 +108,200 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
     User::create(['uid' => 0, 'name' => '', 'status' => 0])->save();
     User::create(['uid' => 1, 'name' => 'admin', 'mail' => 'admin@example.com', 'status' => 1])->save();
     User::create(['name' => 'member', 'mail' => 'member@example.com', 'status' => 1])->save();
+    User::create(['name' => 'blocked', 'mail' => 'blocked@example.com', 'status' => 0])->save();
     $this->container->get('router.builder')->rebuild();
   }
 
   /**
-   * Reset for an existing e-mail: 202, mail sent.
+   * Reset for an active account: 202, mail sent to the account.
    */
   public function testResetExistingMail(): void {
     $response = $this->postReset('member@example.com');
     $this->assertSame(202, $response->getStatusCode(), (string) $response->getContent());
-    $this->assertSame([
-      'data' => [],
-      'meta' => ['message' => 'Password reset requested for member (member@example.com).'],
-    ], $this->body($response));
+    $this->assertSame(self::RESET_ACCEPTED, $this->body($response));
+    $mails = $this->getMails();
+    $this->assertCount(1, $mails);
+    $this->assertSame('member@example.com', $mails[0]['to']);
+    $this->assertSame('user_password_reset', $mails[0]['id']);
+  }
+
+  /**
+   * Reset by name for an active account: same answer, mail sent.
+   */
+  public function testResetByName(): void {
+    $response = $this->post('/api/user/password/reset', [
+      'data' => [
+        'type' => 'user--password-reset',
+        'attributes' => ['name' => 'member'],
+      ],
+    ]);
+    $this->assertSame(202, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame(self::RESET_ACCEPTED, $this->body($response));
     $this->assertCount(1, $this->getMails());
   }
 
   /**
-   * Reset for an unknown e-mail: 422, no mail.
+   * Unknown and blocked accounts get the same answer, without mail.
    */
-  public function testResetUnknownMail(): void {
-    $response = $this->postReset('nobody@example.com');
-    $this->assertSame(422, $response->getStatusCode(), (string) $response->getContent());
-    $this->assertStringContainsString('Unrecognized username or email address.', (string) $response->getContent());
-    $this->assertCount(0, $this->getMails());
+  public function testResetSameAnswerForEveryAccount(): void {
+    $expected = $this->postReset('member@example.com');
+    foreach (['nobody@example.com', 'blocked@example.com'] as $mail) {
+      $response = $this->postReset($mail);
+      $this->assertSame($expected->getStatusCode(), $response->getStatusCode(), $mail);
+      $this->assertSame((string) $expected->getContent(), (string) $response->getContent(), $mail);
+    }
+    $this->assertCount(1, $this->getMails());
   }
 
   /**
-   * Successive resets for the same e-mail: no limit.
+   * A reset without name nor mail is still refused.
    */
-  public function testResetRepeated(): void {
-    for ($i = 1; $i <= 8; $i++) {
+  public function testResetWithoutAccountRefused(): void {
+    $response = $this->post('/api/user/password/reset', [
+      'data' => [
+        'type' => 'user--password-reset',
+        'attributes' => ['mail' => ''],
+      ],
+    ]);
+    $this->assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertStringContainsString('Missing name or mail', (string) $response->getContent());
+  }
+
+  /**
+   * The 5th reset for an e-mail is accepted, the 6th refused with 429.
+   */
+  public function testResetLimitPerMail(): void {
+    for ($i = 1; $i <= 5; $i++) {
       $response = $this->postReset('member@example.com');
       $this->assertSame(202, $response->getStatusCode(), "Request $i");
     }
-    $this->assertCount(8, $this->getMails());
+    $this->assertCount(5, $this->getMails());
+    $this->assertTooManyRequests($this->postReset('member@example.com'), 3600);
+    // Case and surrounding spaces make no other count.
+    $this->assertTooManyRequests($this->postReset(' Member@Example.COM '), 3600);
+    $this->assertCount(5, $this->getMails(), 'No mail over the limit.');
+
+    // Another account is not touched.
+    $this->assertSame(202, $this->postReset('admin@example.com')->getStatusCode());
+    $this->assertCount(6, $this->getMails());
   }
 
   /**
-   * Successive registrations for the same e-mail: no limit.
+   * Resets for an unknown e-mail are counted, with the same answer.
    */
-  public function testRegistrationRepeated(): void {
-    for ($i = 1; $i <= 8; $i++) {
-      $response = $this->postRegistration("visitor$i", 'visitor@example.com');
-      $this->assertNotSame(429, $response->getStatusCode(), "Request $i");
+  public function testResetUnknownMailCounted(): void {
+    for ($i = 1; $i <= 5; $i++) {
+      $response = $this->postReset('nobody@example.com');
+      $this->assertSame(202, $response->getStatusCode(), "Request $i");
+      $this->assertSame(self::RESET_ACCEPTED, $this->body($response));
     }
+    $this->assertTooManyRequests($this->postReset('nobody@example.com'), 3600);
+    $this->assertTooManyRequests($this->postReset('NOBODY@example.com'), 3600);
+  }
+
+  /**
+   * The 5th registration for an e-mail is handled, the 6th refused.
+   */
+  public function testRegistrationLimitPerMail(): void {
+    $response = $this->postRegistration('visitor1', 'visitor@example.com');
+    $this->assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+    for ($i = 2; $i <= 5; $i++) {
+      $response = $this->postRegistration("visitor$i", 'Visitor@example.com');
+      $this->assertSame(422, $response->getStatusCode(), "Request $i: e-mail already taken.");
+    }
+    $this->assertTooManyRequests($this->postRegistration('visitor6', 'visitor@example.com'), 3600);
+
+    // Another e-mail is not touched.
+    $response = $this->postRegistration('other', 'other@example.com');
+    $this->assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * The refusal is logged without the e-mail, the IP address is not counted.
+   */
+  public function testRefusalLogged(): void {
+    for ($i = 1; $i <= 6; $i++) {
+      $this->postReset('member@example.com');
+    }
+    $rows = $this->container->get('database')
+      ->query("SELECT message, variables, severity FROM {watchdog} WHERE type = 'vactory_decoupled'")
+      ->fetchAll(FetchAs::Associative);
+    $this->assertCount(1, $rows);
+    $message = strtr($rows[0]['message'], unserialize($rows[0]['variables'], ['allowed_classes' => FALSE]));
+    $this->assertSame('Too many password_reset requests (account limit: 5 per 3600 seconds), request refused.', $message);
+    $this->assertSame('4', (string) $rows[0]['severity'], 'Warning.');
+    $all = $this->container->get('database')
+      ->query("SELECT message, variables FROM {watchdog} WHERE type <> 'user'")
+      ->fetchAll(FetchAs::Associative);
+    $this->assertStringNotContainsStringIgnoringCase('member@example.com', serialize($all));
+  }
+
+  /**
+   * Limits and windows come from settings.php; 0 turns the count off.
+   */
+  public function testSettings(): void {
+    $this->setSetting('vactory_decoupled_user_flood', [
+      'password_reset' => ['limit' => 2, 'window' => 60],
+      'registration' => ['limit' => 0],
+    ]);
+    $this->postReset('member@example.com');
+    $this->postReset('member@example.com');
+    $this->assertTooManyRequests($this->postReset('member@example.com'), 60);
+    for ($i = 1; $i <= 7; $i++) {
+      $this->assertNotSame(429, $this->postRegistration("visitor$i", 'visitor@example.com')->getStatusCode(), "Registration $i");
+    }
+  }
+
+  /**
+   * The IP limit, when turned on, only counts a trusted client address.
+   */
+  public function testIpLimitOnlyForTrustedAddress(): void {
+    $this->setSetting('reverse_proxy', TRUE);
+    $this->setSetting('reverse_proxy_addresses', ['10.0.0.1']);
+    $this->setSetting('vactory_decoupled_user_flood', [
+      'password_reset' => ['ip_limit' => 2, 'ip_window' => 120],
+      'server_addresses' => ['10.0.0.9'],
+    ]);
+    $front_direct = ['REMOTE_ADDR' => '10.0.0.9'];
+    $front_proxied = ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '10.0.0.9'];
+    $other_direct = ['REMOTE_ADDR' => '198.51.100.7'];
+    $visitor = ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '203.0.113.5'];
+    foreach ([$front_direct, $front_proxied, $other_direct] as $n => $server) {
+      for ($i = 1; $i <= 3; $i++) {
+        $response = $this->postReset("user$n-$i@example.com", $server);
+        $this->assertSame(202, $response->getStatusCode(), "Untrusted address $n, request $i");
+      }
+    }
+    $this->assertSame(202, $this->postReset('a@example.com', $visitor)->getStatusCode());
+    $this->assertSame(202, $this->postReset('b@example.com', $visitor)->getStatusCode());
+    $this->assertTooManyRequests($this->postReset('c@example.com', $visitor), 120);
+  }
+
+  /**
+   * Without reverse proxy, the IP limit never applies.
+   */
+  public function testIpLimitWithoutReverseProxy(): void {
+    $this->setSetting('vactory_decoupled_user_flood', [
+      'password_reset' => ['ip_limit' => 1],
+    ]);
+    for ($i = 1; $i <= 3; $i++) {
+      $response = $this->postReset("user$i@example.com", ['HTTP_X_FORWARDED_FOR' => '203.0.113.5']);
+      $this->assertSame(202, $response->getStatusCode(), "Request $i");
+    }
+  }
+
+  /**
+   * Asserts a JSON:API 429 response with its Retry-After header.
+   */
+  protected function assertTooManyRequests(Response $response, int $retry_after): void {
+    $body = (string) $response->getContent();
+    $this->assertSame(429, $response->getStatusCode(), $body);
+    $this->assertSame('application/vnd.api+json', $response->headers->get('Content-Type'));
+    $this->assertSame((string) $retry_after, $response->headers->get('Retry-After'));
+    $error = Json::decode($body)['errors'][0];
+    $this->assertSame('429', $error['status']);
+    $this->assertSame('Too Many Requests', $error['title']);
+    $this->assertSame('Too many requests. Try again later.', $error['detail']);
   }
 
   /**
