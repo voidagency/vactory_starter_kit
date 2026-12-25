@@ -299,6 +299,12 @@ class OneTimeToken extends ControllerBase {
     if ($user->getLastLoginTime() && $current - $timestamp > $timeout) {
       return 'one_time_login_expired';
     }
+    // An account without password has no one-time login link here: it logs in
+    // another way (identity provider). Same answer as a wrong hash.
+    if ((string) $user->getPassword() === '') {
+      $this->getLogger('vactory_decoupled')->warning('One-time login refused for account @uid: the account has no password.', ['@uid' => $user->id()]);
+      return 'one_time_login_failed';
+    }
     $valid = $user->isAuthenticated()
       && $timestamp >= $user->getLastLoginTime()
       && $timestamp <= $current

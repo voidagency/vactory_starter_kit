@@ -75,3 +75,19 @@ $settings['vactory_decoupled_user_flood'] = [
   'server_addresses' => [],
 ];
 ```
+
+### Password update by one-time login code
+`PATCH /{prefix}/user/{user}/password/update` (jsonapi_user_resources)
+changes a password without a session, from a one-time login code. It is
+closed by default (403 for everyone). A site whose front uses it (the
+"forgotten password" widget of the Next fronts) reopens it in settings.php,
+then rebuilds the router (`drush cr`):
+```php
+$settings['vactory_decoupled_allow_password_update'] = TRUE;
+```
+Only the boolean `TRUE` reopens it. Reopened or not, an account that has no
+password (created by an identity provider, or imported) is refused there and
+by the one-time login routes (`/oauth/one-time-token`,
+`/oauth/one-time-token-check`), with the answer given to a code that is not
+valid, and a warning in the `vactory_decoupled` channel. The request of the
+reset e-mail (`POST /{prefix}/user/password/reset`) stays open.

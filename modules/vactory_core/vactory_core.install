@@ -7,6 +7,7 @@
 
 use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\user\Entity\Role;
+use Drupal\vactory_core\KnownHashSalts;
 use Drupal\vactory_core\ProfileModuleCopies;
 use Drupal\vactory_core\Update\RemovedModulesCleaner;
 use Drupal\vactory_core\Update\SearchAiPackagesRemover;
@@ -24,7 +25,7 @@ function vactory_core_requirements($phase) {
   if ($phase !== 'runtime') {
     return [];
   }
-  return _vactory_core_shield_requirements() + _vactory_core_module_copies_requirements();
+  return _vactory_core_shield_requirements() + _vactory_core_module_copies_requirements() + _vactory_core_hash_salt_requirements();
 }
 
 /**
@@ -49,6 +50,23 @@ function _vactory_core_shield_requirements(): array {
     }
   }
   return $requirements;
+}
+
+/**
+ * Hash salt of the site known outside the site (Redmine #73457).
+ */
+function _vactory_core_hash_salt_requirements(): array {
+  if (!KnownHashSalts::siteSaltIsKnown()) {
+    return [];
+  }
+  return [
+    'vactory_core_hash_salt' => [
+      'title' => t('Hash salt'),
+      'value' => t('Known value, shared with other sites'),
+      'description' => t("The hash salt of this site (\$settings['hash_salt']) is a value written in a project template, not a value of its own. Set a new random value in settings.php or in the environment of the site, out of the code repository, then rebuild the caches: the one-time login links and form tokens already issued stop working."),
+      'severity' => REQUIREMENT_ERROR,
+    ],
+  ];
 }
 
 /**

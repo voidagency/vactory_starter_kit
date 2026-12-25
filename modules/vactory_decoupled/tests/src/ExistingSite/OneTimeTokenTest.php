@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_decoupled\ExistingSite;
 
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
 use Drupal\Tests\vactory_decoupled\Traits\OauthHttpTrait;
+use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use Drupal\vactory_core\CoreCompat;
 
@@ -129,6 +130,37 @@ class OneTimeTokenTest extends VactoryExistingSiteBase {
       $this->assertSame(401, $response['status'], $case . ': ' . json_encode($response['body']));
       $this->assertArrayNotHasKey('access_token', $response['body'], $case);
     }
+  }
+
+  /**
+   * An account without password gets no token and no valid check.
+   *
+   * Such an account (created by an identity provider, or imported) logs in
+   * another way. Same answer as a wrong hash. Redmine #73457.
+   */
+  public function testAccountWithoutPasswordRefused(): void {
+    $with_password = $this->link();
+    $account = User::create([
+      'name' => $this->randomMachineName(),
+      'mail' => $this->randomMachineName() . '@example.com',
+      'status' => 1,
+    ]);
+    $account->save();
+    $this->markEntityForCleanup($account);
+    $this->assertSame('', (string) $account->getPassword());
+    $this->account = $account;
+    $link = $this->link();
+
+    $response = $this->tokenRequest($link);
+    $this->assertSame(401, $response['status'], json_encode($response['body']));
+    $this->assertSame('one_time_login_failed', $response['body']['error'] ?? NULL);
+    $this->assertArrayNotHasKey('access_token', $response['body']);
+    $check = $this->bearerGet('/oauth/one-time-token-check?' . http_build_query($link), NULL);
+    $this->assertSame(401, $check['status']);
+
+    // Same answer as a wrong hash for an account that has a password.
+    $wrong = $this->tokenRequest(['hash' => 'wrong'] + $with_password);
+    $this->assertSame($wrong['body'], $response['body']);
   }
 
   /**
