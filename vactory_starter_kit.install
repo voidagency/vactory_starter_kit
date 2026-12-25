@@ -22,9 +22,12 @@ function vactory_starter_kit_install() {
   // default); log_stdout 1.x printed every level: keep that.
   _vactory_starter_kit_log_stdout_all_levels(TRUE);
 
-  // Allow visitor account creation with administrative approval.
-  $user_settings = \Drupal::configFactory()->getEditable('user.settings');
-  $user_settings->set('register', UserInterface::REGISTER_VISITORS_ADMINISTRATIVE_APPROVAL)
+  // Only administrators create accounts on a new site (Redmine #73386).
+  // user_registrationpassword, installed with the profile, opens registration
+  // to visitors in its hook_install(), after config/install/user.settings.yml
+  // is applied: set it back here, once all the modules are installed.
+  \Drupal::configFactory()->getEditable('user.settings')
+    ->set('register', UserInterface::REGISTER_ADMINISTRATORS_ONLY)
     ->save(TRUE);
 
   // Assign user 1 the "administrator" role.
