@@ -373,6 +373,57 @@ class EditLiveModeHttpTest extends KernelTestBase {
   }
 
   /**
+   * An editor uploads an image for a template of a multiple paragraph.
+   */
+  public function testEditorUploadsImageOnMultipleParagraph(): void {
+    $target = $this->createMultipleParagraph();
+    $response = $this->upload($this->editor, $this->pngFile('tab.png'), $target);
+    $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+    $tab = Paragraph::load($target['paragraphTabId']);
+    $data = json_decode($tab->get('field_tab_templates')->getValue()[0]['widget_data'], TRUE);
+    $selection = reset($data[0]['image']);
+    $this->assertSame((int) $this->lastMedia()->id(), (int) $selection['selection'][0]['target_id']);
+  }
+
+  /**
+   * Template deltas that are not a template of the tab.
+   */
+  public static function providerInvalidTemplateDeltas(): array {
+    return [
+      'negative' => ['-1'],
+      'not numeric' => ['first'],
+      'out of bounds' => ['5'],
+    ];
+  }
+
+  /**
+   * An invalid template delta: 400, and no file nor media is created.
+   */
+  #[DataProvider('providerInvalidTemplateDeltas')]
+  public function testInvalidTemplateDeltaCreatesNothing(string $delta): void {
+    $target = ['templateDelta' => $delta] + $this->createMultipleParagraph();
+    $response = $this->upload($this->editor, $this->pngFile('delta.png'), $target);
+    $this->assertSame(400, $response->getStatusCode(), $response->getContent());
+    $this->assertSame(['message' => 'Invalid template delta'], json_decode($response->getContent(), TRUE));
+    $this->assertNull($this->lastMedia());
+    $this->assertSame([], File::loadMultiple());
+  }
+
+  /**
+   * Text edit of a template that does not exist: 400, nothing saved.
+   */
+  public function testEditRouteInvalidTemplateDelta(): void {
+    $target = ['templateDelta' => '5'] + $this->createMultipleParagraph();
+    $revision = Paragraph::load($target['paragraphTabId'])->getRevisionId();
+    $body = json_encode(['id' => '0.title', 'content' => 'Text'] + $target);
+    $request = Request::create('/api/edit_live_mode', 'POST', [], [], [], [], $body);
+    $response = $this->send($request, $this->editor);
+    $this->assertSame(400, $response->getStatusCode(), $response->getContent());
+    $this->assertSame(['message' => 'Cannot find concerned field'], json_decode($response->getContent(), TRUE));
+    $this->assertEquals($revision, Paragraph::load($target['paragraphTabId'])->getRevisionId());
+  }
+
+  /**
    * The file belongs to the account that uploads it.
    */
   public function testFileOwnerIsTheUploader(): void {
@@ -575,6 +626,44 @@ class EditLiveModeHttpTest extends KernelTestBase {
   protected function editRequest(): Request {
     $body = json_encode(['type' => 'i18n', 'id' => 'missing.key', 'content' => 'Text']);
     return Request::create('/api/edit_live_mode', 'POST', [], [], [], [], $body);
+  }
+
+  /**
+   * A page with a multiple paragraph of one tab with one template.
+   *
+   * @return array
+   *   The parameters of an image for that template.
+   */
+  protected function createMultipleParagraph(): array {
+    $tab = Paragraph::create([
+      'type' => 'vactory_paragraph_tab',
+      'field_tab_templates' => [
+        'widget_id' => 'vactory_dynamic_field_dummy:test',
+        'widget_data' => json_encode([
+          '0' => [
+            'title' => 'Title',
+            'image' => ['old' => ['selection' => [['target_id' => 999]]]],
+          ],
+        ]),
+      ],
+    ]);
+    $main = Paragraph::create([
+      'type' => 'vactory_paragraph_multi_template',
+      'field_vactory_paragraph_tab' => [$tab],
+    ]);
+    $node = Node::create([
+      'type' => 'vactory_page',
+      'title' => 'Live mode page',
+      'field_vactory_paragraphs' => [$main],
+    ]);
+    $node->save();
+    return [
+      'id' => '0.image',
+      'nid' => $node->id(),
+      'paragraphId' => $main->id(),
+      'paragraphTabId' => $tab->id(),
+      'templateDelta' => '0',
+    ];
   }
 
   /**

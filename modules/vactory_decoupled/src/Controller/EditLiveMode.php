@@ -193,8 +193,10 @@ class EditLiveMode extends ControllerBase {
     }
     $paragraph = $result;
     $tab = $paragraph->get('field_tab_templates')->getValue();
-    $tab_data = json_decode($tab[$body['templateDelta']]['widget_data'], TRUE);
-    $edited = $this->editData($tab_data, $body['id'], $body['content']);
+    // The delta comes from the request: a template that does not exist is a
+    // field that cannot be found.
+    $tab_data = $this->isTemplateDelta($body['templateDelta']) ? json_decode($tab[$body['templateDelta']]['widget_data'] ?? '', TRUE) : NULL;
+    $edited = is_array($tab_data) && $this->editData($tab_data, $body['id'], $body['content']);
     if (!$edited) {
       return [
         'code' => 400,
@@ -518,8 +520,32 @@ class EditLiveMode extends ControllerBase {
     if (!is_scalar($body['nid'] ?? NULL) || !is_scalar($body['paragraphId'] ?? NULL)) {
       return $this->targetError($this->t('Cannot get target paragraph'));
     }
+    if (!$this->isValidTabTarget($body)) {
+      return $this->targetError($this->t('Invalid template delta'));
+    }
     $widget_data = $this->paragraphWidgetData($body);
     return is_array($widget_data) ? $widget_data : $this->checkWidgetField($widget_data, $id);
+  }
+
+  /**
+   * Whether the tab and template of a multiple paragraph are well formed.
+   *
+   * Without paragraphTabId and templateDelta, the target is a component
+   * paragraph. Otherwise paragraphTabId is a single value and templateDelta
+   * an integer zero or greater; its bounds are checked on the tab.
+   */
+  private function isValidTabTarget(array $body): bool {
+    if (!isset($body['paragraphTabId']) || !isset($body['templateDelta'])) {
+      return TRUE;
+    }
+    return is_scalar($body['paragraphTabId']) && $this->isTemplateDelta($body['templateDelta']);
+  }
+
+  /**
+   * Whether a value is a template delta: an integer zero or greater.
+   */
+  private function isTemplateDelta($delta): bool {
+    return is_int($delta) ? $delta >= 0 : is_string($delta) && preg_match('/^(0|[1-9][0-9]*)$/', $delta) === 1;
   }
 
   /**
@@ -548,12 +574,15 @@ class EditLiveMode extends ControllerBase {
       $main = $this->fetchParagraph($this->mainParagraphQuery($body));
       $paragraph = $main instanceof Paragraph ? $this->fetchParagraph($this->tabParagraphQuery($body)) : $main;
       $field = 'field_tab_templates';
-      $delta = $body['templateDelta'];
+      $delta = (int) $body['templateDelta'];
     }
     if (!$paragraph instanceof Paragraph) {
       return $paragraph;
     }
-    return $paragraph->get($field)->getValue()[$delta]['widget_data'] ?? NULL;
+    $values = $paragraph->get($field)->getValue();
+    // A template delta must be one of the templates of the tab.
+    $in_bounds = $field !== 'field_tab_templates' || isset($values[$delta]);
+    return $in_bounds ? ($values[$delta]['widget_data'] ?? NULL) : $this->targetError($this->t('Invalid template delta'));
   }
 
   /**
