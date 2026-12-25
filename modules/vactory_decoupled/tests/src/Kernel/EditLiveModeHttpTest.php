@@ -79,14 +79,14 @@ class EditLiveModeHttpTest extends KernelTestBase {
   ];
 
   /**
-   * Password of the test accounts.
+   * Password of the test accounts, generated for each test.
    */
-  private const PASSWORD = 'Test-Pass-73379!';
+  protected string $password;
 
   /**
-   * Secret of the clients.
+   * Secret of the OAuth clients, generated for each test.
    */
-  private const SECRET = 'secret-73379';
+  protected string $clientSecret;
 
   /**
    * The block whose dynamic field receives the image.
@@ -150,6 +150,8 @@ class EditLiveModeHttpTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->password = bin2hex(random_bytes(16));
+    $this->clientSecret = bin2hex(random_bytes(16));
     // The module lives in the profile: it is only discovered when the
     // profile is the install profile.
     $this->setInstallProfile('vactory_starter_kit');
@@ -290,7 +292,7 @@ class EditLiveModeHttpTest extends KernelTestBase {
     $this->setUpOauth();
     Role::create(['id' => 'live_editor', 'label' => 'Live editor'])
       ->grantPermission('edit content live mode')->save();
-    $editor = $this->createUser([], NULL, FALSE, ['pass' => self::PASSWORD, 'roles' => ['live_editor']]);
+    $editor = $this->createUser([], NULL, FALSE, ['pass' => $this->password, 'roles' => ['live_editor']]);
     $role_scope = $this->createScope('live_editor', Oauth2ScopeInterface::GRANULARITY_ROLE, 'live_editor');
     $other_scope = $this->createScope('content_reader', Oauth2ScopeInterface::GRANULARITY_PERMISSION, 'access content');
 
@@ -595,7 +597,7 @@ class EditLiveModeHttpTest extends KernelTestBase {
     $client = Consumer::create([
       'label' => $client_id,
       'client_id' => $client_id,
-      'secret' => self::SECRET,
+      'secret' => $this->clientSecret,
       'grant_types' => ['password', 'refresh_token'],
       'scopes' => [['scope_id' => $scope->id()]],
       'access_token_expiration' => 86400,
@@ -611,9 +613,9 @@ class EditLiveModeHttpTest extends KernelTestBase {
     $request = Request::create('/oauth/token', 'POST', [
       'grant_type' => 'password',
       'client_id' => $client->get('client_id')->value,
-      'client_secret' => self::SECRET,
+      'client_secret' => $this->clientSecret,
       'username' => $account->getAccountName(),
-      'password' => self::PASSWORD,
+      'password' => $this->password,
     ]);
     $response = $this->container->get('http_kernel')->handle($request);
     $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
