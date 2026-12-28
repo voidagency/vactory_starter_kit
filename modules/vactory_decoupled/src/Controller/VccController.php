@@ -15,10 +15,6 @@ use Drupal\vactory_core\Vactory;
 
 /**
  * Returns the banner data of a decoupled page.
- *
- * @todo serve block content.
- * @todo make this only for banner block
- * @todo what about VCC ? what about blocks in menu ?
  */
 class VccController extends ControllerBase {
 
@@ -191,7 +187,7 @@ class VccController extends ControllerBase {
       $result = $this->pathMatcher->matchPath($path_alias, $pages) || $this->pathMatcher->matchPath($internal_path_alias, $pages);
     }
     catch (\Exception $e) {
-
+      // A path that cannot be resolved does not show the block.
     }
 
     return $result;
@@ -224,7 +220,7 @@ class VccController extends ControllerBase {
       $result = $condition->execute();
     }
     catch (\Exception $e) {
-
+      // A path that is not a node does not show the block.
     }
 
     return $result;
