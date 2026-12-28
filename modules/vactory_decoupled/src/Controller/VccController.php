@@ -2,29 +2,24 @@
 
 namespace Drupal\vactory_decoupled\Controller;
 
-use Drupal\block\BlockRepositoryInterface;
-use Drupal;
-use Drupal\Core\Block\BlockManagerInterface;
-use Drupal\Core\Condition\ConditionPluginBase;
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\Path\PathMatcherInterface;
-use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Url;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
-use Drupal\path_alias\AliasManagerInterface;
 use Drupal\views\Views;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Drupal\vactory_core\Vactory;
-use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
 
-// @todo: serve block content.
-// @todo: make this only for banner block
-// @todo: what about VCC ? what about blocks in menu ?
-
+/**
+ * Returns the banner data of a decoupled page.
+ *
+ * @todo serve block content.
+ * @todo make this only for banner block
+ * @todo what about VCC ? what about blocks in menu ?
+ */
 class VccController extends ControllerBase {
 
   /**
@@ -37,7 +32,7 @@ class VccController extends ControllerBase {
   /**
    * Condition plugin.
    *
-   * @var \Drupal\Core\Condition\ConditionPluginBase $condition
+   * @var \Drupal\Core\Condition\ConditionPluginBase
    */
   protected $pluginManagerCondition;
 
@@ -63,7 +58,7 @@ class VccController extends ControllerBase {
   protected $router;
 
   /**
-   * \Drupal\path_alias\AliasManagerInterface definition.
+   * The path alias manager.
    *
    * @var \Drupal\path_alias\AliasManagerInterface
    */
@@ -85,13 +80,17 @@ class VccController extends ControllerBase {
     return $instance;
   }
 
+  /**
+   * Returns the banner data of the requested path.
+   */
   public function index(Request $request) {
     $path = $this->checkPath($request);
 
     // Check if path is valid.
     try {
       Url::fromUserInput($path)->getInternalPath();
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return new JsonResponse([
         'path'   => $path,
         'blocks' => [],
@@ -162,10 +161,15 @@ class VccController extends ControllerBase {
   }
 
   /**
-   * @param $request_path
-   * @param $input_path
+   * Checks the block visibility by request path.
+   *
+   * @param string $request_path
+   *   The request path.
+   * @param string $input_path
+   *   The pages configured on the block.
    *
    * @return bool
+   *   TRUE if the block is visible on the path.
    */
   protected function checkBlockVisibilityByPath($request_path, $input_path) {
     $result = FALSE;
@@ -182,10 +186,11 @@ class VccController extends ControllerBase {
       }
       $path_alias = mb_strtolower($this->pathAliasManager->getAliasByPath($path));
       $internal_path_alias = '/' . mb_strtolower(Url::fromUserInput($path_alias)
-          ->getInternalPath());
+        ->getInternalPath());
 
       $result = $this->pathMatcher->matchPath($path_alias, $pages) || $this->pathMatcher->matchPath($internal_path_alias, $pages);
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
 
     }
 
@@ -193,10 +198,15 @@ class VccController extends ControllerBase {
   }
 
   /**
-   * @param $node_type
-   * @param $input_path
+   * Checks the block visibility by node type.
+   *
+   * @param string $node_type
+   *   The node type.
+   * @param string $input_path
+   *   The path of the node.
    *
    * @return mixed
+   *   TRUE if the block is visible for the node type.
    */
   protected function checkBlockVisibilityByNodeType($node_type, $input_path) {
     $result = FALSE;
@@ -205,14 +215,15 @@ class VccController extends ControllerBase {
       $match_info = $this->router->match($input_path);
       $page = $match_info['node'];
 
-      /** @var $condition \Drupal\Core\Condition\ConditionPluginBase */
+      /** @var \Drupal\Core\Condition\ConditionPluginBase $condition */
       $condition = $this->pluginManagerCondition->createInstance('node_type');
       $condition->setConfig('bundles', $node_type['bundles']);
       $condition->setConfig('negate', $node_type['negate']);
       $condition->setContextValue('node', $page);
 
       $result = $condition->execute();
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
 
     }
 
@@ -229,7 +240,7 @@ class VccController extends ControllerBase {
     $blocksManager = $this->entityTypeManager()->getStorage('block');
     $theme = $this->themeManager->getActiveTheme()->getName();
 
-//    $regions = system_region_list($theme, BlockRepositoryInterface::REGIONS_VISIBLE);
+    // Blocks of the active theme.
     $blocks = $blocksManager->loadByProperties(
       [
         'theme'  => $theme,
@@ -281,14 +292,17 @@ class VccController extends ControllerBase {
     return sprintf('/%s', ltrim($path, '/'));
   }
 
-
+  /**
+   * Returns the banner data of a path alias.
+   */
   protected function getRenderedData($pathalias, $conf) {
     /** @var \Drupal\node\NodeInterface $node */
-    $node = null;
+    $node = NULL;
     $path = $this->pathAliasManager->getPathByAlias($pathalias);
     if (preg_match('/node\/(\d+)/', $path, $matches)) {
       $node = Node::load($matches[1]);
-    } else {
+    }
+    else {
       return [];
     }
     /** @var \Drupal\node\NodeTypeInterface $type */
@@ -374,7 +388,7 @@ class VccController extends ControllerBase {
 
     }
     // Otherwise we'll use the view's filter.
-    else if (!$ignore && $taxonomy_field) {
+    elseif (!$ignore && $taxonomy_field) {
       $target->value = [];
       if (!empty($term_id)) {
         foreach ($term_id as $key => $value) {
@@ -395,12 +409,16 @@ class VccController extends ControllerBase {
     $this->normalize($view->result);
   }
 
+  /**
+   * Normalizes view results.
+   */
   private function normalize($data) {
-    $response = array_map( function($element) {
+    $response = array_map(function ($element) {
       $entity = $element->_entity;
       $json_n = \Drupal::service('jsonapi_extras.entity.to_jsonapi')
         ->normalize($entity);
       return $json_n;
     }, $data);
   }
+
 }

@@ -15,14 +15,12 @@ use Drupal\system\Plugin\Condition\RequestPath;
  *   }
  * )
  */
-class DecoupledRequestPath extends RequestPath
-{
+class DecoupledRequestPath extends RequestPath {
 
   /**
    * {@inheritdoc}
    */
-  public function evaluate()
-  {
+  public function evaluate() {
     // Convert path to lowercase. This allows comparison of the same path
     // with different case. Ex: /Page, /page, /PAGE.
     $pages = mb_strtolower($this->configuration['pages']);
