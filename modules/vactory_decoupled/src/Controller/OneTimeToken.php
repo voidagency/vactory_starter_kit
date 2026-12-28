@@ -31,8 +31,10 @@ use Symfony\Component\HttpFoundation\Request;
  * Issues an OAuth token from a one-time login link (decoupled front).
  *
  * Failed attempts of /oauth/one-time-token and /oauth/one-time-token-check
- * are counted together and limited as the login of core: over the limit, 429
- * even with a valid link (Redmine #73457).
+ * are counted together, by account (user.flood user_limit per user_window):
+ * over the limit, 429 even with a valid link. These routes are called by the
+ * server of the front: the count by IP address follows the password reset
+ * limit (off by default, trusted visitor address only). Redmine #73457.
  *
  * @see \Drupal\vactory_decoupled\OneTimeCodeFlood
  */
@@ -152,7 +154,7 @@ class OneTimeToken extends ControllerBase {
       $container->get('config.factory')
     );
     // Set here: the constructor of projects that extend the class is kept.
-    $instance->codeFlood = OneTimeCodeFlood::create($container, 'vactory_decoupled.one_time_token', 'One-time login');
+    $instance->codeFlood = OneTimeCodeFlood::create($container, 'vactory_decoupled.one_time_token', 'One-time login', 'one_time_token');
     return $instance;
   }
 

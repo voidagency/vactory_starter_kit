@@ -85,14 +85,18 @@ account that has a password, with these rules:
   imported) can neither change its password nor log in by code: it logs in
   through its provider, or gets a first password from an administrator. It
   gets the answer given to a code that is not valid;
-- failed attempts are limited with the thresholds of the login of core
-  (`user.flood`: `user_limit` per `user_window` for an account, `ip_limit`
-  per `ip_window` for an IP address, `uid_only`), counted apart from failed
-  logins. Over the limit, Drupal answers 429 with a `Retry-After` header (the
-  whole window in seconds, an upper bound), even for a valid code. A success
-  clears the failures of the account;
+- failed attempts are limited with the thresholds of the login of core,
+  counted apart from failed logins. Over the limit, Drupal answers 429 with a
+  `Retry-After` header (the whole window in seconds, an upper bound), even
+  for a valid code. A success clears the failures of the account:
+  - password change (called by the browser): as the login of core
+    (`user.flood`: `user_limit` per `user_window` for an account, `ip_limit`
+    per `ip_window` for an IP address, `uid_only`);
+  - login by code (called by the server of the front, for all its visitors):
+    by account only (`user.flood`: `user_limit` per `user_window`). A limit
+    per IP address is off by default; it follows the rule of the password
+    reset limit above (trusted visitor address only), with the
+    `one_time_token` entry of the same setting:
+    `$settings['vactory_decoupled_user_flood']['one_time_token'] = ['ip_limit' => 0, 'ip_window' => 3600];`
 - every refusal is logged in the `vactory_decoupled` channel, with the account
   id and the IP address.
-
-The login by code is called by the server of the front: its IP address is
-the one counted for all the visitors of the front.

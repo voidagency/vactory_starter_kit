@@ -47,6 +47,10 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *     'ip_window' => 3600,
  *   ],
  *   'registration' => ['limit' => 5, 'window' => 3600],
+ *   // One-time login (/oauth/one-time-token and its check): only ip_limit
+ *   // and ip_window are read here; the count by account follows user.flood
+ *   // (Redmine #73457, \Drupal\vactory_decoupled\OneTimeCodeFlood).
+ *   'one_time_token' => ['ip_limit' => 0, 'ip_window' => 3600],
  *   // Servers calling Drupal for every visitor (a decoupled front): their
  *   // address is never counted as a client IP address.
  *   'server_addresses' => ['192.0.2.10'],

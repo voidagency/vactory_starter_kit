@@ -231,19 +231,20 @@ class OneTimeTokenTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Failures from one IP address on several accounts reach the IP limit.
+   * Failures on many accounts from one IP address are not limited.
    *
-   * Limit of core's login (user.flood: ip_limit, 50 by default), lowered
-   * here.
+   * These routes are called by the server of the front, for all its
+   * visitors: by default, failures are counted by account only (the count by
+   * address, off by default, is covered by OneTimeTokenFloodTest). 60
+   * failures, with a lowered user.flood ip_limit: the link still works.
    */
-  public function testIpLimit(): void {
+  public function testNoIpLimitByDefault(): void {
     $this->modifyConfigValue('user.flood', 'ip_limit', 3);
-    foreach (['987654321', '987654322', '987654323'] as $uid) {
-      $this->assertSame(401, $this->tokenRequest(['uid' => $uid] + $this->link())['status'], $uid);
+    for ($uid = 987654000; $uid < 987654060; $uid++) {
+      $this->assertSame(401, $this->tokenRequest(['uid' => (string) $uid] + $this->link())['status'], (string) $uid);
     }
     $response = $this->tokenRequest($this->link());
-    $this->assertSame(429, $response['status'], json_encode($response['body']));
-    $this->assertArrayNotHasKey('access_token', $response['body']);
+    $this->assertSame(200, $response['status'], json_encode($response['body']));
   }
 
   /**
