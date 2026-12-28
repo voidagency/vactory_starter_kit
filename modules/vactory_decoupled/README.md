@@ -76,18 +76,23 @@ $settings['vactory_decoupled_user_flood'] = [
 ];
 ```
 
-### Password update by one-time login code
-`PATCH /{prefix}/user/{user}/password/update` (jsonapi_user_resources)
-changes a password without a session, from a one-time login code. It is
-closed by default (403 for everyone). A site whose front uses it (the
-"forgotten password" widget of the Next fronts) reopens it in settings.php,
-then rebuilds the router (`drush cr`):
-```php
-$settings['vactory_decoupled_allow_password_update'] = TRUE;
-```
-Only the boolean `TRUE` reopens it. Reopened or not, an account that has no
-password (created by an identity provider, or imported) is refused there and
-by the one-time login routes (`/oauth/one-time-token`,
-`/oauth/one-time-token-check`), with the answer given to a code that is not
-valid, and a warning in the `vactory_decoupled` channel. The request of the
-reset e-mail (`POST /{prefix}/user/password/reset`) stays open.
+### Password change and login by one-time login code
+The password change by one-time login code (jsonapi_user_resources, used by
+the "forgotten password" widget of the Next fronts) and the login by one-time
+login code (OAuth token from a one-time login link) work as before for an
+account that has a password, with these rules:
+- an account without a local password (created by an identity provider, or
+  imported) can neither change its password nor log in by code: it logs in
+  through its provider, or gets a first password from an administrator. It
+  gets the answer given to a code that is not valid;
+- failed attempts are limited with the thresholds of the login of core
+  (`user.flood`: `user_limit` per `user_window` for an account, `ip_limit`
+  per `ip_window` for an IP address, `uid_only`), counted apart from failed
+  logins. Over the limit, Drupal answers 429 with a `Retry-After` header (the
+  whole window in seconds, an upper bound), even for a valid code. A success
+  clears the failures of the account;
+- every refusal is logged in the `vactory_decoupled` channel, with the account
+  id and the IP address.
+
+The login by code is called by the server of the front: its IP address is
+the one counted for all the visitors of the front.

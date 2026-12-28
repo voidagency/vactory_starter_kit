@@ -23,11 +23,18 @@ use League\OAuth2\Server\Repositories\ScopeRepositoryInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Drupal\user\UserStorageInterface;
 use Drupal\vactory_core\CoreCompat;
+use Drupal\vactory_decoupled\OneTimeCodeFlood;
 use Defuse\Crypto\Core;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Issues an OAuth token from a one-time login link (decoupled front).
+ *
+ * Failed attempts of /oauth/one-time-token and /oauth/one-time-token-check
+ * are counted together and limited as the login of core: over the limit, 429
+ * even with a valid link (Redmine #73457).
+ *
+ * @see \Drupal\vactory_decoupled\OneTimeCodeFlood
  */
 class OneTimeToken extends ControllerBase {
 
@@ -95,6 +102,20 @@ class OneTimeToken extends ControllerBase {
   protected $scopeRepository;
 
   /**
+   * Limit of failed attempts.
+   *
+   * @var \Drupal\vactory_decoupled\OneTimeCodeFlood
+   */
+  protected $codeFlood;
+
+  /**
+   * Whether the last link checked was refused for an account without password.
+   *
+   * @var bool
+   */
+  protected $noPassword = FALSE;
+
+  /**
    * Class constructor.
    */
   public function __construct(
@@ -121,7 +142,7 @@ class OneTimeToken extends ControllerBase {
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
-    return new static(
+    $instance = new static(
       $container->get('simple_oauth_password_grant.repositories.user'),
       $container->get('simple_oauth.repositories.access_token'),
       $container->get('simple_oauth.repositories.refresh_token'),
@@ -130,6 +151,9 @@ class OneTimeToken extends ControllerBase {
       $container->get('entity_type.manager')->getStorage('user'),
       $container->get('config.factory')
     );
+    // Set here: the constructor of projects that extend the class is kept.
+    $instance->codeFlood = OneTimeCodeFlood::create($container, 'vactory_decoupled.one_time_token', 'One-time login');
+    return $instance;
   }
 
   /**
@@ -153,8 +177,8 @@ class OneTimeToken extends ControllerBase {
 
     $checkOneTimeLogin = $this->checkOneTimeLoginQueryParams($uid, $hash, $timestamp);
 
-    if ($checkOneTimeLogin['status'] == 401) {
-      return new JsonResponse($checkOneTimeLogin, 401);
+    if ($checkOneTimeLogin['status'] != 200) {
+      return $this->refusalResponse($checkOneTimeLogin);
     }
 
     // Check if client exist.
@@ -239,8 +263,8 @@ class OneTimeToken extends ControllerBase {
 
     $check = $this->checkOneTimeLoginQueryParams($uid, $hash, $timestamp);
 
-    if ($check['status'] == 401) {
-      return new JsonResponse($check, 401);
+    if ($check['status'] != 200) {
+      return $this->refusalResponse($check);
     }
 
     return new JsonResponse($check, 200);
@@ -250,12 +274,33 @@ class OneTimeToken extends ControllerBase {
 
   /**
    * Check one time login query params.
+   *
+   * @return array
+   *   Status 200; 401 with error, error_description and message; or 429 with
+   *   the same keys and retry_after (seconds) when too many attempts failed.
    */
   protected function checkOneTimeLoginQueryParams($uid, $hash, $timestamp) {
+    // The failures are counted by the account named, whether it exists or not.
+    $named = self::isPositiveInteger($uid) ? (string) (int) $uid : NULL;
+    $wait = $this->codeFlood?->blockedFor($named);
+    if ($wait !== NULL) {
+      $message = 'Too many failed attempts. Try again later.';
+      return [
+        'status' => 429,
+        'error' => 'too_many_attempts',
+        'error_description' => $message,
+        'message' => $message,
+        'retry_after' => $wait,
+      ];
+    }
     $error = $this->oneTimeLoginError($uid, $hash, $timestamp);
     if ($error === NULL) {
+      if ($named !== NULL) {
+        $this->codeFlood?->clear($named);
+      }
       return ['status' => 200];
     }
+    $this->codeFlood?->registerFailure($named, $this->noPassword ? 'the account has no password' : $error);
     $messages = [
       'invalid_user' => 'User authentication failed',
       'one_time_login_expired' => 'You have tried to use a one-time login link that has expired. Please request a new one using the form below.',
@@ -267,6 +312,15 @@ class OneTimeToken extends ControllerBase {
       'error_description' => $messages[$error],
       'message' => $messages[$error],
     ];
+  }
+
+  /**
+   * JSON response of a refused link: 401, or 429 with Retry-After.
+   */
+  protected function refusalResponse(array $check): JsonResponse {
+    $headers = isset($check['retry_after']) ? ['Retry-After' => (string) $check['retry_after']] : [];
+    unset($check['retry_after']);
+    return new JsonResponse($check, (int) $check['status'], $headers);
   }
 
   /**
@@ -283,6 +337,7 @@ class OneTimeToken extends ControllerBase {
    *   invalid_user, one_time_login_expired, one_time_login_failed, or NULL.
    */
   protected function oneTimeLoginError($uid, $hash, $timestamp): ?string {
+    $this->noPassword = FALSE;
     // Numeric uid and timestamp, string hash.
     $user = NULL;
     if (self::isPositiveInteger($uid) && self::isPositiveInteger($timestamp) && is_string($hash) && $hash !== '') {
@@ -302,7 +357,7 @@ class OneTimeToken extends ControllerBase {
     // An account without password has no one-time login link here: it logs in
     // another way (identity provider). Same answer as a wrong hash.
     if ((string) $user->getPassword() === '') {
-      $this->getLogger('vactory_decoupled')->warning('One-time login refused for account @uid: the account has no password.', ['@uid' => $user->id()]);
+      $this->noPassword = TRUE;
       return 'one_time_login_failed';
     }
     $valid = $user->isAuthenticated()

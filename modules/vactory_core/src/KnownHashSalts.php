@@ -29,13 +29,16 @@ final class KnownHashSalts {
   public const SETTING = 'vactory_core_known_hash_salts';
 
   /**
-   * SHA-256 fingerprints of the salts written in the project templates.
+   * SHA-256 fingerprints of salts known outside a site.
+   *
+   * Written in a project template, or shared by several sites.
    */
   public const FINGERPRINTS = [
     '7dd209f237abf6d8587ae090f110a17cc3682b866d99fc05cec8b54735021677',
     '3f992009889e82acb72592a13f4f5d6443593f02e2a32552a50c049980d079d1',
     '4bc3cdf8890dcd871d2b3c37fc021f6c1f5abb00ca857a56c1b435fe50313e81',
     'c6673403c84814ca22ed29343d904318374efb0c19450604e34cb822c1b166da',
+    '906fa66e1dd3ed97eb7eadf8dde08ef58f6f5ec93029e30b1fefd84b590e7c0e',
   ];
 
   /**

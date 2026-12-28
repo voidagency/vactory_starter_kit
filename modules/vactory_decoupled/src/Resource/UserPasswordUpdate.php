@@ -13,23 +13,24 @@ use Drupal\jsonapi\ResourceResponse;
 use Drupal\jsonapi_resources\Resource\EntityResourceBase;
 use Drupal\user\UserInterface;
 use Drupal\vactory_core\CoreCompat;
-use Psr\Log\LoggerInterface;
+use Drupal\vactory_decoupled\OneTimeCodeFlood;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Password update resource of jsonapi_user_resources.
  *
  * Replaces \Drupal\jsonapi_user_resources\Resource\PasswordUpdate on the
- * jsonapi_user_resources.password_update route, which is closed unless
- * settings.php reopens it (see UserResourcesRouteSubscriber). The password is
- * changed with a one-time login code (timestamp, hash), as before, with two
- * differences:
+ * jsonapi_user_resources.password_update route. The password is changed with
+ * a one-time login code (timestamp, hash), as before, with these differences:
  * - an account that has no password is refused, with the answer given to a
  *   code that is not valid: such an account logs in another way (identity
  *   provider), or gets its first password from an administrator;
- * - "timestamp" must be a number, "hash" and "pass" non-empty strings (422).
+ * - "timestamp" must be a number, "hash" and "pass" non-empty strings (422);
+ * - failed attempts are limited as the login of core (429 over the limit,
+ *   even with a valid code), and logged.
  *
  * Redmine #73457.
  *
@@ -48,7 +49,7 @@ final class UserPasswordUpdate extends EntityResourceBase implements ContainerIn
   public function __construct(
     private readonly ConfigFactoryInterface $configFactory,
     private readonly TimeInterface $time,
-    private readonly LoggerInterface $logger,
+    private readonly OneTimeCodeFlood $flood,
   ) {}
 
   /**
@@ -58,7 +59,7 @@ final class UserPasswordUpdate extends EntityResourceBase implements ContainerIn
     return new self(
       $container->get('config.factory'),
       $container->get('datetime.time'),
-      $container->get('logger.factory')->get('vactory_decoupled')
+      OneTimeCodeFlood::create($container, 'vactory_decoupled.password_update', 'Password update')
     );
   }
 
@@ -77,12 +78,22 @@ final class UserPasswordUpdate extends EntityResourceBase implements ContainerIn
    *
    * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
    *   When a value is missing or malformed, or the code is not accepted.
+   * @throws \Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException
+   *   When too many attempts failed.
    */
   public function process(Request $request, JsonApiDocumentTopLevel $document, UserInterface $user): ResourceResponse {
+    $uid = (string) $user->id();
+    $wait = $this->flood->blockedFor($uid);
+    if ($wait !== NULL) {
+      throw new TooManyRequestsHttpException($wait, 'Too many failed attempts. Try again later.');
+    }
     $values = $this->values($document);
-    if (!$this->codeAccepted($user, $values['timestamp'], $values['hash'])) {
+    $refusal = $this->refusal($user, $values['timestamp'], $values['hash']);
+    if ($refusal !== NULL) {
+      $this->flood->registerFailure($uid, $refusal);
       throw new UnprocessableEntityHttpException(self::REFUSED);
     }
+    $this->flood->clear($uid);
     $settings = $this->configFactory->get('user.settings');
     $user->setPassword($values['pass']);
     // As jsonapi_user_resources: a new account is activated when the site
@@ -131,22 +142,25 @@ final class UserPasswordUpdate extends EntityResourceBase implements ContainerIn
   }
 
   /**
-   * Whether the one-time login code changes the password of the account.
+   * Why the one-time login code does not change the password, NULL if it does.
    *
    * Same rule as core's one-time login link, and never for an account that
    * has no password.
+   *
+   * @return string|null
+   *   The reason of the refusal, for the log (never the code), or NULL.
    */
-  private function codeAccepted(UserInterface $user, int $timestamp, string $hash): bool {
+  private function refusal(UserInterface $user, int $timestamp, string $hash): ?string {
     if ((string) $user->getPassword() === '') {
-      $this->logger->warning('Password update refused for account @uid: the account has no password.', ['@uid' => $user->id()]);
-      return FALSE;
+      return 'the account has no password';
     }
     $timeout = (int) $this->configFactory->get('user.settings')->get('password_reset_timeout');
     $current = $this->time->getRequestTime();
-    return $timestamp <= $current
+    $accepted = $timestamp <= $current
       && $current - $timestamp < $timeout
       && $timestamp >= $user->getLastLoginTime()
       && hash_equals(CoreCompat::userPassRehash($user, $timestamp), $hash);
+    return $accepted ? NULL : 'code refused';
   }
 
 }

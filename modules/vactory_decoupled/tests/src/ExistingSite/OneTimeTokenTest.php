@@ -13,7 +13,8 @@ use Drupal\vactory_core\CoreCompat;
  *
  * The front exchanges a one-time login link (uid, timestamp, hash) for an
  * OAuth token. Missing or malformed parameters answered 500 instead of 401
- * (Redmine #72185).
+ * (Redmine #72185). Failed attempts of both routes are limited as the login
+ * of core (Redmine #73457).
  *
  * @group vactory_decoupled
  */
@@ -46,14 +47,28 @@ class OneTimeTokenTest extends VactoryExistingSiteBase {
     $this->modifyConfigValue('vactory_decoupled.settings', 'routes', '');
     $this->setUpOauth();
     $this->account = $this->createUser();
+    $this->clearFlood();
   }
 
   /**
    * {@inheritdoc}
    */
   protected function tearDown(): void {
+    $this->clearFlood();
     $this->tearDownOauth();
     parent::tearDown();
+  }
+
+  /**
+   * Removes the failures counted on the routes, by this test or another one.
+   */
+  protected function clearFlood(): void {
+    $database = \Drupal::database();
+    if ($database->schema()->tableExists('flood')) {
+      $database->delete('flood')
+        ->condition('event', $database->escapeLike('vactory_decoupled.one_time_token') . '%', 'LIKE')
+        ->execute();
+    }
   }
 
   /**
@@ -161,6 +176,87 @@ class OneTimeTokenTest extends VactoryExistingSiteBase {
     // Same answer as a wrong hash for an account that has a password.
     $wrong = $this->tokenRequest(['hash' => 'wrong'] + $with_password);
     $this->assertSame($wrong['body'], $response['body']);
+  }
+
+  /**
+   * The 6th attempt after 5 failures on an account answers 429.
+   *
+   * Even with a valid link, on both routes, with the limit of core's login
+   * (user.flood: user_limit, 5 by default).
+   */
+  public function testAccountLimit(): void {
+    $link = $this->link();
+    for ($i = 1; $i <= 5; $i++) {
+      $response = $this->tokenRequest(['hash' => 'wrong-' . $i] + $link);
+      $this->assertSame(401, $response['status'], $i . ': ' . json_encode($response['body']));
+    }
+    $response = $this->tokenRequest($link);
+    $this->assertSame(429, $response['status'], json_encode($response['body']));
+    $this->assertSame('too_many_attempts', $response['body']['error'] ?? NULL);
+    $this->assertArrayNotHasKey('access_token', $response['body']);
+    $this->assertArrayNotHasKey('retry_after', $response['body']);
+    $check = $this->bearerGet('/oauth/one-time-token-check?' . http_build_query($link), NULL);
+    $this->assertSame(429, $check['status']);
+
+    // Another account is not blocked.
+    $this->account = $this->createUser();
+    $this->assertSame(200, $this->tokenRequest($this->link())['status']);
+  }
+
+  /**
+   * Failures on the check route count for the token route.
+   */
+  public function testCheckFailuresCounted(): void {
+    $link = $this->link();
+    for ($i = 1; $i <= 5; $i++) {
+      $check = $this->bearerGet('/oauth/one-time-token-check?' . http_build_query(['hash' => 'wrong'] + $link), NULL);
+      $this->assertSame(401, $check['status'], (string) $i);
+    }
+    $this->assertSame(429, $this->tokenRequest($link)['status']);
+  }
+
+  /**
+   * An unknown account gets the same answers as an existing one.
+   *
+   * The limit does not tell which accounts exist.
+   */
+  public function testUnknownAccountCountedAlike(): void {
+    $link = ['uid' => '987654321'] + $this->link();
+    for ($i = 1; $i <= 5; $i++) {
+      $this->assertSame(401, $this->tokenRequest($link)['status'], (string) $i);
+    }
+    $response = $this->tokenRequest($link);
+    $this->assertSame(429, $response['status']);
+    $this->assertSame('too_many_attempts', $response['body']['error'] ?? NULL);
+  }
+
+  /**
+   * Failures from one IP address on several accounts reach the IP limit.
+   *
+   * Limit of core's login (user.flood: ip_limit, 50 by default), lowered
+   * here.
+   */
+  public function testIpLimit(): void {
+    $this->modifyConfigValue('user.flood', 'ip_limit', 3);
+    foreach (['987654321', '987654322', '987654323'] as $uid) {
+      $this->assertSame(401, $this->tokenRequest(['uid' => $uid] + $this->link())['status'], $uid);
+    }
+    $response = $this->tokenRequest($this->link());
+    $this->assertSame(429, $response['status'], json_encode($response['body']));
+    $this->assertArrayNotHasKey('access_token', $response['body']);
+  }
+
+  /**
+   * A success clears the failures of the account.
+   */
+  public function testSuccessClearsAccountFailures(): void {
+    for ($round = 1; $round <= 2; $round++) {
+      for ($i = 1; $i <= 4; $i++) {
+        $this->assertSame(401, $this->tokenRequest(['hash' => 'wrong'] + $this->link())['status'], $round . '.' . $i);
+      }
+      $response = $this->tokenRequest($this->link());
+      $this->assertSame(200, $response['status'], $round . ': ' . json_encode($response['body']));
+    }
   }
 
   /**

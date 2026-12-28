@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_decoupled\Kernel;
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Flood\DatabaseBackend;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -18,25 +19,22 @@ use Symfony\Component\HttpFoundation\Response;
  * Password update by one-time login code (jsonapi_user_resources).
  *
  * Goes through the HTTP kernel and the real route (PATCH
- * /api/user/{user}/password/update), as an anonymous visitor. The route is
- * closed unless settings.php reopens it; once reopened, it keeps working for
- * an account that has a password and refuses an account that has none. The
+ * /api/user/{user}/password/update), as an anonymous visitor, as the
+ * "forgotten password" widget of the Next fronts. The route stays open: it
+ * works for an account that has a password, refuses an account that has
+ * none, and limits failed attempts as the login of core. The
  * vactory_decoupled module has too many dependencies to be installed in a
  * Kernel test: its route subscriber is registered from its own services.yml.
  * Redmine #73457.
  *
  * @see \Drupal\vactory_decoupled\Routing\UserResourcesRouteSubscriber
  * @see \Drupal\vactory_decoupled\Resource\UserPasswordUpdate
+ * @see \Drupal\vactory_decoupled\OneTimeCodeFlood
  *
  * @group vactory_decoupled
  */
 #[RunTestsInSeparateProcesses]
 class UserPasswordUpdateTest extends KernelTestBase {
-
-  /**
-   * Setting that reopens the route.
-   */
-  const SETTING = 'vactory_decoupled_allow_password_update';
 
   /**
    * Answer to a code that is not accepted.
@@ -64,6 +62,9 @@ class UserPasswordUpdateTest extends KernelTestBase {
   public function register(ContainerBuilder $container) {
     parent::register($container);
     $container->setParameter('jsonapi.base_path', '/api');
+    // The flood backend of the sites (KernelTestBase uses the memory one).
+    $container->register('flood', DatabaseBackend::class)
+      ->setArguments([new Reference('database'), new Reference('request_stack'), new Reference('datetime.time')]);
     $services = Yaml::decode(file_get_contents(dirname(__DIR__, 3) . '/vactory_decoupled.services.yml'));
     $definition = $services['services']['vactory_decoupled.user_resources_route_subscriber'];
     $arguments = array_map(
@@ -99,33 +100,9 @@ class UserPasswordUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Without the setting, the route is closed, valid code or not.
+   * Open by default: an account with a password changes it with a valid code.
    */
-  public function testClosedByDefault(): void {
-    $member = $this->account('member');
-    $before = $member->getPassword();
-    $response = $this->patch($member, $this->code($member));
-    $this->assertSame(403, $response->getStatusCode(), (string) $response->getContent());
-    $this->assertSame($before, $this->account('member')->getPassword());
-  }
-
-  /**
-   * Only the boolean TRUE reopens the route.
-   */
-  public function testOnlyTrueReopens(): void {
-    foreach ([FALSE, 1, '1', 'TRUE', ['jsonapi_user_resources.password_update']] as $value) {
-      $this->reopen($value);
-      $member = $this->account('member');
-      $response = $this->patch($member, $this->code($member));
-      $this->assertSame(403, $response->getStatusCode(), var_export($value, TRUE));
-    }
-  }
-
-  /**
-   * Reopened: an account with a password changes it with a valid code.
-   */
-  public function testReopenedAccountWithPassword(): void {
-    $this->reopen();
+  public function testAccountWithPassword(): void {
     $member = $this->account('member');
     $before = $member->getPassword();
     $response = $this->patch($member, $this->code($member));
@@ -137,10 +114,9 @@ class UserPasswordUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Reopened: an account without password is refused, whatever the code.
+   * An account without password is refused, whatever the code.
    */
-  public function testReopenedAccountWithoutPasswordRefused(): void {
-    $this->reopen();
+  public function testAccountWithoutPasswordRefused(): void {
     foreach (['federated', 'imported', 'pending'] as $name) {
       $account = $this->account($name);
       $this->assertSame('', (string) $account->getPassword(), $name);
@@ -160,13 +136,12 @@ class UserPasswordUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Reopened: a blocked account never used, with a password, is activated.
+   * A blocked account never used, with a password, is activated.
    *
    * This is how jsonapi_user_resources confirms a registration when the site
    * verifies e-mails: unchanged.
    */
-  public function testReopenedPendingRegistrationActivated(): void {
-    $this->reopen();
+  public function testPendingRegistrationActivated(): void {
     User::create(['name' => 'registered', 'mail' => 'registered@example.com', 'pass' => 'Registered-1', 'status' => 0])->save();
     $account = $this->account('registered');
     $response = $this->patch($account, $this->code($account));
@@ -175,10 +150,12 @@ class UserPasswordUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Reopened: wrong, expired, future or malformed values answer 422, not 500.
+   * Wrong, expired, future or malformed values answer 422, not 500.
+   *
+   * The limit of failed attempts is raised: it is tested below.
    */
-  public function testReopenedInvalidValuesRefused(): void {
-    $this->reopen();
+  public function testInvalidValuesRefused(): void {
+    $this->config('user.flood')->set('user_limit', 100)->save();
     $member = $this->account('member');
     $before = $member->getPassword();
     $code = $this->code($member);
@@ -207,21 +184,113 @@ class UserPasswordUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Reopened: an unknown account answers 404.
+   * An unknown account answers 404.
    */
-  public function testReopenedUnknownAccount(): void {
-    $this->reopen();
+  public function testUnknownAccount(): void {
     $member = $this->account('member');
     $response = $this->send('/api/user/5b8a3c9e-0000-4000-8000-000000000000/password/update', $this->code($member));
     $this->assertSame(404, $response->getStatusCode(), (string) $response->getContent());
   }
 
   /**
-   * Sets the setting that reopens the route, then rebuilds the router.
+   * The 6th attempt after 5 failures on an account answers 429.
+   *
+   * Even with a valid code, with the limit of core's login (user.flood:
+   * user_limit, 5 by default). The password is not changed.
    */
-  protected function reopen(mixed $value = TRUE): void {
-    $this->setSetting(self::SETTING, $value);
-    $this->container->get('router.builder')->rebuild();
+  public function testAccountLimit(): void {
+    $member = $this->account('member');
+    $before = $member->getPassword();
+    for ($i = 1; $i <= 5; $i++) {
+      $response = $this->patch($member, ['hash' => 'wrong-' . $i] + $this->code($member));
+      $this->assertSame(422, $response->getStatusCode(), $i . ': ' . $response->getContent());
+    }
+    $response = $this->patch($member, $this->code($member));
+    $this->assertSame(429, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame('21600', $response->headers->get('Retry-After'));
+    $this->assertSame($before, $this->account('member')->getPassword());
+
+    // Another account is not blocked.
+    User::create(['name' => 'other', 'pass' => 'Other-1', 'status' => 1])->save();
+    $other = $this->account('other');
+    $this->assertSame(200, $this->patch($other, $this->code($other))->getStatusCode());
+  }
+
+  /**
+   * Failures of accounts without password count as well.
+   */
+  public function testAccountWithoutPasswordCounted(): void {
+    $federated = $this->account('federated');
+    for ($i = 1; $i <= 5; $i++) {
+      $this->assertSame(422, $this->patch($federated, $this->code($federated))->getStatusCode());
+    }
+    $this->assertSame(429, $this->patch($federated, $this->code($federated))->getStatusCode());
+  }
+
+  /**
+   * Failures from one IP address on several accounts reach the IP limit.
+   *
+   * Limit of core's login (user.flood: ip_limit, 50 by default), lowered
+   * here. Another address is not blocked.
+   */
+  public function testIpLimit(): void {
+    $this->config('user.flood')->set('ip_limit', 3)->set('ip_window', 600)->save();
+    foreach (['federated', 'imported', 'pending'] as $name) {
+      $account = $this->account($name);
+      $this->assertSame(422, $this->patch($account, $this->code($account))->getStatusCode(), $name);
+    }
+    $member = $this->account('member');
+    $before = $member->getPassword();
+    $response = $this->patch($member, $this->code($member));
+    $this->assertSame(429, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertSame('600', $response->headers->get('Retry-After'));
+    $this->assertSame($before, $this->account('member')->getPassword());
+
+    $response = $this->patch($member, $this->code($member), '192.0.2.20');
+    $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * A success clears the failures of the account.
+   */
+  public function testSuccessClearsAccountFailures(): void {
+    for ($round = 1; $round <= 2; $round++) {
+      $member = $this->account('member');
+      for ($i = 1; $i <= 4; $i++) {
+        $this->assertSame(422, $this->patch($member, ['hash' => 'wrong'] + $this->code($member))->getStatusCode(), $round . '.' . $i);
+      }
+      $response = $this->patch($member, $this->code($member));
+      $this->assertSame(200, $response->getStatusCode(), $round . ': ' . $response->getContent());
+    }
+  }
+
+  /**
+   * Refusals are logged with the account and the IP address, never the code.
+   */
+  public function testRefusalsLogged(): void {
+    $member = $this->account('member');
+    $code = $this->code($member);
+    for ($i = 1; $i <= 6; $i++) {
+      $this->patch($member, ['hash' => 'wrong-hash-' . $i] + $code);
+    }
+    $rows = $this->container->get('database')->select('watchdog', 'w')
+      ->fields('w', ['message', 'variables'])
+      ->condition('type', 'vactory_decoupled')
+      ->execute()
+      ->fetchAll();
+    $this->assertCount(6, $rows);
+    $messages = [];
+    foreach ($rows as $row) {
+      $variables = unserialize($row->variables, ['allowed_classes' => FALSE]);
+      $messages[] = strtr($row->message, $variables);
+      $this->assertSame((string) $member->id(), $variables['@uid']);
+      $this->assertSame('127.0.0.1', $variables['@ip']);
+    }
+    $this->assertStringContainsString('code refused', $messages[0]);
+    $this->assertStringContainsString('too many failed attempts', $messages[5]);
+    $printed = implode("\n", $messages);
+    $this->assertStringNotContainsString('wrong-hash', $printed);
+    $this->assertStringNotContainsString((string) $code['timestamp'], $printed);
   }
 
   /**
@@ -249,17 +318,18 @@ class UserPasswordUpdateTest extends KernelTestBase {
   /**
    * Sends the password update of an account.
    */
-  protected function patch(UserInterface $account, array $attributes): Response {
-    return $this->send('/api/user/' . $account->uuid() . '/password/update', $attributes);
+  protected function patch(UserInterface $account, array $attributes, string $ip = '127.0.0.1'): Response {
+    return $this->send('/api/user/' . $account->uuid() . '/password/update', $attributes, $ip);
   }
 
   /**
    * Sends a password update document as an anonymous visitor.
    */
-  protected function send(string $path, array $attributes): Response {
+  protected function send(string $path, array $attributes, string $ip = '127.0.0.1'): Response {
     $request = Request::create($path, 'PATCH', [], [], [], [
       'CONTENT_TYPE' => 'application/vnd.api+json',
       'HTTP_ACCEPT' => 'application/vnd.api+json',
+      'REMOTE_ADDR' => $ip,
     ], Json::encode(['data' => ['type' => 'user--user', 'attributes' => $attributes]]));
     return $this->container->get('http_kernel')->handle($request);
   }

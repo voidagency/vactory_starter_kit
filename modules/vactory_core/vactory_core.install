@@ -63,7 +63,7 @@ function _vactory_core_hash_salt_requirements(): array {
     'vactory_core_hash_salt' => [
       'title' => t('Hash salt'),
       'value' => t('Known value, shared with other sites'),
-      'description' => t("The hash salt of this site (\$settings['hash_salt']) is a value written in a project template, not a value of its own. Set a new random value in settings.php or in the environment of the site, out of the code repository, then rebuild the caches: the one-time login links and form tokens already issued stop working."),
+      'description' => t("The hash salt of this site (\$settings['hash_salt']) is known outside this site (written in a project template, or shared with other sites), not a value of its own. Set a new random value in settings.php or in the environment of the site, out of the code repository, then rebuild the caches: the one-time login links and form tokens already issued stop working."),
       'severity' => REQUIREMENT_ERROR,
     ],
   ];
