@@ -29,8 +29,9 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  *   code that is not valid: such an account logs in another way (identity
  *   provider), or gets its first password from an administrator;
  * - "timestamp" must be a number, "hash" and "pass" non-empty strings (422);
- * - failed attempts are limited as the login of core (429 over the limit,
- *   even with a valid code), and logged.
+ * - failed attempts are limited by account, and by trusted visitor address
+ *   when the site sets it (429 over the limit, even with a valid code), and
+ *   logged (see OneTimeCodeFlood).
  *
  * Redmine #73457.
  *
@@ -59,7 +60,7 @@ final class UserPasswordUpdate extends EntityResourceBase implements ContainerIn
     return new self(
       $container->get('config.factory'),
       $container->get('datetime.time'),
-      OneTimeCodeFlood::create($container, 'vactory_decoupled.password_update', 'Password update')
+      OneTimeCodeFlood::create($container, 'vactory_decoupled.password_update', 'Password update', 'password_update')
     );
   }
 

@@ -22,7 +22,8 @@ use Symfony\Component\HttpFoundation\Response;
  * /api/user/{user}/password/update), as an anonymous visitor, as the
  * "forgotten password" widget of the Next fronts. The route stays open: it
  * works for an account that has a password, refuses an account that has
- * none, and limits failed attempts as the login of core. The
+ * none, and limits failed attempts by account (by trusted visitor address
+ * when set, as the password reset limit). The
  * vactory_decoupled module has too many dependencies to be installed in a
  * Kernel test: its route subscriber is registered from its own services.yml.
  * Redmine #73457.
@@ -74,6 +75,11 @@ class UserPasswordUpdateTest extends KernelTestBase {
     $container->register('vactory_decoupled.user_resources_route_subscriber', $definition['class'])
       ->setArguments($arguments)
       ->addTag('event_subscriber');
+    // The password reset limit: trusted visitor address and IP limit, read
+    // by the resource (not subscribed: the reset route is not tested here).
+    $definition = $services['services']['vactory_decoupled.jsonapi_user_flood_subscriber'];
+    $container->register('vactory_decoupled.jsonapi_user_flood_subscriber', $definition['class'])
+      ->setArguments(array_map(static fn(string $argument) => new Reference(ltrim($argument, '@')), $definition['arguments']));
   }
 
   /**
@@ -228,26 +234,80 @@ class UserPasswordUpdateTest extends KernelTestBase {
   }
 
   /**
-   * Failures from one IP address on several accounts reach the IP limit.
+   * By default, failures are counted by account only, not by address.
    *
-   * Limit of core's login (user.flood: ip_limit, 50 by default), lowered
-   * here. Another address is not blocked.
+   * The front relays this route from its server, for all its visitors. 60
+   * failures on other accounts from one address, even a trusted one, with a
+   * lowered user.flood ip_limit: the account still changes its password. The
+   * count by account does not depend on the address.
    */
-  public function testIpLimit(): void {
-    $this->config('user.flood')->set('ip_limit', 3)->set('ip_window', 600)->save();
+  public function testDefaultCountsByAccountOnly(): void {
+    $this->trustVisitors();
+    $this->config('user.flood')->set('ip_limit', 3)->save();
+    for ($i = 1; $i <= 60; $i++) {
+      User::create(['name' => "visitor$i", 'pass' => 'Visitor-1', 'status' => 1])->save();
+      $account = $this->account("visitor$i");
+      $response = $this->patch($account, ['hash' => 'wrong'] + $this->code($account), $this->visitor());
+      $this->assertSame(422, $response->getStatusCode(), $i . ': ' . $response->getContent());
+    }
+    $member = $this->account('member');
+    $this->assertSame(200, $this->patch($member, $this->code($member), $this->visitor())->getStatusCode());
+
+    $member = $this->account('member');
+    foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3', '203.0.113.4', '203.0.113.5'] as $ip) {
+      $this->assertSame(422, $this->patch($member, ['hash' => 'wrong'] + $this->code($member), $this->visitor($ip))->getStatusCode(), $ip);
+    }
+    $response = $this->patch($member, $this->code($member), $this->visitor('203.0.113.6'));
+    $this->assertSame(429, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * Turned on, the count by address only counts a trusted visitor address.
+   */
+  public function testIpLimitForTrustedVisitorAddress(): void {
+    $this->trustVisitors(['ip_limit' => 3, 'ip_window' => 600]);
+    // The server of the front, direct or through the proxy: never counted.
+    foreach ([['REMOTE_ADDR' => '10.0.0.9'], ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '10.0.0.9']] as $n => $server) {
+      foreach (['federated', 'imported', 'pending', 'admin'] as $name) {
+        $account = $this->account($name);
+        $this->assertSame(422, $this->patch($account, $this->code($account), $server)->getStatusCode(), "$n: $name");
+      }
+    }
     foreach (['federated', 'imported', 'pending'] as $name) {
       $account = $this->account($name);
-      $this->assertSame(422, $this->patch($account, $this->code($account))->getStatusCode(), $name);
+      $this->assertSame(422, $this->patch($account, $this->code($account), $this->visitor())->getStatusCode(), $name);
     }
     $member = $this->account('member');
     $before = $member->getPassword();
-    $response = $this->patch($member, $this->code($member));
+    $response = $this->patch($member, $this->code($member), $this->visitor());
     $this->assertSame(429, $response->getStatusCode(), (string) $response->getContent());
     $this->assertSame('600', $response->headers->get('Retry-After'));
     $this->assertSame($before, $this->account('member')->getPassword());
-
-    $response = $this->patch($member, $this->code($member), '192.0.2.20');
+    // Another visitor is not blocked.
+    $response = $this->patch($member, $this->code($member), $this->visitor('203.0.113.77'));
     $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+  }
+
+  /**
+   * Turns the reverse proxy on, with the server of the front listed.
+   *
+   * @param array $password_update
+   *   Settings of the password update limit, none by default.
+   */
+  protected function trustVisitors(array $password_update = []): void {
+    $this->setSetting('reverse_proxy', TRUE);
+    $this->setSetting('reverse_proxy_addresses', ['10.0.0.1']);
+    $this->setSetting('vactory_decoupled_user_flood', array_filter([
+      'password_update' => $password_update,
+      'server_addresses' => ['10.0.0.9'],
+    ]));
+  }
+
+  /**
+   * Server values of a request of a visitor, through the proxy.
+   */
+  protected function visitor(string $ip = '203.0.113.5'): array {
+    return ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => $ip];
   }
 
   /**
@@ -318,18 +378,17 @@ class UserPasswordUpdateTest extends KernelTestBase {
   /**
    * Sends the password update of an account.
    */
-  protected function patch(UserInterface $account, array $attributes, string $ip = '127.0.0.1'): Response {
-    return $this->send('/api/user/' . $account->uuid() . '/password/update', $attributes, $ip);
+  protected function patch(UserInterface $account, array $attributes, array $server = []): Response {
+    return $this->send('/api/user/' . $account->uuid() . '/password/update', $attributes, $server);
   }
 
   /**
    * Sends a password update document as an anonymous visitor.
    */
-  protected function send(string $path, array $attributes, string $ip = '127.0.0.1'): Response {
-    $request = Request::create($path, 'PATCH', [], [], [], [
+  protected function send(string $path, array $attributes, array $server = []): Response {
+    $request = Request::create($path, 'PATCH', [], [], [], $server + [
       'CONTENT_TYPE' => 'application/vnd.api+json',
       'HTTP_ACCEPT' => 'application/vnd.api+json',
-      'REMOTE_ADDR' => $ip,
     ], Json::encode(['data' => ['type' => 'user--user', 'attributes' => $attributes]]));
     return $this->container->get('http_kernel')->handle($request);
   }

@@ -14,20 +14,17 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Limit of failed attempts of a route that checks a one-time login code.
  *
- * Flood event names of their own, so that failures here and failed logins
- * do not add up. Two modes:
- * - route called by the browser of the visitor: same limits and same logic
- *   as the login of core (UserLoginForm, UserAuthenticationController):
- *   failures by client IP address (user.flood ip_limit per ip_window) and by
- *   account (user.flood user_limit per user_window, keyed by the account id,
- *   or by the account id and the client IP address unless user.flood
- *   uid_only is set);
- * - route called by the server of a decoupled front, for all its visitors
- *   ($resource given): failures by account only (user.flood user_limit per
- *   user_window, keyed by the account id). The count by IP address follows
- *   the rule of the password reset limit: off by default, set by
- *   $settings['vactory_decoupled_user_flood'][$resource] (ip_limit,
- *   ip_window), and only for a trusted visitor address (see
+ * These routes are called by the server of a decoupled front for all its
+ * visitors (the login by code from its server, the password change through
+ * its proxy): the address seen is the one of the front. So:
+ * - failures are counted by account, with the thresholds of core's login
+ *   (user.flood: user_limit per user_window), keyed by the account id, with
+ *   flood event names of their own (failures here and failed logins do not
+ *   add up);
+ * - the count by IP address follows the rule of the password reset limit:
+ *   off by default, set by $settings['vactory_decoupled_user_flood'][$resource]
+ *   (ip_limit, ip_window), and only for a trusted visitor address, never a
+ *   server listed in server_addresses (see
  *   JsonApiUserFloodSubscriber::trustedClientIp()).
  * The account is the one named by the request, whether it exists or not, so
  * that the limit does not tell which accounts exist. A success clears the
@@ -42,8 +39,6 @@ final class OneTimeCodeFlood {
    * Limits of core when user.flood has no value.
    */
   private const DEFAULTS = [
-    'ip_limit' => 50,
-    'ip_window' => 3600,
     'user_limit' => 5,
     'user_window' => 21600,
   ];
@@ -63,12 +58,11 @@ final class OneTimeCodeFlood {
    *   Flood event name of the route; "_ip" is added for the count by address.
    * @param string $label
    *   Name of the operation in the log messages.
-   * @param \Drupal\vactory_decoupled\EventSubscriber\JsonApiUserFloodSubscriber|null $userFlood
-   *   For a route called by the server of a front: the password reset limit,
-   *   which tells the trusted visitor address and the IP limit.
-   * @param string|null $resource
-   *   For a route called by the server of a front: its key in
-   *   $settings['vactory_decoupled_user_flood'].
+   * @param \Drupal\vactory_decoupled\EventSubscriber\JsonApiUserFloodSubscriber $userFlood
+   *   The password reset limit, which tells the trusted visitor address and
+   *   the IP limit.
+   * @param string $resource
+   *   Key of the route in $settings['vactory_decoupled_user_flood'].
    */
   public function __construct(
     private readonly FloodInterface $flood,
@@ -77,8 +71,8 @@ final class OneTimeCodeFlood {
     private readonly LoggerInterface $logger,
     private readonly string $event,
     private readonly string $label,
-    private readonly ?JsonApiUserFloodSubscriber $userFlood = NULL,
-    private readonly ?string $resource = NULL,
+    private readonly JsonApiUserFloodSubscriber $userFlood,
+    private readonly string $resource,
   ) {}
 
   /**
@@ -90,12 +84,10 @@ final class OneTimeCodeFlood {
    *   Flood event name of the route.
    * @param string $label
    *   Name of the operation in the log messages.
-   * @param string|null $resource
-   *   For a route called by the server of a front, its key in
-   *   $settings['vactory_decoupled_user_flood']; NULL for a route called by
-   *   the browser.
+   * @param string $resource
+   *   Key of the route in $settings['vactory_decoupled_user_flood'].
    */
-  public static function create(ContainerInterface $container, string $event, string $label, ?string $resource = NULL): self {
+  public static function create(ContainerInterface $container, string $event, string $label, string $resource): self {
     return new self(
       $container->get('flood'),
       $container->get('config.factory'),
@@ -103,7 +95,7 @@ final class OneTimeCodeFlood {
       $container->get('logger.factory')->get('vactory_decoupled'),
       $event,
       $label,
-      $resource === NULL ? NULL : $container->get('vactory_decoupled.jsonapi_user_flood_subscriber'),
+      $container->get('vactory_decoupled.jsonapi_user_flood_subscriber'),
       $resource
     );
   }
@@ -126,7 +118,7 @@ final class OneTimeCodeFlood {
     if ($ip !== NULL && !$this->flood->isAllowed($this->event . '_ip', $ip['limit'], $ip['window'], $ip['identifier'])) {
       $window = $ip['window'];
     }
-    elseif ($uid !== NULL && !$this->flood->isAllowed($this->event, $limits['user_limit'], $limits['user_window'], $this->identifier($uid))) {
+    elseif ($uid !== NULL && !$this->flood->isAllowed($this->event, $limits['user_limit'], $limits['user_window'], $uid)) {
       $window = $limits['user_window'];
     }
     if ($window !== NULL) {
@@ -150,7 +142,7 @@ final class OneTimeCodeFlood {
       $this->flood->register($this->event . '_ip', $ip['window'], $ip['identifier']);
     }
     if ($uid !== NULL) {
-      $this->flood->register($this->event, $limits['user_window'], $this->identifier($uid));
+      $this->flood->register($this->event, $limits['user_window'], $uid);
     }
     $this->log($uid, $reason);
   }
@@ -159,20 +151,7 @@ final class OneTimeCodeFlood {
    * Clears the failures of an account after a success.
    */
   public function clear(string $uid): void {
-    $this->flood->clear($this->event, $this->identifier($uid));
-  }
-
-  /**
-   * Flood identifier of an account.
-   *
-   * As core's login for a route called by the browser; the account id only
-   * for a route called by the server of a front.
-   */
-  private function identifier(string $uid): string {
-    if ($this->resource !== NULL || $this->configFactory->get('user.flood')->get('uid_only')) {
-      return $uid;
-    }
-    return $uid . '-' . $this->clientIp();
+    $this->flood->clear($this->event, $uid);
   }
 
   /**
@@ -182,14 +161,6 @@ final class OneTimeCodeFlood {
    *   Keys identifier, limit and window; NULL when no address is counted.
    */
   private function ipCount(): ?array {
-    if ($this->resource === NULL) {
-      $limits = $this->limits();
-      return [
-        'identifier' => $this->clientIp(),
-        'limit' => $limits['ip_limit'],
-        'window' => $limits['ip_window'],
-      ];
-    }
     $config = $this->userFlood->config($this->resource);
     $request = $this->requestStack->getCurrentRequest();
     $ip = $config['ip_limit'] > 0 && $request ? $this->userFlood->trustedClientIp($request) : NULL;
@@ -207,7 +178,7 @@ final class OneTimeCodeFlood {
    * Limits of user.flood, with the defaults of core.
    *
    * @return int[]
-   *   Keys ip_limit, ip_window, user_limit, user_window.
+   *   Keys user_limit, user_window.
    */
   private function limits(): array {
     $config = $this->configFactory->get('user.flood');
