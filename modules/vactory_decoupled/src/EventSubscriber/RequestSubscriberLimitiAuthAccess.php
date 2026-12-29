@@ -9,14 +9,19 @@ use Drupal\Core\Routing\RouteObjectInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Routing\RouterInterface;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
- * Refuses the front login of accounts with a role excluded from it.
+ * Refused the front login of accounts with a role excluded from it.
  *
- * Setting auth_roles_excluded of vactory_decoupled.settings.
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:4.0.0. The refusal is made by the login controller,
+ *   DecoupledOauth2Token::excludedRoleRefusal(). The subscriber no longer
+ *   listens to any event.
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class RequestSubscriberLimitiAuthAccess implements EventSubscriberInterface {
 
   /**
@@ -61,9 +66,8 @@ class RequestSubscriberLimitiAuthAccess implements EventSubscriberInterface {
    * {@inheritdoc}
    */
   public static function getSubscribedEvents() {
-    $events[KernelEvents::REQUEST] = ['onRequest'];
-
-    return $events;
+    // The refusal is made by the login controller, after the flood control.
+    return [];
   }
 
   /**
@@ -76,6 +80,8 @@ class RequestSubscriberLimitiAuthAccess implements EventSubscriberInterface {
    *   The request event.
    */
   public function onRequest(RequestEvent $event) {
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
+    @trigger_error(__METHOD__ . '() is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:4.0.0. The login controller refuses the excluded roles. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
     $request = $event->getRequest();
     try {
       $route_data = $this->router->matchRequest($request);

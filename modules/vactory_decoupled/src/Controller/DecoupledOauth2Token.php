@@ -71,9 +71,14 @@ class DecoupledOauth2Token extends Oauth2Token {
    * Processes POST requests to /oauth/token.
    */
   public function token(Request $request): ResponseInterface {
-    $response = parent::token($request);
     $body = $request->request->all();
-    if (!empty($body['username']) && !empty($body['password'])) {
+    $password_login = !empty($body['username']) && !empty($body['password']);
+    $refusal = $password_login ? $this->refusalBeforeGrant($body) : NULL;
+    if ($refusal) {
+      return $this->httpMessageFactory->createResponse($refusal);
+    }
+    $response = parent::token($request);
+    if ($password_login) {
       $refusal = $this->checkLogin($body, $response);
       if ($refusal) {
         $response = $this->httpMessageFactory->createResponse($refusal);
@@ -83,23 +88,38 @@ class DecoupledOauth2Token extends Oauth2Token {
   }
 
   /**
+   * Refusal of a password login decided before its password is checked.
+   *
+   * The flood control comes first, for every account: a flooded account gets
+   * the same answer whatever the password. Then an account with a role
+   * excluded from the front login, by name or by email, is refused, and told
+   * so only with its right password, like a blocked account (Redmine #71357).
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse|null
+   *   The refusal (flooded account or excluded role), or NULL.
+   */
+  protected function refusalBeforeGrant(array $body): ?JsonResponse {
+    $username = (string) $body['username'];
+    $account = $this->loginAccount($username);
+    $identifier = $account ? (string) $account->id() : $this->unknownAccountIdentifier($username);
+    return $this->floodRefusal($identifier) ?? $this->excludedRoleRefusal($account, (string) $body['password']);
+  }
+
+  /**
    * Checks the account of a password login and records its result.
    *
-   * An unknown account, a blocked account and an active account get the same
+   * Called after refusalBeforeGrant() (flood control, excluded roles). An
+   * unknown account, a blocked account and an active account get the same
    * answer for a wrong password, and the same flood control (Redmine
    * #71357). A blocked account is told so only with its right password.
    *
    * @return \Symfony\Component\HttpFoundation\JsonResponse|null
-   *   The refusal (blocked or flooded account), or NULL.
+   *   The refusal (blocked account), or NULL.
    */
   protected function checkLogin(array $body, ResponseInterface $response): ?JsonResponse {
     $username = (string) $body['username'];
     $account = $this->loginAccount($username);
     $identifier = $account ? (string) $account->id() : $this->unknownAccountIdentifier($username);
-    $refusal = $this->floodRefusal($identifier);
-    if ($refusal) {
-      return $refusal;
-    }
     if ($response->getStatusCode() === 200) {
       $this->logAuthSuccess($body);
       return NULL;
@@ -124,6 +144,24 @@ class DecoupledOauth2Token extends Oauth2Token {
     return new JsonResponse([
       'error' => 'account_blocked',
       'message' => 'This account is blocked. Please contact the administrator.',
+    ], 403);
+  }
+
+  /**
+   * Response refusing an account with a role excluded from the front login.
+   *
+   * Setting auth_roles_excluded of vactory_decoupled.settings. Only with the
+   * right password: with a wrong one, the login goes on and fails like that
+   * of any account, and is counted by the flood control.
+   */
+  protected function excludedRoleRefusal(?UserInterface $account, string $password): ?JsonResponse {
+    $excluded = $this->configFactory->get('vactory_decoupled.settings')->get('auth_roles_excluded') ?? [];
+    if (!$account || !array_intersect($account->getRoles(), $excluded) || !$this->password->check($password, (string) $account->getPassword())) {
+      return NULL;
+    }
+    return new JsonResponse([
+      'error' => 'auth_access_limit',
+      'message' => 'Access denied',
     ], 403);
   }
 
