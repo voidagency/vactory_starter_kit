@@ -75,3 +75,27 @@ $settings['vactory_decoupled_user_flood'] = [
   'server_addresses' => [],
 ];
 ```
+
+### Password change and login by one-time login code
+The password change by one-time login code (jsonapi_user_resources, used by
+the "forgotten password" widget of the Next fronts) and the login by one-time
+login code (OAuth token from a one-time login link) work as before for an
+account that has a password, with these rules:
+- an account without a local password (created by an identity provider, or
+  imported) can neither change its password nor log in by code: it logs in
+  through its provider, or gets a first password from an administrator. It
+  gets the answer given to a code that is not valid;
+- failed attempts are limited with the thresholds of the login of core,
+  counted apart from failed logins. Over the limit, Drupal answers 429 with a
+  `Retry-After` header (the whole window in seconds, an upper bound), even
+  for a valid code. A success clears the failures of the account. The front
+  calls both from its server, for all its visitors: failures are counted by
+  account (`user.flood`: `user_limit` per `user_window`). A limit per IP
+  address is off by default; it follows the rule of the password reset limit
+  above (trusted visitor address only), with entries of the same setting:
+  ```php
+  $settings['vactory_decoupled_user_flood']['password_update'] = ['ip_limit' => 0, 'ip_window' => 3600];
+  $settings['vactory_decoupled_user_flood']['one_time_token'] = ['ip_limit' => 0, 'ip_window' => 3600];
+  ```
+- every refusal is logged in the `vactory_decoupled` channel, with the account
+  id and the IP address.
