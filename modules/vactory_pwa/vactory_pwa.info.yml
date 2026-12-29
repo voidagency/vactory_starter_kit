@@ -2,4 +2,4 @@ name: "Vactory PWA"
 type: module
 core_version_requirement: ^10.3 || ^11
 dependencies:
-  - jsonapi_extras
+  - vactory_dynamic_field

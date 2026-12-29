@@ -8,7 +8,6 @@ dependencies:
   - vactory_views
   - scheduler
   - vactory_paragraphs_bg_wrapper
-  - jsonapi_extras
   - language
   - media_responsive_thumbnail
   - menu_ui

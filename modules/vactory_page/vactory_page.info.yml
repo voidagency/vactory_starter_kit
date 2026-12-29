@@ -10,5 +10,4 @@ dependencies:
   - vactory_paragraphs
   - scheduler
   - vactory_banner
-  - jsonapi_extras
 package: Vactory Core

@@ -9,7 +9,6 @@ dependencies:
   - 'drupal:node'
   - 'drupal:path'
   - 'drupal:user'
-  - 'jsonapi_extras:jsonapi_extras'
   - 'scheduler:scheduler'
   - 'vactory_dynamic_field:vactory_dynamic_field'
   - 'crop:crop'
