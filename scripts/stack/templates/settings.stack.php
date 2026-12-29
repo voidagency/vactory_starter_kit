@@ -66,6 +66,11 @@ if (is_readable($stack_secrets_file)) {
     }
   }
 }
+// Sel propre à l'instance (Redmine #73457) : sans lui, toutes les instances
+// gardent celui du settings.php copié du projet modèle, connu hors du site.
+if (!empty($stack_env['STACK_HASH_SALT'])) {
+  $settings['hash_salt'] = $stack_env['STACK_HASH_SALT'];
+}
 if (isset($stack_env['FRONTEND_CACHE_KEY'])) {
   $settings['FRONTEND_CACHE_KEY'] = $stack_env['FRONTEND_CACHE_KEY'];
 }
