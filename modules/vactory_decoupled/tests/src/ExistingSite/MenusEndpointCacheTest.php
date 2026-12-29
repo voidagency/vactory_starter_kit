@@ -82,4 +82,24 @@ class MenusEndpointCacheTest extends ExistingSiteBase {
     $this->assertEmpty($first_level[0]['below'] ?? [], 'No child link at the first level.');
   }
 
+  /**
+   * A menu name without a menu answers an empty list, like an empty menu.
+   *
+   * @dataProvider unknownMenuNames
+   */
+  public function testUnknownMenuAnswersEmptyList(string $menu_name): void {
+    $this->assertSame([], $this->requestMenu($menu_name)['items']);
+  }
+
+  /**
+   * Menu names without a menu.
+   */
+  public static function unknownMenuNames(): array {
+    return [
+      'machine name' => ['unknown-menu-name'],
+      'long name' => [str_repeat('x', 2000)],
+      'special characters' => ["a'b\"<c>;/ x"],
+    ];
+  }
+
 }
