@@ -40,12 +40,12 @@ class JsonApiOptionalInstallTest extends ModuleInstallTestBase {
 
     // Then the site enables JSON:API, as a decoupled site does: the resource
     // config of the module is installed, with the modules it depends on
-    // (jsonapi_defaults…).
+    // (jsonapi_defaults, vactory_decoupled for its field enhancers…).
     $configs = self::resourceConfigs(dirname($info_file));
     $needed = ['jsonapi_extras'];
     foreach ($configs as $file) {
-      $config = Yaml::decode(file_get_contents($file)) ?: [];
-      $needed = array_merge($needed, $config['dependencies']['module'] ?? []);
+      $dependencies = (Yaml::decode(file_get_contents($file)) ?: [])['dependencies'] ?? [];
+      $needed = array_merge($needed, $dependencies['module'] ?? [], $dependencies['enforced']['module'] ?? []);
     }
     $installer->install(array_values(array_diff(array_unique($needed), [$module])));
     foreach ($configs as $file) {
