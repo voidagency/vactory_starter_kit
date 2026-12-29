@@ -7,3 +7,11 @@ services:
     arguments: ['@logger.channel.vactory_admin_hardening']
     tags:
       - { name: event_subscriber }
+  vactory_admin_hardening.user_translation_route_subscriber:
+    class: Drupal\vactory_admin_hardening\Routing\UserTranslationRouteSubscriber
+    tags:
+      - { name: event_subscriber }
+  vactory_admin_hardening.user_translation_access:
+    class: Drupal\vactory_admin_hardening\Access\UserTranslationAccessCheck
+    tags:
+      - { name: access_check, applies_to: _vactory_admin_hardening_user_update }
