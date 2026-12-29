@@ -148,6 +148,17 @@ default » (Redmine #72975). N'enregistre rien.
 3. L'éditeur CKEditor 5 de la popin se remplit ; global `CKEDITOR` absent ;
    aucune erreur JavaScript.
 
+`specs/dynamic-field-modal-gin-sidebar.spec.ts` : popin « Choose template »
+au-dessus de la barre latérale du formulaire de Gin (Redmine #72497). Gin mis en
+thème d'administration le temps du test (remis comme avant à la fin). N'enregistre
+rien. `E2E_USER=<compte webmaster>` pour le parcours d'un éditeur.
+
+1. Pour 1280×800, 1440×900 et 1920×1080 : nouvelle page, barre latérale de Gin
+   ouverte, « Choose template ».
+2. La croix de la popin est dans la zone de la barre ; z-index de la popin
+   supérieur à celui de la barre ; l'élément au point de la croix est la croix.
+3. La croix ferme la popin.
+
 `specs/dynamic-field-wysiwyg.spec.ts` : champs WYSIWYG (CKEditor 5) de la popin
 Dynamic Field (Redmine #72975). Trois pages publiées laissées sur l'instance.
 

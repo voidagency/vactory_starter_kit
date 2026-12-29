@@ -82,6 +82,7 @@ template multiple enregistré, ordre, éditeur du dashboard) et #1242 (Redmine
 | Glisser-déposer des éléments | `drag-drop` (popin Drupal, SortableJS : poids recalculés, ordre enregistré, rendu, front, repris) ; #1241 (dashboard) | — | — |
 | Validation (requis) dans la popin | `all-field-types`, `add-one-more` | — | — |
 | Réédition : valeurs reprises | `all-field-types`, `page-dynamic-field`, `wysiwyg`, #1241 | — | — |
+| Popin au-dessus de l'administration de Gin (barre latérale, croix cliquable) | `modal-gin-sidebar` (3 tailles d'écran) | — | — |
 | Accès à la popin | — | ES `ModalFormAccessTest` | — |
 | Widget introuvable (module désactivé) | — | ES `MissingWidget*Test` (formulaire, rendu, appelants, JSON:API, édition en ligne) | — |
 | Champ à plusieurs valeurs (cardinalité illimitée, `field_tab_templates`) | `multi-template-paragraph` | — | — |
