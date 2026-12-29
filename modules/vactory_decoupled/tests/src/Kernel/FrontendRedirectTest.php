@@ -135,6 +135,43 @@ class FrontendRedirectTest extends KernelTestBase {
   }
 
   /**
+   * A missing file stays a 404 of the back end, never sent to the front.
+   *
+   * A front that relays the file paths to the back end (proxy that follows
+   * the redirects) got the redirect to itself, relayed it again, and so on
+   * without end, instead of the 404 (Redmine #72273). The public files
+   * directory is the one of the site, not a fixed path; image styles are
+   * served under it, private files under /system/files.
+   */
+  public function testMissingFilesAreNotRedirected(): void {
+    $this->setSetting('file_public_path', 'sites/example.com/files');
+    $this->setSetting('BASE_MEDIA_URL', 'https://media.example.com');
+    // Image styles and their route, under the public files directory.
+    $this->container->get('module_installer')->install(['image']);
+    $this->assertNotNull($this->container->get('entity_type.manager')->getStorage('image_style')->load('large'));
+    $requests = [
+      ['/sites/example.com/files/document.pdf'],
+      ['/sites/example.com/files/2026-12/document.pdf'],
+      ['/sites/example.com/files/styles/large/public/photo.jpg'],
+      ['/system/files/document.pdf'],
+      ['/sites/example.com/files/document.pdf', 'media.example.com'],
+    ];
+    $answers = [];
+    foreach ($requests as $request) {
+      $response = $this->request(...$request);
+      $answers[implode(' on ', $request)] = trim($response->getStatusCode() . ' ' . $response->headers->get('Location'));
+    }
+    $this->assertSame(array_fill_keys(array_keys($answers), '404'), $answers);
+    // A page still goes to the front, also one whose path looks like a file
+    // directory of another site.
+    foreach (['/fr/page-without-route', '/sites/default/files-guide'] as $path) {
+      $response = $this->request($path);
+      $this->assertSame(302, $response->getStatusCode(), $path);
+      $this->assertSame('https://front.example.com' . $path, $response->headers->get('Location'), $path);
+    }
+  }
+
+  /**
    * The page cache keeps the redirect, not the "not found" page.
    *
    * Before, the first request got the redirect sent during rendering, and the
