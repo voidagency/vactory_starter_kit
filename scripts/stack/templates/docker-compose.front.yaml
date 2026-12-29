@@ -22,6 +22,10 @@ services:
       - NEXTAUTH_URL_INTERNAL=http://localhost:@@FRONT_PORT@@
       - HOSTNAME=0.0.0.0
       - NODE_TLS_REJECT_UNAUTHORIZED=0
+      # Le relais /api/proxy du front vérifie le certificat de Drupal sans
+      # tenir compte de la ligne précédente : le certificat local de ddev
+      # n'est pas reconnu (502).
+      - DRUPAL_PROXY_TLS_INSECURE=true
       - NEXT_TELEMETRY_DISABLED=1
       - WIREIT_LOGGER=simple
     volumes:
