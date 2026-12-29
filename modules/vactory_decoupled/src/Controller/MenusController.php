@@ -151,6 +151,9 @@ class MenusController extends ControllerBase {
     if (empty($menu_name)) {
       throw new NotFoundHttpException('Unable to work with empty menu_name. Please send a ?menu_name query string parameter with your request.');
     }
+    if (!$this->isStorableMenuName($menu_name)) {
+      return $this->unknownMenuResponse();
+    }
     // Setup variables.
     $this->setup($request);
     $this->cacheability = $this->baseCacheability($menu_name);
@@ -172,6 +175,9 @@ class MenusController extends ControllerBase {
     $tree = $menu_tree->load($menu_name, $parameters);
 
     // Return if the menu does not exist or has no entries.
+    if (empty($tree) && !$this->entityTypeManager->getStorage('menu')->load($menu_name)) {
+      return $this->unknownMenuResponse();
+    }
     if (empty($tree)) {
       return $this->response([
         'items' => [],
@@ -211,6 +217,33 @@ class MenusController extends ControllerBase {
     ];
 
     return $this->response($data);
+  }
+
+  /**
+   * Whether a menu name can be stored in the menu tree.
+   *
+   * The menu tree holds names of printable ASCII characters, 32 at most: a
+   * longer name or another character is no menu, and is not looked up (the
+   * database refuses to compare a name that is not ASCII with the column).
+   */
+  protected function isStorableMenuName(string $menu_name): bool {
+    return strlen($menu_name) <= 32 && preg_match('/^[\x21-\x7E]+$/', $menu_name);
+  }
+
+  /**
+   * Answer for a name without a menu: an empty list, as for an empty menu.
+   *
+   * Not cached: a cache entry per requested name would let the cache grow
+   * with names that are not menus.
+   */
+  protected function unknownMenuResponse(): CacheableJsonResponse {
+    ($this->pageCacheKillSwitch ?? \Drupal::service('page_cache_kill_switch'))->trigger();
+    $response = new CacheableJsonResponse([
+      'items' => [],
+      'json' => json_encode([]),
+    ]);
+    $response->getCacheableMetadata()->setCacheMaxAge(0);
+    return $response;
   }
 
   /**

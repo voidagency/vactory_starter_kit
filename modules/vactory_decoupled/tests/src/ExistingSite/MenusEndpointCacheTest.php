@@ -98,8 +98,26 @@ class MenusEndpointCacheTest extends ExistingSiteBase {
     return [
       'machine name' => ['unknown-menu-name'],
       'long name' => [str_repeat('x', 2000)],
+      'not ascii' => ["menu-\u{e9}t\u{e9}"],
       'special characters' => ["a'b\"<c>;/ x"],
     ];
+  }
+
+  /**
+   * A menu name without a menu is not cached: no cache entry per name.
+   *
+   * A menu that exists is cached, empty or not.
+   */
+  public function testUnknownMenuIsNotCached(): void {
+    $menu_name = 'unknown-' . strtolower($this->randomMachineName(8));
+    $this->requestMenu($menu_name);
+    $this->assertStringStartsWith('UNCACHEABLE', (string) $this->getSession()->getResponseHeader('X-Drupal-Dynamic-Cache'));
+    $this->requestMenu($menu_name);
+    $this->assertNotSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'), 'Not served by the page cache.');
+
+    $this->requestMenu($this->menuId);
+    $this->requestMenu($this->menuId);
+    $this->assertSame('HIT', $this->getSession()->getResponseHeader('X-Drupal-Cache'), 'An empty menu is cached.');
   }
 
 }
