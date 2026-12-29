@@ -17,13 +17,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * Settings of a JSON:API collection that a webmaster may not change.
  *
- * The settings that decide the query of a json_api_collection (resource,
- * filters, entity queue, vocabularies, id, cache) were hidden in CSS only
- * from an account without "administer field views dynamic field settings":
- * the value of the dynamic field, JSON sent by the browser, was saved as sent
- * (Redmine #73134). The edit form of the node is submitted with a value of
- * the field that changes them. vactory_decoupled is not installed (its
- * dependencies are heavy): its widget alter runs through the test module.
+ * Checks that the settings that decide the query of a json_api_collection
+ * (resource, filters, entity queue, vocabularies, id, cache) keep their saved
+ * value when an account without "administer field views dynamic field
+ * settings" submits the edit form of the node (Redmine #73134).
+ * vactory_decoupled is not installed (its dependencies are heavy): its widget
+ * alter runs through the test module.
  *
  * @group vactory_decoupled
  */
