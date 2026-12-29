@@ -213,7 +213,9 @@ class PathTranslator extends ControllerBase {
    * one is saved: the list tags of those are used, not only the tags of the
    * resolved entity. The answer depends on the query (path, preview), the
    * language, the permissions, and on whether the user is anonymous (login
-   * redirect). The preview of a draft is never cached.
+   * redirect). It depends on the site URL too: the JSON:API URL is absolute,
+   * and the base path is removed from the path; a front can call the back by
+   * several hosts (Redmine #72868). The preview of a draft is never cached.
    */
   private function baseCacheability(Request $request): CacheableMetadata {
     $tags = [
@@ -234,6 +236,7 @@ class PathTranslator extends ControllerBase {
       ->setCacheTags(array_values(array_unique($tags)))
       ->setCacheContexts([
         'url.query_args',
+        'url.site',
         'languages',
         'user.permissions',
         'user.roles:anonymous',
@@ -626,6 +629,10 @@ class PathTranslator extends ControllerBase {
       ],
       $options
     )->toString(TRUE);
+    // The URL is absolute: its host is the one of the request (url.site
+    // context), the public domain or an internal address of the front
+    // (Redmine #72868).
+    $this->response?->addCacheableDependency($individual);
 
     $output = [
       'entity' => [
