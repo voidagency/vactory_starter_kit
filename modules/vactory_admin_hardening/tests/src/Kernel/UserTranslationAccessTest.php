@@ -79,6 +79,7 @@ class UserTranslationAccessTest extends KernelTestBase {
     parent::setUp();
     $this->installEntitySchema('user');
     $this->installEntitySchema('node');
+    $this->installSchema('user', ['users_data']);
     $this->installSchema('node', ['node_access']);
     $this->installConfig(['system', 'user', 'filter', 'node', 'language', 'content_translation']);
     ConfigurableLanguage::createFromLangcode('fr')->save();
@@ -86,9 +87,7 @@ class UserTranslationAccessTest extends KernelTestBase {
     $manager = $this->container->get('content_translation.manager');
     $manager->setEnabled('user', 'user', TRUE);
     $manager->setEnabled('node', 'page', TRUE);
-    // Rebuild the container: the user entity type gains its translation links.
-    $this->container->get('kernel')->rebuildContainer();
-    $this->container = $this->container->get('kernel')->getContainer();
+    // The entity types gain their translation links.
     $this->container->get('entity_type.manager')->clearCachedDefinitions();
 
     User::create(['uid' => 0, 'name' => ''])->save();
@@ -131,31 +130,31 @@ class UserTranslationAccessTest extends KernelTestBase {
   }
 
   /**
-   * The translator still adds a translation of its own account.
+   * The translator still adds and deletes a translation of its own account.
    *
-   * Edit and delete of its own translation are refused by core already: an
-   * account that may update the entity goes through its edit form.
+   * Editing its own translation is refused by core already: an account that
+   * may update the entity goes through its edit form. The user entity has no
+   * delete form, so core does not apply that rule to the delete page.
    */
   public function testTranslatorOwnAccount(): void {
     ConfigurableLanguage::createFromLangcode('de')->save();
     $uid = $this->translator->id();
     $this->assertSame(200, $this->get("/user/$uid/translations/add/en/de", $this->translator), 'Add');
     $this->assertSame(403, $this->get("/user/$uid/translations/edit/fr", $this->translator), 'Edit, refused by core');
-    $this->assertSame(403, $this->get("/user/$uid/translations/delete/fr", $this->translator), 'Delete, refused by core');
+    $this->assertSame(200, $this->get("/user/$uid/translations/delete/fr", $this->translator), 'Delete');
   }
 
   /**
-   * An administrator adds a translation of any account, as before.
+   * An administrator adds and deletes a translation of any account, as before.
    *
-   * Edit and delete stay refused by core, as for any account that may update
-   * the entity.
+   * Edit stays refused by core, as for any account that may update the entity.
    */
   public function testAdministrator(): void {
     ConfigurableLanguage::createFromLangcode('de')->save();
     $uid = $this->translator->id();
     $this->assertSame(200, $this->get("/user/$uid/translations/add/en/de", $this->admin), 'Add');
     $this->assertSame(403, $this->get("/user/$uid/translations/edit/fr", $this->admin), 'Edit, refused by core');
-    $this->assertSame(403, $this->get("/user/$uid/translations/delete/fr", $this->admin), 'Delete, refused by core');
+    $this->assertSame(200, $this->get("/user/$uid/translations/delete/fr", $this->admin), 'Delete');
     $this->assertSame(404, $this->get('/user/999999/translations/add/en/de', $this->admin), 'Unknown account');
   }
 
@@ -175,8 +174,11 @@ class UserTranslationAccessTest extends KernelTestBase {
    */
   public function testWithoutModule(): void {
     $this->container->get('module_installer')->uninstall(['vactory_admin_hardening']);
+    ConfigurableLanguage::createFromLangcode('de')->save();
     $uid = $this->admin->id();
-    $this->assertSame(200, $this->get("/user/$uid/translations/edit/fr", $this->translator));
+    $this->assertSame(200, $this->get("/user/$uid/translations/add/en/de", $this->translator), 'Add');
+    $this->assertSame(200, $this->get("/user/$uid/translations/edit/fr", $this->translator), 'Edit');
+    $this->assertSame(200, $this->get("/user/$uid/translations/delete/fr", $this->translator), 'Delete');
   }
 
   /**
