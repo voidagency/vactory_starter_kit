@@ -413,6 +413,9 @@ want = {
     'STACK_EDITOR_PASSWORD': secrets.token_urlsafe(18),
     'STACK_NEXTAUTH_SECRET': secrets.token_urlsafe(32),
     'FRONTEND_CACHE_KEY': secrets.token_urlsafe(24),
+    # Sel propre à l'instance : le settings.php copié du projet modèle porte
+    # le sien, partagé par toutes les instances (Redmine #73457).
+    'STACK_HASH_SALT': secrets.token_urlsafe(48),
 }
 for k, v in want.items():
     cur.setdefault(k, v)

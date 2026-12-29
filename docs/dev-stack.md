@@ -122,7 +122,7 @@ Limites : le code et les dépendances composer sont ceux de l'instance (pas de p
   _keycloak/admin.env              compte admin du Keycloak partagé (600)
   <nom>/
     stack.json                     description de l'instance
-    secrets.env                    secrets (600) : clients OAuth, mots de passe des comptes, secrets du front, Keycloak (STACK_KC_*)
+    secrets.env                    secrets (600) : clients OAuth, mots de passe des comptes, secrets du front, sel du site (STACK_HASH_SALT, propre à l'instance), Keycloak (STACK_KC_*)
     keycloak/                      jetons écrits par « stack keycloak token » (600)
     keys/                          clés de signature OAuth
     profile/                       arbre de travail du profil
