@@ -3,6 +3,5 @@ type: module
 description: Provides a newsletter DF (webform).
 core_version_requirement: ^10.3 || ^11
 dependencies:
-  - jsonapi_extras
   - webform
   - vactory_dynamic_field

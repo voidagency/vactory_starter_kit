@@ -9,7 +9,6 @@ dependencies:
   - scheduler
   - smart_trim
   - better_exposed_filters
-  - jsonapi_extras
   - menu_ui
   - path
   - pathauto

@@ -10,7 +10,6 @@ dependencies:
   - yoast_seo
   - captcha
   - entityqueue
-  - jsonapi_extras
   - migrate_plus
   - pathauto
 package: Vactory

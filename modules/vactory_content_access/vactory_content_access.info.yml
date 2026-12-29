@@ -4,5 +4,3 @@ type: module
 core_version_requirement: ^10.3 || ^11
 package: Vactory
 configure: vactory_content_access.settings_form
-dependencies:
-  - jsonapi

@@ -8,7 +8,6 @@ dependencies:
   - vactory_views
   - entityqueue
   - file_entity
-  - jsonapi_extras
   - pathauto
   - scheduler
 package: Vactory
