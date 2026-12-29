@@ -15,14 +15,12 @@ use Drupal\system\Plugin\Condition\RequestPath;
  *   }
  * )
  */
-class DecoupledRequestPath extends RequestPath
-{
+class DecoupledRequestPath extends RequestPath {
 
   /**
    * {@inheritdoc}
    */
-  public function evaluate()
-  {
+  public function evaluate() {
     // Convert path to lowercase. This allows comparison of the same path
     // with different case. Ex: /Page, /page, /PAGE.
     $pages = mb_strtolower($this->configuration['pages']);
@@ -32,8 +30,14 @@ class DecoupledRequestPath extends RequestPath
 
     $path = $this->getContextValue('path');
 
-    // Do not trim a trailing slash if that is the complete path.
-    $path = $path === '/' ? $path : rtrim($path, '/');
+    // An absent block context must not match the front page.
+    if ($path === NULL || $path === '') {
+      return FALSE;
+    }
+    $path = rtrim($path, '/');
+    if ($path === '') {
+      $path = '/';
+    }
     $path_alias = mb_strtolower($this->aliasManager->getAliasByPath($path));
 
     return $this->pathMatcher->matchPath($path_alias, $pages) || (($path != $path_alias) && $this->pathMatcher->matchPath($path, $pages));

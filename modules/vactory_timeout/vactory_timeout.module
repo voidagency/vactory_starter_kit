@@ -28,8 +28,11 @@ function vactory_timeout_page_attachments(array &$page) {
   $request = $requestStack->getCurrentRequest();
   // Compare the lowercase path alias (if any) and internal path.
   $path = $currentPath->getPath($request);
-  // Do not trim a trailing slash if that is the complete path.
-  $path = $path === '/' ? $path : rtrim($path, '/');
+  // The alias manager requires a leading slash, even for an empty path.
+  $path = rtrim($path, '/');
+  if ($path === '') {
+    $path = '/';
+  }
   $path_alias = mb_strtolower($aliasManager->getAliasByPath($path));
 
   $evaluate = $pathMatcher->matchPath($path_alias, $pages) || (($path != $path_alias) && $pathMatcher->matchPath($path, $pages));
