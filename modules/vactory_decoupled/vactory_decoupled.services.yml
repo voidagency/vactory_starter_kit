@@ -51,7 +51,7 @@ services:
 
   vactory_decoupled.frontend_redirect_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\FrontendRedirectSubscriber
-    arguments: ['@config.factory']
+    arguments: ['@config.factory', '@stream_wrapper_manager']
     tags:
       - { name: event_subscriber }
 

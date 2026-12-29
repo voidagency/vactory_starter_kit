@@ -8,6 +8,8 @@ use Drupal\Core\Render\HtmlResponse;
 use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\Core\StreamWrapper\LocalStream;
+use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -22,6 +24,11 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *   media domain redirect can be turned off by a site:
  *   vactory_decoupled.settings:redirect_media_domain set to FALSE.
  *
+ * A file path (public files directory, image styles included, or
+ * /system/files) is never redirected: a missing file stays a 404 of the back
+ * end. A front that relays the file paths to the back end (proxy) would get
+ * the redirect to itself and relay it again, without end.
+ *
  * The redirect replaces the response: the page cache keeps the redirect, not
  * the page it replaces, and every request gets the same answer. It used to be
  * sent from hook_preprocess_page() while the page was rendered: the first
@@ -32,6 +39,7 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
 
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
+    protected StreamWrapperManagerInterface $streamWrapperManager,
   ) {}
 
   /**
@@ -93,10 +101,30 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
    *   BASE_FRONTEND_URL; empty if not set or the response is not a page.
    */
   protected function frontendUrl(ResponseEvent $event): string {
-    if (!$event->getResponse() instanceof HtmlResponse) {
+    if (!$event->getResponse() instanceof HtmlResponse || $this->isFilePath($event->getRequest()->getPathInfo())) {
       return '';
     }
     return (string) Settings::get('BASE_FRONTEND_URL', '');
+  }
+
+  /**
+   * Whether the path is the path of a file.
+   *
+   * Paths in the directory of the public files, as served by the web server
+   * (image styles included), and private files (/system/files).
+   */
+  protected function isFilePath(string $path): bool {
+    $prefixes = ['/system/files/'];
+    $public = $this->streamWrapperManager->getViaScheme('public');
+    if ($public instanceof LocalStream) {
+      $prefixes[] = '/' . trim($public->getDirectoryPath(), '/') . '/';
+    }
+    foreach ($prefixes as $prefix) {
+      if (str_starts_with($path, $prefix)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
