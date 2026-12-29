@@ -410,10 +410,8 @@ class VccController extends ControllerBase {
    */
   private function normalize($data) {
     return array_map(function ($element) {
-      $entity = $element->_entity;
-      $json_n = \Drupal::service('jsonapi_extras.entity.to_jsonapi')
-        ->normalize($entity);
-      return $json_n;
+      return \Drupal::service('jsonapi_extras.entity.to_jsonapi')
+        ->normalize($element->_entity);
     }, $data);
   }
 
