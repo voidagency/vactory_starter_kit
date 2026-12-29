@@ -1,0 +1,14 @@
+# Modules of the profile allowed to require JSON:API (jsonapi, or a contrib
+# module that requires it: jsonapi_extras, jsonapi_defaults…): "<module> |
+# <reason>". Read by JsonApiDependencyTest and JsonApiOptionalInstallTest.
+# vactory_decoupled and its submodules are allowed without a line.
+# Requiring JSON:API enables it on every site that installs the module, with
+# or without a decoupled front. A module that only ships a JSON:API
+# resource config puts it in config/optional, without the dependency. Add a
+# line only for a module whose code uses the API, and say how.
+vactory_business | depends on vactory_decoupled_webform (decoupled front); its resource config uses jsonapi_defaults
+vactory_diff_content | reads remote content through JSON:API: service jsonapi.resource_type.repository (JsonApiPathHelper)
+vactory_jsonapi_cross_bundles | decorates jsonapi.field_resolver and jsonapi.include_resolver (JSON:API cross bundles)
+vactory_jsonapi_disable_resources | disables JSON:API resources and fields: subscriber to ResourceTypeBuildEvents of jsonapi
+vactory_jsonapi_extras | exposed APIs on top of jsonapi_extras: resource request and route subscribers
+vactory_sondage | depends on vactory_decoupled (decoupled front); its resource config uses jsonapi_defaults
