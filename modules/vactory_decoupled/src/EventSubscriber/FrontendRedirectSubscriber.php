@@ -4,6 +4,7 @@ namespace Drupal\vactory_decoupled\EventSubscriber;
 
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\PageCache\ResponsePolicy\KillSwitch;
 use Drupal\Core\Render\HtmlResponse;
 use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Routing\RouteObjectInterface;
@@ -11,6 +12,7 @@ use Drupal\Core\Site\Settings;
 use Drupal\Core\StreamWrapper\LocalStream;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
@@ -18,7 +20,11 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * Sends the HTML pages of the back end to the front (BASE_FRONTEND_URL).
  *
  * - The "not found" page (route system.404) redirects to the same path on
- *   the front.
+ *   the front, only for a page asked by a visitor: GET or HEAD request, that
+ *   does not ask for JSON, outside the API, OAuth, administration and
+ *   technical routes (see NOT_FOUND_KEPT_PREFIXES). Any other request keeps
+ *   the 404 of the back end: an API client or the proxy of a front got a
+ *   redirect to the front instead (Redmine #72273).
  * - Any HTML page requested on the media domain (host of BASE_MEDIA_URL) or
  *   on an "api." domain redirects to the "not found" page of the front. The
  *   media domain redirect can be turned off by a site:
@@ -40,9 +46,37 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class FrontendRedirectSubscriber implements EventSubscriberInterface {
 
+  /**
+   * First path segments whose missing paths stay a 404 of the back end.
+   *
+   * Checked after the language prefix, if any; a segment matches whole
+   * ("/api" and "/api/x", not "/apiculture"). The routes of the API (api;
+   * jsonapi, default prefix of JSON:API; the JSON:API prefix of the site, see
+   * jsonApiPrefix()), of OAuth, of the administration and of the accounts,
+   * and the technical routes of the back end (session, system, batch). A
+   * segment that starts with "_" is a technical route too (/_menus,
+   * /_translations...), see isKeptNotFound().
+   */
+  public const NOT_FOUND_KEPT_PREFIXES = [
+    'api',
+    'jsonapi',
+    'oauth',
+    'admin',
+    'user',
+    'session',
+    'system',
+    'batch',
+  ];
+
+  /**
+   * Media types of a request that asks for JSON.
+   */
+  protected const JSON_TYPES = ['application/json', 'application/vnd.api+json'];
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected StreamWrapperManagerInterface $streamWrapperManager,
+    protected ?KillSwitch $pageCacheKillSwitch = NULL,
   ) {}
 
   /**
@@ -56,7 +90,7 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
   public function onNotFoundPage(ResponseEvent $event): void {
     $frontend_url = $this->frontendUrl($event);
     $request = $event->getRequest();
-    if ($frontend_url && $request->attributes->get(RouteObjectInterface::ROUTE_NAME) === 'system.404') {
+    if ($frontend_url && $request->attributes->get(RouteObjectInterface::ROUTE_NAME) === 'system.404' && !$this->isKeptNotFound($request)) {
       $response = new TrustedRedirectResponse($frontend_url . $request->getPathInfo());
       // Varies by the requested path; cleared with the 404 pages, when content
       // is saved.
@@ -107,7 +141,63 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
     if (!$event->getResponse() instanceof HtmlResponse || $this->isFilePath($event->getRequest()->getPathInfo())) {
       return '';
     }
-    return (string) Settings::get('BASE_FRONTEND_URL', '');
+    // Without a trailing slash: the path starts with one. A front URL ending
+    // with "/" gave "https://front.example.com//path".
+    return rtrim((string) Settings::get('BASE_FRONTEND_URL', ''), '/');
+  }
+
+  /**
+   * Whether a "not found" answer stays a 404 of the back end.
+   *
+   * Only a page asked by a visitor goes to the front: GET or HEAD, not a
+   * request for JSON, not a path of the API, OAuth, administration or
+   * technical routes.
+   */
+  protected function isKeptNotFound(Request $request): bool {
+    if (!in_array($request->getMethod(), ['GET', 'HEAD'], TRUE)) {
+      return TRUE;
+    }
+    if ($this->asksForJson($request)) {
+      // The page cache keeps one answer per URL, whatever the Accept header:
+      // this 404 must not be served to the next visitors of the page.
+      $this->pageCacheKillSwitch?->trigger();
+      return TRUE;
+    }
+    $segment = $this->firstSegment($request->getPathInfo());
+    $prefixes = [...self::NOT_FOUND_KEPT_PREFIXES, $this->jsonApiPrefix()];
+    return str_starts_with($segment, '_') || in_array($segment, $prefixes, TRUE);
+  }
+
+  /**
+   * Whether the request asks for JSON rather than HTML.
+   *
+   * The preferred type of the Accept header is a JSON one and the header
+   * does not list text/html. A browser lists text/html; a client without
+   * preference (any type, or no header) gets the page.
+   */
+  protected function asksForJson(Request $request): bool {
+    $types = $request->getAcceptableContentTypes();
+    return $types && in_array($types[0], self::JSON_TYPES, TRUE) && !in_array('text/html', $types, TRUE);
+  }
+
+  /**
+   * The first segment of the path, after the language prefix if any.
+   */
+  protected function firstSegment(string $path): string {
+    $segments = explode('/', trim($path, '/'));
+    if (count($segments) > 1 && in_array($segments[0], $this->languagePrefixes(), TRUE)) {
+      array_shift($segments);
+    }
+    return $segments[0];
+  }
+
+  /**
+   * The path prefix of JSON:API on the site.
+   *
+   * Set by jsonapi_extras (path_prefix), "jsonapi" by default.
+   */
+  protected function jsonApiPrefix(): string {
+    return trim((string) ($this->configFactory->get('jsonapi_extras.settings')->get('path_prefix') ?: 'jsonapi'), '/');
   }
 
   /**

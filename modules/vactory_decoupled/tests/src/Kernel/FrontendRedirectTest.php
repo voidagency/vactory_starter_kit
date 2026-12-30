@@ -325,10 +325,158 @@ class FrontendRedirectTest extends KernelTestBase {
   }
 
   /**
+   * The paths of the API, OAuth, administration and technical routes stay 404.
+   *
+   * Only the HTML pages asked by a visitor go to the front. A client of the
+   * API, or the proxy of a front, asking a missing path of these routes got a
+   * redirect to the front instead of the 404 (Redmine #72273). Also after a
+   * language prefix, and for the JSON:API prefix of the site.
+   */
+  public function testTechnicalPathsAreNotRedirected(): void {
+    $this->enableLanguagePrefixes();
+    // The default prefix of JSON:API, then the one of the site.
+    foreach (['/jsonapi/absent', '/fr/jsonapi/absent'] as $path) {
+      $response = $this->request($path, accept: 'text/html');
+      $this->assertSame([404, NULL], [$response->getStatusCode(), $response->headers->get('Location')], $path);
+    }
+    $this->config('jsonapi_extras.settings')->set('path_prefix', 'custom-api')->save();
+    $paths = [
+      '/en/api/absent',
+      '/en/_absent',
+      '/oauth/absent',
+      '/api/absent',
+      '/api',
+      '/fr/admin/absent',
+      '/admin/absent',
+      '/en/user/absent',
+      '/custom-api/absent',
+      '/fr/custom-api/absent',
+      '/_menus/absent',
+      '/session/absent',
+      '/system/absent',
+      '/batch/absent',
+    ];
+    $answers = [];
+    foreach ($paths as $path) {
+      $response = $this->request($path, accept: 'text/html');
+      $answers[$path] = trim($response->getStatusCode() . ' ' . $response->headers->get('Location'));
+    }
+    $this->assertSame(array_fill_keys($paths, '404'), $answers);
+    // Pages still go to the front, also those whose first segment only
+    // starts like an excluded one.
+    foreach (['/page-inconnue', '/fr/page-inconnue', '/apiculture', '/fr/administration', '/en/users-guide'] as $path) {
+      $response = $this->request($path, accept: 'text/html');
+      $this->assertSame(302, $response->getStatusCode(), $path);
+      $this->assertSame('https://front.example.com' . $path, $response->headers->get('Location'), $path);
+    }
+  }
+
+  /**
+   * Only GET and HEAD requests go to the front.
+   *
+   * A form or an API client that posts to a missing path gets the 404.
+   */
+  public function testOnlyGetAndHeadAreRedirected(): void {
+    foreach (['POST', 'PUT', 'DELETE', 'PATCH'] as $method) {
+      $response = $this->request('/page-inconnue', method: $method, accept: 'text/html');
+      $this->assertSame(404, $response->getStatusCode(), $method);
+      $this->assertNull($response->headers->get('Location'), $method);
+    }
+    foreach (['GET', 'HEAD'] as $method) {
+      $response = $this->request('/page-inconnue', method: $method, accept: 'text/html');
+      $this->assertSame(302, $response->getStatusCode(), $method);
+      $this->assertSame('https://front.example.com/page-inconnue', $response->headers->get('Location'), $method);
+    }
+  }
+
+  /**
+   * A request that asks for JSON, not HTML, gets the 404.
+   */
+  public function testJsonRequestsAreNotRedirected(): void {
+    $json = [
+      'application/json',
+      'application/vnd.api+json',
+      'application/json, */*;q=0.8',
+      'application/vnd.api+json, application/json',
+    ];
+    foreach ($json as $accept) {
+      $response = $this->request('/page-inconnue', accept: $accept);
+      $this->assertSame(404, $response->getStatusCode(), $accept);
+      $this->assertNull($response->headers->get('Location'), $accept);
+    }
+    // A browser, a client without preference, or one that accepts HTML too.
+    $html = [
+      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      '*/*',
+      NULL,
+      'application/json, text/html',
+    ];
+    foreach ($html as $accept) {
+      $response = $this->request('/page-inconnue', accept: $accept);
+      $this->assertSame(302, $response->getStatusCode(), (string) $accept);
+    }
+  }
+
+  /**
+   * The 404 answered to a JSON request is not kept by the page cache.
+   *
+   * The page cache keeps one answer per URL, whatever the Accept header: the
+   * next visitor of the page would get the 404 instead of the redirect.
+   */
+  public function testPageCacheDoesNotKeepTheJsonNotFound(): void {
+    $this->container->get('module_installer')->install(['page_cache']);
+    $this->container->get('messenger')->deleteAll();
+    $this->container->get('kernel')->rebuildContainer();
+    $this->container = \Drupal::getContainer();
+    $this->assertSame(['UNCACHEABLE (response policy)', '404', ''], $this->pageCacheAnswer('/page-inconnue', accept: 'application/json'));
+    // The kill switch holds for one request: the next one, in a new process
+    // on a site, starts without it.
+    (fn() => $this->kill = FALSE)->call($this->container->get('page_cache_kill_switch'));
+    $this->assertSame(['MISS', '302', 'https://front.example.com/page-inconnue'], $this->pageCacheAnswer('/page-inconnue'));
+  }
+
+  /**
+   * A front URL that ends with "/" gives a single slash before the path.
+   *
+   * "https://front.example.com/" gave "https://front.example.com//fr/x".
+   */
+  public function testFrontUrlWithTrailingSlash(): void {
+    $this->setSetting('BASE_FRONTEND_URL', 'https://front.example.com/');
+    $response = $this->request('/fr/page-without-route');
+    $this->assertSame('https://front.example.com/fr/page-without-route', $response->headers->get('Location'));
+    $response = $this->request('/user/password', 'api.example.com');
+    $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'));
+  }
+
+  /**
+   * Turns on the language prefixes: en and fr.
+   */
+  protected function enableLanguagePrefixes(): void {
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $this->config('language.negotiation')->set('url.prefixes.en', 'en')->save();
+    $this->container->get('kernel')->rebuildContainer();
+    $this->container = \Drupal::getContainer();
+    $prefixes = $this->config('language.negotiation')->get('url.prefixes');
+    $this->assertSame(['en', 'fr'], [$prefixes['en'], $prefixes['fr']]);
+  }
+
+  /**
+   * Forgets the cache ID of the page cache, kept from its first request.
+   *
+   * Each request of a site has its own.
+   */
+  protected function resetPageCacheId(): void {
+    if ($this->container->has('http_middleware.page_cache')) {
+      (fn() => $this->cid = NULL)->call($this->container->get('http_middleware.page_cache'));
+    }
+  }
+
+  /**
    * Page cache header, status and location of the answer to a request.
    */
-  protected function pageCacheAnswer(string $path, string $host = 'localhost'): array {
-    $response = $this->request($path, $host);
+  protected function pageCacheAnswer(string $path, string $host = 'localhost', ?string $accept = NULL): array {
+    $response = $this->request($path, $host, accept: $accept);
     return [
       (string) $response->headers->get('X-Drupal-Cache'),
       (string) $response->getStatusCode(),
@@ -337,15 +485,17 @@ class FrontendRedirectTest extends KernelTestBase {
   }
 
   /**
-   * Sends a GET request through the HTTP kernel.
+   * Sends a request through the HTTP kernel, GET by default.
    */
-  protected function request(string $path, string $host = 'localhost'): Response {
-    $request = Request::create('http://' . $host . $path);
-    if ($this->container->has('http_middleware.page_cache')) {
-      // The page cache keeps the cache ID of its first request: each request
-      // of a site has its own.
-      (fn() => $this->cid = NULL)->call($this->container->get('http_middleware.page_cache'));
+  protected function request(string $path, string $host = 'localhost', string $method = 'GET', ?string $accept = NULL): Response {
+    $request = Request::create('http://' . $host . $path, $method);
+    if ($accept !== NULL) {
+      $request->headers->set('Accept', $accept);
     }
+    else {
+      $request->headers->remove('Accept');
+    }
+    $this->resetPageCacheId();
     $response = $this->container->get('http_kernel')->handle($request);
     $this->container->get('http_kernel')->terminate($request, $response);
     return $response;
