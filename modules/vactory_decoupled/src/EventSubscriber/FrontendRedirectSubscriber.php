@@ -24,10 +24,13 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *   media domain redirect can be turned off by a site:
  *   vactory_decoupled.settings:redirect_media_domain set to FALSE.
  *
- * A file path (public files directory, image styles included, or
- * /system/files) is never redirected: a missing file stays a 404 of the back
- * end. A front that relays the file paths to the back end (proxy) would get
- * the redirect to itself and relay it again, without end.
+ * A file path is never redirected: a missing file stays a 404 of the back
+ * end. A front that relays these paths to the back end (proxy that follows
+ * the redirects) would get the redirect to itself and relay it again, without
+ * end. File paths: the public files directory (image styles included) and
+ * /system/files, with or without a language prefix, and any path whose last
+ * segment has a file extension (sitemap.xml, robots.txt, .json, .pdf,
+ * images...), except .html and .htm, extensions of page aliases.
  *
  * The redirect replaces the response: the page cache keeps the redirect, not
  * the page it replaces, and every request gets the same answer. It used to be
@@ -111,20 +114,43 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
    * Whether the path is the path of a file.
    *
    * Paths in the directory of the public files, as served by the web server
-   * (image styles included), and private files (/system/files).
+   * (image styles included), and private files (/system/files), also after a
+   * language prefix; paths whose last segment has a file extension, other
+   * than .html or .htm.
    */
   protected function isFilePath(string $path): bool {
-    $prefixes = ['/system/files/'];
+    $page_extensions = ['html', 'htm'];
+    if (preg_match('/\.([a-z][a-z0-9]*)$/i', basename($path), $match) && !in_array(strtolower($match[1]), $page_extensions, TRUE)) {
+      return TRUE;
+    }
+    $directories = ['system/files/'];
     $public = $this->streamWrapperManager->getViaScheme('public');
     if ($public instanceof LocalStream) {
-      $prefixes[] = '/' . trim($public->getDirectoryPath(), '/') . '/';
+      $directories[] = trim($public->getDirectoryPath(), '/') . '/';
+    }
+    $prefixes = [''];
+    foreach ($this->languagePrefixes() as $language_prefix) {
+      $prefixes[] = $language_prefix . '/';
     }
     foreach ($prefixes as $prefix) {
-      if (str_starts_with($path, $prefix)) {
-        return TRUE;
+      foreach ($directories as $directory) {
+        if (str_starts_with($path, '/' . $prefix . $directory)) {
+          return TRUE;
+        }
       }
     }
     return FALSE;
+  }
+
+  /**
+   * The language prefixes of the paths (language URL negotiation).
+   *
+   * @return string[]
+   *   The non-empty prefixes, none without the language module.
+   */
+  protected function languagePrefixes(): array {
+    $prefixes = $this->configFactory->get('language.negotiation')->get('url.prefixes') ?? [];
+    return array_filter(array_map('strval', $prefixes), 'strlen');
   }
 
   /**

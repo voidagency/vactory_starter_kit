@@ -7,6 +7,7 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\PageCache\ChainRequestPolicy;
 use Drupal\Core\PageCache\RequestPolicy\NoSessionOpen;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\language\Entity\ConfigurableLanguage;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
@@ -165,6 +166,62 @@ class FrontendRedirectTest extends KernelTestBase {
     // A page still goes to the front, also one whose path looks like a file
     // directory of another site.
     foreach (['/fr/page-without-route', '/sites/default/files-guide'] as $path) {
+      $response = $this->request($path);
+      $this->assertSame(302, $response->getStatusCode(), $path);
+      $this->assertSame('https://front.example.com' . $path, $response->headers->get('Location'), $path);
+    }
+  }
+
+  /**
+   * A missing path with a file extension stays a 404 of the back end.
+   *
+   * A front relays such paths to the back end (sitemaps, robots, files) with
+   * a proxy that follows the redirects: the redirect to the same path of the
+   * front came back to the proxy, again and again (Redmine #72273). Only the
+   * extensions of page aliases (.html, .htm) still go to the front.
+   */
+  public function testPathsWithFileExtensionAreNotRedirected(): void {
+    $answers = [];
+    foreach (['/zz-inconnu-sitemap.xml', '/robots-x.txt', '/a/b.json', '/fr/document.PDF', '/fr/sitemap.xml'] as $path) {
+      $response = $this->request($path);
+      $answers[$path] = trim($response->getStatusCode() . ' ' . $response->headers->get('Location'));
+    }
+    $this->assertSame(array_fill_keys(array_keys($answers), '404'), $answers);
+    foreach (['/page-inconnue', '/page.html', '/fr/page.htm', '/fr/v1.2'] as $path) {
+      $response = $this->request($path);
+      $this->assertSame(302, $response->getStatusCode(), $path);
+      $this->assertSame('https://front.example.com' . $path, $response->headers->get('Location'), $path);
+    }
+  }
+
+  /**
+   * A missing file after a language prefix stays a 404 of the back end.
+   *
+   * The paths without an extension show that the language prefix is covered
+   * by itself, not by the extension.
+   */
+  public function testMissingFilesAfterLanguagePrefixAreNotRedirected(): void {
+    $this->setSetting('file_public_path', 'sites/default/files');
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $this->container->get('kernel')->rebuildContainer();
+    $this->container = \Drupal::getContainer();
+    $this->assertSame('fr', $this->config('language.negotiation')->get('url.prefixes.fr'));
+    $answers = [];
+    $paths = [
+      '/fr/system/files/x.pdf',
+      '/fr/sites/default/files/x.pdf',
+      '/fr/system/files/document',
+      '/fr/sites/default/files/2026-12/document',
+    ];
+    foreach ($paths as $path) {
+      $response = $this->request($path);
+      $answers[$path] = trim($response->getStatusCode() . ' ' . $response->headers->get('Location'));
+    }
+    $this->assertSame(array_fill_keys(array_keys($answers), '404'), $answers);
+    // A page with the language prefix still goes to the front, also one whose
+    // first segment is not a language.
+    foreach (['/fr/page-inconnue', '/xx/system/files-guide'] as $path) {
       $response = $this->request($path);
       $this->assertSame(302, $response->getStatusCode(), $path);
       $this->assertSame('https://front.example.com' . $path, $response->headers->get('Location'), $path);
