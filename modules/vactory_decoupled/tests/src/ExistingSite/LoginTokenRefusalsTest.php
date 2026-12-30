@@ -179,20 +179,55 @@ class LoginTokenRefusalsTest extends VactoryExistingSiteBase {
   }
 
   /**
-   * Account with a role excluded from the front login.
+   * Gives the active account a role excluded from the front login.
    */
-  public function testExcludedRole(): void {
+  private function excludeActiveAccount(): void {
     $role = Role::create(['id' => strtolower($this->randomMachineName()), 'label' => 'Excluded']);
     $role->save();
     $this->markEntityForCleanup($role);
     $this->active->addRole($role->id());
     $this->active->save();
     $this->modifyConfigValue('vactory_decoupled.settings', 'auth_roles_excluded', [$role->id()]);
+  }
+
+  /**
+   * Account with a role excluded from the front login.
+   */
+  public function testExcludedRole(): void {
+    $this->excludeActiveAccount();
 
     $wrong = $this->login($this->active->getAccountName(), 'wrong');
     $this->assertSame([400, 'invalid_grant'], $this->refusal($wrong), $wrong['raw']);
     $right = $this->login($this->active->getAccountName(), self::PASSWORD);
     $this->assertSame([403, 'auth_access_limit'], $this->refusal($right), $right['raw']);
+  }
+
+  /**
+   * Excluded role, flooded account: the right password is refused as flooded.
+   *
+   * The password of such an account is not checked once the account is
+   * flooded: the answer is the same for a right and a wrong password.
+   */
+  public function testExcludedRoleFlood(): void {
+    $this->excludeActiveAccount();
+    for ($i = 0; $i < 4; $i++) {
+      $wrong = $this->login($this->active->getAccountName(), 'wrong');
+    }
+    $this->assertSame([400, 'flood_control_error'], $this->refusal($wrong), $wrong['raw']);
+    $right = $this->login($this->active->getAccountName(), self::PASSWORD);
+    $this->assertSame([400, 'flood_control_error'], $this->refusal($right), $right['raw']);
+    $this->assertSame($wrong['body'], $right['body']);
+  }
+
+  /**
+   * Excluded role, login by email: refused like a login by name.
+   */
+  public function testExcludedRoleByMail(): void {
+    $this->excludeActiveAccount();
+    $right = $this->login($this->active->getEmail(), self::PASSWORD);
+    $this->assertSame([403, 'auth_access_limit'], $this->refusal($right), $right['raw']);
+    $wrong = $this->login($this->active->getEmail(), 'wrong');
+    $this->assertSame([400, 'invalid_grant'], $this->refusal($wrong), $wrong['raw']);
   }
 
 }
