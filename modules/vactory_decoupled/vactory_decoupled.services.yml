@@ -115,6 +115,20 @@ services:
     public: false
     arguments: ['@vactory_decoupled.oauth_user_grant_scope_repository.inner']
 
+  vactory_decoupled.password_login_policy:
+    class: Drupal\vactory_decoupled\OAuth2\PasswordLoginPolicy
+    arguments: ['@config.factory', '@module_handler', '@user.data']
+
+  vactory_decoupled.password_grant_user_repository:
+    class: Drupal\vactory_decoupled\OAuth2\PasswordGrantUserRepository
+    decorates: simple_oauth_password_grant.repositories.user
+    public: false
+    arguments:
+      - '@vactory_decoupled.password_grant_user_repository.inner'
+      - '@entity_type.manager'
+      - '@vactory_decoupled.password_login_policy'
+      - '@logger.factory'
+
   vactory_decoupled.front_client_scopes:
     class: Drupal\vactory_decoupled\OAuth2\FrontClientScopes
     arguments: ['@entity_type.manager']
