@@ -5,7 +5,7 @@
 {% set numberCols = (extra_fields.numberCols is not empty and extra_fields.numberCols != 0) ? extra_fields.numberCols : 2 %}
 {% set scrollVertical = (extra_fields.scrollVertical > 0) ? FALSE : TRUE %}
 {% set EnableArrows = (extra_fields.EnableArrows > 0) ? TRUE : FALSE %}
-{% set disableText = (extra_filds.disableText > 0) ? FALSE : TRUE %}
+{% set disableText = (extra_fields.disableText > 0) ? TRUE : FALSE %}
 <div id="gallery-grid"
      {#data-provider="unitegallery"
      data-template="6"#}

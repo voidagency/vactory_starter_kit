@@ -19,7 +19,7 @@
           gridpanel_grid_align: "top",
           grid_num_cols: ($gallery.data('gridnumcols') !== undefined) ? $gallery.data('gridnumcols') : 2,
           slider_enable_arrows: ($gallery.data('arrowsenable') !== undefined) ? $gallery.data('arrowsenable') : false,
-          slider_enable_text_panel: ($gallery.data('disabletext') !== undefined) ? $gallery.data('disableText') : false,
+          slider_enable_text_panel: ($gallery.data('disabletext') !== undefined) ? !$gallery.data('disabletext') : false,
         });
       });
     }
