@@ -981,7 +981,7 @@ class DynamicFieldManager {
       return NULL;
     }
 
-    $liveModeAllowed = $this->editLiveModeHelper->checkAccess();
+    $liveModeAllowed = $this->editLiveModeHelper->checkAccess($this->cacheability);
     if (!$liveModeAllowed) {
       return NULL;
     }
