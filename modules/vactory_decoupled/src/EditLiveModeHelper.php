@@ -6,9 +6,18 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Edit live mode helper.
+ *
+ * Service vactory_decoupled.edit_live_mode_helper.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:3.4.3. The "Edit live" mode is removed from the Next
+ *   front (@vactorynext/core 3.4.0); the service is removed with it.
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class EditLiveModeHelper {
 
   /**

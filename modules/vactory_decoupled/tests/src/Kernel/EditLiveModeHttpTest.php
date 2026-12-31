@@ -6,6 +6,7 @@ use Drupal\block_content\Entity\BlockContent;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\file\Entity\File;
@@ -35,8 +36,11 @@ use Symfony\Component\HttpFoundation\Response;
  * session cookie: routing, access check of the route, controller. The image
  * goes to public://live-mode-images, becomes an image media, and the media is
  * set on the dynamic field of the target block or paragraph (Redmine #73379).
+ * Both routes are deprecated since 3.4.2 (Redmine #73623): each call raises a
+ * deprecation and logs a warning, with the same answer.
  *
  * @group vactory_decoupled
+ * @group legacy
  */
 #[RunTestsInSeparateProcesses]
 class EditLiveModeHttpTest extends KernelTestBase {
@@ -51,6 +55,7 @@ class EditLiveModeHttpTest extends KernelTestBase {
   protected static $modules = [
     'system',
     'user',
+    'dblog',
   ];
 
   /**
@@ -77,6 +82,11 @@ class EditLiveModeHttpTest extends KernelTestBase {
     // installed here.
     'metatag.metatag_defaults.node',
   ];
+
+  /**
+   * Deprecation raised by each call of a route, for a route name.
+   */
+  const DEPRECATION = 'The "%s" route of the "Edit live" mode is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.4.3. Remove the "Edit live" mode from the front (@vactorynext/core 3.4.0). See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md';
 
   /**
    * Password of the test accounts, generated for each test.
@@ -160,6 +170,7 @@ class EditLiveModeHttpTest extends KernelTestBase {
       $this->markTestSkipped('Drupal 11.1+ only: grouped module install.');
     }
     $this->installEntitySchema('user');
+    $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'user']);
     $this->installSchema('user', ['users_data']);
     $this->container->get('module_installer')->install([
@@ -371,6 +382,78 @@ class EditLiveModeHttpTest extends KernelTestBase {
     $this->assertSame(400, $response->getStatusCode(), $response->getContent());
     $this->assertSame(['message' => 'Cannot find concerned field'], json_decode($response->getContent(), TRUE));
     $this->assertEquals($revision, Paragraph::load($paragraph->id())->getRevisionId());
+  }
+
+  /**
+   * An editor edits a text of a paragraph: 200, new revisions saved.
+   *
+   * Characterization of the text edit route before its deprecation
+   * (Redmine #73623): same answer and same writes afterwards.
+   */
+  public function testEditRouteUpdatesParagraphField(): void {
+    $paragraph = Paragraph::create([
+      'type' => 'vactory_component',
+      'field_vactory_component' => [
+        'widget_id' => 'vactory_dynamic_field_dummy:test',
+        'widget_data' => json_encode(['0' => ['title' => 'Title']]),
+      ],
+    ]);
+    $paragraph->save();
+    $node = Node::create([
+      'type' => 'vactory_page',
+      'title' => 'Live mode page',
+      'field_vactory_paragraphs' => [$paragraph],
+    ]);
+    $node->save();
+    $node_revision = $node->getRevisionId();
+
+    $body = json_encode([
+      'id' => '0.title',
+      'content' => 'New title',
+      'paragraphId' => $paragraph->id(),
+      'nid' => $node->id(),
+    ]);
+    $request = Request::create('/api/edit_live_mode', 'POST', [], [], [], [], $body);
+    $response = $this->send($request, $this->editor);
+    $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+    $this->assertSame([
+      'status' => TRUE,
+      'message' => 'Field updated !',
+    ], json_decode($response->getContent(), TRUE));
+
+    $paragraph = Paragraph::load($paragraph->id());
+    $data = json_decode($paragraph->get('field_vactory_component')->widget_data, TRUE);
+    $this->assertSame('New title', $data[0]['title']);
+    $node = Node::load($node->id());
+    $this->assertNotEquals($node_revision, $node->getRevisionId());
+    $this->assertEquals($paragraph->getRevisionId(), $node->get('field_vactory_paragraphs')->target_revision_id);
+  }
+
+  /**
+   * The text edit route signals its deprecation; same answer and writes.
+   */
+  public function testEditRouteIsDeprecated(): void {
+    $this->expectDeprecation(sprintf(self::DEPRECATION, 'vactory_decoupled.edit_live_mode'));
+    $this->testEditRouteUpdatesParagraphField();
+    $this->assertSame(['vactory_decoupled.edit_live_mode (/api/edit_live_mode)'], $this->deprecationLogs());
+  }
+
+  /**
+   * The image route signals its deprecation; same answer and writes.
+   */
+  public function testImageRouteIsDeprecated(): void {
+    $this->expectDeprecation(sprintf(self::DEPRECATION, 'vactory_decoupled.edit_live_mode_image'));
+    $this->testEditorUploadsImage();
+    $this->assertSame(['vactory_decoupled.edit_live_mode_image (/api/edit_live_mode_image)'], $this->deprecationLogs());
+  }
+
+  /**
+   * A call refused by the access check of the route does not log.
+   */
+  public function testRefusedCallIsNotLogged(): void {
+    $response = $this->send($this->editRequest(), NULL);
+    $this->assertSame(403, $response->getStatusCode(), $response->getContent());
+    $this->assertSame([], $this->deprecationLogs());
   }
 
   /**
@@ -665,6 +748,29 @@ class EditLiveModeHttpTest extends KernelTestBase {
       'paragraphTabId' => $tab->id(),
       'templateDelta' => '0',
     ];
+  }
+
+  /**
+   * Route and path of the deprecation warnings in the vactory_decoupled log.
+   *
+   * @return string[]
+   *   One "route (path)" per warning.
+   */
+  protected function deprecationLogs(): array {
+    $rows = $this->container->get('database')->select('watchdog', 'w')
+      ->fields('w', ['message', 'variables', 'severity'])
+      ->condition('type', 'vactory_decoupled')
+      ->orderBy('wid')
+      ->execute()->fetchAll();
+    $logs = [];
+    foreach ($rows as $row) {
+      if (str_starts_with($row->message, 'Deprecated "Edit live" mode route called')) {
+        $this->assertEquals(RfcLogLevel::WARNING, $row->severity);
+        $variables = unserialize($row->variables, ['allowed_classes' => FALSE]);
+        $logs[] = $variables['%route'] . ' (' . $variables['%path'] . ')';
+      }
+    }
+    return $logs;
   }
 
   /**
