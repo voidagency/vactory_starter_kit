@@ -6,6 +6,7 @@
  */
 
 use Drupal\language\Entity\ConfigurableLanguage;
+use Drupal\vactory_starter_kit\DeletedFieldDataPurger;
 use Drupal\migrate\MigrateExecutable;
 use Drupal\migrate\MigrateMessage;
 use Drupal\migrate\Plugin\MigrationInterface;
@@ -245,4 +246,11 @@ function execute_migration($id, &$context) {
   catch (\Exception $e) {
     $migration->setStatus(MigrationInterface::STATUS_IDLE);
   }
+}
+
+/**
+ * Implements hook_modules_uninstalled().
+ */
+function vactory_starter_kit_modules_uninstalled($modules) {
+  DeletedFieldDataPurger::purgeDeletedFieldsOfModules($modules);
 }
