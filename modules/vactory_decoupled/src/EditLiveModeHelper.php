@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_decoupled;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
@@ -70,12 +71,20 @@ class EditLiveModeHelper {
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    */
-  public function checkAccess() {
+  public function checkAccess(?CacheableMetadata $cacheability = NULL) {
     $user = $this->entityTypeManager->getStorage('user')->load($this->currentUser->id());
     $user_granted = $user->hasPermission('edit content live mode');
 
     // Check if the feature is enabled from vactory_dynamic_field settings.
-    $decoupled_edit_live_mode = $this->configFactory->get('vactory_dynamic_field.settings')->get('decoupled_edit_live_mode');
+    $config = $this->configFactory->get('vactory_dynamic_field.settings');
+    $decoupled_edit_live_mode = $config->get('decoupled_edit_live_mode');
+
+    // The answer depends on the setting and on the user permissions: make the
+    // callers cacheable accordingly (Redmine #73228).
+    if ($cacheability) {
+      $cacheability->addCacheableDependency($config);
+      $cacheability->addCacheContexts(['user.permissions']);
+    }
 
     return $user_granted && $decoupled_edit_live_mode;
   }

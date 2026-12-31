@@ -147,17 +147,13 @@ test('après une lecture de l\'éditeur, aucun marqueur pour un visiteur anonyme
 });
 
 /*
- * Défaut du profil trouvé par ce parcours, Redmine #73228 :
- * la valeur du champ dynamique dans la réponse JSON:API du nœud ne porte pas
- * le tag de cache de la config vactory_dynamic_field.settings, alors que les
- * marqueurs dépendent du réglage decoupled_edit_live_mode
- * (EditLiveModeHelper::checkAccess()) : le réglage coupé, l'éditeur reçoit
- * encore les marqueurs (et, réglage activé, ne les reçoit pas) jusqu'à un
- * vidage des caches. Test attendu en échec (`test.fail`) : il passera au
- * rouge quand le défaut sera corrigé, à rendre normal alors.
+ * Redmine #73228, corrigé : la réponse JSON:API du nœud porte désormais le
+ * tag de cache de la config vactory_dynamic_field.settings (et le contexte
+ * user.permissions), dont dépendent les marqueurs (EditLiveModeHelper::
+ * checkAccess()) : le réglage coupé, l'éditeur ne reçoit plus les marqueurs
+ * sans vidage des caches.
  */
-test('réglage coupé après coup : plus de marqueur pour l\'éditeur (défaut connu)', async ({ page }) => {
-  test.fail(true, 'Redmine #73228 : valeur du champ dynamique sans le tag de cache de vactory_dynamic_field.settings');
+test('réglage coupé après coup : plus de marqueur pour l\'éditeur', async ({ page }) => {
   expect(nid, 'page du premier test').toMatch(/^\d+$/);
   setLiveMode(true);
   const before = await frontDf(page.request, 'en', alias);

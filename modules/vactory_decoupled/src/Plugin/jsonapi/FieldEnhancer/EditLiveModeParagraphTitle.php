@@ -2,6 +2,7 @@
 
 namespace Drupal\vactory_decoupled\Plugin\jsonapi\FieldEnhancer;
 
+use Drupal\serialization\Normalizer\CacheableNormalizerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\jsonapi_extras\Plugin\ResourceFieldEnhancerBase;
 use Drupal\paragraphs\Entity\Paragraph;
@@ -74,7 +75,12 @@ class EditLiveModeParagraphTitle extends ResourceFieldEnhancerBase implements Co
       return $data;
     }
 
-    $liveModeAllowed = $this->editLiveModeHelper->checkAccess();
+    // The markers depend on the dynamic field settings and on the user
+    // permissions: make the response cacheable accordingly (Redmine #73228).
+    $cacheability = $context->offsetExists(CacheableNormalizerInterface::SERIALIZATION_CONTEXT_CACHEABILITY)
+      ? $context->offsetGet(CacheableNormalizerInterface::SERIALIZATION_CONTEXT_CACHEABILITY)
+      : NULL;
+    $liveModeAllowed = $this->editLiveModeHelper->checkAccess($cacheability);
     if (!$liveModeAllowed) {
       return $data;
     }
