@@ -1050,6 +1050,9 @@ function vactory_decoupled_preprocess_html(&$variables) {
     'user.register',
     'user.pass',
     'user.reset.form',
+    'user.logout.confirm',
+    // Page that asks for the code of the second factor (drupal/tfa).
+    'tfa.entry',
     'vactory_espace_prive.welcome',
     'entity.user.canonical',
     'oauth2_token.authorize',
