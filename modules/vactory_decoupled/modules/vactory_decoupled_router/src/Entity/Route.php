@@ -24,12 +24,14 @@ use Drupal\vactory_decoupled_router\RouteInterface;
  *   entity_keys = {
  *     "id" = "id",
  *     "label" = "label",
+ *     "status" = "status",
  *   },
  *   config_export = {
  *     "id",
  *     "label",
  *     "path",
  *     "alias",
+ *     "status",
  *   },
  *   links = {
  *     "edit-form" = "/admin/config/system/vactory_router/{vactory_route}",

@@ -29,6 +29,7 @@ use Drupal\Core\Entity\EntityPublishedInterface;
 use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 use Drupal\vactory_decoupled\BlocksManager;
 use Drupal\vactory_decoupled_router\PageRules;
+use Drupal\vactory_decoupled_router\RouteInterface;
 
 /**
  * Controller that receives the path to inspect.
@@ -145,8 +146,12 @@ class PathTranslator extends ControllerBase {
     $this->router = $router;
     $this->jsonapiResourceTypeRepository = $jsonapiResourceTypeRepository;
     $this->entityTypeManager = $entityTypeManager;
-    $this->systemRoutes = $this->entityTypeManager->getStorage('vactory_route')
-      ->loadMultiple();
+    // A disabled system route serves no page: the router ignores it
+    // (Redmine #73606).
+    $this->systemRoutes = array_filter(
+      $this->entityTypeManager->getStorage('vactory_route')->loadMultiple(),
+      fn(RouteInterface $route): bool => $route->status(),
+    );
     $this->currentLangcode = $this->languageManager()
       ->getCurrentLanguage()
       ->getId();
