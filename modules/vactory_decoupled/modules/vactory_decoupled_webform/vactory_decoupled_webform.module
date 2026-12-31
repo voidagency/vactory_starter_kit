@@ -12,6 +12,7 @@ use Drupal\webform\Entity\Webform;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\user\Entity\User;
+use Drupal\vactory_decoupled\EventSubscriber\JsonApiReCaptchaSubscriber;
 
 /**
  * Implements hook_webform_element_configuration_form_alter().
@@ -118,4 +119,44 @@ function vactory_decoupled_webform_entity_base_field_info(EntityTypeInterface $e
       ->setDisplayConfigurable('view', FALSE);
   }
   return $fields;
+}
+
+/**
+ * Implements hook_captcha_alter().
+ *
+ * On the decoupled submission (/_webform), a protected path has its reCAPTCHA
+ * token verified with Google by JsonApiReCaptchaSubscriber before the
+ * webform is validated. Google accepts a token once: the reCAPTCHA element
+ * reuses that result instead of verifying the same token again, which always
+ * failed. Redmine #73625.
+ *
+ * @see vactory_decoupled_webform_recaptcha_validation()
+ */
+function vactory_decoupled_webform_captcha_alter(&$captcha, $info) {
+  if (($captcha['captcha_validate'] ?? NULL) !== 'recaptcha_captcha_validation'
+    || \Drupal::routeMatch()->getRouteName() !== 'vactory_decoupled_webform.webform_submit') {
+    return;
+  }
+  $request = \Drupal::requestStack()->getCurrentRequest();
+  if ($request && $request->attributes->has(JsonApiReCaptchaSubscriber::VERIFIED_TOKEN)) {
+    $captcha['captcha_validate'] = 'vactory_decoupled_webform_recaptcha_validation';
+  }
+}
+
+/**
+ * CAPTCHA callback: the reCAPTCHA token, verified once per request.
+ *
+ * The token the element would verify is accepted when it is the one the
+ * reCAPTCHA subscriber verified with Google for this request. Any other token,
+ * or none, goes through the reCAPTCHA module's own validation.
+ *
+ * @see vactory_decoupled_webform_captcha_alter()
+ * @see recaptcha_captcha_validation()
+ */
+function vactory_decoupled_webform_recaptcha_validation($solution, $response, $element, $form_state) {
+  $request = \Drupal::requestStack()->getCurrentRequest();
+  if (JsonApiReCaptchaSubscriber::isVerifiedToken($request, $request->request->get('g-recaptcha-response'))) {
+    return TRUE;
+  }
+  return recaptcha_captcha_validation($solution, $response, $element, $form_state);
 }
