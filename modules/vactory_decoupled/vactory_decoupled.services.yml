@@ -128,6 +128,7 @@ services:
       - '@entity_type.manager'
       - '@vactory_decoupled.password_login_policy'
       - '@logger.factory'
+      - '@entity_field.manager'
 
   vactory_decoupled.front_client_scopes:
     class: Drupal\vactory_decoupled\OAuth2\FrontClientScopes

@@ -210,6 +210,39 @@ class PasswordGrantLoginRulesTest extends AuthorizedRequestBase implements Event
   }
 
   /**
+   * A refused account with its right password is blocked as with wrong ones.
+   *
+   * Each refusal counts in the flood control of the password grant and never
+   * clears it: the count does not tell which password was right.
+   */
+  public function testRefusedRightPasswordCountsAsFailure(): void {
+    $this->config('user.flood')->set('user_limit', 5)->save();
+    $wrong = $this->account();
+    $tfa = $this->account([self::TFA_ROLE]);
+    $excluded = $this->account([self::EXCLUDED_ROLE]);
+    $blocked = $this->failFiveTimes($wrong, 'wrong-password');
+    $this->assertSame([Response::HTTP_FORBIDDEN, 'flood_user_blocked'], $blocked);
+    $this->assertSame($blocked, $this->failFiveTimes($tfa, NULL), 'Account required by tfa, right password.');
+    $this->assertSame($blocked, $this->failFiveTimes($excluded, NULL), 'Excluded role, right password.');
+    // Alternating right and wrong passwords does not reset the count either.
+    $alternating = $this->account([self::TFA_ROLE]);
+    foreach (['wrong-password', NULL, 'wrong-password', NULL, NULL] as $password) {
+      $this->assertSame([Response::HTTP_BAD_REQUEST, 'invalid_grant'], $this->summary($this->requestToken($alternating, $password)));
+    }
+    $this->assertSame($blocked, $this->summary($this->requestToken($alternating)));
+  }
+
+  /**
+   * Five refused attempts, then the answer to a sixth with the right password.
+   */
+  private function failFiveTimes(UserInterface $account, ?string $password): array {
+    for ($i = 0; $i < 5; $i++) {
+      $this->assertSame([Response::HTTP_BAD_REQUEST, 'invalid_grant'], $this->summary($this->requestToken($account, $password)));
+    }
+    return $this->summary($this->requestToken($account));
+  }
+
+  /**
    * Update: tokens of the refused accounts are revoked, refresh included.
    */
   public function testPostUpdateRevokesRefusedTokens(): void {
