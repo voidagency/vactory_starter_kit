@@ -33,8 +33,15 @@ trait AnchorMenuTrait {
           $paragraph = $node->get($field_name)->getValue();
 
           foreach ($paragraph as $element) {
-            $p = Paragraph::load($element['target_id'])
-              ->getTranslation($node->language()->getId());
+            $paragraph_entity = Paragraph::load($element['target_id']);
+            $langcode = $node->language()->getId();
+            // Fall back to the available (untranslated) paragraph when the
+            // node language has no translation, instead of throwing
+            // 'Invalid translation language'.
+            $p = $paragraph_entity->hasTranslation($langcode)
+              ? $paragraph_entity->getTranslation($langcode)
+              : $paragraph_entity->getUntranslated();
+            $title = NULL;
             if ($p->hasField('field_titre_ancre')) {
               $display = (bool) $p->field_vactory_flag_2->value;
               // phpcs:disable
