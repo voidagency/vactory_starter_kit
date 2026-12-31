@@ -29,6 +29,17 @@ use Drupal\jsonapi\Exception\EntityAccessDeniedHttpException;
 class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
 
   /**
+   * Request attribute: the token this subscriber verified with Google.
+   *
+   * Set only when the token is valid. Google accepts a token once: a later
+   * check of the same token in the same request reuses this result instead of
+   * calling Google again. Redmine #73625.
+   *
+   * @see self::isVerifiedToken()
+   */
+  const VERIFIED_TOKEN = '_vactory_decoupled_recaptcha_verified_token';
+
+  /**
    * The configuration factory.
    *
    * @var \Drupal\Core\Config\ConfigFactoryInterface
@@ -82,6 +93,7 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
 
     // Bail out.
     if ($isValid) {
+      $request->attributes->set(self::VERIFIED_TOKEN, $recaptcha_token);
       return;
     }
 
@@ -92,6 +104,24 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
     ]);
     // Calling RequestEvent::setResponse() also stops propagation of event.
     $event->setResponse($response);
+  }
+
+  /**
+   * Tells whether this subscriber verified a token in the request.
+   *
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The request.
+   * @param mixed $token
+   *   The token to check, as posted.
+   *
+   * @return bool
+   *   TRUE if the token is not empty and is the one this subscriber verified
+   *   with Google, successfully, for this request.
+   */
+  public static function isVerifiedToken(Request $request, $token): bool {
+    $verified = $request->attributes->get(self::VERIFIED_TOKEN);
+    return is_string($token) && $token !== ''
+      && is_string($verified) && hash_equals($verified, $token);
   }
 
   /**
