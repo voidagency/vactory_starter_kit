@@ -1051,8 +1051,15 @@ function vactory_decoupled_preprocess_html(&$variables) {
     'user.pass',
     'user.reset.form',
     'user.logout.confirm',
-    // Page that asks for the code of the second factor (drupal/tfa).
+    // Pages of the second factor (drupal/tfa): the code, its login form, and
+    // the setup pages, shown with the theme of the site to a person who may
+    // not use the administration theme.
     'tfa.entry',
+    'tfa.login',
+    'tfa.overview',
+    'tfa.validation.setup',
+    'tfa.plugin.reset',
+    'tfa.disable',
     'vactory_espace_prive.welcome',
     'entity.user.canonical',
     'oauth2_token.authorize',

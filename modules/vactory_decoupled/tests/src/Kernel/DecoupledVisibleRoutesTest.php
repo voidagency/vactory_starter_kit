@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vactory_decoupled\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -13,7 +14,10 @@ use Symfony\Component\HttpFoundation\Request;
  * of the front, except on the routes the back office must show itself. The
  * page that asks for the code of the second factor (tfa.entry) and the
  * confirmation of the logout were replaced: a person who set up the second
- * factor could not log in any more (Redmine #73580).
+ * factor could not log in any more (Redmine #73580). The other pages of
+ * the second factor were replaced too: its login form (tfa.login) and the
+ * pages where a person sets it up, shown with the theme of the site to a
+ * person who may not use the administration theme (Redmine #73631).
  *
  * The request is matched by the router (real routes of core and tfa), then
  * hook_preprocess_html() decides.
@@ -22,6 +26,8 @@ use Symfony\Component\HttpFoundation\Request;
  */
 #[RunTestsInSeparateProcesses]
 class DecoupledVisibleRoutesTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -51,6 +57,39 @@ class DecoupledVisibleRoutesTest extends KernelTestBase {
    * The page that asks for the code of the second factor is not replaced.
    */
   public function testTfaEntryIsVisible(): void {
+    $this->assertRouteIsVisible('/tfa/1/0123456789abcdef', 'tfa.entry');
+  }
+
+  /**
+   * The login form of the second factor is not replaced.
+   */
+  public function testTfaLoginIsVisible(): void {
+    $this->assertRouteIsVisible('/tfa/login', 'tfa.login');
+  }
+
+  /**
+   * The pages where a person sets up the second factor are not replaced.
+   */
+  public function testTfaSetupPagesAreVisible(): void {
+    $this->createUser();
+    $this->assertRouteIsVisible('/user/1/security/tfa', 'tfa.overview');
+    $this->assertRouteIsVisible('/user/1/security/tfa/tfa_totp', 'tfa.validation.setup');
+    $this->assertRouteIsVisible('/user/1/security/tfa/tfa_totp/1', 'tfa.plugin.reset');
+    $this->assertRouteIsVisible('/user/1/security/tfa/disable', 'tfa.disable');
+  }
+
+  /**
+   * The pages of the second factor stay visible with a list of paths set.
+   *
+   * A site that set its own excluded paths (iframe_excluded_paths) needs no
+   * line for the second factor.
+   */
+  public function testTfaPagesVisibleWithExcludedPathsSet(): void {
+    // Written in the storage: the module, not enabled, has no schema here.
+    $this->container->get('config.storage')->write('vactory_decoupled.settings', [
+      'iframe_excluded_paths' => "/contact\n/newsletter",
+    ]);
+    $this->assertRouteIsVisible('/tfa/login', 'tfa.login');
     $this->assertRouteIsVisible('/tfa/1/0123456789abcdef', 'tfa.entry');
   }
 
