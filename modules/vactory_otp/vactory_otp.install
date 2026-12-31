@@ -72,3 +72,19 @@ function _vactory_otp_clear_known_api_key(array $known_sha256): bool {
   }
   return FALSE;
 }
+
+/**
+ * Sets the validity of OTP codes to 300 seconds where the site has none.
+ *
+ * Without it, every code was refused as expired. A validity set by the site
+ * is kept (Redmine #73621).
+ */
+function vactory_otp_update_10002() {
+  $config = \Drupal::configFactory()->getEditable('vactory_otp.login_settings');
+  $expiration = $config->get('expiration');
+  if ($expiration !== NULL && $expiration !== '') {
+    return t('The validity of OTP codes is already set (@seconds seconds): nothing to do.', ['@seconds' => $expiration]);
+  }
+  $config->set('expiration', 300)->save();
+  return t('The validity of OTP codes is now 300 seconds. Check it in the OTP login settings.');
+}
