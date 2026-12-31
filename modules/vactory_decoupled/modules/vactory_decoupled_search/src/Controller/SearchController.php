@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Url;
 use Drupal\metatag\MetatagManagerInterface;
+use Drupal\search_api\SearchApiException;
 //use Drupal\search_api\Plugin\views\query\SearchApiQuery;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -125,21 +126,44 @@ class SearchController extends ControllerBase
   {
     $index = $this->entityTypeManager->getStorage('search_api_index');
     $language = $this->languageManager->getCurrentLanguage()->getId();
-    $search_api_index = $index->load($this->getSearchMachineName());
+    $index_id = $this->getSearchMachineName();
+    $search_api_index = $index->load($index_id);
     $pager = max([0, $pager - 1]);
     $limit = $limit < 0 || $limit > 50 ? 10 : $limit;
 
-    $query = $search_api_index->query([
-      'limit' => $limit,
-      'offset' => !is_null($pager) ? $pager * $limit : 0,
-    ]);
+    if (!$search_api_index) {
+      \Drupal::logger('vactory_decoupled_search')->warning('The search index "@index" could not be loaded, the search returns no result.', ['@index' => $index_id]);
+      return new JsonResponse([
+        'resources' => [],
+        'count' => 0,
+        'status' => 200,
+      ]);
+    }
 
-    $query->keys($searchTerm);
-    $query->setLanguages([$language]);
-    $query->sort('search_api_relevance', 'DESC');
+    try {
+      $query = $search_api_index->query([
+        'limit' => $limit,
+        'offset' => !is_null($pager) ? $pager * $limit : 0,
+      ]);
 
-    $results = $query->execute();
-    
+      $query->keys($searchTerm);
+      $query->setLanguages([$language]);
+      $query->sort('search_api_relevance', 'DESC');
+
+      $results = $query->execute();
+    }
+    catch (SearchApiException $e) {
+      \Drupal::logger('vactory_decoupled_search')->error('The search query on index "@index" failed: @message', [
+        '@index' => $index_id,
+        '@message' => $e->getMessage(),
+      ]);
+      return new JsonResponse([
+        'resources' => [],
+        'count' => 0,
+        'status' => 503,
+      ], 503);
+    }
+
     if (\Drupal::moduleHandler()->moduleExists('vactory_frequent_searches')) {
       \Drupal::service('vactory_frequent_searches.frequent_searches_controller')
         ->updateFrequentSearches($query, $results, $search_api_index, $language);
