@@ -76,14 +76,21 @@ class DynamicViews extends FormElement {
       ],
     ];
 
-    if (isset($element['args_filters']) && is_array($element['args_filters'])) {
+    // The definition of the filters, from the options of the template. It is
+    // not a form element: it must not stay in the element, the form builder
+    // would take it for a child element and the popin would end in a 500
+    // (Redmine #73227).
+    $args_filters = $element['args_filters'] ?? NULL;
+    unset($element['args_filters']);
+
+    if (is_array($args_filters)) {
       $element['filters'] = [
         '#type' => 'details',
         '#title' => t('Filtres'),
         '#open' => TRUE,
       ];
 
-      foreach ($element['args_filters'] as $key => $filter) {
+      foreach ($args_filters as $key => $filter) {
         if ($filter['type'] === 'taxonomy') {
           $filter_default_value = NULL;
           if (

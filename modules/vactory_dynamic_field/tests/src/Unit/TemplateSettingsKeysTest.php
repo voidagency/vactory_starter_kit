@@ -46,6 +46,11 @@ class TemplateSettingsKeysTest extends UnitTestCase {
   const GROUP_KEYS = ['g_title', 'g_name', 'g_conditions'];
 
   /**
+   * Keys of the options of a field read as a definition, not a "#property".
+   */
+  const OPTION_DEFINITION_KEYS = ['args_filters'];
+
+  /**
    * Every template of the profile uses known keys only.
    */
   public function testTemplateKeys(): void {
@@ -101,10 +106,12 @@ class TemplateSettingsKeysTest extends UnitTestCase {
     foreach (array_diff(array_keys($field), self::FIELD_KEYS) as $key) {
       $unknown[] = "$path.$key";
     }
-    // Options are properties of a form element: "#" first.
+    // Options are properties of a form element: "#" first. "args_filters" is
+    // the definition of the filters of a dynamic_views field, read by
+    // DynamicViews::processElement() (Redmine #73227).
     $options = $field['options'] ?? NULL;
     foreach (array_keys(is_array($options) ? $options : []) as $key) {
-      if (!str_starts_with($key, '#')) {
+      if (!str_starts_with($key, '#') && !in_array($key, self::OPTION_DEFINITION_KEYS, TRUE)) {
         $unknown[] = "$path.options.$key";
       }
     }

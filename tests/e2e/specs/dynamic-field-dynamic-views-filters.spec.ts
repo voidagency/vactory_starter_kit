@@ -98,18 +98,15 @@ async function checkNodes(page: any, baseURL: string | undefined, nid: string, e
 }
 
 /*
- * Défaut du profil trouvé par ce parcours, Redmine #73227 :
+ * Défaut du profil trouvé par ce parcours, corrigé (Redmine #73227) :
  * DynamicViews::processElement() lit les filtres dans `$element['args_filters']`
- * (clé `args_filters` des options du champ) et les y laisse ; le constructeur
- * de formulaires les prend pour des éléments enfants, et leurs valeurs
+ * (clé `args_filters` des options du champ) et les y laissait ; le constructeur
+ * de formulaires les prenait pour des éléments enfants, et leurs valeurs
  * (`type: taxonomy`…) ne sont pas des tableaux : « "type" is an invalid render
  * array key » (InvalidArgumentException, Element::children()), la popin ne
- * s'ouvre pas (500). Aucun template livré n'utilise args_filters. Test
- * attendu en échec (`test.fail`) : il passera au rouge quand le défaut sera
- * corrigé, à rendre normal alors.
+ * s'ouvrait pas (500). La définition est retirée de l'élément après lecture.
  */
-test('args_filters : pages de l\'étiquette choisie dans la popin, rendues, lues par le front, rééditées (défaut connu)', async ({ page, baseURL }, testInfo) => {
-  test.fail(true, 'Redmine #73227 : args_filters laissé dans l\'élément, InvalidArgumentException à l\'ouverture de la popin');
+test('args_filters : pages de l\'étiquette choisie dans la popin, rendues, lues par le front, rééditées', async ({ page, baseURL }, testInfo) => {
   const widgetId = setup.widgets.e2e_views_filters;
   expect(widgetId).toBe('vactory_dynamic_field_volatile:e2e_views_filters');
   const capture = capturer(page, testInfo);
