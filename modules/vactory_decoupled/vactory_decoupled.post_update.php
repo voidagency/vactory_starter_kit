@@ -57,3 +57,44 @@ function vactory_decoupled_post_update_confidential_clients_with_secret() {
   \Drupal::logger('vactory_decoupled')->notice('OAuth clients made confidential, their secret is checked again: @labels.', ['@labels' => implode(', ', $labels)]);
   return t('OAuth clients made confidential, their secret is checked again: @labels.', ['@labels' => implode(', ', $labels)]);
 }
+
+/**
+ * Revokes the tokens of the accounts the password grant now refuses.
+ *
+ * Since Redmine #73600, an account with a role excluded from the login by the
+ * API, or asked for a second factor by tfa, gets no token with its password
+ * alone. Tokens issued before, and their refresh tokens, are deleted: such an
+ * account logs in again on the front, through the back-office login and its
+ * second factor. Other accounts keep their tokens.
+ */
+function vactory_decoupled_post_update_revoke_password_refused_tokens() {
+  $policy = \Drupal::service('vactory_decoupled.password_login_policy');
+  $token_storage = \Drupal::entityTypeManager()->getStorage('oauth2_token');
+  $rows = $token_storage->getAggregateQuery()
+    ->accessCheck(FALSE)
+    ->exists('auth_user_id')
+    ->groupBy('auth_user_id')
+    ->execute();
+  $uids = array_filter(array_column($rows, 'auth_user_id'));
+  $refused = [];
+  foreach (\Drupal::entityTypeManager()->getStorage('user')->loadMultiple($uids) as $account) {
+    if ($policy->refusal($account) !== NULL) {
+      $refused[] = $account->id();
+    }
+  }
+  $deleted = 0;
+  if ($refused) {
+    $ids = $token_storage->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('auth_user_id', $refused, 'IN')
+      ->execute();
+    foreach (array_chunk($ids, 100) as $chunk) {
+      $token_storage->delete($token_storage->loadMultiple($chunk));
+    }
+    $deleted = count($ids);
+  }
+  return t('Tokens revoked for @accounts account(s) the password grant refuses: @tokens.', [
+    '@accounts' => count($refused),
+    '@tokens' => $deleted,
+  ]);
+}

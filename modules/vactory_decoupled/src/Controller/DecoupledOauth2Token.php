@@ -52,6 +52,13 @@ class DecoupledOauth2Token extends Oauth2Token {
   protected $password;
 
   /**
+   * Rules of the login by the API (excluded roles, second factor).
+   *
+   * @var \Drupal\vactory_decoupled\OAuth2\PasswordLoginPolicy
+   */
+  protected $loginPolicy;
+
+  /**
    * {@inheritdoc}
    *
    * The constructor of simple_oauth's controller (autowired) is kept; the
@@ -64,6 +71,7 @@ class DecoupledOauth2Token extends Oauth2Token {
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->moduleHandler = $container->get('module_handler');
     $instance->password = $container->get('password');
+    $instance->loginPolicy = $container->get('vactory_decoupled.password_login_policy');
     return $instance;
   }
 
@@ -150,13 +158,14 @@ class DecoupledOauth2Token extends Oauth2Token {
   /**
    * Response refusing an account with a role excluded from the front login.
    *
-   * Setting auth_roles_excluded of vactory_decoupled.settings. Only with the
-   * right password: with a wrong one, the login goes on and fails like that
-   * of any account, and is counted by the flood control.
+   * Setting auth_roles_excluded of vactory_decoupled.settings, read by
+   * PasswordLoginPolicy, which the password grant applies too (/oauth/token,
+   * Redmine #73600). Only with the right password: with a wrong one, the
+   * login goes on and fails like that of any account, and is counted by the
+   * flood control.
    */
   protected function excludedRoleRefusal(?UserInterface $account, string $password): ?JsonResponse {
-    $excluded = $this->configFactory->get('vactory_decoupled.settings')->get('auth_roles_excluded') ?? [];
-    if (!$account || !array_intersect($account->getRoles(), $excluded) || !$this->password->check($password, (string) $account->getPassword())) {
+    if (!$account || !$this->loginPolicy->hasExcludedRole($account) || !$this->password->check($password, (string) $account->getPassword())) {
       return NULL;
     }
     return new JsonResponse([
