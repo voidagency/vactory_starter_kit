@@ -17,7 +17,8 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Routing\Route;
 use ReCaptcha\ReCaptcha;
-use Drupal\recaptcha\ReCaptcha\RequestMethod\Drupal8Post;
+use Drupal\vactory_decoupled\ReCaptcha\RequestMethod\SafeDrupal8Post;
+use GuzzleHttp\ClientInterface;
 use Drupal\jsonapi\Exception\EntityAccessDeniedHttpException;
 
 /**
@@ -54,11 +55,19 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
   protected $logger;
 
   /**
+   * The HTTP client used to reach the verification service.
+   *
+   * @var \GuzzleHttp\ClientInterface
+   */
+  protected $httpClient;
+
+  /**
    * Constructs a new JsonapiReCaptchaSubscriber.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, LoggerChannelFactory $logger) {
+  public function __construct(ConfigFactoryInterface $config_factory, LoggerChannelFactory $logger, ClientInterface $http_client) {
     $this->config = $config_factory;
     $this->logger = $logger;
+    $this->httpClient = $http_client;
   }
 
   /**
@@ -210,7 +219,7 @@ class JsonApiReCaptchaSubscriber implements EventSubscriberInterface {
       return FALSE;
     }
 
-    $recaptcha = new ReCaptcha($recaptcha_secret_key, new Drupal8Post(\Drupal::httpClient()));
+    $recaptcha = new ReCaptcha($recaptcha_secret_key, new SafeDrupal8Post($this->httpClient));
 
     // Ensures the hostname matches. Required if "Domain Name Validation" is
     // disabled for credentials.

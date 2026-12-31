@@ -62,9 +62,15 @@ services:
 
   vactory_decoupled.jsonapi_recaptcha_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\JsonApiReCaptchaSubscriber
-    arguments: ['@config.factory', '@logger.factory']
+    arguments: ['@config.factory', '@logger.factory', '@http_client']
     tags:
       - { name: event_subscriber }
+
+  vactory_decoupled.recaptcha_drupal8post:
+    class: Drupal\vactory_decoupled\ReCaptcha\RequestMethod\SafeDrupal8Post
+    decorates: recaptcha.drupal8post
+    decoration_on_invalid: ignore
+    arguments: ['@http_client']
 
   vactory_decoupled.jsonapi_user_flood_subscriber:
     class: Drupal\vactory_decoupled\EventSubscriber\JsonApiUserFloodSubscriber
