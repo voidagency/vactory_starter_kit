@@ -81,7 +81,10 @@ class NodeQueueElement extends JsonApiCollectionElement {
 
     $nodes_default_values = $element['#default_value']['nodes'] ?? [];
     $nodes = [];
-    if ($nodes_default_values != []) {
+    // Après une reconstruction AJAX, la valeur saisie est la chaîne brute de
+    // l'autocomplétion (« Titre (12), Titre (13) »), pas une liste de
+    // target_id : elle est laissée à la saisie (Redmine #73229).
+    if (is_array($nodes_default_values)) {
       foreach ($nodes_default_values as $value) {
         $node = Node::load($value['target_id']);
         if (isset($node)) {

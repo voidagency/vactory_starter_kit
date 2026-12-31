@@ -106,8 +106,14 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
       ->set('verify_mail', FALSE)
       ->save();
     User::create(['uid' => 0, 'name' => '', 'status' => 0])->save();
-    User::create(['uid' => 1, 'name' => 'admin', 'mail' => 'admin@example.com', 'status' => 1])->save();
-    User::create(['name' => 'member', 'mail' => 'member@example.com', 'status' => 1])->save();
+    User::create([
+      'uid' => 1,
+      'name' => 'admin',
+      'mail' => 'admin@example.com',
+      'pass' => 'Admin-first-1',
+      'status' => 1,
+    ])->save();
+    User::create(['name' => 'member', 'mail' => 'member@example.com', 'pass' => 'Member-first-1', 'status' => 1])->save();
     User::create(['name' => 'blocked', 'mail' => 'blocked@example.com', 'status' => 0])->save();
     $this->container->get('router.builder')->rebuild();
   }
@@ -151,6 +157,36 @@ class JsonApiUserResourcesFloodTest extends KernelTestBase {
       $this->assertSame((string) $expected->getContent(), (string) $response->getContent(), $mail);
     }
     $this->assertCount(1, $this->getMails());
+  }
+
+  /**
+   * An account without local password gets the same answer, without mail.
+   *
+   * Account created by an identity provider or an import: its reset link
+   * would lead nowhere (password/update and /oauth/one-time-token refuse it).
+   * A warning is logged on the vactory_decoupled channel, without the
+   * account. Redmine #73573.
+   */
+  public function testResetAccountWithoutLocalPassword(): void {
+    User::create(['name' => 'federated', 'mail' => 'federated@example.com', 'status' => 1])->save();
+    $expected = $this->postReset('member@example.com');
+    $this->assertCount(1, $this->getMails());
+    foreach (['federated@example.com', 'Federated@Example.COM'] as $mail) {
+      $response = $this->postReset($mail);
+      $this->assertSame($expected->getStatusCode(), $response->getStatusCode(), $mail);
+      $this->assertSame((string) $expected->getContent(), (string) $response->getContent(), $mail);
+    }
+    $response = $this->postResetByName('federated');
+    $this->assertSame($expected->getStatusCode(), $response->getStatusCode());
+    $this->assertSame((string) $expected->getContent(), (string) $response->getContent());
+    $this->assertCount(1, $this->getMails(), 'No mail for an account without local password.');
+    $rows = $this->container->get('database')
+      ->query("SELECT message, variables FROM {watchdog} WHERE type = 'vactory_decoupled'")
+      ->fetchAll(FetchAs::Associative);
+    $this->assertCount(3, $rows);
+    $message = strtr($rows[0]['message'], unserialize($rows[0]['variables'], ['allowed_classes' => FALSE]));
+    $this->assertSame('Password reset requested for an account without local password, no mail sent.', $message);
+    $this->assertStringNotContainsStringIgnoringCase('federated', serialize($rows));
   }
 
   /**

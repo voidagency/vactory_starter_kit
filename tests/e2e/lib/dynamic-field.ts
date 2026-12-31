@@ -115,14 +115,7 @@ export type KnownIssue = { id: string; message: RegExp; path?: RegExp };
  * (#73137) sont dans la spec de #73020, qui seule l'ouvre.
  */
 export const KNOWN_JS_ERRORS: KnownIssue[] = [];
-export const KNOWN_PHP_MESSAGES: KnownIssue[] = [
-  // NodeQueueElement::processElement() : à chaque reconstruction AJAX de la
-  // popin (« Add one more », enregistrement), la valeur saisie des pages est
-  // la chaîne de l'autocomplétion, parcourue comme un tableau : « foreach()
-  // argument must be of type array|object, string given ». Trouvé par
-  // dynamic-field-node-queue (Redmine #73160). Redmine #73229.
-  { id: '#73229', message: /NodeQueueElement::processElement\(\) \(line 85 /, path: /^journal php$/ },
-];
+export const KNOWN_PHP_MESSAGES: KnownIssue[] = [];
 
 /** Message PHP rendu dans une page ou une réponse AJAX (error_level verbose ou some). */
 const PHP_MESSAGE = /(?:<em class="placeholder">|\b)(Warning|Deprecated|Notice|User warning|User notice|User deprecated|Fatal error|TypeError|Error)<\/em>: (.{0,300})|\b(Warning|Deprecated|Notice): ([^<\n]{0,300}) in [^<\n]+ \(line \d+/g;

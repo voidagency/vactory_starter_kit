@@ -49,6 +49,10 @@ answers 202 with the same body whether the account exists or not; it also
 counts the account found by its id, with the counter and the limit of core's
 password form (`user.password_request_user`, `user.flood`: `user_limit` per
 `user_window`): over that limit, the answer is the same and no mail is sent.
+No mail is sent either to an active account without a local password (created
+by an identity provider or an import): its reset link would lead nowhere, the
+account logs in another way; a warning without the account is logged in the
+`vactory_decoupled` channel.
 Registration creates a new account per address: its limit only covers
 repeated requests for the same address, the reCAPTCHA covers the rest.
 

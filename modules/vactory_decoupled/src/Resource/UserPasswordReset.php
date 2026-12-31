@@ -38,6 +38,12 @@ use Symfony\Component\Routing\Route;
  * message that names no account. A request without name nor mail, or with a
  * name or mail that is not a non-empty string, is refused (422).
  *
+ * An active account without a local password (created by an identity
+ * provider or an import) gets the same answer, without mail: its reset link
+ * would lead nowhere, password/update and /oauth/one-time-token refuse it.
+ * A warning is logged on the vactory_decoupled channel, without the account.
+ * Redmine #73573.
+ *
  * The account found is also counted by its id, with core's password form
  * counter and limit (user.password_request_user, user.flood: user_limit per
  * user_window): spellings that load the same account (name and mail, or
@@ -123,8 +129,17 @@ final class UserPasswordReset extends EntityResourceBase implements ContainerInj
    */
   public function process(Request $request, JsonApiDocumentTopLevel $document): ResourceResponse {
     $account = $this->loadAccount($document);
-    if ($account instanceof UserInterface && $account->isActive() && $this->accountAllowed($account)) {
-      $this->sendMail($account, $document);
+    if ($account instanceof UserInterface && $account->isActive()) {
+      if ((string) $account->getPassword() === '') {
+        // An account without local password (identity provider, import) logs
+        // in another way: its reset link would lead nowhere, password/update
+        // and /oauth/one-time-token refuse it. Same answer, no mail, a
+        // warning without the account. Redmine #73573.
+        $this->decoupledLogger->warning('Password reset requested for an account without local password, no mail sent.');
+      }
+      elseif ($this->accountAllowed($account)) {
+        $this->sendMail($account, $document);
+      }
     }
     return new ResourceResponse(new JsonApiDocumentTopLevel(
       new OmittedData([]),
