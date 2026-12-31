@@ -6,9 +6,18 @@ use Drupal\Core\Field\FieldItemList;
 use Drupal\Core\TypedData\ComputedItemListTrait;
 use Drupal\Core\TypedData\TraversableTypedDataInterface;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Defines a user list class for better normalization targeting.
+ *
+ * Computed field field_live_mode of the nodes, read by the "Edit live" mode.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:3.4.3. The "Edit live" mode is removed from the Next
+ *   front (@vactorynext/core 3.4.0); the field is removed with it.
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class InternalLiveModeFieldItemList extends FieldItemList {
 
   use ComputedItemListTrait;
@@ -23,7 +32,7 @@ class InternalLiveModeFieldItemList extends FieldItemList {
   /**
    * {@inheritDoc}
    */
-  public static function createInstance($definition, $name = NULL, TraversableTypedDataInterface $parent = NULL) {
+  public static function createInstance($definition, $name = NULL, ?TraversableTypedDataInterface $parent = NULL) {
     $instance = parent::createInstance($definition, $name, $parent);
     $container = \Drupal::getContainer();
     $instance->entityTypeManager = $container->get('entity_type.manager');

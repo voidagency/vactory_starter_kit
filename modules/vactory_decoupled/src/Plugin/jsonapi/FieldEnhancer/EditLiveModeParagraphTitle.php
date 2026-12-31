@@ -9,6 +9,7 @@ use Drupal\vactory_decoupled\EditLiveModeHelper;
 use Shaper\Util\Context;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Makes paragraph title editable in live mode.
  *
@@ -17,7 +18,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *   label = @Translation("Edit Live Mode Paragraph Title"),
  *   description = @Translation("Edit Live Mode Paragraph Title.")
  * )
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:3.4.3. The "Edit live" mode is removed from the Next
+ *   front (core package 3.4.0); the enhancer is removed with it.
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class EditLiveModeParagraphTitle extends ResourceFieldEnhancerBase implements ContainerFactoryPluginInterface {
 
   /**

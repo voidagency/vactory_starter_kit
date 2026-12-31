@@ -12,15 +12,28 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Duplicate Paragraph Endpoint.
+ *
+ * Routes /api/paragraph/duplicate, delete, list, new and reorder, used by the
+ * paragraph tools of the "Edit live" mode of the Next front.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:3.4.3. The "Edit live" mode is removed from the Next
+ *   front (@vactorynext/core 3.4.0); its routes are removed with it.
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class DuplicateParagraphController extends ControllerBase {
+
+  use LiveModeRouteDeprecationTrait;
 
   /**
    * Duplicate paragraphs.
    */
   public function duplicate(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     // Validate user permission.
     $this->checkUserPermission();
     $body = $this->parseRequestBody($request);
@@ -103,6 +116,7 @@ class DuplicateParagraphController extends ControllerBase {
    * Delete paragraph.
    */
   public function delete(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     try {
       $this->checkUserPermission();
 
@@ -145,6 +159,7 @@ class DuplicateParagraphController extends ControllerBase {
    * Get list of widgets.
    */
   public function list(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     // Outside the try: a refused access stays a 403.
     $this->checkUserPermission();
     try {
@@ -175,6 +190,7 @@ class DuplicateParagraphController extends ControllerBase {
    * Create new paragraph.
    */
   public function new(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     // Outside the try: a refused access stays a 403.
     $this->checkUserPermission();
     try {
@@ -239,6 +255,7 @@ class DuplicateParagraphController extends ControllerBase {
    * Reorder the paragraphs.
    */
   public function reorder(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     // Outside the try: a refused access stays a 403.
     $this->checkUserPermission();
     try {

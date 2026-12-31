@@ -26,10 +26,22 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+// phpcs:disable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 /**
  * Edit Live Mode Endpoint.
+ *
+ * Routes vactory_decoupled.edit_live_mode and
+ * vactory_decoupled.edit_live_mode_image.
+ *
+ * @deprecated in vactory_starter_kit:3.4.2 and is removed from
+ *   vactory_starter_kit:3.4.3. The "Edit live" mode is removed from the Next
+ *   front (@vactorynext/core 3.4.0); its routes are removed with it.
+ * @see https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md
  */
+// phpcs:enable Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat
 class EditLiveMode extends ControllerBase {
+
+  use LiveModeRouteDeprecationTrait;
 
   /**
    * Folder of the images uploaded in live mode.
@@ -79,7 +91,7 @@ class EditLiveMode extends ControllerBase {
     $this->fileSystem = $file_system;
     if (!$file_upload_handler) {
       // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat
-      @trigger_error('Calling ' . __METHOD__ . '() without the $file_upload_handler argument is deprecated in vactory_starter_kit:3.4.2 and is required in vactory_starter_kit:4.0.0. Pass the file.upload_handler service. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
+      @trigger_error('Calling ' . __METHOD__ . '() without the $file_upload_handler argument is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.4.3. The class is removed with the "Edit live" mode; until then, pass the file.upload_handler service. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
       $file_upload_handler = \Drupal::service('file.upload_handler');
     }
     $this->fileUploadHandler = $file_upload_handler;
@@ -100,6 +112,7 @@ class EditLiveMode extends ControllerBase {
    * Edit live mode.
    */
   public function edit(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     $user_id = \Drupal::currentUser()->id();
     $user = $this->entityTypeManager()->getStorage('user')->load($user_id);
     $user_granted = $user->hasPermission('edit content live mode');
@@ -373,6 +386,7 @@ class EditLiveMode extends ControllerBase {
    * Edit live mode image.
    */
   public function editImage(Request $request) {
+    $this->deprecatedLiveModeRoute($request);
     $file = $request->files->get('file');
     $body = $request->request->all();
     $response = $this->checkImageRequest($file, $body);
