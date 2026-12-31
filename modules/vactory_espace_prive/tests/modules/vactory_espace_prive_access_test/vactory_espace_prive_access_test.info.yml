@@ -1,0 +1,6 @@
+name: 'Vactory Espace Privé access test'
+type: module
+description: 'Implements hook_user_access() for the tests of vactory_espace_prive.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
