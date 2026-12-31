@@ -1,0 +1,24 @@
+# A dynamic_views field whose options declare args_filters (Redmine #73227):
+# the filters of the template, passed as arguments of the view. As the e2e
+# fixture tests/e2e/fixtures/dynamic-field/e2e_views_filters.
+name: "Views test filters"
+multiple: FALSE
+category: "Tests"
+enabled: TRUE
+fields:
+  views:
+    type: dynamic_views
+    label: "Views"
+    options:
+      '#required': TRUE
+      args_filters:
+        tags:
+          type: taxonomy
+          label: 'Tags'
+          bundle: tags
+      '#default_value':
+        views_id: content_recent
+        views_display_id: block_1
+        fields:
+          id: id
+          title: title
