@@ -6,7 +6,8 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Routing\AdminContext;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\recaptcha\ReCaptcha\RequestMethod\Drupal8Post;
+use Drupal\vactory_decoupled\ReCaptcha\RequestMethod\SafeDrupal8Post;
+use GuzzleHttp\ClientInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -32,11 +33,19 @@ class RecaptchaValidator extends ConstraintValidator implements ContainerInjecti
   protected $adminContext;
 
   /**
+   * The HTTP client used to reach the verification service.
+   *
+   * @var \GuzzleHttp\ClientInterface
+   */
+  protected $httpClient;
+
+  /**
    * Creates a new RecaptchaValidator instance.
    */
-  public function __construct(AccountInterface $current_user, AdminContext $admin_context) {
+  public function __construct(AccountInterface $current_user, AdminContext $admin_context, ClientInterface $http_client) {
     $this->currentUser = $current_user;
     $this->adminContext = $admin_context;
+    $this->httpClient = $http_client;
   }
 
   /**
@@ -45,7 +54,8 @@ class RecaptchaValidator extends ConstraintValidator implements ContainerInjecti
   public static function create(ContainerInterface $container) {
     return new static(
       $container->get('current_user'),
-      $container->get('router.admin_context')
+      $container->get('router.admin_context'),
+      $container->get('http_client')
     );
   }
 
@@ -92,7 +102,7 @@ class RecaptchaValidator extends ConstraintValidator implements ContainerInjecti
     $config = \Drupal::config('recaptcha.settings');
     $recaptcha_secret_key = $config->get('secret_key');
     // Use httpClient() to circumvent all issues with the Google library.
-    $recaptcha = new ReCaptcha($recaptcha_secret_key, new Drupal8Post(\Drupal::httpClient()));
+    $recaptcha = new ReCaptcha($recaptcha_secret_key, new SafeDrupal8Post($this->httpClient));
 
     // Ensures the hostname matches. Required if "Domain Name Validation" is
     // disabled for credentials.
