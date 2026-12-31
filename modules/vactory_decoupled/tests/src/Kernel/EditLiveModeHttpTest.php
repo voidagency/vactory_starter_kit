@@ -374,6 +374,51 @@ class EditLiveModeHttpTest extends KernelTestBase {
   }
 
   /**
+   * An editor edits a text of a paragraph: 200, new revisions saved.
+   *
+   * Characterization of the text edit route before its deprecation
+   * (Redmine #73623): same answer and same writes afterwards.
+   */
+  public function testEditRouteUpdatesParagraphField(): void {
+    $paragraph = Paragraph::create([
+      'type' => 'vactory_component',
+      'field_vactory_component' => [
+        'widget_id' => 'vactory_dynamic_field_dummy:test',
+        'widget_data' => json_encode(['0' => ['title' => 'Title']]),
+      ],
+    ]);
+    $paragraph->save();
+    $node = Node::create([
+      'type' => 'vactory_page',
+      'title' => 'Live mode page',
+      'field_vactory_paragraphs' => [$paragraph],
+    ]);
+    $node->save();
+    $node_revision = $node->getRevisionId();
+
+    $body = json_encode([
+      'id' => '0.title',
+      'content' => 'New title',
+      'paragraphId' => $paragraph->id(),
+      'nid' => $node->id(),
+    ]);
+    $request = Request::create('/api/edit_live_mode', 'POST', [], [], [], [], $body);
+    $response = $this->send($request, $this->editor);
+    $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+    $this->assertSame([
+      'status' => TRUE,
+      'message' => 'Field updated !',
+    ], json_decode($response->getContent(), TRUE));
+
+    $paragraph = Paragraph::load($paragraph->id());
+    $data = json_decode($paragraph->get('field_vactory_component')->widget_data, TRUE);
+    $this->assertSame('New title', $data[0]['title']);
+    $node = Node::load($node->id());
+    $this->assertNotEquals($node_revision, $node->getRevisionId());
+    $this->assertEquals($paragraph->getRevisionId(), $node->get('field_vactory_paragraphs')->target_revision_id);
+  }
+
+  /**
    * An editor uploads an image for a template of a multiple paragraph.
    */
   public function testEditorUploadsImageOnMultipleParagraph(): void {
