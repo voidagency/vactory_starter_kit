@@ -111,7 +111,8 @@ class DecoupledOauth2Token extends Oauth2Token {
    * Called after refusalBeforeGrant() (flood control, excluded roles). An
    * unknown account, a blocked account and an active account get the same
    * answer for a wrong password, and the same flood control (Redmine
-   * #71357). A blocked account is told so only with its right password.
+   * #71357). A blocked account is told so only with its right password. A
+   * successful login clears the failures counted on its account.
    *
    * @return \Symfony\Component\HttpFoundation\JsonResponse|null
    *   The refusal (blocked account), or NULL.
@@ -122,6 +123,9 @@ class DecoupledOauth2Token extends Oauth2Token {
     $identifier = $account ? (string) $account->id() : $this->unknownAccountIdentifier($username);
     if ($response->getStatusCode() === 200) {
       $this->logAuthSuccess($body);
+      // Like the login form of core: the failures of the account no longer
+      // count once it logs in (Redmine #73639).
+      $this->flood->clear('user.failed_login_user', $identifier);
       return NULL;
     }
     $refusal = $this->blockedRefusal($account, (string) $body['password']);
