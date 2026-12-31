@@ -8,6 +8,7 @@ use Drupal\user\Entity\User;
 use Drupal\user\Form\UserLoginForm;
 use Drupal\user\Form\UserPasswordForm;
 use Drupal\user\UserInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -54,7 +55,7 @@ class EspacePriveController extends ControllerBase {
   }
 
   /**
-   * Returns Profile edit form for users with administer users permission.
+   * Returns Profile edit form for accounts allowed to update the user.
    */
   public function profile($user) {
     $current_user = \Drupal::currentUser();
@@ -67,7 +68,10 @@ class EspacePriveController extends ControllerBase {
     }
 
     if ($user instanceof UserInterface && !$current_user->isAnonymous()) {
-      if ($current_user->hasPermission('administer users')) {
+      if ($current_user->id() === $user->id()) {
+        return $this->redirect('vactory_espace_prive.cleaned_profile');
+      }
+      if ($user->access('update', $current_user)) {
         $formObject = \Drupal::entityTypeManager()
           ->getFormObject('user', 'default')
           ->setEntity($user);
@@ -77,9 +81,7 @@ class EspacePriveController extends ControllerBase {
           '#profile_form' => $profile_form,
         ];
       }
-      if ($current_user->id() === $user->id()) {
-        return $this->redirect('vactory_espace_prive.cleaned_profile');
-      }
+      throw new AccessDeniedHttpException();
     }
     throw new NotFoundHttpException();
   }
@@ -143,20 +145,22 @@ class EspacePriveController extends ControllerBase {
   }
 
   /**
-   * Check if user has permission to view other users details.
+   * Check if user has access to view other users details.
    */
   public function userView($user) {
     $current_user = \Drupal::currentUser();
-    if ($user instanceof UserInterface && !$current_user->isAnonymous() && $current_user->hasPermission('administer users')) {
-      return [
-        '#theme' => 'user',
-        '#user' => $user,
-      ];
+    if ($user instanceof UserInterface && !$current_user->isAnonymous()) {
+      if ($current_user->id() === $user->id()) {
+        return $this->redirect('vactory_espace_prive.welcome');
+      }
+      if ($user->access('view', $current_user)) {
+        return [
+          '#theme' => 'user',
+          '#user' => $user,
+        ];
+      }
     }
-    if ($current_user->id() === $user->id()) {
-      return $this->redirect('vactory_espace_prive.welcome');
-    }
-    throw new NotFoundHttpException();
+    throw new AccessDeniedHttpException();
   }
 
   /**

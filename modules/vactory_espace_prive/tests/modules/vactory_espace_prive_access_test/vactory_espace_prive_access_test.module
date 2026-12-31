@@ -1,0 +1,34 @@
+<?php
+
+/**
+ * @file
+ * Hook implementations for the tests of vactory_espace_prive.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Session\AccountInterface;
+
+/**
+ * Implements hook_user_access().
+ *
+ * Denies the operations listed in state for the given user ID, as a project
+ * hook would:
+ *
+ * @code
+ * \Drupal::state()->set('vactory_espace_prive_access_test.deny', [
+ *   11 => ['view', 'update'],
+ * ]);
+ * @endcode
+ */
+function vactory_espace_prive_access_test_user_access(EntityInterface $entity, $operation, AccountInterface $account): ?AccessResultInterface {
+  $deny = \Drupal::state()->get('vactory_espace_prive_access_test.deny', []);
+  $target_uid = (string) $entity->id();
+  if (isset($deny[$target_uid]) && in_array($operation, $deny[$target_uid], TRUE)) {
+    return AccessResult::forbidden();
+  }
+  return NULL;
+}
