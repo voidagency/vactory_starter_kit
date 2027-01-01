@@ -5,3 +5,8 @@ administer blocks params:
 view pending database updates:
   title: 'View pending database updates'
   description: 'Shows a blocking message in the back office while database updates are pending (drush updatedb).'
+
+reset opcache:
+  title: 'Reset OPcache'
+  description: 'Reset the OPcache of the web server from the Performance page, next to "Clear all caches".'
+  restrict access: true
