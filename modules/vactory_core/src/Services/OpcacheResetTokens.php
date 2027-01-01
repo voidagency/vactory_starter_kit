@@ -2,37 +2,40 @@
 
 namespace Drupal\vactory_core\Services;
 
-use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
+use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
+use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Site\Settings;
-use Drupal\Core\State\StateInterface;
-use Drupal\Core\Url;
 
 /**
  * Single-use tokens of the OPcache reset route (Redmine #73647).
  *
  * A token is drawn at random and given once, to the caller (the Drush
  * command). Only its fingerprint (HMAC keyed by the hash salt of the site)
- * and its expiry are kept in State. The first request that presents it
- * deletes it, whether it has expired or not. Several tokens may wait at
- * once: one per server of a deployment, or one before and one after the
- * switch of the release.
+ * is kept, as the key of its own entry in an expirable key/value collection:
+ * tokens drawn at the same time (several deployment hosts) do not share a
+ * record. The entry expires after two minutes; the first request that
+ * presents the token deletes it, under a lock, so that it passes once.
  */
 class OpcacheResetTokens {
 
   /**
-   * State key of the pending tokens: fingerprint and expiry of each.
+   * Expirable key/value collection of the pending tokens.
    */
-  public const STATE_KEY = 'vactory_core.opcache_reset_tokens';
+  public const COLLECTION = 'vactory_core.opcache_reset';
 
   /**
    * Lifetime of a token, in seconds.
+   *
+   * The deployment script requests the route right after the Drush command
+   * that draws the token.
    */
-  public const LIFETIME = 300;
+  public const LIFETIME = 120;
 
   /**
-   * Most tokens kept at once; the oldest are dropped beyond.
+   * Form of a token: 32 random bytes, URL-safe base64 without padding.
    */
-  private const MAX_PENDING = 20;
+  public const PATTERN = '/^[A-Za-z0-9_-]{43}$/';
 
   /**
    * Random bytes of a token.
@@ -40,12 +43,19 @@ class OpcacheResetTokens {
   private const BYTES = 32;
 
   /**
+   * The pending tokens, by fingerprint.
+   */
+  private readonly KeyValueStoreExpirableInterface $store;
+
+  /**
    * Constructs an OpcacheResetTokens object.
    */
   public function __construct(
-    private readonly StateInterface $state,
-    private readonly TimeInterface $time,
-  ) {}
+    KeyValueExpirableFactoryInterface $keyValueExpirable,
+    private readonly LockBackendInterface $lock,
+  ) {
+    $this->store = $keyValueExpirable->get(self::COLLECTION);
+  }
 
   /**
    * Draws a new token and keeps its fingerprint.
@@ -55,68 +65,46 @@ class OpcacheResetTokens {
    */
   public function generate(): string {
     $token = rtrim(strtr(base64_encode(random_bytes(self::BYTES)), '+/', '-_'), '=');
-    $pending = $this->pending();
-    $pending[] = [
-      'hash' => $this->fingerprint($token),
-      'expires' => $this->time->getCurrentTime() + self::LIFETIME,
-    ];
-    $this->state->set(self::STATE_KEY, array_slice($pending, -self::MAX_PENDING));
+    $this->store->setWithExpire($this->fingerprint($token), TRUE, self::LIFETIME);
     return $token;
   }
 
   /**
-   * Checks a token and deletes it.
+   * Checks a token and deletes it: TRUE once per pending token.
    *
-   * @return bool
-   *   TRUE if the token was pending and has not expired.
+   * A token of the wrong form, or not pending, is refused after one read:
+   * nothing is written, no lock is taken.
    */
   public function consume(string $token): bool {
-    $hash = $this->fingerprint($token);
-    $now = $this->time->getCurrentTime();
-    $valid = FALSE;
-    $pending = $this->pending();
-    $kept = [];
-    foreach ($pending as $entry) {
-      if (hash_equals($entry['hash'], $hash)) {
-        $valid = $entry['expires'] >= $now;
-        continue;
-      }
-      if ($entry['expires'] >= $now) {
-        $kept[] = $entry;
+    if (!preg_match(self::PATTERN, $token)) {
+      return FALSE;
+    }
+    $key = $this->fingerprint($token);
+    if (!$this->store->has($key)) {
+      return FALSE;
+    }
+    // Two requests with the same token: one only deletes it.
+    $lock_name = self::COLLECTION . ':' . $key;
+    if (!$this->lock->acquire($lock_name, 5)) {
+      return FALSE;
+    }
+    try {
+      $valid = $this->store->has($key);
+      if ($valid) {
+        $this->store->delete($key);
       }
     }
-    // Written only when a token was used or has expired.
-    if ($kept !== $pending) {
-      $this->state->set(self::STATE_KEY, $kept);
+    finally {
+      $this->lock->release($lock_name);
     }
     return $valid;
-  }
-
-  /**
-   * Returns the path of the route for a token, without host nor prefix.
-   */
-  public function path(string $token): string {
-    return Url::fromRoute('vactory_core.opcache_reset', ['token' => $token], ['path_processing' => FALSE])->toString();
-  }
-
-  /**
-   * Returns the pending tokens, as stored.
-   *
-   * @return array[]
-   *   Each with "hash" and "expires".
-   */
-  private function pending(): array {
-    // Written by another process (Drush): read it again.
-    $this->state->resetCache();
-    $pending = $this->state->get(self::STATE_KEY, []);
-    return is_array($pending) ? array_values(array_filter($pending, static fn ($entry) => is_array($entry) && isset($entry['hash'], $entry['expires']))) : [];
   }
 
   /**
    * Fingerprint of a token, keyed by the hash salt of the site.
    */
   private function fingerprint(string $token): string {
-    return hash_hmac('sha256', 'vactory_core.opcache_reset:' . $token, Settings::getHashSalt());
+    return hash_hmac('sha256', self::COLLECTION . ':' . $token, Settings::getHashSalt());
   }
 
 }

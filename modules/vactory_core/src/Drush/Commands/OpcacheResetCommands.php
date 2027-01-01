@@ -7,11 +7,11 @@ use Drush\Commands\DrushCommands;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Path that resets OPcache in the web server, for a deployment script.
+ * Token that resets OPcache in the web server, for a deployment script.
  *
  * Drush runs in the CLI: resetting OPcache there leaves the PHP-FPM pool
- * that serves the site as it was. The command gives a path, valid once for
- * five minutes, that the deployment script requests from the web server
+ * that serves the site as it was. The command gives a token, valid once for
+ * two minutes, that the deployment script sends to the web server
  * (Redmine #73647).
  */
 final class OpcacheResetCommands extends DrushCommands {
@@ -35,20 +35,29 @@ final class OpcacheResetCommands extends DrushCommands {
   }
 
   /**
-   * Prints the path of a single-use OPcache reset, valid five minutes.
+   * Prints a single-use OPcache reset token, valid two minutes.
    *
-   * Only the path is printed, on one line, without host: the --uri of Drush
-   * is often not the address of the site. POST it to the site, from the
-   * server itself; the answer is JSON: {"status":"ok"}, "absent" (OPcache is
-   * off) or "refused" (opcache.restrict_api). A used, expired or wrong path
-   * answers 403.
+   * Only the token is printed, on one line. Send it to the site, from the
+   * server itself, in the X-Vactory-Opcache-Token header of a POST to
+   * /vactory-core/opcache-reset. The answer is JSON: {"status":"ok"},
+   * "absent" (OPcache is off) or "refused" (opcache.restrict_api); a used,
+   * expired or wrong token answers 403 {"status":"denied"}. Check for "ok"
+   * in the answer: a redirect, for example, also ends curl without error.
+   * Passing the header on stdin (curl -H @-) keeps the token out of the
+   * process list ($SITE: https://example.com):
    *
-   * @command vactory-core:opcache-reset-link
-   * @usage curl -fsS -X POST "https://example.com$(drush vactory-core:opcache-reset-link)"
-   *   Resets OPcache in the PHP-FPM pool that serves example.com.
+   *   set -o pipefail
+   *   drush vactory-core:opcache-reset-token 2>/dev/null
+   *     | sed 's/^/X-Vactory-Opcache-Token: /'
+   *     | curl -fsS -X POST -H @- "$SITE/vactory-core/opcache-reset"
+   *     | grep -q '"status":"ok"'
+   *
+   * @command vactory-core:opcache-reset-token
+   * @usage drush vactory-core:opcache-reset-token
+   *   Prints a token for the POST above.
    */
-  public function opcacheResetLink(): void {
-    $this->output()->writeln($this->tokens->path($this->tokens->generate()));
+  public function opcacheResetToken(): void {
+    $this->output()->writeln($this->tokens->generate());
   }
 
 }

@@ -52,16 +52,16 @@ vactory_core.global_config:
 #  requirements:
 #    _permission: 'access content'
 
-# Resets OPcache in the PHP of the web server during a deployment: path given
-# by drush vactory-core:opcache-reset-link, valid once (Redmine #73647).
+# Resets OPcache in the PHP of the web server during a deployment: token of
+# drush vactory-core:opcache-reset-token in the X-Vactory-Opcache-Token
+# header, checked and used by the controller (Redmine #73647).
 vactory_core.opcache_reset:
-  path: '/vactory-core/opcache-reset/{token}'
+  path: '/vactory-core/opcache-reset'
   defaults:
     _controller: '\Drupal\vactory_core\Controller\OpcacheResetController::reset'
   methods: [POST]
   requirements:
-    token: '[A-Za-z0-9_-]+'
-    _vactory_core_opcache_reset_token: 'TRUE'
+    _access: 'TRUE'
   options:
     _maintenance_access: TRUE
     no_cache: TRUE

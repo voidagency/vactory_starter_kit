@@ -95,9 +95,4 @@ services:
     class: Drupal\vactory_core\Services\OpcacheResetter
   vactory_core.opcache_reset_tokens:
     class: Drupal\vactory_core\Services\OpcacheResetTokens
-    arguments: ['@state', '@datetime.time']
-  vactory_core.opcache_reset_access:
-    class: Drupal\vactory_core\Access\OpcacheResetAccessCheck
-    arguments: ['@vactory_core.opcache_reset_tokens']
-    tags:
-      - { name: access_check, applies_to: _vactory_core_opcache_reset_token }
+    arguments: ['@keyvalue.expirable', '@lock']
