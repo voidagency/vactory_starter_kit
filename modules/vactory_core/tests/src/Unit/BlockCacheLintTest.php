@@ -30,6 +30,11 @@ class BlockCacheLintTest extends UnitTestCase {
   private const MAIN_BLOCK = 'modules/vactory_news/src/Plugin/Block/TmpBlockCacheLint.php';
 
   /**
+   * A block file in a folder of Plugin/Block, without cache implementation.
+   */
+  private const FOLDER_BLOCK = 'modules/vactory_news/src/Plugin/Block/TmpFolder/TmpBlockCacheLint.php';
+
+  /**
    * A file of the profile that is not a block.
    */
   private const UNRELATED_FILE = 'modules/vactory_news/vactory_news.module';
@@ -84,6 +89,7 @@ PHP;
     foreach ($this->created as $file) {
       @unlink($file);
     }
+    @rmdir(dirname(__DIR__, 5) . '/' . dirname(self::FOLDER_BLOCK));
     parent::tearDown();
   }
 
@@ -165,6 +171,21 @@ PHP;
     $this->assertSame(1, $result['exit']);
     $this->assertStringContainsString('No cache implementation found', $result['output']);
     $this->assertStringContainsString(basename($file), $result['output']);
+  }
+
+  /**
+   * A block file in a folder of Plugin/Block without cache is reported.
+   *
+   * With the files of the commit, and when all blocks are checked.
+   */
+  public function testBlockInFolderWithoutCacheIsReported(): void {
+    mkdir(dirname(__DIR__, 5) . '/' . dirname(self::FOLDER_BLOCK));
+    $file = $this->createBlockFile(self::FOLDER_BLOCK);
+    foreach ([[$file], []] as $files) {
+      $result = $this->runCheck(...$files);
+      $this->assertSame(1, $result['exit']);
+      $this->assertStringContainsString('TmpFolder/' . basename($file), $result['output']);
+    }
   }
 
   /**

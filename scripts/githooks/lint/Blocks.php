@@ -20,7 +20,7 @@ $root = dirname(dirname(dirname(__DIR__)));
 
 // Block files of the profile, in the modules and in their submodules
 // (Redmine #73249).
-$blockPathPattern = '#^modules/([^/]+/)+src/Plugin/Block/[^/]+\.php$#';
+$blockPathPattern = '#^modules/([^/]+/)+src/Plugin/Block/.+\.php$#';
 
 // The files of the commit, given by the pre-commit hook: only the block
 // files among them are checked (Redmine #73249). Without arguments, all
@@ -50,7 +50,7 @@ else {
     })
     ->name('*.php')
     // Paths are relative to the scanned directory, without "modules/".
-    ->path('#^([^/]+/)+src/Plugin/Block/[^/]+\.php$#')
+    ->path('#^([^/]+/)+src/Plugin/Block/.+\.php$#')
     ->in($root . '/modules');
 
   foreach ($finder as $file) {
