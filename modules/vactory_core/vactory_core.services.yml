@@ -91,3 +91,13 @@ services:
   vactory_core.pending_database_updates:
     class: Drupal\vactory_core\PendingDatabaseUpdates
     arguments: ['@cache.default', '@update.post_update_registry', '@update.update_hook_registry', '@module_handler']
+  vactory_core.opcache_resetter:
+    class: Drupal\vactory_core\Services\OpcacheResetter
+  vactory_core.opcache_reset_tokens:
+    class: Drupal\vactory_core\Services\OpcacheResetTokens
+    arguments: ['@state', '@datetime.time']
+  vactory_core.opcache_reset_access:
+    class: Drupal\vactory_core\Access\OpcacheResetAccessCheck
+    arguments: ['@vactory_core.opcache_reset_tokens']
+    tags:
+      - { name: access_check, applies_to: _vactory_core_opcache_reset_token }

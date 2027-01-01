@@ -29,6 +29,7 @@ class DrushCommandDiscoveryTest extends UnitTestCase {
     'move-to-cloudinary' => ['mtc'],
     'vactory:svg-sanitize' => [],
     'vactory:link-uri-fix' => [],
+    'vactory-core:opcache-reset-link' => [],
     'run-reminder-queue' => ['rrq'],
     'templates-generator' => ['tg'],
     'vactory-sso:unverified-emails' => ['vsso-ue'],
