@@ -8,7 +8,9 @@
 use Drupal\block_content\Entity\BlockContent;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Url;
 use Drupal\vactory_mailchimp\MailchimpCompat;
 use Drupal\views\ViewExecutable;
@@ -108,56 +110,116 @@ function vactory_mailchimp_newsletter_node_presave($node) {
  * Implements hook_entity_base_field_info().
  */
 function vactory_mailchimp_newsletter_entity_base_field_info(EntityTypeInterface $entity_type) {
-  $fields = [];
-  // Using the Newsletter MailchimpWebformHandler config.
-  $mc_infos = \Drupal::service('vactory_mailchimp_newsletter.campaigns.manage')->mailchimpGetInfos();
-
   if ($entity_type->id() === 'node') {
-    // The tester mail.
-    $fields['tester_email'] = BaseFieldDefinition::create('string')
-      ->setLabel(t('Mon email'))
-      ->setDescription(t('Set your email.'))
-      ->setSettings([
-        'max_length' => 255,
-        'text_processing' => 0,
-      ])
-      ->setTranslatable(TRUE)
-      ->setDisplayOptions('form', [
-        'type' => 'string_textfield',
-        'weight' => -10,
-      ])
-      ->setDisplayConfigurable('form', TRUE)
-      ->setDisplayConfigurable('view', TRUE)
-      ->setDisplayConfigurable('field', TRUE);
-
-    $fields['test_audience'] = BaseFieldDefinition::create('list_string')
-      ->setLabel(t('Test Audience'))
-      ->setDescription(t('Select the Test list you want to send this submission to.'))
-      ->setRevisionable(TRUE)
-      ->setTranslatable(TRUE)
-      ->setSetting('allowed_values', vactory_mailchimp_newsletter_get_lists($mc_infos))
-      ->setDisplayConfigurable('form', TRUE)
-      ->setDisplayConfigurable('view', TRUE)
-      ->setDisplayOptions('form', [
-        'type'   => 'options_select',
-        'weight' => -6,
-      ]);
-
-    $fields['send_test'] = BaseFieldDefinition::create('boolean')
-      ->setLabel(t('Envoyer un test'))
-      ->setRevisionable(TRUE)
-      ->setTranslatable(TRUE)
-      ->setDisplayOptions('form', [
-        'type'     => 'boolean_checkbox',
-        'settings' => [
-          'display_label' => TRUE,
-        ],
-        'weight'   => 45,
-      ])
-      ->setDisplayConfigurable('form', TRUE);
-
+    return vactory_mailchimp_newsletter_base_fields();
   }
-  return $fields;
+  return [];
+}
+
+/**
+ * The base fields of the newsletter node type.
+ *
+ * One definition, installed by hook_install() and declared by
+ * hook_entity_base_field_info(): the two used to differ (tester_email
+ * revisionable in the install, not in the hook), and the status report
+ * reported the field as needing an update (Redmine #71775).
+ *
+ * The Mailchimp lists of test_audience are not fetched here: the field
+ * declares an allowed values function, called by the widget and by the
+ * validation, so rebuilding the field definitions never calls Mailchimp.
+ *
+ * @return \Drupal\Core\Field\BaseFieldDefinition[]
+ *   The base field definitions, keyed by field name.
+ */
+function vactory_mailchimp_newsletter_base_fields(): array {
+  // The tester mail.
+  $tester_email = BaseFieldDefinition::create('string')
+    ->setLabel(t('Mon email'))
+    ->setDescription(t('Set your email.'))
+    ->setSettings([
+      'max_length' => 255,
+      'text_processing' => 0,
+    ])
+    ->setTranslatable(TRUE)
+    ->setDisplayOptions('form', [
+      'type' => 'string_textfield',
+      'weight' => -10,
+    ])
+    ->setDisplayConfigurable('form', TRUE)
+    ->setDisplayConfigurable('view', TRUE)
+    ->setDisplayConfigurable('field', TRUE);
+
+  // The test audience.
+  $test_audience = BaseFieldDefinition::create('list_string')
+    ->setLabel(t('Test Audience'))
+    ->setDescription(t('Select the Test list you want to send this submission to.'))
+    ->setRevisionable(TRUE)
+    ->setTranslatable(TRUE)
+    ->setSetting('allowed_values_function', 'vactory_mailchimp_newsletter_test_audience_allowed_values')
+    ->setDisplayConfigurable('form', TRUE)
+    ->setDisplayConfigurable('view', TRUE)
+    ->setDisplayOptions('form', [
+      'type'   => 'options_select',
+      'weight' => -6,
+    ]);
+
+  // Send a test.
+  $send_test = BaseFieldDefinition::create('boolean')
+    ->setLabel(t('Envoyer un test'))
+    ->setRevisionable(TRUE)
+    ->setTranslatable(TRUE)
+    ->setDisplayOptions('form', [
+      'type'     => 'boolean_checkbox',
+      'settings' => [
+        'display_label' => TRUE,
+      ],
+      'weight'   => 45,
+    ])
+    ->setDisplayConfigurable('form', TRUE);
+
+  return [
+    'tester_email' => $tester_email,
+    'test_audience' => $test_audience,
+    'send_test' => $send_test,
+  ];
+}
+
+/**
+ * Allowed values of test_audience: the Mailchimp lists.
+ *
+ * Called by the widget and by the validation, never during the field
+ * definition rebuild: the lists come from a cache, or are fetched from
+ * Mailchimp once and cached (Redmine #71775).
+ *
+ * @param \Drupal\Core\Field\FieldStorageDefinitionInterface $definition
+ *   The test_audience field storage definition.
+ * @param \Drupal\Core\Entity\FieldableEntityInterface|null $entity
+ *   The entity the values are for, when known.
+ * @param bool $cacheable
+ *   Set to FALSE to not cache the values.
+ *
+ * @return array
+ *   The Mailchimp lists, keyed by list ID.
+ */
+function vactory_mailchimp_newsletter_test_audience_allowed_values(FieldStorageDefinitionInterface $definition, ?FieldableEntityInterface $entity = NULL, &$cacheable = TRUE) {
+  // Using the Newsletter MailchimpWebformHandler config.
+  $service = \Drupal::service('vactory_mailchimp_newsletter.campaigns.manage');
+  $mc_infos = $service->mailchimpGetInfos();
+  $api_key = $mc_infos['api_key'] ?? '';
+  $server_prefix = $mc_infos['server_prefix'] ?? '';
+  if ($api_key === '' || $server_prefix === '') {
+    return [];
+  }
+  $cid = 'vactory_mailchimp_newsletter:lists:' . md5($api_key . '|' . $server_prefix);
+  $cache = \Drupal::cache();
+  if ($cached = $cache->get($cid)) {
+    return $cached->data;
+  }
+  $lists = $service->getLists($mc_infos);
+  if ($cacheable) {
+    $cache->set($cid, $lists, \Drupal::time()->getRequestTime() + 3600, ['vactory_mailchimp_newsletter']);
+  }
+  return $lists;
 }
 
 /**
