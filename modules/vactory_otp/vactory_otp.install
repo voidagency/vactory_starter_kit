@@ -88,3 +88,44 @@ function vactory_otp_update_10002() {
   $config->set('expiration', 300)->save();
   return t('The validity of OTP codes is now 300 seconds. Check it in the OTP login settings.');
 }
+
+/**
+ * Sets the default mail subject, body and cooldown where the site has none.
+ *
+ * On a site that never saved the OTP settings, the mail of a code went
+ * without a subject and without the code, and no delay was kept between two
+ * codes. Values set by the site are kept (Redmine #73622).
+ */
+function vactory_otp_update_10003() {
+  $config = \Drupal::configFactory()->getEditable('vactory_otp.settings');
+  $set = [];
+
+  $subject = $config->get('default_mail_subject');
+  if ($subject === NULL || trim((string) $subject) === '') {
+    $config->set('default_mail_subject', 'Your verification code: !otp');
+    $set[] = 'default_mail_subject';
+  }
+
+  // An empty body, in the old string form or in the formatted text form.
+  $body = $config->get('default_mail_body');
+  $value = is_array($body) ? (string) ($body['value'] ?? '') : (string) $body;
+  if (trim($value) === '') {
+    $config->set('default_mail_body', [
+      'value' => 'Your verification code is: !otp',
+      'format' => 'full_html',
+    ]);
+    $set[] = 'default_mail_body';
+  }
+
+  $cooldown = $config->get('cooldown');
+  if (!is_numeric($cooldown) || (int) $cooldown <= 0) {
+    $config->set('cooldown', 60);
+    $set[] = 'cooldown';
+  }
+
+  if ($set) {
+    $config->save();
+    return t('The default mail subject, mail body and cooldown of vactory_otp are set (@keys). Values set by the site are kept.', ['@keys' => implode(', ', $set)]);
+  }
+  return t('The default mail subject, mail body and cooldown of vactory_otp are set: nothing to do.');
+}
