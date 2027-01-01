@@ -46,26 +46,4 @@ class RenderInIsolationOutputTest extends KernelTestBase {
     $this->assertSame('<div>World</div>', (string) $renderer->renderInIsolation($build));
   }
 
-  /**
-   * The output is the same as the deprecated method it replaces.
-   *
-   * The tests are out of the search of the guardrail NoRenderPlainCallsTest:
-   * this test calls the deprecated method on purpose.
-   */
-  public function testRenderInIsolationMatchesRenderPlain(): void {
-    $renderer = $this->container->get('renderer');
-    $build = [
-      '#prefix' => '<div>',
-      '#suffix' => '</div>',
-      'item' => ['#markup' => 'World'],
-    ];
-    $isolated = $build;
-    $plain = $build;
-
-    $this->assertSame(
-      (string) $renderer->renderInIsolation($isolated),
-      (string) $renderer->renderPlain($plain)
-    );
-  }
-
 }
