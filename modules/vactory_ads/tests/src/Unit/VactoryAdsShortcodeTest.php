@@ -73,11 +73,11 @@ class VactoryAdsShortcodeTest extends UnitTestCase {
    */
   public function testMissingBlockReturnsEmptyString(): void {
     $this->storage->method('load')->with(999)->willReturn(NULL);
+    $this->renderer->expects($this->never())->method('renderInIsolation');
 
     $result = $this->createShortcode()->process(['id' => '999'], '');
 
     $this->assertSame('', $result);
-    $this->renderer->expects($this->never())->method('renderInIsolation');
   }
 
   /**
@@ -89,11 +89,11 @@ class VactoryAdsShortcodeTest extends UnitTestCase {
     $block = $this->createMock(BlockContent::class);
     $this->storage->method('load')->with(12)->willReturn($block);
     $this->viewBuilder->method('view')->with($block, 'full')->willReturn([]);
+    $this->renderer->expects($this->never())->method('renderInIsolation');
 
     $result = $this->createShortcode()->process(['id' => '12'], '');
 
     $this->assertSame('', $result);
-    $this->renderer->expects($this->never())->method('renderInIsolation');
   }
 
   /**
