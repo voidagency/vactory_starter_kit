@@ -270,6 +270,8 @@ class BaseFieldsTest extends KernelTestBase {
     $cached = \Drupal::cache()->get($this->listsCacheId());
     $this->assertNotFalse($cached, 'The lists loaded from Mailchimp are cached.');
     $this->assertSame($lists, $cached->data);
+    $this->assertGreaterThan(\Drupal::time()->getRequestTime() + 60, (int) $cached->expire,
+      'The lists are kept more than a minute.');
 
     // Without cache and Mailchimp unreachable, the widget gets no list.
     $this->container->set('vactory_mailchimp_newsletter.campaigns.manage', $original_service);
@@ -280,6 +282,10 @@ class BaseFieldsTest extends KernelTestBase {
       'The widget gets no list when Mailchimp cannot be reached.');
     $this->assertGreaterThan(0, $this->mailchimpLogCount(),
       'The widget tried to load the lists from Mailchimp.');
+    $cached = \Drupal::cache()->get($this->listsCacheId());
+    $this->assertNotFalse($cached, 'The missing answer is kept, not asked again at each call.');
+    $this->assertLessThanOrEqual(\Drupal::time()->getRequestTime() + 60, (int) $cached->expire,
+      'The missing answer is kept one minute at most.');
   }
 
   /**

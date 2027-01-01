@@ -217,7 +217,10 @@ function vactory_mailchimp_newsletter_test_audience_allowed_values(FieldStorageD
   }
   $lists = $service->getLists($mc_infos);
   if ($cacheable) {
-    $cache->set($cid, $lists, \Drupal::time()->getRequestTime() + 3600, ['vactory_mailchimp_newsletter']);
+    // No list is often Mailchimp not answering: kept one minute only, so that
+    // the form gets the lists as soon as Mailchimp answers again.
+    $lifetime = $lists ? 3600 : 60;
+    $cache->set($cid, $lists, \Drupal::time()->getRequestTime() + $lifetime, ['vactory_mailchimp_newsletter']);
   }
   return $lists;
 }
