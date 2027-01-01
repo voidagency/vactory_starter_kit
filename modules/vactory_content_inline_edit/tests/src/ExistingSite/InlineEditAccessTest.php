@@ -3,10 +3,10 @@
 namespace Drupal\Tests\vactory_content_inline_edit\ExistingSite;
 
 use Drupal\Component\Serialization\Json;
-use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\Tests\vactory_core\Traits\OneTimeLoginTrait;
 
 /**
  * Access rules of the inline edit routes, checked over HTTP.
@@ -16,6 +16,8 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
  * @group vactory_content_inline_edit
  */
 class InlineEditAccessTest extends VactoryExistingSiteBase {
+
+  use OneTimeLoginTrait;
 
   /**
    * {@inheritdoc}
@@ -428,23 +430,6 @@ class InlineEditAccessTest extends VactoryExistingSiteBase {
     $storage->resetCache([$paragraph->id()]);
     $widget = $storage->load($paragraph->id())->get('field_vactory_component')->first()->getValue();
     return Json::decode($widget['widget_data'])[0] ?? [];
-  }
-
-  /**
-   * Logs in with a one-time login link.
-   *
-   * Same as drupalLogin(), which cannot be used here: on a decoupled site the
-   * login form and the user page it lands on may redirect to the front, and
-   * the front is not there during the tests.
-   */
-  private function loginAs(AccountInterface $account): void {
-    $this->drupalGet(user_pass_reset_url($account) . '/login', [
-      'query' => ['destination' => 'session/token'],
-    ]);
-    $cookie = \Drupal::service('session_configuration')->getOptions(\Drupal::request())['name'];
-    $account->sessionId = $this->getSession()->getCookie($cookie);
-    $this->assertTrue($this->drupalUserIsLoggedIn($account));
-    $this->loggedInUser = $account;
   }
 
 }

@@ -5,6 +5,7 @@ namespace Drupal\Tests\vactory_core\Unit;
 use Drupal\Tests\UnitTestCase;
 use Drupal\Tests\vactory_core\Traits\OneTimeLoginTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Drupal\Tests\vactory_content_inline_edit\ExistingSite\InlineEditAccessTest;
 use Drupal\Tests\vactory_decoupled\ExistingSite\MenusEndpointTest;
 use Drupal\Tests\vactory_rate\ExistingSite\RateRouteAccessTest;
 
@@ -76,6 +77,7 @@ class OneTimeLoginTraitTest extends UnitTestCase {
     return [
       'rate' => [RateRouteAccessTest::class],
       'menus' => [MenusEndpointTest::class],
+      'inline edit' => [InlineEditAccessTest::class],
     ];
   }
 
