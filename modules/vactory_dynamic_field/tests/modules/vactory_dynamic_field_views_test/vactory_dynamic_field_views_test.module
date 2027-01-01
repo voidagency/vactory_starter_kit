@@ -1,0 +1,25 @@
+<?php
+
+/**
+ * @file
+ * Views data of the test module: a recorded argument.
+ */
+
+/**
+ * Implements hook_views_data().
+ *
+ * A pseudo field of the node table whose contextual filter records the
+ * argument the view is given, for the tests of vactory_dynamic_field.
+ */
+function vactory_dynamic_field_views_test_views_data(): array {
+  $data['node_field_data']['vdf_recorder'] = [
+    'argument' => [
+      'id' => 'vdf_recorder',
+      'title' => 'Recorded argument',
+      'help' => 'Records the argument given to the view, for the tests.',
+      'field' => 'vdf_recorder',
+      'real field' => 'nid',
+    ],
+  ];
+  return $data;
+}

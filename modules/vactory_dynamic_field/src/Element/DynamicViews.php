@@ -122,6 +122,20 @@ class DynamicViews extends FormElement {
             '#tags' => TRUE,
           ];
 
+          // The operator between the values of the filter (Redmine #73247):
+          // OR joins them by "+", AND by "," in the argument sent to the
+          // view. Each filter has its own operator.
+          $element['filters_operators'][$key] = [
+            '#type' => 'select',
+            '#title' => $filter['label'],
+            '#options' => [
+              'OR' => t('OU (OR)'),
+              'AND' => t('ET (AND)'),
+            ],
+            '#default_value' => $default_value['filters_operators'][$key] ?? 'OR',
+            '#description' => t('How the values of this filter are joined in the argument sent to the view: OR with "+", AND with ",".'),
+          ];
+
         }
       }
     }

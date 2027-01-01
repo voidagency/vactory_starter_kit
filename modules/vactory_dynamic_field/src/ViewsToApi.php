@@ -87,14 +87,16 @@ class ViewsToApi {
       }));
 
       if (!$is_filters_null) {
+        // The operator of each reference filter, chosen in the form of the
+        // filter (Redmine #73247): OR joins the values by "+", AND by ",".
+        // Without a chosen operator, the filter stays joined by OR.
+        $operators = is_array($config['filters_operators'] ?? NULL) ? $config['filters_operators'] : [];
         foreach ($config['filters'] as $key => $filter) {
           if (is_array($filter)) {
             $entity_ids = array_map(function (array $item) {
               return $item['target_id'];
             }, $filter);
-            // OR only, between values and between filters: AND is followed
-            // in Redmine #73247.
-            $condition = "+";
+            $condition = ($operators[$key] ?? 'OR') === 'AND' ? "," : "+";
             $rule = implode($condition, $entity_ids);
             array_push($args_filters, $rule);
           }
