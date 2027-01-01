@@ -4,6 +4,7 @@ namespace Drupal\Tests\vactory_core\Unit;
 
 use Composer\InstalledVersions;
 use Drupal\Tests\UnitTestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * The block cache check of the pre-commit hook (Redmine #73249).
@@ -126,6 +127,33 @@ PHP;
     $result = $this->runCheck(self::UNRELATED_FILE);
     $this->assertSame(0, $result['exit']);
     $this->assertSame('', trim($result['output']));
+  }
+
+  /**
+   * A commit without a PHP file checks no block.
+   *
+   * The whole hook is run in a tree of its own: a block without cache is in
+   * the tree, the commit holds a text file only.
+   */
+  public function testCommitWithoutPhpFileChecksNoBlock(): void {
+    $root = dirname(__DIR__, 5);
+    $tree = sys_get_temp_dir() . '/' . uniqid('block_cache_lint_');
+    $block = $tree . '/' . self::MAIN_BLOCK;
+    mkdir(dirname($block), 0777, TRUE);
+    file_put_contents($block, self::CODE);
+    file_put_contents($tree . '/README.md', "Text\n");
+    mkdir($tree . '/scripts');
+    symlink(dirname(InstalledVersions::getInstallPath('squizlabs/php_codesniffer'), 2), $tree . '/vendor');
+    $command = 'cp -r ' . escapeshellarg($root . '/scripts/githooks') . ' scripts/ && git init -q . && git add README.md && bash scripts/githooks/pre_commit.sh';
+    $process = proc_open(['bash', '-c', $command . ' 2>&1'], [1 => ['pipe', 'w']], $pipes, $tree);
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $exit = proc_close($process);
+    unlink($tree . '/vendor');
+    (new Filesystem())->remove($tree);
+
+    $this->assertStringNotContainsString('No cache implementation found', $output);
+    $this->assertSame(0, $exit, $output);
   }
 
   /**

@@ -7,6 +7,11 @@ reset=`tput sgr0`
 pink=`tput setaf 13`
 # Get staged files that have modified|added|conflict status then filter by php extensions.
 files=($(git diff --cached --name-status --diff-filter=ACM | grep -E "\.(php|module|install|profile|test|inc|theme)$" | sed -E "s/(A|M|C)[[:space:]]+//g"));
+# No PHP file in the commit: nothing to check. Called without a file,
+# lint/Blocks.php would check every block of the profile (Redmine #73249).
+if [ ${#files[@]} -eq 0 ]; then
+  return 0 2>/dev/null || exit 0
+fi
 # vendor/ of this tree, or of the main checkout when this tree has none: an
 # instance tree of scripts/stack, whose vendor/ is an empty mount point, or a
 # git worktree without vendor/ (Redmine #72411). Also read by the PHP scripts
