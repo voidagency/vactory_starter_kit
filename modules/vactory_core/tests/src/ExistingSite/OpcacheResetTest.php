@@ -60,6 +60,12 @@ class OpcacheResetTest extends ExistingSiteBase {
     $this->assertStringContainsString('application/json', $first->getHeaderLine('Content-Type'));
     $body = json_decode((string) $first->getBody(), TRUE);
     $this->assertContains($body['status'] ?? NULL, ['ok', 'absent', 'refused'], (string) $first->getBody());
+    // The web server names the application root it runs: real path, with
+    // composer.json, that holds the Drupal root of this site.
+    $release = $body['release'] ?? '';
+    $this->assertSame(realpath($release), $release, (string) $first->getBody());
+    $this->assertFileExists($release . '/composer.json');
+    $this->assertStringStartsWith($release . '/', realpath(DRUPAL_ROOT) . '/');
     $this->assertNotCached($first);
 
     $second = $this->post($token);

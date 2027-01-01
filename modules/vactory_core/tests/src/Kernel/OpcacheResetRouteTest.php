@@ -6,6 +6,7 @@ use Drupal\Core\Logger\RfcLoggerTrait;
 use Drupal\Core\State\StateInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
+use Drupal\vactory_core\Controller\OpcacheResetController;
 use Drupal\vactory_core\Services\OpcacheResetter;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\LoggerInterface;
@@ -143,9 +144,7 @@ class OpcacheResetRouteTest extends KernelTestBase {
     $token = $this->newToken();
     $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $token);
 
-    $response = $this->post($token);
-    $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame(['status' => 'ok'], json_decode($response->getContent(), TRUE));
+    $this->assertAnswer('ok', $this->post($token));
     $this->assertSame(1, $this->resetCalls);
 
     $again = $this->post($token);
@@ -159,15 +158,11 @@ class OpcacheResetRouteTest extends KernelTestBase {
    */
   public function testAbsentAndRefused(): void {
     $this->resetResult = NULL;
-    $response = $this->post($this->newToken());
-    $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame(['status' => 'absent'], json_decode($response->getContent(), TRUE));
+    $this->assertAnswer('absent', $this->post($this->newToken()));
     $this->assertSame(0, $this->resetCalls, 'opcache_reset() is not called when OPcache is off.');
 
     $this->resetResult = FALSE;
-    $response = $this->post($this->newToken());
-    $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame(['status' => 'refused'], json_decode($response->getContent(), TRUE));
+    $this->assertAnswer('refused', $this->post($this->newToken()));
   }
 
   /**
@@ -180,7 +175,10 @@ class OpcacheResetRouteTest extends KernelTestBase {
       ->condition('collection', self::COLLECTION)
       ->execute()->fetchCol();
     $this->assertCount(1, $expire);
-    $this->assertEqualsWithDelta(time() + 120, (int) $expire[0], 5, 'Valid two minutes.');
+    // The store counts from the request time, fixed when the test began: a
+    // loaded machine can be seconds past it.
+    $request_time = $this->container->get('datetime.time')->getRequestTime();
+    $this->assertSame($request_time + 120, (int) $expire[0], 'Valid two minutes.');
 
     // Two minutes later.
     $this->container->get('database')->update('key_value_expire')
@@ -266,6 +264,7 @@ class OpcacheResetRouteTest extends KernelTestBase {
   public function testRefusalIsLight(): void {
     $response = $this->post(str_repeat('A', 43));
     $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame('{"status":"denied"}', $response->getContent(), 'A refusal gives no release.');
     $this->assertStringContainsString('application/json', (string) $response->headers->get('Content-Type'));
     $this->assertStringNotContainsString('<html', $response->getContent());
     $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
@@ -318,9 +317,7 @@ class OpcacheResetRouteTest extends KernelTestBase {
     // The answer to other pages (503) is checked over HTTP by
     // OpcacheResetTest: rendering the maintenance page needs a full site.
     $this->container->get('state')->set('system.maintenance_mode', TRUE);
-    $response = $this->post($this->newToken());
-    $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame(['status' => 'ok'], json_decode($response->getContent(), TRUE));
+    $this->assertAnswer('ok', $this->post($this->newToken()));
   }
 
   /**
@@ -337,6 +334,52 @@ class OpcacheResetRouteTest extends KernelTestBase {
     $this->assertTrue($route->getOption('no_cache'));
     $this->assertTrue($route->getOption('_maintenance_access'));
     $this->assertSame(['POST'], $route->getMethods());
+  }
+
+  /**
+   * The release is the real application root, links resolved.
+   *
+   * Capistrano layout: releases/<time> holds composer.json and web/, and the
+   * "current" link points to it. The web server finds Drupal through
+   * current/web; the answer names releases/<time>. A Drupal root that holds
+   * composer.json is its own application root.
+   */
+  public function testApplicationRootResolvesLinks(): void {
+    $base = $this->root . '/' . $this->siteDirectory . '/deploy';
+    $release = $base . '/releases/20270101120000';
+    mkdir($release . '/web', 0777, TRUE);
+    touch($release . '/composer.json');
+    symlink($release, $base . '/current');
+    $real = realpath($release);
+
+    $this->assertSame($real, OpcacheResetController::applicationRoot($base . '/current/web'));
+    $this->assertSame($real, OpcacheResetController::applicationRoot($base . '/current'));
+    $this->assertSame($real, OpcacheResetController::applicationRoot($base . '/current/web/../web/.'));
+
+    mkdir($base . '/legacy/core', 0777, TRUE);
+    touch($base . '/legacy/composer.json');
+    touch($base . '/composer.json');
+    $this->assertSame(realpath($base . '/legacy'), OpcacheResetController::applicationRoot($base . '/legacy'), 'A Drupal root that holds composer.json.');
+    unlink($base . '/composer.json');
+
+    mkdir($base . '/bare/web', 0777, TRUE);
+    $this->assertSame(realpath($base . '/bare/web'), OpcacheResetController::applicationRoot($base . '/bare/web/.'), 'Without composer.json: the real Drupal root.');
+  }
+
+  /**
+   * Checks a 200 answer: its status, and the release that answered.
+   */
+  private function assertAnswer(string $status, Response $response): void {
+    $this->assertSame(200, $response->getStatusCode());
+    $body = json_decode($response->getContent(), TRUE);
+    $this->assertSame(['status', 'release'], array_keys($body ?? []), $response->getContent());
+    $this->assertSame($status, $body['status']);
+    $release = $body['release'];
+    $this->assertIsString($release);
+    $this->assertStringStartsWith('/', $release, 'An absolute path.');
+    $this->assertSame(realpath($release), $release, 'A real path, without link nor dot.');
+    $this->assertFileExists($release . '/composer.json', 'The application root.');
+    $this->assertStringContainsString('"release":"' . $release . '"', $response->getContent(), 'Slashes are not escaped.');
   }
 
   /**
