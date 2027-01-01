@@ -11,8 +11,9 @@ use Drupal\Tests\UnitTestCase;
  * msgfmt -c rejects it. Two defects are searched in every .po file of the
  * profile (translations/ and anywhere else):
  * - duplicate definitions: the same (msgctxt, msgid) defined more than once;
- * - malformed plural forms: a msgstr[N] without its msgid_plural, or a
- *   msgid_plural without any msgstr[N].
+ * - malformed plural forms: a msgstr[N] without its msgid_plural, a
+ *   msgid_plural without any msgstr[N], or another number of msgstr[N] than
+ *   the nplurals of the header.
  *
  * The parser reads the catalogs as gettext does: comments and blank lines are
  * ignored, a line starting with a quote continues the previous field.
@@ -111,6 +112,7 @@ class TranslationCatalogValidityTest extends UnitTestCase {
   private function catalogProblems(string $path): array {
     $problems = [];
     $seen = [];
+    $declared = preg_match('/nplurals\s*=\s*(\d+)/', file_get_contents($path), $matches) ? (int) $matches[1] : 0;
     foreach ($this->parseCatalog($path) as $entry) {
       $key = $entry['ctxt'] . "\x00" . $entry['msgid'];
       if (isset($seen[$key])) {
@@ -125,6 +127,9 @@ class TranslationCatalogValidityTest extends UnitTestCase {
       if ($entry['plural'] !== NULL && !$entry['indexed']) {
         $problems[] = sprintf('msgid_plural of msgid %s has no msgstr[N] (line %d)', $this->display($entry['msgid']), $entry['line']);
       }
+      elseif ($entry['plural'] !== NULL && $entry['forms'] !== 0 && $entry['forms'] !== $declared) {
+        $problems[] = sprintf('msgid %s has %d plural forms, the header declares %d (line %d)', $this->display($entry['msgid']), $entry['forms'], $declared, $entry['line']);
+      }
     }
     return $problems;
   }
@@ -134,7 +139,8 @@ class TranslationCatalogValidityTest extends UnitTestCase {
    *
    * Each entry has the unquoted 'ctxt' and 'msgid', the unquoted 'plural'
    * (NULL when absent), whether an indexed 'msgstr' is present ('indexed'),
-   * and the 1-based 'line' of the entry's first line.
+   * the number of 'msgstr' ('forms', 0 when not translated: msgfmt skips
+   * these too) and the 1-based 'line' of the entry's first line.
    *
    * @return array[]
    *   The entries, in file order.
@@ -246,11 +252,13 @@ class TranslationCatalogValidityTest extends UnitTestCase {
     if ($entry === NULL || !isset($entry['raw']['msgid'])) {
       return $entries;
     }
+    $forms = preg_grep('/^msgstr_/', array_keys($entry['raw']));
     $entries[] = [
       'ctxt' => isset($entry['raw']['ctxt']) ? $this->unquote($entry['raw']['ctxt']) : '',
       'msgid' => $this->unquote($entry['raw']['msgid']),
       'plural' => isset($entry['raw']['plural']) ? $this->unquote($entry['raw']['plural']) : NULL,
       'indexed' => $entry['indexed'],
+      'forms' => $this->unquote($entry['raw']['msgstr_0'] ?? '') === '' ? 0 : count($forms),
       'line' => $entry['line'],
     ];
     return $entries;
