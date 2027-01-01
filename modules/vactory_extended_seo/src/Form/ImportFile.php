@@ -310,12 +310,12 @@ class ImportFile extends ConfigFormBase {
       $file_handle = fopen($file_path, 'rb');
       if ($file_handle !== FALSE) {
         // Skip the header row.
-        $header = fgetcsv($file_handle, 0, ';');
+        $header = fgetcsv($file_handle, 0, ';', '"', '\\');
         // Flip the array to use the header as keys.
         $header = array_flip($header);
 
         // Loop through each row in the CSV.
-        while (($data = fgetcsv($file_handle, 0, ';')) !== FALSE) {
+        while (($data = fgetcsv($file_handle, 0, ';', '"', '\\')) !== FALSE) {
           $this->rowHandler($data, $header);
         }
         fclose($file_handle);
@@ -416,10 +416,10 @@ class ImportFile extends ConfigFormBase {
     $batch = [];
     $rows = 0;
     if (($handle = fopen($file_path, "rb")) !== FALSE) {
-      $header = fgetcsv($handle, 0, ';');
+      $header = fgetcsv($handle, 0, ';', '"', '\\');
       // Flip the array to use the header as keys.
       $header = array_flip($header);
-      while (($data = fgetcsv($handle, 1000, ";")) !== FALSE) {
+      while (($data = fgetcsv($handle, 1000, ";", '"', '\\')) !== FALSE) {
         if ($rows % $batch_size === 0) {
           if (!empty($batch)) {
             $batch_builder->addOperation([$this, 'batch_process_data'], [$batch]);

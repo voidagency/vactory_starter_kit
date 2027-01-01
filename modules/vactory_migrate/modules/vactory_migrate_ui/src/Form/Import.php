@@ -205,11 +205,11 @@ class Import extends ConfirmFormBase {
   private function appendCsv($source, $destination, $delimiter) {
     $sourceHandle = fopen($source, 'r');
     $destinationHandle = fopen($destination, 'a');
-    $header = fgetcsv($sourceHandle, NULL, $delimiter);
+    $header = fgetcsv($sourceHandle, NULL, $delimiter, '"', '\\');
     fseek($destinationHandle, 0, SEEK_END);
     fwrite($destinationHandle, PHP_EOL);
-    while (($data = fgetcsv($sourceHandle, NULL, $delimiter)) !== FALSE) {
-      fputcsv($destinationHandle, $data, $delimiter);
+    while (($data = fgetcsv($sourceHandle, NULL, $delimiter, '"', '\\')) !== FALSE) {
+      fputcsv($destinationHandle, $data, $delimiter, '"', '\\');
     }
     fclose($sourceHandle);
     fclose($destinationHandle);

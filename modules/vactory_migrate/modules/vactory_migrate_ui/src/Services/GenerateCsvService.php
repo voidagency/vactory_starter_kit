@@ -15,7 +15,7 @@ class GenerateCsvService {
       mkdir($file_path, 0777, TRUE);
     }
     $file = fopen($file_path . '/' . $file_name . '.csv', 'w');
-    fputcsv($file, $header, $delimiter);
+    fputcsv($file, $header, $delimiter, '"', '\\');
     $items = [];
     if (is_array($data) || is_object($data)) {
       foreach ($data as $key => $value) {
@@ -30,7 +30,7 @@ class GenerateCsvService {
     }
     if (is_array($items) && !empty($items)) {
       foreach ($items as $row) {
-        fputcsv($file, $row, $delimiter);
+        fputcsv($file, $row, $delimiter, '"', '\\');
       }
     }
     fclose($file);

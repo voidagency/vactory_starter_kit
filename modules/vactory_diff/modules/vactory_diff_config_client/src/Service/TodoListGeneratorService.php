@@ -317,12 +317,12 @@ class TodoListGeneratorService {
     }
 
     // Skip header.
-    fgetcsv($handle);
+    fgetcsv($handle, NULL, ',', '"', '\\');
 
     // Collect UUIDs by entity type for statuses of interest.
     $uuids_by_type = [];
 
-    while (($row = fgetcsv($handle)) !== FALSE) {
+    while (($row = fgetcsv($handle, NULL, ',', '"', '\\')) !== FALSE) {
       // Expected columns: title, uuid, type, bundle, status.
       $uuid = $row[1] ?? '';
       $type = $row[2] ?? '';

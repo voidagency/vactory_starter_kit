@@ -65,10 +65,10 @@ class DynamicImportHelpers {
     }
     $path = "{$destination}/{$filename}-{$time}.csv";
     $fp = fopen($path, 'w');
-    fputcsv($fp, $header, $delimiter);
+    fputcsv($fp, $header, $delimiter, '"', '\\');
     // Loop through file pointer and a line.
     foreach ($data as $item) {
-      fputcsv($fp, $item, $delimiter);
+      fputcsv($fp, $item, $delimiter, '"', '\\');
     }
 
     fclose($fp);
