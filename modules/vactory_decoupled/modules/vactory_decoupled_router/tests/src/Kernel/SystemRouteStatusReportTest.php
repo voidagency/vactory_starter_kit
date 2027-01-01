@@ -165,6 +165,26 @@ class SystemRouteStatusReportTest extends KernelTestBase {
   }
 
   /**
+   * Before Drupal 11.3, hook_requirements() gives the same line.
+   *
+   * Its severity is the constant: the RequirementSeverity enumeration does
+   * not exist before Drupal 11.2, and the profile supports Drupal 10.3.
+   */
+  public function testLegacyHookDoesNotReadTheEnumeration(): void {
+    include_once $this->root . '/core/includes/install.inc';
+    $this->container->get('module_handler')->loadInclude('vactory_decoupled_router', 'install');
+    $this->createRoute('broken_active', '/node/9999', TRUE);
+
+    $lines = vactory_decoupled_router_requirements('runtime');
+
+    $line = $lines['vactory_decoupled_router_system_routes'] ?? [];
+    $this->assertNotEmpty($line, 'The legacy hook reports the line.');
+    $this->assertStringContainsString('broken_active', (string) $line['description']);
+    $this->assertSame(REQUIREMENT_WARNING, $line['severity']);
+    $this->assertSame([], vactory_decoupled_router_requirements('install'));
+  }
+
+  /**
    * No line when every active route has a published target.
    */
   public function testNoLineWhenAllTargetsAreFine(): void {

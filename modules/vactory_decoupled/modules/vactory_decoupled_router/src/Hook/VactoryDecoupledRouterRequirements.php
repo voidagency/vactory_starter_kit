@@ -32,6 +32,21 @@ class VactoryDecoupledRouterRequirements {
    */
   #[Hook('runtime_requirements')]
   public function runtime(): array {
+    return $this->systemRoutes(RequirementSeverity::Warning);
+  }
+
+  /**
+   * The line of the active system routes without a page.
+   *
+   * @param \Drupal\Core\Extension\Requirement\RequirementSeverity|int $severity
+   *   The severity of the line, given by the caller: the enumeration does not
+   *   exist before Drupal 11.2, where reading it would break the whole status
+   *   report.
+   *
+   * @return array
+   *   The line, or an empty array when every active route has a page.
+   */
+  public function systemRoutes(RequirementSeverity|int $severity): array {
     $broken = [];
     $storage = $this->entityTypeManager->getStorage('vactory_route');
     foreach ($storage->loadMultiple() as $route) {
@@ -57,7 +72,7 @@ class VactoryDecoupledRouterRequirements {
         'title' => $this->t('Router: system routes'),
         'value' => $this->formatPlural(count($broken), '1 route without a page', '@count routes without a page'),
         'description' => $this->t('The target of these active system routes does not exist or is not published: the router answers "No route found" for them and the front has no page. Create or publish the target, or disable the route.') . ' ' . implode(' ', array_map('strval', $broken)),
-        'severity' => RequirementSeverity::Warning,
+        'severity' => $severity,
       ],
     ];
   }

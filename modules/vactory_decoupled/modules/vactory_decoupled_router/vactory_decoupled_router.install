@@ -22,7 +22,7 @@ function vactory_decoupled_router_requirements($phase) {
   $requirements = new VactoryDecoupledRouterRequirements(
     \Drupal::service('entity_type.manager'),
   );
-  return $requirements->runtime();
+  return $requirements->systemRoutes(REQUIREMENT_WARNING);
 }
 
 /**
