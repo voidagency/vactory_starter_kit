@@ -115,6 +115,24 @@ services:
     public: false
     arguments: ['@vactory_decoupled.oauth_user_grant_scope_repository.inner']
 
+  vactory_decoupled.password_login_policy:
+    class: Drupal\vactory_decoupled\OAuth2\PasswordLoginPolicy
+    arguments: ['@config.factory', '@module_handler', '@user.data']
+
+  vactory_decoupled.password_grant_user_repository:
+    class: Drupal\vactory_decoupled\OAuth2\PasswordGrantUserRepository
+    decorates: simple_oauth_password_grant.repositories.user
+    # Without simple_oauth_password_grant there is no password grant to
+    # guard: the decorator is left out instead of breaking the container.
+    decoration_on_invalid: ignore
+    public: false
+    arguments:
+      - '@vactory_decoupled.password_grant_user_repository.inner'
+      - '@entity_type.manager'
+      - '@vactory_decoupled.password_login_policy'
+      - '@logger.factory'
+      - '@entity_field.manager'
+
   vactory_decoupled.front_client_scopes:
     class: Drupal\vactory_decoupled\OAuth2\FrontClientScopes
     arguments: ['@entity_type.manager']

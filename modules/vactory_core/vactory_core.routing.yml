@@ -51,3 +51,19 @@ vactory_core.global_config:
 #    no_cache: TRUE
 #  requirements:
 #    _permission: 'access content'
+
+# Resets OPcache in the PHP of the web server during a deployment: token of
+# drush vactory-core:opcache-reset-token in the X-Vactory-Opcache-Token
+# header, checked and used by the controller (Redmine #73647). A 200 answer
+# gives the status and "release", the real path of the application root that
+# answered; a 403 gives only {"status":"denied"}.
+vactory_core.opcache_reset:
+  path: '/vactory-core/opcache-reset'
+  defaults:
+    _controller: '\Drupal\vactory_core\Controller\OpcacheResetController::reset'
+  methods: [POST]
+  requirements:
+    _access: 'TRUE'
+  options:
+    _maintenance_access: TRUE
+    no_cache: TRUE

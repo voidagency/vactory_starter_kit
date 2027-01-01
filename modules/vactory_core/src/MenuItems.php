@@ -88,7 +88,9 @@ class MenuItems extends MenuItemsBase {
   /**
    * Cacheability of the tree being built by getMenuTree().
    *
-   * Not typed, for the same reason as $moduleHandler.
+   * Only set on the copy of the service that builds a tree, never on the
+   * shared service (Redmine #73649). Not typed, for the same reason as
+   * $moduleHandler.
    *
    * @var \Drupal\Core\Cache\CacheableMetadata|null
    */
@@ -268,7 +270,21 @@ class MenuItems extends MenuItemsBase {
    * @see hook_vactory_menu_link_alter()
    */
   protected function alterLink(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item): void {
-    $this->moduleHandler?->alter('vactory_menu_link', $link, $entity, $item);
+    if (!$this->moduleHandler) {
+      return;
+    }
+    // ModuleHandler::alter() passes three arguments at most: the
+    // implementations are called directly, with the cacheability of the link
+    // as fourth argument. An implementation that declares three parameters
+    // is called as before (Redmine #73649).
+    $cacheability = new CacheableMetadata();
+    $this->moduleHandler->invokeAllWith(
+      'vactory_menu_link_alter',
+      function (callable $hook) use (&$link, $entity, $item, $cacheability): void {
+        $hook($link, $entity, $item, $cacheability);
+      }
+    );
+    $this->addTreeCacheability($cacheability);
   }
 
   /**
@@ -281,6 +297,28 @@ class MenuItems extends MenuItemsBase {
    *   Render array of menu items.
    */
   public function getMenuTree(string $menuId = 'main'): array {
+    // The service is shared, and two menus can be built at the same time:
+    // placeholders are rendered in fibers, which suspend in the middle of a
+    // build (entity or path alias loading), and a hook can build another
+    // menu. Each build works on its own copy of the service: the state of a
+    // build (cacheability, active trail, menu) never leaks into another one
+    // (Redmine #73649).
+    $build = clone $this;
+    return $build->buildMenuTree($menuId);
+  }
+
+  /**
+   * Builds the simplified tree of a menu, on a copy of the service.
+   *
+   * @param string $menuId
+   *   Menu drupal id.
+   *
+   * @return array
+   *   Render array of menu items.
+   *
+   * @see ::getMenuTree()
+   */
+  protected function buildMenuTree(string $menuId): array {
     $this->menuId = $menuId;
     $this->menuFields = $this->entityFieldManager->getFieldDefinitions('menu_link_content', $menuId);
 
@@ -289,21 +327,16 @@ class MenuItems extends MenuItemsBase {
     // of the content (menu_manipulator). The menu reads no query parameter,
     // and the active link is compared on the path only: no variant per query
     // string (tracking parameters such as utm_* or fbclid).
-    $previous = $this->treeCacheability;
-    $this->treeCacheability = (new CacheableMetadata())
+    $cacheability = (new CacheableMetadata())
       ->addCacheTags(['config:system.menu.' . $menuId])
       ->addCacheContexts([
         'route.menu_active_trails:' . $menuId,
         'url.path',
         'languages:language_content',
       ]);
-    try {
-      $tree = parent::getMenuTree($menuId);
-      $this->bubbleTreeCacheability($this->treeCacheability);
-    }
-    finally {
-      $this->treeCacheability = $previous;
-    }
+    $this->treeCacheability = $cacheability;
+    $tree = parent::getMenuTree($menuId);
+    $this->bubbleTreeCacheability($cacheability);
     return $tree;
   }
 

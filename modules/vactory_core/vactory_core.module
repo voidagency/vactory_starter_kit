@@ -22,6 +22,7 @@ use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\vactory_core\Access\UserFieldAccess;
 use Drupal\vactory_core\PendingDatabaseUpdates;
+use Drupal\vactory_core\Services\OpcacheResetter;
 use Drupal\file\FileInterface;
 use Drupal\jquery_colorpicker\Plugin\Field\FieldWidget\JQueryColorpickerWidget;
 use Drupal\media\MediaInterface;
@@ -1022,4 +1023,34 @@ function vactory_core_config_schema_info_alter(array &$definitions): void {
       ],
     ],
   ];
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for system_clear_cache.
+ *
+ * "Reset OPcache" next to "Clear all caches", on the Performance page, with
+ * its own permission. It resets the OPcache of the web server that handles
+ * the form (Redmine #73647).
+ */
+function vactory_core_form_system_clear_cache_alter(array &$form, FormStateInterface $form_state): void {
+  $form['reset_opcache'] = [
+    '#type' => 'submit',
+    '#value' => t('Reset OPcache'),
+    '#submit' => ['_vactory_core_reset_opcache_submit'],
+    '#access' => Drupal::currentUser()->hasPermission('reset opcache'),
+  ];
+}
+
+/**
+ * Submit handler of "Reset OPcache".
+ */
+function _vactory_core_reset_opcache_submit(array &$form, FormStateInterface $form_state): void {
+  $status = Drupal::service('vactory_core.opcache_resetter')->reset();
+  Drupal::logger('vactory_core')->notice('OPcache reset requested from the Performance page: @status.', ['@status' => $status]);
+  $messenger = Drupal::messenger();
+  match ($status) {
+    OpcacheResetter::OK => $messenger->addStatus(t('OPcache reset.')),
+    OpcacheResetter::ABSENT => $messenger->addWarning(t('OPcache is not enabled on this web server.')),
+    default => $messenger->addError(t('OPcache reset refused by the opcache.restrict_api setting.')),
+  };
 }
