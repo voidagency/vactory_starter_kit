@@ -145,6 +145,12 @@ class NewsletterBlockFiltredByTaxonomy extends BlockBase implements ContainerFac
           'newsletter_term_id' => $selected_newsletter_term_id,
         ],
       ],
+      '#cache' => [
+        // Set the caching policy to match the default block caching policy.
+        'max-age' => 0,
+        'contexts' => ['url'],
+        'tags' => ['rendered'],
+      ],
     ];
   }
 
