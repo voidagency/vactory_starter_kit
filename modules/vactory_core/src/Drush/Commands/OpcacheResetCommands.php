@@ -39,9 +39,18 @@ final class OpcacheResetCommands extends DrushCommands {
    *
    * Only the token is printed, on one line. Send it to the site, from the
    * server itself, in the X-Vactory-Opcache-Token header of a POST to
-   * /vactory-core/opcache-reset. The answer is JSON: {"status":"ok"},
-   * "absent" (OPcache is off) or "refused" (opcache.restrict_api); a used,
-   * expired or wrong token answers 403 {"status":"denied"}. Check for "ok"
+   * /vactory-core/opcache-reset. The answer is JSON:
+   * {"status":"ok","release":"/var/www/releases/20270101120000"}; status
+   * "absent" (OPcache is off) or "refused" (opcache.restrict_api) otherwise.
+   * "release" is the real path of the application root, the directory of
+   * composer.json, of the code that answered: with Capistrano, the release
+   * directory itself, not its web docroot. Every link is resolved, those
+   * above the release too: compare it with readlink -f of the release
+   * directory. Slashes are not escaped. After the switch of the "current"
+   * link, PHP-FPM may still run the previous release until its realpath
+   * cache expires: compare "release" with the release just installed, and
+   * ask again with a new token until they match. A used, expired or wrong
+   * token answers 403 {"status":"denied"}, without release. Check for "ok"
    * in the answer: a redirect, for example, also ends curl without error.
    * Passing the header on stdin (curl -H @-) keeps the token out of the
    * process list ($SITE: https://example.com):
