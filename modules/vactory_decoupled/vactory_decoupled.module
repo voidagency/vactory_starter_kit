@@ -730,7 +730,7 @@ function vactory_decoupled_validation_constraint_alter(array &$definitions) {
  * Clear drupal cache => clear frontend cache.
  */
 function vactory_decoupled_cache_flush() {
-  clear_next_cache();
+  clear_next_cache([], NULL, 'cache_rebuild');
   opcache_reset();
   clear_next_nginx_cache('*');
 }
@@ -845,22 +845,31 @@ function vactory_decoupled_entity_delete(EntityInterface $entity) {
  *   "langcode" of a node, "slug" of a path, "menu").
  * @param \Drupal\Core\Entity\EntityInterface|null $entity
  *   The entity saved or deleted, if the purge comes from one.
+ * @param string|null $origin
+ *   Where the purge comes from, passed to hook_next_cache_cleared() as its
+ *   fourth argument: "cache_rebuild" (the cache rebuild of Drupal),
+ *   "paragraph_duplicate", "paragraph_delete", "paragraph_new" or
+ *   "paragraph_reorder" (the paragraph tools of DuplicateParagraphController),
+ *   "content_sheets" (vactory_content_sheets); NULL for any other call. An
+ *   empty $query comes from those calls only, not from a save of a node.
  *
  * @return bool
  *   Whether the front cleared its cache.
  *
  * @phpcs:disable Drupal.NamingConventions.ValidFunctionName.InvalidPrefix
  */
-function clear_next_cache($query = [], ?EntityInterface $entity = NULL) {
+function clear_next_cache($query = [], ?EntityInterface $entity = NULL, ?string $origin = NULL) {
   if (getenv('APP_SKIP_ON_UPDATE_CACHE_CLEAR') === 'true') {
     return TRUE;
   }
   $cleared = _vactory_decoupled_clear_next_cache($query);
   // A failing implementation (CDN unreachable...) is logged: it does not stop
   // the save or the deletion of the entity, as a failed purge of the front.
-  \Drupal::moduleHandler()->invokeAllWith('next_cache_cleared', function (callable $hook, string $module) use ($query, $cleared, $entity) {
+  // An implementation with the three first parameters keeps working: PHP lets
+  // a function take fewer arguments than it is called with.
+  \Drupal::moduleHandler()->invokeAllWith('next_cache_cleared', function (callable $hook, string $module) use ($query, $cleared, $entity, $origin) {
     try {
-      $hook($query, $cleared, $entity);
+      $hook($query, $cleared, $entity, $origin);
     }
     catch (\Throwable $e) {
       \Drupal::logger('clear_next_cache')->error('@module: hook_next_cache_cleared() failed: @message', [

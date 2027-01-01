@@ -102,7 +102,7 @@ class DuplicateParagraphController extends ControllerBase {
 
     $node->set('field_vactory_paragraphs', $paragraphs);
     $node->save();
-    clear_next_cache();
+    clear_next_cache([], NULL, 'paragraph_duplicate');
 
     return new JsonResponse([
       'status' => TRUE,
@@ -133,7 +133,7 @@ class DuplicateParagraphController extends ControllerBase {
       $node->set('field_vactory_paragraphs', $updated_paragraphs);
       $node->save();
 
-      clear_next_cache();
+      clear_next_cache([], NULL, 'paragraph_delete');
 
       return new JsonResponse([
         'status' => TRUE,
@@ -237,7 +237,7 @@ class DuplicateParagraphController extends ControllerBase {
 
       $node->set('field_vactory_paragraphs', $paragraphs);
       $node->save();
-      clear_next_cache();
+      clear_next_cache([], NULL, 'paragraph_new');
       return new JsonResponse([
         'status' => TRUE,
         // phpcs:ignore -- Drupal message, translation context unchanged.
@@ -280,7 +280,7 @@ class DuplicateParagraphController extends ControllerBase {
 
       $node->set('field_vactory_paragraphs', $reordered_paragraphs);
       $node->save();
-      clear_next_cache();
+      clear_next_cache([], NULL, 'paragraph_reorder');
       return new JsonResponse([
         'status' => TRUE,
         // phpcs:ignore -- Drupal message, translation context unchanged.
