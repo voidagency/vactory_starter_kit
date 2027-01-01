@@ -8,6 +8,7 @@ use Drupal\Core\PageCache\ChainRequestPolicy;
 use Drupal\Core\PageCache\RequestPolicy\NoSessionOpen;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
@@ -29,6 +30,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 #[RunTestsInSeparateProcesses]
 class FrontendRedirectTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -117,6 +120,7 @@ class FrontendRedirectTest extends KernelTestBase {
       'editor',
       'file_entity',
       'shortcut',
+      'vactory_decoupled_frontend_redirect_test',
     ]);
     $this->container->get('module_installer')->install(['jsonapi', 'jsonapi_extras', 'vactory_decoupled']);
     $this->container->get('theme_installer')->install(['stark']);
@@ -254,11 +258,11 @@ class FrontendRedirectTest extends KernelTestBase {
       ['MISS', ...$redirect],
       ['HIT', ...$redirect],
     ], [
-      $this->pageCacheAnswer('/user/password', 'api.example.com'),
-      $this->pageCacheAnswer('/user/password', 'api.example.com'),
+      $this->pageCacheAnswer('/front-page', 'api.example.com'),
+      $this->pageCacheAnswer('/front-page', 'api.example.com'),
     ]);
     // The page of the main domain is not the cached redirect.
-    $this->assertSame(200, $this->request('/user/password')->getStatusCode());
+    $this->assertSame(200, $this->request('/front-page')->getStatusCode());
   }
 
   /**
@@ -266,13 +270,13 @@ class FrontendRedirectTest extends KernelTestBase {
    */
   public function testApiDomainRedirectsEveryTime(): void {
     foreach ([1, 2] as $attempt) {
-      $response = $this->request('/user/password', 'api.example.com');
+      $response = $this->request('/front-page', 'api.example.com');
       $this->assertSame(302, $response->getStatusCode(), "Request $attempt.");
       $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'), "Request $attempt.");
       $this->assertContains('url.site', $response->getCacheableMetadata()->getCacheContexts());
     }
     // Another domain gets the page.
-    $this->assertSame(200, $this->request('/user/password')->getStatusCode());
+    $this->assertSame(200, $this->request('/front-page')->getStatusCode());
   }
 
   /**
@@ -282,11 +286,57 @@ class FrontendRedirectTest extends KernelTestBase {
     $this->setSetting('BASE_MEDIA_URL', 'https://media.example.com');
     $this->assertTrue($this->config('vactory_decoupled.settings')->get('redirect_media_domain'));
     foreach ([1, 2] as $attempt) {
-      $response = $this->request('/user/password', 'media.example.com');
+      $response = $this->request('/front-page', 'media.example.com');
       $this->assertSame(302, $response->getStatusCode(), "Request $attempt.");
       $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'), "Request $attempt.");
       $this->assertContains('config:vactory_decoupled.settings', $response->getCacheableMetadata()->getCacheTags());
     }
+  }
+
+  /**
+   * The pages of the back office stay on the media domain.
+   *
+   * A site whose back office is served on the host of BASE_MEDIA_URL keeps
+   * its pages: they are not sent to the "not found" page of the front
+   * (Redmine #73583).
+   */
+  public function testBackOfficePagesStayOnMediaDomain(): void {
+    $this->setSetting('BASE_MEDIA_URL', 'https://bo.example.com');
+    foreach (['/user/login', '/user/password', '/user/register'] as $path) {
+      $response = $this->request($path, 'bo.example.com');
+      $this->assertSame(200, $response->getStatusCode(), $path);
+      $this->assertNull($response->headers->get('Location'), $path);
+    }
+    // A page that is not of the back office still goes to the front.
+    $response = $this->request('/front-page', 'bo.example.com');
+    $this->assertSame(302, $response->getStatusCode());
+    $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'));
+    $this->setCurrentUser($this->createUser(['access administration pages']));
+    $response = $this->request('/admin', 'bo.example.com');
+    $this->assertSame(200, $response->getStatusCode());
+    $this->assertNull($response->headers->get('Location'));
+  }
+
+  /**
+   * The pages of the back office stay on an "api." domain.
+   *
+   * A site whose back office is served on an "api." domain keeps its pages:
+   * they are not sent to the "not found" page of the front (Redmine #73583).
+   */
+  public function testBackOfficePagesStayOnApiDomain(): void {
+    foreach (['/user/login', '/user/password', '/user/register'] as $path) {
+      $response = $this->request($path, 'api.example.com');
+      $this->assertSame(200, $response->getStatusCode(), $path);
+      $this->assertNull($response->headers->get('Location'), $path);
+    }
+    // A page that is not of the back office still goes to the front.
+    $response = $this->request('/front-page', 'api.example.com');
+    $this->assertSame(302, $response->getStatusCode());
+    $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'));
+    $this->setCurrentUser($this->createUser(['access administration pages']));
+    $response = $this->request('/admin', 'api.example.com');
+    $this->assertSame(200, $response->getStatusCode());
+    $this->assertNull($response->headers->get('Location'));
   }
 
   /**
@@ -298,13 +348,13 @@ class FrontendRedirectTest extends KernelTestBase {
     $this->setSetting('BASE_MEDIA_URL', 'https://media.example.com');
     $this->config('vactory_decoupled.settings')->set('redirect_media_domain', FALSE)->save();
 
-    $response = $this->request('/user/password', 'media.example.com');
+    $response = $this->request('/front-page', 'media.example.com');
     $this->assertSame(200, $response->getStatusCode());
     $this->assertNull($response->headers->get('Location'));
     // Turned on again, the cached page goes.
     $this->assertContains('config:vactory_decoupled.settings', $response->getCacheableMetadata()->getCacheTags());
 
-    $this->assertSame(302, $this->request('/user/password', 'api.example.com')->getStatusCode());
+    $this->assertSame(302, $this->request('/front-page', 'api.example.com')->getStatusCode());
     $this->assertSame(302, $this->request('/fr/page-without-route', 'media.example.com')->getStatusCode());
   }
 
@@ -444,7 +494,7 @@ class FrontendRedirectTest extends KernelTestBase {
     $this->setSetting('BASE_FRONTEND_URL', 'https://front.example.com/');
     $response = $this->request('/fr/page-without-route');
     $this->assertSame('https://front.example.com/fr/page-without-route', $response->headers->get('Location'));
-    $response = $this->request('/user/password', 'api.example.com');
+    $response = $this->request('/front-page', 'api.example.com');
     $this->assertSame('https://front.example.com/not-found', $response->headers->get('Location'));
   }
 

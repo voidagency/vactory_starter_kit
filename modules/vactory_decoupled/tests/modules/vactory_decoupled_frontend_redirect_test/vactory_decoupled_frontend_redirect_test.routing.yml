@@ -1,0 +1,7 @@
+vactory_decoupled_frontend_redirect_test.front_page:
+  path: '/front-page'
+  defaults:
+    _controller: '\Drupal\vactory_decoupled_frontend_redirect_test\Controller\FrontPageController::page'
+    _title: 'Front page'
+  requirements:
+    _access: 'TRUE'
