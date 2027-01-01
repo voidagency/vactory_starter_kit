@@ -9,3 +9,8 @@ services:
     - '@module_handler'
     - '@renderer'
     - '@vactory_private_files_decoupled'
+    calls:
+    - [setLogger, ['@logger.channel.vactory_decoupled_webform']]
+  logger.channel.vactory_decoupled_webform:
+    parent: logger.channel_base
+    arguments: ['vactory_decoupled_webform']
