@@ -5,6 +5,7 @@
  * Implements menu link hooks for the tests of vactory_core.
  */
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Menu\MenuLinkInterface;
 use Drupal\Core\Menu\MenuLinkTreeElement;
 use Drupal\menu_link_content\MenuLinkContentInterface;
@@ -12,9 +13,16 @@ use Drupal\menu_link_content\MenuLinkContentInterface;
 /**
  * Implements hook_vactory_menu_link_alter().
  *
- * Adds a key to each link and records the links it is called for.
+ * Adds a key to each link and records the links it is called for. The text
+ * of the link "Account link" gets the name of the current user: the change
+ * varies by user, declared in $cacheability.
  */
-function vactory_core_menu_link_test_vactory_menu_link_alter(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item) {
+function vactory_core_menu_link_test_vactory_menu_link_alter(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item, ?CacheableMetadata $cacheability = NULL) {
+  if ($link['text'] === 'Account link') {
+    $cacheability?->addCacheContexts(['user']);
+    $link['text'] .= ': ' . \Drupal::currentUser()->getAccountName();
+  }
+  $link['test_order'][] = 'vactory_core_menu_link_test';
   $link['test_alter'] = [
     'uuid' => $entity?->uuid(),
     'plugin_id' => $item->link->getPluginId(),

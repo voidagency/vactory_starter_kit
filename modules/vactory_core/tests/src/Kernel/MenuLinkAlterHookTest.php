@@ -2,9 +2,13 @@
 
 namespace Drupal\Tests\vactory_core\Kernel;
 
+use Drupal\Core\Menu\MenuTreeParameters;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\system\Entity\Menu;
+use Drupal\vactory_core_menu_link_test\MenuPlaceholder;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\vactory_dynamic_field\Traits\DeclaredDependenciesTrait;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -23,6 +27,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 class MenuLinkAlterHookTest extends KernelTestBase {
 
   use DeclaredDependenciesTrait;
+  use UserCreationTrait;
 
   // phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
 
@@ -193,6 +198,125 @@ class MenuLinkAlterHookTest extends KernelTestBase {
     $calls = $this->hookCalls();
     sort($calls);
     $this->assertSame(['Parent', 'Static link'], $calls);
+  }
+
+  /**
+   * A change per account, declared by the hook, is not served to another.
+   *
+   * The menu is cached with the element that shows it (Redmine #71389). The
+   * hook receives the cacheability of the link: the test module adds the
+   * user cache context when it puts the name of the account in a link. Both
+   * users have the same roles and permissions: only that context tells their
+   * menus apart (Redmine #73649).
+   */
+  public function testHookCacheabilityVariesTheCachedMenu(): void {
+    $this->addLink('Account link', 'internal:/', ['weight' => 0]);
+    // User 1 bypasses the access checks: not one of the users of the test.
+    $this->createUser();
+    $first = $this->createUser([], 'first_account');
+    $second = $this->createUser([], 'second_account');
+
+    $this->assertStringContainsString('[Account link: first_account]', $this->renderCachedMenuAs($first));
+    $html = $this->renderCachedMenuAs($second);
+    $this->assertStringContainsString('[Account link: second_account]', $html);
+    $this->assertStringNotContainsString('first_account', $html);
+    // Each account gets its own variant back from the cache.
+    $this->assertStringContainsString('[Account link: first_account]', $this->renderCachedMenuAs($first));
+    $this->assertStringContainsString('[Account link: second_account]', $this->renderCachedMenuAs($second));
+  }
+
+  /**
+   * Renders the menu in a template, with the render cache, as the given user.
+   *
+   * As a block or a template of a theme that calls simplify_menu(): the
+   * cacheability of the menu bubbles to the cached element.
+   */
+  protected function renderCachedMenuAs(AccountInterface $account): string {
+    $this->setCurrentUser($account);
+    $build = [
+      '#type' => 'inline_template',
+      '#template' => "{% for item in simplify_menu('" . static::MENU . "').menu_tree %}[{{ item.text }}]{% endfor %}",
+      '#cache' => ['keys' => ['vactory_core_menu_link_test', 'cached_menu']],
+    ];
+    return (string) $this->container->get('renderer')->renderInIsolation($build);
+  }
+
+  /**
+   * An implementation with the three parameters of 3.4.0 is still called.
+   *
+   * The implementations are called in the order ModuleHandler::alter() uses
+   * for the same hook: the cacheability parameter did not change which
+   * implementations run, nor their order (Redmine #73649).
+   */
+  public function testImplementationsOrderAndThreeParameterImplementation(): void {
+    $this->installWithDependencies(['vactory_core_menu_link_legacy_test']);
+    $this->addLink('Parent', 'internal:/', ['weight' => 0]);
+
+    $tree = $this->menuTree();
+    $this->assertSame([
+      'vactory_core_menu_link_legacy_test',
+      'vactory_core_menu_link_test',
+    ], $tree[0]['test_order'] ?? NULL);
+    $this->assertSame($this->alterOrder(), $tree[0]['test_order']);
+  }
+
+  /**
+   * Returns the order in which ModuleHandler::alter() calls the hook.
+   */
+  protected function alterOrder(): array {
+    $tree = $this->container->get('menu.link_tree');
+    $elements = $tree->load(static::MENU, new MenuTreeParameters());
+    $link = ['text' => ''];
+    $entity = NULL;
+    $item = reset($elements);
+    $this->container->get('module_handler')->alter('vactory_menu_link', $link, $entity, $item);
+    return $link['test_order'];
+  }
+
+  /**
+   * Two menus rendered at the same time, in placeholders, stay apart.
+   *
+   * A menu that varies per user is rendered in a placeholder; the core
+   * renders the placeholders in fibers, which suspend while a menu is built
+   * (loading of the link entities, path aliases) and resume in turns. The
+   * state of a build was kept in the shared simplify_menu.menu_items
+   * service: a build ended with the cacheability of the other one, or with
+   * none ("bubbleTreeCacheability(): Argument #1 must be of type
+   * CacheableMetadata, null given"). Each build now has its own state
+   * (Redmine #73649).
+   */
+  public function testInterleavedPlaceholderBuilds(): void {
+    $this->installWithDependencies(['path_alias']);
+    $this->installEntitySchema('path_alias');
+    Menu::create(['id' => 'vactory-core-alter-second', 'label' => 'Second'])->save();
+    $this->addLink('Account link', 'internal:/account', ['weight' => 0]);
+    $this->addLink('First menu', 'internal:/first-menu');
+    $this->addLink('Second menu', 'internal:/second-menu', [
+      'menu_name' => 'vactory-core-alter-second',
+      'weight' => 0,
+    ]);
+    $this->addLink('Other link', 'internal:/other-link', ['menu_name' => 'vactory-core-alter-second']);
+    $this->createUser();
+    $this->setCurrentUser($this->createUser([], 'placeholder_account'));
+
+    $lazy = fn (string $menu, string $label) => [
+      '#lazy_builder' => [MenuPlaceholder::class . '::build', [$menu, $label]],
+      '#create_placeholder' => TRUE,
+    ];
+    $build = [
+      'first' => $lazy(static::MENU, 'first'),
+      'second' => $lazy('vactory-core-alter-second', 'second'),
+    ];
+    $html = (string) $this->container->get('renderer')->renderRoot($build);
+
+    $this->assertMatchesRegularExpression('#<first>(.*)</first>#', $html);
+    $this->assertMatchesRegularExpression('#<second>(.*)</second>#', $html);
+    preg_match('#<first>(.*)</first>#', $html, $first);
+    preg_match('#<second>(.*)</second>#', $html, $second);
+    foreach (['[Account link: placeholder_account]', '[First menu]', '[Static link]'] as $text) {
+      $this->assertStringContainsString($text, $first[1]);
+    }
+    $this->assertSame('[Second menu][Other link]', $second[1]);
   }
 
 }

@@ -1,0 +1,19 @@
+<?php
+
+/**
+ * @file
+ * Implements the menu link hook with its three parameters of 3.4.0.
+ */
+
+use Drupal\Core\Menu\MenuLinkTreeElement;
+use Drupal\menu_link_content\MenuLinkContentInterface;
+
+/**
+ * Implements hook_vactory_menu_link_alter().
+ *
+ * Written as before the cacheability parameter: three parameters. Records
+ * the order of the implementations in the link.
+ */
+function vactory_core_menu_link_legacy_test_vactory_menu_link_alter(array &$link, ?MenuLinkContentInterface $entity, MenuLinkTreeElement $item) {
+  $link['test_order'][] = 'vactory_core_menu_link_legacy_test';
+}
