@@ -16,14 +16,18 @@ use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Render\RenderContext;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\vactory_private_files_decoupled\VactoryPrivateFilesServices;
+use Drupal\webform\WebformInterface;
+use Psr\Log\LoggerAwareInterface;
+use Psr\Log\LoggerAwareTrait;
 
 /**
  * Simplifies the process of generating an API version of a webform.
  *
  * @api
  */
-class Webform {
+class Webform implements LoggerAwareInterface {
 
+  use LoggerAwareTrait;
   use WebformTermReferenceTrait;
 
   /**
@@ -148,10 +152,25 @@ class Webform {
    *   The webform id.
    *
    * @return array
-   *   The JSON structure of the requested resource.
+   *   The JSON structure of the requested resource; empty, and logged, when
+   *   the webform is not on the site.
    */
   public function normalize($webform_id) {
-    $this->webform = WebformEntity::load($webform_id);
+    $webform = is_string($webform_id) || is_int($webform_id) ? WebformEntity::load($webform_id) : NULL;
+    $this->webform = $webform instanceof WebformInterface ? $webform : NULL;
+    if ($this->webform === NULL) {
+      // A block or a dynamic field can target a webform that is not on the
+      // site (deleted, or its config not shipped): the page answers all the
+      // same, the component has no elements (Redmine #73645).
+      $this->formWithTestsValues = [];
+      // Set by the service definition; a definition of a project without the
+      // call keeps working.
+      $logger = $this->logger ?? \Drupal::logger('vactory_decoupled_webform');
+      $logger->warning('Webform "@webform_id" not found: its component is rendered without elements.', [
+        '@webform_id' => is_scalar($webform_id) ? (string) $webform_id : get_debug_type($webform_id),
+      ]);
+      return [];
+    }
     if ($this->checkIfWeShouldPrepareTestsValues()) {
       $webformAux = $this->webform;
       $this->formWithTestsValues = $this->renderer->executeInRenderContext(new RenderContext(), static function () use ($webformAux) {
@@ -180,7 +199,7 @@ class Webform {
    * Return draft settings to schema.
    */
   public function draftSettingsToSchema() {
-    if ($this->currentUser->isAnonymous()) {
+    if ($this->webform === NULL || $this->currentUser->isAnonymous()) {
       return [];
     }
     $webform_settings = $this->webform->getSettings();
@@ -240,7 +259,7 @@ class Webform {
     }
 
     if (array_key_exists('pages', $schema)) {
-      $webform_settings = $this->webform->getSettings();
+      $webform_settings = $this->webform?->getSettings() ?? [];
       $schema['pages']['webform_preview']['preview']['enable'] = isset($webform_settings['preview']) && !empty($webform_settings['preview']) ? $webform_settings['preview'] > 0 : FALSE;
       $schema['pages']['webform_preview']['preview']['label'] = isset($webform_settings['preview_label']) && !empty($webform_settings['preview_label']) ? $webform_settings['preview_label'] : '';
       $schema['pages']['webform_preview']['preview']['title'] = isset($webform_settings['preview_title']) && !empty($webform_settings['preview_title']) ? $webform_settings['preview_title'] : '';
@@ -351,7 +370,7 @@ class Webform {
    */
   public function resetButtonToUiSchema() {
     $properties = [];
-    $properties['hidden'] = !$this->webform->getSetting('form_reset');
+    $properties['hidden'] = !$this->webform?->getSetting('form_reset');
     // phpcs:ignore -- translation context unchanged, existing translations kept.
     $properties['text'] = t('Reset');
     return $properties;
@@ -626,7 +645,7 @@ class Webform {
   private function checkIfWeShouldPrepareTestsValues() {
     $query = \Drupal::request()->query->all()["q"] ?? [];
     $query = is_array($query) ? $query : [];
-    return !in_array($this->webform->id(), self::WEBFORM_TESTS_EXCLUDED) && isset($query["test"]);
+    return $this->webform !== NULL && !in_array($this->webform->id(), self::WEBFORM_TESTS_EXCLUDED) && isset($query["test"]);
   }
 
   /**
