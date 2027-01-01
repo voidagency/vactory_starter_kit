@@ -57,14 +57,14 @@ class OtpMailDefaultsUpdateTest extends KernelTestBase {
   }
 
   /**
-   * An empty subject, an empty body and a zero cooldown are set.
+   * An empty subject, an empty body and an empty cooldown are set.
    */
   public function testEmptyValuesAreSet(): void {
     $this->writeSettings([
       'from' => 'Site',
       'url' => 'https://sms.example.com/send',
       'api_key' => '',
-      'cooldown' => 0,
+      'cooldown' => '',
       'default_sms_body' => '',
       'default_mail_subject' => '',
       'default_mail_body' => '',
@@ -128,6 +128,19 @@ class OtpMailDefaultsUpdateTest extends KernelTestBase {
       'default_mail_subject' => 'Mon code',
       'default_mail_body' => ['value' => 'Votre code : !otp', 'format' => 'plain_text'],
     ], $this->readSettings());
+  }
+
+  /**
+   * A cooldown of 0, set by the site to keep no delay, is not changed.
+   */
+  public function testZeroCooldownIsKept(): void {
+    foreach ([0, '0'] as $cooldown) {
+      $this->writeSettings(['from' => 'Site', 'cooldown' => $cooldown]);
+      vactory_otp_update_10003();
+      $settings = $this->readSettings();
+      $this->assertEquals(0, $settings['cooldown']);
+      $this->assertNotEmpty($settings['default_mail_subject'], 'The empty subject is still set.');
+    }
   }
 
   /**

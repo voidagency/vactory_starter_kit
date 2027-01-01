@@ -117,8 +117,8 @@ function vactory_otp_update_10003() {
     $set[] = 'default_mail_body';
   }
 
-  $cooldown = $config->get('cooldown');
-  if (!is_numeric($cooldown) || (int) $cooldown <= 0) {
+  // 0 is a value of the settings form, no delay between two codes: kept.
+  if (!is_numeric($config->get('cooldown'))) {
     $config->set('cooldown', 60);
     $set[] = 'cooldown';
   }
