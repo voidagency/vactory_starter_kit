@@ -122,6 +122,9 @@ services:
   vactory_decoupled.password_grant_user_repository:
     class: Drupal\vactory_decoupled\OAuth2\PasswordGrantUserRepository
     decorates: simple_oauth_password_grant.repositories.user
+    # Without simple_oauth_password_grant there is no password grant to
+    # guard: the decorator is left out instead of breaking the container.
+    decoration_on_invalid: ignore
     public: false
     arguments:
       - '@vactory_decoupled.password_grant_user_repository.inner'
