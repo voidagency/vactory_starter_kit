@@ -5,6 +5,26 @@
  * Install and update functions for vactory_decoupled_router.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+use Drupal\vactory_decoupled_router\Hook\VactoryDecoupledRouterRequirements;
+
+/**
+ * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run VactoryDecoupledRouterRequirements::runtime()
+ * instead; this function is kept for earlier versions (Redmine #73607).
+ */
+#[LegacyRequirementsHook]
+function vactory_decoupled_router_requirements($phase) {
+  if ($phase !== 'runtime') {
+    return [];
+  }
+  $requirements = new VactoryDecoupledRouterRequirements(
+    \Drupal::service('entity_type.manager'),
+  );
+  return $requirements->runtime();
+}
+
 /**
  * Router: create the list of entity types resolved as pages (node).
  */
