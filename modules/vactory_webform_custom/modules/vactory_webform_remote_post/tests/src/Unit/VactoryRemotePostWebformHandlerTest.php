@@ -76,7 +76,7 @@ class VactoryRemotePostWebformHandlerTest extends UnitTestCase {
     $this->webform->method('toLink')->willReturn($link);
 
     $renderer = $this->createMock(RendererInterface::class);
-    $renderer->method('renderPlain')->willReturnCallback(fn(array $build) => $build['#markup']);
+    $renderer->method('renderInIsolation')->willReturnCallback(fn(array $build) => $build['#markup']);
     $container = new ContainerBuilder();
     $container->set('renderer', $renderer);
     $container->set('messenger', $this->messenger);

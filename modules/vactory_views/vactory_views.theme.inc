@@ -25,7 +25,7 @@ function template_preprocess_vactory_views_slider(array &$variables) {
   $variables['attributes']['class'][] = 'slick-use-equal-height';
 
   // Attached to the variables, the library bubbles up to the page (it was
-  // lost in a separate renderPlain() call, Redmine #73204).
+  // lost in a separate renderPlain call, Redmine #73204).
   $variables['#attached']['library'][] = 'vactory_views/slider';
   template_preprocess_views_view_unformatted($variables);
 }
@@ -75,7 +75,7 @@ function template_preprocess_vactory_views_masonry(array &$variables) {
   $variables['attributes']['class'][] = 'row';
 
   // Attached to the variables, the library bubbles up to the page (it was
-  // lost in a separate renderPlain() call, Redmine #73204).
+  // lost in a separate renderPlain call, Redmine #73204).
   $variables['#attached']['library'][] = 'vactory_views/masonry';
   template_preprocess_views_view_unformatted($variables);
 }

@@ -169,7 +169,7 @@ class VactoryOtpService {
       '#body' => $message_body,
     ];
 
-    $mail_body = \Drupal::service('renderer')->renderPlain($theme_body);
+    $mail_body = \Drupal::service('renderer')->renderInIsolation($theme_body);
     $params['message'] = $mail_body;
     $params['subject'] = $subject;
     $params['options']['title'] = $subject;
@@ -343,7 +343,7 @@ class VactoryOtpService {
       '#body' => $message_body,
     ];
 
-    $mail_body = \Drupal::service('renderer')->renderPlain($theme_body);
+    $mail_body = \Drupal::service('renderer')->renderInIsolation($theme_body);
     $params['message'] = $mail_body;
     $params['subject'] = $subject;
     $params['options']['title'] = $subject;
