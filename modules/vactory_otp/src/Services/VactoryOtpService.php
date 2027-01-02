@@ -158,6 +158,10 @@ class VactoryOtpService {
       $otp = random_int(10000, 99999);
     }
 
+    // The default body holds the code token: replace it, as sendMailOtp()
+    // does, so that the raw token is not shown in the mail.
+    $mail_body = str_replace("!otp", $otp, $mail_body);
+
     $message_body = [
       'text' => $mail_body,
       'subject' => $subject,
@@ -330,6 +334,8 @@ class VactoryOtpService {
     if (empty($otp)) {
       $otp = random_int(10000, 99999);
     }
+    // The default subject and body hold the code token: replace it.
+    $subject = str_replace("!otp", $otp, (string) $subject);
     $mail_body = str_replace("!otp", $otp, $mail_body);
     $mail_body['value'] = $this->token->replace($mail_body['value']);
 
