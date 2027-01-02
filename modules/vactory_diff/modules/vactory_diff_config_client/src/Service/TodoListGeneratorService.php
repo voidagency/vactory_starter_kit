@@ -53,7 +53,7 @@ class TodoListGeneratorService {
     FeatureDetectionService $feature_detection,
     ConfigComparisonService $comparison_service,
     LoggerChannelFactoryInterface $logger_factory,
-    ModuleInstallationService $module_installation
+    ModuleInstallationService $module_installation,
   ) {
     $this->featureDetection = $feature_detection;
     $this->comparisonService = $comparison_service;

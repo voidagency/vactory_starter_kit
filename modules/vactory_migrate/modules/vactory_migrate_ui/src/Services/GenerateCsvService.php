@@ -10,7 +10,7 @@ class GenerateCsvService {
   /**
    * Function qui permet de générer fichier csv.
    */
-  function generateCsv($header, $data, $delimiter, $file_name, $file_path) {
+  public function generateCsv($header, $data, $delimiter, $file_name, $file_path) {
     if (!file_exists($file_path)) {
       mkdir($file_path, 0777, TRUE);
     }

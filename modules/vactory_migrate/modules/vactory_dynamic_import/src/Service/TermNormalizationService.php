@@ -22,12 +22,10 @@ class TermNormalizationService {
   protected PhpTransliteration $transliteration;
 
   /**
-   * Construct.
+   * Constructs the term normalization service.
    *
    * @param \Drupal\Core\Transliteration\PhpTransliteration $transliteration
-   *   The Transliteration service.
-   *
-   * @return void
+   *   The transliteration service.
    */
   public function __construct(PhpTransliteration $transliteration) {
     $this->transliteration = $transliteration;
