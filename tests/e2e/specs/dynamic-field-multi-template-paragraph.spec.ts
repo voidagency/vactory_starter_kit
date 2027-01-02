@@ -3,6 +3,7 @@ import {
   anonymousApi, capturer, cleanupContent, dialogButton, fixtureScript, newPage, nidByTitle, phpJson, requireDrush,
   savePage, storageState, topDialog, waitAjax, watch, type Watcher,
 } from '../lib/dynamic-field';
+import { jsonapiUrl } from '../lib/router-client';
 
 /**
  * Parcours : champ dynamique à plusieurs valeurs, paragraphe « multi
@@ -132,7 +133,7 @@ test('champ à plusieurs valeurs : deux templates dans un onglet, enregistrés d
     try {
       const router = await (await api.get(`/en/api/router?path=${encodeURIComponent(alias)}`)).json();
       const params = new URLSearchParams({ include: 'field_vactory_paragraphs,field_vactory_paragraphs.field_vactory_paragraph_tab' });
-      const res = await api.get(`${router.jsonapi.individual}${router.jsonapi.individual.includes('?') ? '&' : '?'}${params}`);
+      const res = await api.get(jsonapiUrl(router, '', params));
       expect(res.status()).toBe(200);
       const body = await res.json();
       const tab = (body.included || []).find((i: any) => i.type === 'paragraph--vactory_paragraph_tab');

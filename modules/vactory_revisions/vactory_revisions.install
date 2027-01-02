@@ -30,10 +30,34 @@ function vactory_revisions_install() {
       'weight' => 0,
     ]);
   $entity_types = \Drupal::entityTypeManager()->getDefinitions();
-  $entity_type_ids = array_keys($entity_types);
-  unset($entity_type_ids['vactory_revision'], $entity_type_ids['notifications_entity']);
+  // array_keys() returns numeric keys: unset() on the entity type ids was a
+  // no-op and the field was installed for every entity type, including the
+  // two that hook_entity_base_field_info() does not define it for
+  // (Redmine #71781).
+  $entity_type_ids = array_diff(array_keys($entity_types), ['vactory_revision', 'notifications_entity']);
   foreach ($entity_type_ids as $entity_type_id) {
-    $entity_definition_manager->installFieldStorageDefinition('last_contributor', $entity_type_id, 'vactory_revisions', $field_definition);
+    // installFieldStorageDefinition() sets the target entity type on the
+    // definition: pass a copy, or every entity type would share the last one.
+    $entity_definition_manager->installFieldStorageDefinition('last_contributor', $entity_type_id, 'vactory_revisions', clone $field_definition);
+  }
+}
+
+/**
+ * Uninstall the last_contributor field where it is not defined.
+ *
+ * The install hook installed the field for every entity type, including
+ * vactory_revision and notifications_entity, which
+ * hook_entity_base_field_info() does not define it for: the status report
+ * showed "The Last contributor field needs to be uninstalled" for both
+ * (Redmine #71781).
+ */
+function vactory_revisions_update_10001() {
+  $entity_definition_update_manager = \Drupal::entityDefinitionUpdateManager();
+  foreach (['notifications_entity', 'vactory_revision'] as $entity_type_id) {
+    $storage_definition = $entity_definition_update_manager->getFieldStorageDefinition('last_contributor', $entity_type_id);
+    if ($storage_definition !== NULL) {
+      $entity_definition_update_manager->uninstallFieldStorageDefinition($storage_definition);
+    }
   }
 }
 

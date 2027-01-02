@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { test, expect, request, type Page, type Locator, type APIRequestContext } from '@playwright/test';
+import { jsonapiUrl } from '../lib/router-client';
 
 /**
  * Parcours contributeur : champs WYSIWYG (CKEditor 5, `text_format`) dans la
@@ -168,7 +169,7 @@ async function frontWidgetData(api: APIRequestContext, nid: string) {
     include: 'field_vactory_paragraphs',
     'fields[paragraph--vactory_component]': 'field_vactory_component',
   });
-  const res = await api.get(`${r.jsonapi.individual}?${params}`);
+  const res = await api.get(jsonapiUrl(r, '', params));
   expect(res.status(), 'JSON:API du nœud').toBe(200);
   const body = await res.json();
   const para = (body.included || []).find((i: any) => i.type === 'paragraph--vactory_component');

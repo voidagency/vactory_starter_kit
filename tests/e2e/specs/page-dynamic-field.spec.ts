@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { test, expect, request, type Page, type Locator, type APIRequestContext } from '@playwright/test';
+import { jsonapiUrl } from '../lib/router-client';
 
 /**
  * Parcours contributeur : créer puis modifier une page (vactory_page) avec un
@@ -99,13 +100,13 @@ async function frontNodeJson(api: APIRequestContext, alias: string) {
   const router = await api.get(`/en/api/router?path=${encodeURIComponent(alias)}`);
   expect(router.status(), 'routeur /api/router').toBe(200);
   const r = await router.json();
-  expect(r.jsonapi?.individual, 'jsonapi.individual du routeur').toBeTruthy();
+  expect(r.jsonapi?.path, 'jsonapi.path du routeur').toBeTruthy();
   const params = new URLSearchParams({
     include: 'field_vactory_paragraphs',
     'fields[node--vactory_page]': 'title,field_vactory_paragraphs',
     'fields[paragraph--vactory_component]': 'drupal_internal__id,field_vactory_component,field_vactory_title',
   });
-  const res = await api.get(`${r.jsonapi.individual}?${params}`);
+  const res = await api.get(jsonapiUrl(r, '', params));
   expect(res.status(), 'JSON:API du nœud').toBe(200);
   const body = await res.json();
   const para = (body.included || []).find((i: any) => i.type === 'paragraph--vactory_component');
