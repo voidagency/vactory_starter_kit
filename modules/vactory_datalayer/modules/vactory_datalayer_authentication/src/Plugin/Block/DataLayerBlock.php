@@ -31,7 +31,7 @@ class DataLayerBlock extends BlockBase implements BlockPluginInterface {
       "#cache" => ["max-age" => 0],
       '#attached' => [
         'drupalSettings' => [
-          'properties' => isset($props) ? $props : NULL,
+          'properties' => $props ?? NULL,
         ],
         'library' => [
           'vactory_datalayer_authentication/vactory_datalayer_authentication.script',
@@ -53,13 +53,13 @@ class DataLayerBlock extends BlockBase implements BlockPluginInterface {
     $form['datalayer_properties_connected'] = [
       '#type' => 'textarea',
       '#title' => t('DataLayer authentication properties for connected users'),
-      '#default_value' => isset($config['datalayer_properties_connected']) ? $config['datalayer_properties_connected'] : '',
+      '#default_value' => $config['datalayer_properties_connected'] ?? '',
     ];
 
     $form['datalayer_properties_no_connected'] = [
       '#type' => 'textarea',
       '#title' => t('DataLayer authentication properties for no connected users'),
-      '#default_value' => isset($config['datalayer_properties_no_connected']) ? $config['datalayer_properties_no_connected'] : '',
+      '#default_value' => $config['datalayer_properties_no_connected'] ?? '',
     ];
 
     $form['token_tree'] = $this->getTokenTree();
@@ -87,7 +87,7 @@ class DataLayerBlock extends BlockBase implements BlockPluginInterface {
     ];
     return [
       '#type' => 'markup',
-      '#markup' => \Drupal::service('renderer')->renderPlain($token_tree),
+      '#markup' => \Drupal::service('renderer')->renderInIsolation($token_tree),
     ];
   }
 

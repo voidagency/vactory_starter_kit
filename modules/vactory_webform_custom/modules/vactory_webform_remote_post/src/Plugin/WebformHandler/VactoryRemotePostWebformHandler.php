@@ -875,7 +875,7 @@ class VactoryRemotePostWebformHandler extends WebformHandlerBase {
    * @param string $type
    *   The type of message to be displayed to the end use.
    */
-  protected function debug($message, $state, $request_url, $request_method, $request_type, $request_options, ResponseInterface $response = NULL, $type = 'warning') {
+  protected function debug($message, $state, $request_url, $request_method, $request_type, $request_options, ?ResponseInterface $response = NULL, $type = 'warning') {
     if (empty($this->configuration['debug'])) {
       return;
     }
@@ -1022,7 +1022,7 @@ class VactoryRemotePostWebformHandler extends WebformHandlerBase {
       '#markup' => $message,
     ];
 
-    $this->messenger()->addMessage(\Drupal::service('renderer')->renderPlain($build), $type);
+    $this->messenger()->addMessage(\Drupal::service('renderer')->renderInIsolation($build), $type);
   }
 
   /**
@@ -1079,7 +1079,7 @@ class VactoryRemotePostWebformHandler extends WebformHandlerBase {
       $build_message = [
         '#markup' => $this->replaceTokens($custom_response_message, $this->getWebform(), $token_data),
       ];
-      $this->messenger()->addError(\Drupal::service('renderer')->renderPlain($build_message));
+      $this->messenger()->addError(\Drupal::service('renderer')->renderInIsolation($build_message));
     }
     else {
       $this->messageManager->display(WebformMessageManagerInterface::SUBMISSION_EXCEPTION_MESSAGE, 'error');
@@ -1126,10 +1126,13 @@ class VactoryRemotePostWebformHandler extends WebformHandlerBase {
   /**
    * {@inheritdoc}
    */
-  protected function buildTokenTreeElement(array $token_types = [
-    'webform',
-    'webform_submission',
-  ], $description = NULL) {
+  protected function buildTokenTreeElement(
+    array $token_types = [
+      'webform',
+      'webform_submission',
+    ],
+    $description = NULL,
+  ) {
     $description = $description ?: $this->t('Use [webform_submission:values:ELEMENT_KEY:raw] to get plain text values.');
     return parent::buildTokenTreeElement($token_types, $description);
   }

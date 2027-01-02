@@ -587,7 +587,7 @@ class AppointmentSubmitForm extends FormBase {
         '#theme' => 'appointment_adviser_preview',
         '#user' => $user,
       ];
-      $options[$user->id()] = $renderer->renderPlain($adviser_preview);
+      $options[$user->id()] = $renderer->renderInIsolation($adviser_preview);
     }
     $existing_values = $form_state->get('existing_values');
     $existing_adviser = isset($existing_values[$current_page]) ? $existing_values[$current_page]['adviser'] : '';
@@ -597,7 +597,7 @@ class AppointmentSubmitForm extends FormBase {
         '#type' => 'radios',
         '#options' => $options,
         '#validated' => TRUE,
-        '#default_value' => isset($values_storage[$current_page]['adviser']) ? $values_storage[$current_page]['adviser'] : $existing_adviser,
+        '#default_value' => $values_storage[$current_page]['adviser'] ?? $existing_adviser,
         '#attributes' => [
           'class' => ['select-adviser-radio', 'hidden-radio'],
         ],
@@ -632,7 +632,7 @@ class AppointmentSubmitForm extends FormBase {
   public function getDatePage(array &$form, FormStateInterface $form_state, $current_page, $values_storage) {
     // Page title.
     $form['title'] = $this->setPageTitle(t("Choisissez le jour et l'heure de votre rendez-vous"));
-    $appointment_date = isset($values_storage[$current_page]['appointment_date']) ? $values_storage[$current_page]['appointment_date'] : NULL;
+    $appointment_date = $values_storage[$current_page]['appointment_date'] ?? NULL;
     $form['calendar'] = [
       '#type' => 'markup',
       '#markup' => '<div id="calendar" class=" py-2 px-1 px-md-2 bg-white border border-primary shadow rounded"></div>',
@@ -674,7 +674,7 @@ class AppointmentSubmitForm extends FormBase {
     $form['last_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Last name'),
-      '#default_value' => isset($values_storage[$current_page]['last_name']) ? $values_storage[$current_page]['last_name'] : $last_name,
+      '#default_value' => $values_storage[$current_page]['last_name'] ?? $last_name,
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -687,7 +687,7 @@ class AppointmentSubmitForm extends FormBase {
     $form['first_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('First name'),
-      '#default_value' => isset($values_storage[$current_page]['first_name']) ? $values_storage[$current_page]['first_name'] : $first_name,
+      '#default_value' => $values_storage[$current_page]['first_name'] ?? $first_name,
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -700,7 +700,7 @@ class AppointmentSubmitForm extends FormBase {
     $form['phone'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Phone'),
-      '#default_value' => isset($values_storage[$current_page]['phone']) ? $values_storage[$current_page]['phone'] : $phone,
+      '#default_value' => $values_storage[$current_page]['phone'] ?? $phone,
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -713,7 +713,7 @@ class AppointmentSubmitForm extends FormBase {
     $form['email'] = [
       '#type' => 'email',
       '#title' => $this->t('Email'),
-      '#default_value' => isset($values_storage[$current_page]['email']) ? $values_storage[$current_page]['email'] : $email,
+      '#default_value' => $values_storage[$current_page]['email'] ?? $email,
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -734,7 +734,7 @@ class AppointmentSubmitForm extends FormBase {
     ];
     $block_content = $this->getGeneralConditions();
     $form['conditions_generales'] = [
-      '#markup' => \Drupal::service('renderer')->renderPlain($block_content),
+      '#markup' => \Drupal::service('renderer')->renderInIsolation($block_content),
     ];
     $form['form_wrapper_closer'] = [
       '#type' => 'markup',

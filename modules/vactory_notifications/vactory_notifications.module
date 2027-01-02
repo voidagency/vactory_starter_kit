@@ -72,6 +72,7 @@ function vactory_notifications_node_presave(EntityInterface $entity) {
 /**
  * Generate notification for given entity.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function vactory_notification_generate($entity) {
   $notification_manager = \Drupal::service('vactory_notifications.manager');
   $notification_config = \Drupal::config('vactory_notifications.settings');
@@ -479,6 +480,7 @@ function vactory_notifications_preprocess_views_view_fields__notifications(&$var
 /**
  * Function providing the site token tree link.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function get_token_tree() {
   $token_tree = [
     '#theme' => 'token_tree_link',
@@ -487,7 +489,7 @@ function get_token_tree() {
   ];
   return [
     '#type' => 'markup',
-    '#markup' => \Drupal::service('renderer')->renderPlain($token_tree),
+    '#markup' => \Drupal::service('renderer')->renderInIsolation($token_tree),
   ];
 }
 
@@ -506,6 +508,7 @@ function vactory_notifications_batch_delete($ids, &$context) {
 /**
  * Implements batch finished callback.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function vactory_notification_clean_finished($success, $results, $operations) {
   $console_output = new ConsoleOutput();
   if ($success) {
@@ -557,6 +560,7 @@ function vactory_notifications_entity_access(EntityInterface $entity, $operation
 /**
  * Can send notification based on user roles.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function can_send_notifications_based_user_roles($bundle) {
   if (\Drupal::moduleHandler()
     ->moduleExists('vactory_notifications_role_based')) {
@@ -569,6 +573,7 @@ function can_send_notifications_based_user_roles($bundle) {
 /**
  * Process mail queue items with batch API.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function process_notification_mail_queue() {
   $queue = \Drupal::queue('vactory_notification_mail_queue');
   $queue_worker = \Drupal::service('plugin.manager.queue_worker')

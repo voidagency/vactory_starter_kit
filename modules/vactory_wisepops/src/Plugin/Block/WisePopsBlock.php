@@ -30,8 +30,8 @@ class WisePopsBlock extends BlockBase implements BlockPluginInterface {
       "#cache" => ["max-age" => 0],
       '#attached' => [
         'drupalSettings' => [
-          'key' => isset($config['wisepops_id']) ? $config['wisepops_id'] : '',
-          'properties' => isset($props) ? $props : NULL,
+          'key' => $config['wisepops_id'] ?? '',
+          'properties' => $props ?? NULL,
         ],
         'library' => [
           'vactory_wisepops/vactory_wisepops.script',
@@ -53,14 +53,14 @@ class WisePopsBlock extends BlockBase implements BlockPluginInterface {
     $form['wisepops_id'] = [
       '#type' => 'textfield',
       '#title' => t('Wisepops ID'),
-      '#default_value' => isset($config['wisepops_id']) ? $config['wisepops_id'] : '',
+      '#default_value' => $config['wisepops_id'] ?? '',
       '#required' => TRUE,
     ];
 
     $form['wisepops_properties'] = [
       '#type' => 'textarea',
       '#title' => t('Wisepops Properties'),
-      '#default_value' => isset($config['wisepops_properties']) ? $config['wisepops_properties'] : '',
+      '#default_value' => $config['wisepops_properties'] ?? '',
     ];
 
     $form['token_tree'] = $this->getTokenTree();
@@ -88,7 +88,7 @@ class WisePopsBlock extends BlockBase implements BlockPluginInterface {
     ];
     return [
       '#type' => 'markup',
-      '#markup' => \Drupal::service('renderer')->renderPlain($token_tree),
+      '#markup' => \Drupal::service('renderer')->renderInIsolation($token_tree),
     ];
   }
 

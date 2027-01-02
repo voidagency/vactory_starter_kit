@@ -373,7 +373,7 @@ class VactorySubscribeToFormation extends FormBase {
         '#theme' => 'vactory_academy_agency_types',
         '#content' => $content,
       ];
-      $options[$type] = $renderer->renderPlain($formation_type_preview);
+      $options[$type] = $renderer->renderInIsolation($formation_type_preview);
     }
     // Page title.
     $form['title'] = $this->setPageTitle($this->t('Formations et Webinars'));
@@ -385,7 +385,7 @@ class VactorySubscribeToFormation extends FormBase {
       '#type' => 'radios',
       '#options' => $options,
       '#validated' => TRUE,
-      '#default_value' => isset($values_storage[$current_page]['adviser']) ? $values_storage[$current_page]['adviser'] : $existing_adviser,
+      '#default_value' => $values_storage[$current_page]['adviser'] ?? $existing_adviser,
       '#attributes' => [
         'class' => ['select-formation-radio', 'hidden-radio'],
       ],
@@ -434,7 +434,7 @@ class VactorySubscribeToFormation extends FormBase {
       $form['agency_academies'] = [
         '#type' => 'radios',
         '#options' => $options,
-        '#default_value' => isset($values_storage[$current_page]['agency_academies']) ? $values_storage[$current_page]['agency_academies'] : '',
+        '#default_value' => $values_storage[$current_page]['agency_academies'] ?? '',
         '#validated' => TRUE,
         '#required' => TRUE,
         '#attributes' => [
@@ -507,10 +507,10 @@ class VactorySubscribeToFormation extends FormBase {
         'title' => $title,
         'nb_place' => $nb_place,
         'date' => $date,
-        'enseignant_full_name' => isset($enseignant_full_name) ? $enseignant_full_name : NULL,
+        'enseignant_full_name' => $enseignant_full_name ?? NULL,
         'description' => $description,
         'node_id' => $nid,
-        'module_name' => isset($module_name) ? $module_name : NULL,
+        'module_name' => $module_name ?? NULL,
       ];
       // Get the academy node preview.
       $course_preview = [
@@ -518,7 +518,7 @@ class VactorySubscribeToFormation extends FormBase {
         '#content' => $content,
       ];
       // Add academy node to user select options.
-      $options[$nid] = $renderer->renderPlain($course_preview);
+      $options[$nid] = $renderer->renderInIsolation($course_preview);
     }
     return $options;
   }
@@ -543,7 +543,7 @@ class VactorySubscribeToFormation extends FormBase {
     $form['last_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Nom'),
-      '#default_value' => isset($values_storage[$current_page]['last_name']) ? $values_storage[$current_page]['last_name'] : '',
+      '#default_value' => $values_storage[$current_page]['last_name'] ?? '',
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -556,7 +556,7 @@ class VactorySubscribeToFormation extends FormBase {
     $form['first_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Prénom'),
-      '#default_value' => isset($values_storage[$current_page]['first_name']) ? $values_storage[$current_page]['first_name'] : '',
+      '#default_value' => $values_storage[$current_page]['first_name'] ?? '',
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -569,7 +569,7 @@ class VactorySubscribeToFormation extends FormBase {
     $form['phone'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Téléphone'),
-      '#default_value' => isset($values_storage[$current_page]['phone']) ? $values_storage[$current_page]['phone'] : '',
+      '#default_value' => $values_storage[$current_page]['phone'] ?? '',
       '#required' => TRUE,
       '#attributes' => [
         'class' => [
@@ -582,7 +582,7 @@ class VactorySubscribeToFormation extends FormBase {
     $form['email'] = [
       '#type' => 'email',
       '#title' => $this->t('Email'),
-      '#default_value' => isset($values_storage[$current_page]['email']) ? $values_storage[$current_page]['email'] : '',
+      '#default_value' => $values_storage[$current_page]['email'] ?? '',
       '#attributes' => [
         'class' => [
           'prefix-icon-mail',
@@ -602,7 +602,7 @@ class VactorySubscribeToFormation extends FormBase {
     ];
     $block_content = $this->getGeneralConditions();
     $form['conditions_generales'] = [
-      '#markup' => \Drupal::service('renderer')->renderPlain($block_content),
+      '#markup' => \Drupal::service('renderer')->renderInIsolation($block_content),
     ];
     $form['form_wrapper_closer'] = [
       '#type' => 'markup',

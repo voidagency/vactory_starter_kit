@@ -98,7 +98,7 @@ class QuizCertificatSettingsForm extends ConfigFormBase {
   }
 
   /**
-   * @inheritDoc
+   * {@inheritDoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
     $enable_email = $form_state->getValue('enable_email');
@@ -141,7 +141,7 @@ class QuizCertificatSettingsForm extends ConfigFormBase {
     ];
     return [
       '#type' => 'markup',
-      '#markup' => \Drupal::service('renderer')->renderPlain($token_tree),
+      '#markup' => \Drupal::service('renderer')->renderInIsolation($token_tree),
     ];
   }
 

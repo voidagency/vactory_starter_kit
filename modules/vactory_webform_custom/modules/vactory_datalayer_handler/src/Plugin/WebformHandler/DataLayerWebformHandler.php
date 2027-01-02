@@ -38,7 +38,7 @@ class DataLayerWebformHandler extends WebformHandlerBase {
     $options = [];
     $elements = $this->getWebform()->getElementsInitializedFlattenedAndHasValue();
     foreach ($elements as $element_key => $element) {
-      $options[$element_key] = (isset($element['#title']) ? $element['#title'] : '');
+      $options[$element_key] = ($element['#title'] ?? '');
     }
     $form['event'] = [
       '#type' => 'textfield',
@@ -125,7 +125,7 @@ class DataLayerWebformHandler extends WebformHandlerBase {
         '#children' => '<script>dataLayer = [' . json_encode($layerDataAttributes) . ']; document.querySelector(".messages > script").parentNode.style.display = \'none\';</script>',
       ];
 
-      $this->messenger()->addMessage(\Drupal::service('renderer')->renderPlain($build), 'success');
+      $this->messenger()->addMessage(\Drupal::service('renderer')->renderInIsolation($build), 'success');
     }
   }
 

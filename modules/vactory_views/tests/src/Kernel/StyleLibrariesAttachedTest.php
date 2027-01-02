@@ -14,9 +14,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * The slider and masonry styles attach their library to the rendered view.
  *
  * The preprocess functions attached the libraries to a separate array
- * rendered by renderPlain(): the attachments stayed in that render and never
- * reached the page, so slider.js and masonry.js were not loaded
- * (Redmine #73204).
+ * rendered by a separate renderPlain call: the attachments stayed in
+ * that render and never reached the page, so slider.js and masonry.js
+ * were not loaded (Redmine #73204).
  *
  * @group vactory_views
  */
