@@ -41,7 +41,8 @@ class OtpExpirationUpdateTest extends KernelTestBase {
   public function testUpdatePending(): void {
     $registry = $this->container->get('update.update_hook_registry');
     $registry->setInstalledVersion('vactory_otp', 10001);
-    $this->assertSame([10002], array_values(array_filter(
+    // 10003: default mail subject, body and cooldown (Redmine #73622).
+    $this->assertSame([10002, 10003], array_values(array_filter(
       $registry->getAvailableUpdates('vactory_otp'),
       fn (int $version) => $version > 10001,
     )));
