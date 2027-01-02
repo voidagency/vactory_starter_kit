@@ -26,8 +26,11 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *   the 404 of the back end: an API client or the proxy of a front got a
  *   redirect to the front instead (Redmine #72273).
  * - Any HTML page requested on the media domain (host of BASE_MEDIA_URL) or
- *   on an "api." domain redirects to the "not found" page of the front. The
- *   media domain redirect can be turned off by a site:
+ *   on an "api." domain redirects to the "not found" page of the front,
+ *   except the pages of the back office (administration, accounts, second
+ *   factor, OAuth, private space, webform and comment edit forms): a site
+ *   whose back office is served on one of these domains keeps its pages
+ *   (Redmine #73583). The media domain redirect can be turned off by a site:
  *   vactory_decoupled.settings:redirect_media_domain set to FALSE.
  *
  * A file path is never redirected: a missing file stays a 404 of the back
@@ -73,6 +76,61 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
    */
   protected const JSON_TYPES = ['application/json', 'application/vnd.api+json'];
 
+  /**
+   * First path segments of the pages of the back office.
+   *
+   * The pages of the administration, of the accounts, of the second factor,
+   * of OAuth, and the technical routes of the back end are served by Drupal
+   * itself, also on the media domain or on an "api." domain: a site whose
+   * back office is served on one of these domains keeps its pages (Redmine
+   * #73583).
+   */
+  public const BACKOFFICE_PREFIXES = [
+    'admin',
+    'user',
+    'tfa',
+    'oauth',
+    'session',
+    'system',
+    'batch',
+    'espace-prive',
+  ];
+
+  /**
+   * Routes of the back office shown by Drupal itself.
+   *
+   * Same routes as hook_preprocess_html() keeps out of the front frame: the
+   * pages of the accounts, of the second factor, of the private space, of the
+   * webform and comment edit forms, and the OAuth authorization page. The
+   * route name is checked, not only the path: a project may alter the path of
+   * a route (user.login at /espace-prive/login, for example).
+   */
+  public const BACKOFFICE_ROUTES = [
+    'user.login',
+    'user.register',
+    'user.pass',
+    'user.reset.form',
+    'user.logout.confirm',
+    'tfa.entry',
+    'tfa.login',
+    'tfa.overview',
+    'tfa.validation.setup',
+    'tfa.plugin.reset',
+    'tfa.disable',
+    'vactory_espace_prive.login',
+    'vactory_espace_prive.register',
+    'vactory_espace_prive.profile',
+    'vactory_espace_prive.cleaned_profile',
+    'vactory_espace_prive.edit_password',
+    'vactory_espace_prive.password',
+    'vactory_espace_prive.user_view',
+    'vactory_espace_prive.welcome',
+    'entity.user.canonical',
+    'oauth2_token.authorize',
+    'entity.webform.canonical',
+    'entity.comment.edit_form',
+  ];
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected StreamWrapperManagerInterface $streamWrapperManager,
@@ -109,7 +167,11 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
     if (!$frontend_url || !$event->isMainRequest()) {
       return;
     }
-    $host = $event->getRequest()->getHttpHost();
+    $request = $event->getRequest();
+    if ($this->isBackOfficePage($request)) {
+      return;
+    }
+    $host = $request->getHttpHost();
     $redirect = str_starts_with($host, 'api.');
     // Varies by the domain: the same route answers a page on the other
     // domains, also in the dynamic page cache.
@@ -241,6 +303,26 @@ class FrontendRedirectSubscriber implements EventSubscriberInterface {
   protected function languagePrefixes(): array {
     $prefixes = $this->configFactory->get('language.negotiation')->get('url.prefixes') ?? [];
     return array_filter(array_map('strval', $prefixes), 'strlen');
+  }
+
+  /**
+   * Whether the request is a page of the back office.
+   *
+   * An administration route (option "_admin_route"), a route the back office
+   * shows itself, or a path under a back-office prefix. These pages stay on
+   * the back office, also on the media domain or on an "api." domain.
+   */
+  protected function isBackOfficePage(Request $request): bool {
+    $route = $request->attributes->get(RouteObjectInterface::ROUTE_OBJECT);
+    if ($route && $route->getOption('_admin_route')) {
+      return TRUE;
+    }
+    $route_name = $request->attributes->get(RouteObjectInterface::ROUTE_NAME);
+    if (in_array($route_name, self::BACKOFFICE_ROUTES, TRUE)) {
+      return TRUE;
+    }
+    $segment = $this->firstSegment($request->getPathInfo());
+    return str_starts_with($segment, '_') || in_array($segment, self::BACKOFFICE_PREFIXES, TRUE);
   }
 
   /**

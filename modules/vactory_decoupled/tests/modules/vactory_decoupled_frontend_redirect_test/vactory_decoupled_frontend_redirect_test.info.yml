@@ -1,0 +1,6 @@
+name: 'Vactory Decoupled frontend redirect test'
+type: module
+description: 'Declares a front page route for the kernel tests of FrontendRedirectSubscriber.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11

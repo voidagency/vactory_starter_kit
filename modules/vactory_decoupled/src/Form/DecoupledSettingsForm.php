@@ -174,7 +174,7 @@ class DecoupledSettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Redirect the pages of the media domain to the front'),
       '#default_value' => $config->get('redirect_media_domain') ?? TRUE,
-      '#description' => $this->t('HTML pages requested on the media domain (host of BASE_MEDIA_URL) redirect to the "not found" page of the front (BASE_FRONTEND_URL). Uncheck to serve them. Pages of an "api." domain always redirect.'),
+      '#description' => $this->t('HTML pages requested on the media domain (host of BASE_MEDIA_URL) redirect to the "not found" page of the front (BASE_FRONTEND_URL), except the pages of the back office. Uncheck to serve them. Pages of an "api." domain always redirect, except the pages of the back office.'),
     ];
 
     return $form;
