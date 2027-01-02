@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, request, type Page, type Locator, type TestInfo, type APIRequestContext } from '@playwright/test';
+import { jsonapiUrl } from './router-client';
 
 /**
  * Aides communes des parcours du champ dynamique (Redmine #73141).
@@ -394,13 +395,14 @@ export async function frontDf(api: APIRequestContext, lang: string, alias: strin
   const router = await api.get(`/${lang}/api/router?path=${encodeURIComponent(alias)}`);
   expect(router.status(), `routeur /${lang}/api/router?path=${alias}`).toBe(200);
   const r = await router.json();
-  expect(r.jsonapi?.individual, 'jsonapi.individual du routeur').toBeTruthy();
+  expect(r.jsonapi?.path, 'jsonapi.path du routeur').toBeTruthy();
+  expect(r.jsonapi.path.startsWith('/'), 'jsonapi.path relatif').toBe(true);
   const params = new URLSearchParams({
     include: 'field_vactory_paragraphs',
     'fields[node--vactory_page]': 'title,langcode,field_vactory_paragraphs',
     'fields[paragraph--vactory_component]': 'drupal_internal__id,langcode,field_vactory_component,field_vactory_title',
   });
-  const res = await api.get(`${r.jsonapi.individual}${r.jsonapi.individual.includes('?') ? '&' : '?'}${params}`);
+  const res = await api.get(jsonapiUrl(r, '', params));
   expect(res.status(), 'JSON:API du nœud').toBe(200);
   const body = await res.json();
   const para = (body.included || []).find((i: any) => i.type === 'paragraph--vactory_component');

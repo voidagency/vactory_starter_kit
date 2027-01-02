@@ -10,6 +10,7 @@ use Drupal\Core\Config\ExtensionInstallStorage;
 use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Config\InstallStorage;
 use Drupal\Core\Config\StorageInterface;
+use Drupal\Core\Entity\FieldableEntityStorageInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 
 /**
@@ -23,59 +24,13 @@ function vactory_mailchimp_newsletter_install($is_syncing = FALSE) {
     _vactory_mailchimp_newsletter_replace_config();
   }
   $entityUpdateManager = \Drupal::entityDefinitionUpdateManager();
-  // The tester mail.
-  $tester_email_field = BaseFieldDefinition::create('string')
-    ->setLabel(t('Mon email'))
-    ->setDescription(t('Set your email.'))
-    ->setSettings([
-      'max_length' => 255,
-      'text_processing' => 0,
-    ])
-    ->setRevisionable(TRUE)
-    ->setTranslatable(TRUE)
-    ->setDisplayOptions('form', [
-      'type' => 'string_textfield',
-      'weight' => -10,
-    ])
-    ->setDisplayConfigurable('form', TRUE)
-    ->setDisplayConfigurable('view', TRUE);
-
-  $entityUpdateManager->installFieldStorageDefinition(
-    'tester_email', 'node', 'vactory_mailchimp_newsletter', $tester_email_field
-  );
-
-  $test_audience_field = BaseFieldDefinition::create('list_string')
-    ->setLabel(t('Test Audience'))
-    ->setDescription(t('Select the Test list you want to send this submission to.'))
-    ->setRevisionable(TRUE)
-    ->setTranslatable(TRUE)
-    ->setDisplayConfigurable('form', TRUE)
-    ->setDisplayConfigurable('view', TRUE)
-    ->setDisplayOptions('form', [
-      'type'   => 'options_select',
-      'weight' => -6,
-    ]);
-
-  $entityUpdateManager->installFieldStorageDefinition(
-    'test_audience', 'node', 'vactory_mailchimp_newsletter', $test_audience_field
-  );
-
-  $send_test_field = BaseFieldDefinition::create('boolean')
-    ->setLabel(t('Envoyer un test'))
-    ->setRevisionable(TRUE)
-    ->setTranslatable(TRUE)
-    ->setDisplayOptions('form', [
-      'type'     => 'boolean_checkbox',
-      'settings' => [
-        'display_label' => TRUE,
-      ],
-      'weight'   => 45,
-    ])
-    ->setDisplayConfigurable('form', TRUE);
-
-  $entityUpdateManager->installFieldStorageDefinition(
-    'send_test', 'node', 'vactory_mailchimp_newsletter', $send_test_field
-  );
+  // The same single definition the hook declares, so the status report does
+  // not report the fields as needing an update (Redmine #71775).
+  foreach (vactory_mailchimp_newsletter_base_fields() as $name => $field) {
+    $entityUpdateManager->installFieldStorageDefinition(
+      $name, 'node', 'vactory_mailchimp_newsletter', $field
+    );
+  }
 }
 
 /**
@@ -195,6 +150,98 @@ function vactory_mailchimp_newsletter_update_10001() {
     '@fixed' => $fixed ? implode(', ', $fixed) : t('none'),
     '@kept' => $kept ? implode(', ', $kept) : t('none'),
   ]);
+}
+
+/**
+ * Aligns the newsletter test base fields with their single definition.
+ *
+ * The tester_email field was installed revisionable while the hook declared
+ * it not, and the status report reported it as needing an update. The three
+ * fields are aligned on the definition hook_entity_base_field_info()
+ * declares (Redmine #71775).
+ */
+function vactory_mailchimp_newsletter_update_10002() {
+  $entity_update_manager = \Drupal::entityDefinitionUpdateManager();
+  $updated = [];
+  foreach (vactory_mailchimp_newsletter_base_fields() as $name => $definition) {
+    $installed = $entity_update_manager->getFieldStorageDefinition($name, 'node');
+    if (!$installed) {
+      continue;
+    }
+    $definition->setName($name)
+      ->setTargetEntityTypeId('node')
+      ->setProvider('vactory_mailchimp_newsletter')
+      ->setTargetBundle(NULL);
+    if (_vactory_mailchimp_newsletter_definition_properties($installed) !== _vactory_mailchimp_newsletter_definition_properties($definition)) {
+      // Changing a field from revisionable to non-revisionable with data
+      // present needs the column_changes_handled flag: the SQL storage
+      // cannot compare the schema of a field that loses its revision table.
+      // Update once with the flag, then again with the clean definition so
+      // the flag is not stored (Redmine #71775).
+      if ($installed->isRevisionable() && !$definition->isRevisionable()) {
+        $storage = \Drupal::entityTypeManager()->getStorage('node');
+        if ($storage instanceof FieldableEntityStorageInterface && $storage->countFieldData($installed, TRUE)) {
+          $flagged = clone $definition;
+          $flagged->setSetting('column_changes_handled', TRUE);
+          $entity_update_manager->updateFieldStorageDefinition($flagged);
+        }
+      }
+      $entity_update_manager->updateFieldStorageDefinition($definition);
+      $updated[] = $name;
+    }
+  }
+  return $updated
+    ? t('Base fields aligned on their single definition: @fields.', ['@fields' => implode(', ', $updated)])
+    : t('No base field to align.');
+}
+
+/**
+ * The properties of a base field definition compared by the update hook.
+ *
+ * @param \Drupal\Core\Field\BaseFieldDefinition $definition
+ *   The base field definition.
+ *
+ * @return array
+ *   The properties that define the field.
+ */
+function _vactory_mailchimp_newsletter_definition_properties(BaseFieldDefinition $definition): array {
+  return [
+    'type' => $definition->getType(),
+    'label' => (string) $definition->getLabel(),
+    'description' => (string) $definition->getDescription(),
+    'revisionable' => $definition->isRevisionable(),
+    'translatable' => $definition->isTranslatable(),
+    'required' => $definition->isRequired(),
+    'cardinality' => $definition->getCardinality(),
+    'default_value' => _vactory_mailchimp_newsletter_normalize_value($definition->getDefaultValueLiteral()),
+    'settings' => _vactory_mailchimp_newsletter_normalize_value($definition->getSettings()),
+    'display_form' => _vactory_mailchimp_newsletter_normalize_value($definition->getDisplayOptions('form')),
+    'configurable_form' => $definition->isDisplayConfigurable('form'),
+    'configurable_view' => $definition->isDisplayConfigurable('view'),
+    'configurable_field' => $definition->isDisplayConfigurable('field'),
+  ];
+}
+
+/**
+ * Normalizes a definition value for comparison.
+ *
+ * Translatable markup objects compare by identity, not by their text: they
+ * are turned into strings, recursively.
+ *
+ * @param mixed $value
+ *   The value to normalize.
+ *
+ * @return mixed
+ *   The normalized value.
+ */
+function _vactory_mailchimp_newsletter_normalize_value($value) {
+  if (is_array($value)) {
+    return array_map('_vactory_mailchimp_newsletter_normalize_value', $value);
+  }
+  if (is_object($value) && method_exists($value, '__toString')) {
+    return (string) $value;
+  }
+  return $value;
 }
 
 /**

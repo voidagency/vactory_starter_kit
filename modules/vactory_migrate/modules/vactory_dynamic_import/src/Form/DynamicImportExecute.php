@@ -164,7 +164,13 @@ class DynamicImportExecute extends ConfirmFormBase {
       return;
     }
 
-    $check_duplicated_id = $this->isColumnDuplicated($file_path, $delimiter, reset($id));
+    $id_column = reset($id);
+    if (!in_array($id_column, $header)) {
+      $form_state->setErrorByName('csv', $this->t('The CSV file does not contain the ID column: @column', ['@column' => $id_column]));
+      return;
+    }
+
+    $check_duplicated_id = $this->isColumnDuplicated($file_path, $delimiter, $id_column);
     if (!$check_duplicated_id['status']) {
       $form_state->setErrorByName('csv', $this->t('CSV contains duplicated ID :') . ' ' . $check_duplicated_id['value']);
       return;

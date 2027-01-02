@@ -627,17 +627,24 @@ class PathTranslator extends ControllerBase {
     if (in_array($status, [403, 404], TRUE)) {
       $options['query'][BlocksManager::RESPONSE_STATUS_QUERY_PARAMETER] = $status;
     }
-    $individual = Url::fromRoute(
-      $route_name,
-      [
-        static::getEntityRouteParameterName($route_name, $entity_type_id) => $entity->uuid(),
-      ],
-      $options
-    )->toString(TRUE);
+    $parameters = [
+      static::getEntityRouteParameterName($route_name, $entity_type_id) => $entity->uuid(),
+    ];
+    $individual = Url::fromRoute($route_name, $parameters, $options)->toString(TRUE);
     // The URL is absolute: its host is the one of the request (url.site
     // context), the public domain or an internal address of the front
     // (Redmine #72868).
     $this->response?->addCacheableDependency($individual);
+
+    // The relative path of the same resource (Redmine #73584): the path of
+    // the absolute URL, without its scheme nor host, so the answer does not
+    // depend on the host of the request. The front prefixes it with its
+    // DRUPAL_BASE_URL.
+    $individual_url = $individual->getGeneratedUrl();
+    $parts = parse_url($individual_url);
+    $path = ($parts['path'] ?? '')
+      . (isset($parts['query']) ? '?' . $parts['query'] : '')
+      . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
 
     $output = [
       'entity' => [
@@ -650,9 +657,16 @@ class PathTranslator extends ControllerBase {
     ];
 
     $output['jsonapi'] = [
-      'individual' => $individual->getGeneratedUrl(),
+      'individual' => $individual_url,
+      'path' => $path,
       'resourceName' => $type_name,
     ];
+
+    // The absolute jsonapi.individual URL is deprecated (Redmine #73584):
+    // the front reads the relative jsonapi.path, prefixed by its
+    // DRUPAL_BASE_URL. It is removed in vactory_starter_kit:3.5.0.
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError
+    @trigger_error('The absolute jsonapi.individual URL of the /api/router answer is deprecated in vactory_starter_kit:3.4.2 and is removed from vactory_starter_kit:3.5.0. Use the relative jsonapi.path, prefixed by the front DRUPAL_BASE_URL. See https://github.com/voidagency/vactory_starter_kit/blob/3.x/CHANGELOG.md', E_USER_DEPRECATED);
 
     return $output;
   }
