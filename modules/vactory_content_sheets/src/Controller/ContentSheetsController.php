@@ -69,7 +69,7 @@ class ContentSheetsController extends ControllerBase {
     Cache::invalidateTags(['block_content_list']);
     Cache::invalidateTags(['block_list']);
 
-    clear_next_cache();
+    clear_next_cache([], NULL, 'content_sheets');
     return new JsonResponse(['message' => $message], 200);
   }
 

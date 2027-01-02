@@ -164,6 +164,19 @@ function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadat
  * invoked when APP_SKIP_ON_UPDATE_CACHE_CLEAR is "true". Use it to purge
  * another cache, a CDN for instance, without patching the profile.
  *
+ * An empty $query (whole cache) does not come from a save of a node only: it
+ * comes from three kinds of calls, told apart by $origin (Redmine #73582):
+ * - "cache_rebuild": the cache rebuild of Drupal
+ *   (vactory_decoupled_cache_flush());
+ * - "paragraph_duplicate", "paragraph_delete", "paragraph_new" or
+ *   "paragraph_reorder": the paragraph tools of DuplicateParagraphController
+ *   (duplication, deletion, insertion and reordering of a paragraph);
+ * - "content_sheets": the content sheets of vactory_content_sheets.
+ * NULL for any other call. A purge of the whole CDN is usually reserved to
+ * the cache rebuild: the paragraph tools change a single node, the content
+ * sheets a single entry that any page may use. Purging everything on each of
+ * them empties the CDN for a small change.
+ *
  * @param array $query
  *   What was cleared: empty for the whole cache; else "invalidate" ("node",
  *   "router", "menu", "translation"...) and its keys: "id" and "langcode" of
@@ -173,13 +186,24 @@ function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadat
  *   did not answer 200).
  * @param \Drupal\Core\Entity\EntityInterface|null $entity
  *   The node saved or deleted, if the purge comes from one; NULL otherwise.
+ * @param string|null $origin
+ *   Where the purge comes from, among the values listed above, NULL
+ *   otherwise. Optional since vactory_starter_kit:3.4.2: an implementation
+ *   with the three first parameters keeps working, called with its usual
+ *   arguments.
  */
-function hook_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $entity) {
+function hook_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $entity, ?string $origin = NULL) {
+  if (!$cleared) {
+    // The front still serves its old pages: the CDN would store them again.
+    return;
+  }
   if (($query['invalidate'] ?? NULL) === 'router' && $entity) {
     // The slug has no language prefix: the language is the node's.
     \Drupal::service('mymodule.cdn')->purge('/' . $entity->language()->getId() . '/' . $query['slug']);
   }
-  elseif ($query === []) {
+  elseif ($query === [] && $origin === 'cache_rebuild') {
+    // Whole cache: only the cache rebuild of Drupal purges everything, not
+    // the paragraph tools (one node) nor the content sheets (one entry).
     \Drupal::service('mymodule.cdn')->purgeAll();
   }
 }

@@ -1,0 +1,6 @@
+name: 'Vactory Decoupled Next cache origin test'
+type: module
+description: 'Records hook_next_cache_cleared() with its origin, for the kernel tests of vactory_decoupled.'
+package: Testing
+hidden: true
+core_version_requirement: ^10.3 || ^11
