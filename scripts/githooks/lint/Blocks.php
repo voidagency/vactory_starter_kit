@@ -16,26 +16,46 @@ use Symfony\Component\Finder\SplFileInfo;
 $vendor = getenv('VACTORY_HOOK_VENDOR') ?: dirname(__DIR__, 3) . '/vendor';
 require_once $vendor . '/squizlabs/php_codesniffer/autoload.php';
 
-$finder = new Finder();
-$finder->files()
-  ->ignoreUnreadableDirs()
-  ->ignoreDotFiles(TRUE)
-  ->ignoreVCS(TRUE)
-  ->filter(function (SplFileInfo $file) {
-        return $file->isReadable();
-  })
-  ->name(sprintf('/\\.(%s)$/', implode('|', ['php'])))
-  // Blocks of submodules not checked yet: Redmine #73249.
-  ->in(dirname(dirname(dirname(__DIR__))) . '/modules/*/src/Plugin/Block');
+$root = dirname(dirname(dirname(__DIR__)));
 
-if (!$finder->hasResults()) {
-  return 0;
-}
+// Block files of the profile, in the modules and in their submodules
+// (Redmine #73249).
+$blockPathPattern = '#^modules/([^/]+/)+src/Plugin/Block/.+\.php$#';
 
+// The files of the commit, given by the pre-commit hook: only the block
+// files among them are checked (Redmine #73249). Without arguments, all
+// block files of the profile are checked, as when run by hand.
+$paths = array_slice($argv, 1);
 $files = [];
-foreach ($finder as $file) {
-  $absoluteFilePath = $file->getRealPath();
-  $files[] = $absoluteFilePath;
+
+if ($paths !== []) {
+  foreach ($paths as $path) {
+    // Absolute paths of the repository are made relative.
+    if (str_starts_with($path, $root . '/')) {
+      $path = substr($path, strlen($root) + 1);
+    }
+    if (preg_match($blockPathPattern, $path)) {
+      $files[] = $path;
+    }
+  }
+}
+else {
+  $finder = new Finder();
+  $finder->files()
+    ->ignoreUnreadableDirs()
+    ->ignoreDotFiles(TRUE)
+    ->ignoreVCS(TRUE)
+    ->filter(function (SplFileInfo $file) {
+          return $file->isReadable();
+    })
+    ->name('*.php')
+    // Paths are relative to the scanned directory, without "modules/".
+    ->path('#^([^/]+/)+src/Plugin/Block/.+\.php$#')
+    ->in($root . '/modules');
+
+  foreach ($finder as $file) {
+    $files[] = $file->getRealPath();
+  }
 }
 
 if (empty($files)) {
