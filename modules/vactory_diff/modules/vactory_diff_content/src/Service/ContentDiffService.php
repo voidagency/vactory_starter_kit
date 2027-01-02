@@ -428,7 +428,7 @@ class ContentDiffService {
     }
 
     // Write CSV header (same columns as the form table).
-    fputcsv($file, ['title', 'uuid', 'type', 'bundle', 'status']);
+    fputcsv($file, ['title', 'uuid', 'type', 'bundle', 'status'], ',', '"', '\\');
 
     // Write data rows.
     foreach ($results as $row) {
@@ -438,7 +438,7 @@ class ContentDiffService {
         $row['entity_type'],
         $row['bundle'],
         $row['status'],
-      ]);
+      ], ',', '"', '\\');
     }
 
     fclose($file);

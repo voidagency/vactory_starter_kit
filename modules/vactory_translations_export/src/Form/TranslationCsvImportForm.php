@@ -163,9 +163,9 @@ class TranslationCsvImportForm extends FormBase {
     $data = [];
     if ($csv) {
       // Get the csv header.
-      $header = fgetcsv($csv, NULL, $delimiter);
+      $header = fgetcsv($csv, NULL, $delimiter, '"', '\\');
 
-      while (($row = fgetcsv($csv, NULL, $delimiter)) !== FALSE) {
+      while (($row = fgetcsv($csv, NULL, $delimiter, '"', '\\')) !== FALSE) {
         // Combine the header and row into an associative array.
         $rowData = array_combine($header, $row);
 

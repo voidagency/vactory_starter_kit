@@ -124,7 +124,7 @@ class Import {
   private function splitCsvFile($filePath, $outputDir, $linesPerFile, $delimiter) {
 
     $sourceFile = fopen($filePath, 'r');
-    $header = fgetcsv($sourceFile, NULL, $delimiter);
+    $header = fgetcsv($sourceFile, NULL, $delimiter, '"', '\\');
 
     $fileNumber = 1;
     $lineCount = 0;
@@ -135,18 +135,18 @@ class Import {
       mkdir($outputDir, 0777, TRUE);
     }
 
-    while (($data = fgetcsv($sourceFile, NULL, $delimiter)) !== FALSE) {
+    while (($data = fgetcsv($sourceFile, NULL, $delimiter, '"', '\\')) !== FALSE) {
       if ($lineCount % $linesPerFile === 0) {
         if (isset($outputFile)) {
           fclose($outputFile);
         }
         $outputFilePath = $outputDir . '/output_' . $fileNumber . '.csv';
         $outputFile = fopen($outputFilePath, 'w');
-        fputcsv($outputFile, $header, $delimiter);
+        fputcsv($outputFile, $header, $delimiter, '"', '\\');
         $outputFiles[] = $outputFilePath;
         $fileNumber++;
       }
-      fputcsv($outputFile, $data, $delimiter);
+      fputcsv($outputFile, $data, $delimiter, '"', '\\');
       $lineCount++;
     }
 

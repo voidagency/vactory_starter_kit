@@ -22,12 +22,10 @@ class TermNormalizationService {
   protected PhpTransliteration $transliteration;
 
   /**
-   * Construct.
+   * Constructs the term normalization service.
    *
    * @param \Drupal\Core\Transliteration\PhpTransliteration $transliteration
-   *   The Transliteration service.
-   *
-   * @return void
+   *   The transliteration service.
    */
   public function __construct(PhpTransliteration $transliteration) {
     $this->transliteration = $transliteration;
@@ -127,13 +125,13 @@ class TermNormalizationService {
    */
   protected function processTerms($handle, array $term_columns, $delimiter) {
     // Skip header row.
-    fgetcsv($handle, 0, $delimiter);
+    fgetcsv($handle, 0, $delimiter, '"', '\\');
 
     $term_values = [];
     $errors = [];
     $line_number = 2;
 
-    while (($row = fgetcsv($handle, 0, $delimiter)) !== FALSE) {
+    while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== FALSE) {
       $this->processRow($row, $term_columns, $line_number, $term_values, $errors);
       $line_number++;
     }

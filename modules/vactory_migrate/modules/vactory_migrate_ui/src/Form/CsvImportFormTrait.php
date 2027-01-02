@@ -188,7 +188,7 @@ trait CsvImportFormTrait {
       return FALSE;
     }
 
-    while (($row = fgetcsv($handle, 0, $delimiter)) !== FALSE) {
+    while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== FALSE) {
       // Check if the row has the expected number of columns.
       if (count($row) != $expected_columns) {
         return ['status' => FALSE, 'line' => $index + 1];
@@ -214,7 +214,7 @@ trait CsvImportFormTrait {
   private function getCsvHeader($path, $delimiter) {
     $csv = fopen($path, 'r');
     if ($csv) {
-      return fgetcsv($csv, NULL, $delimiter);
+      return fgetcsv($csv, NULL, $delimiter, '"', '\\');
     }
     return [];
   }
@@ -283,14 +283,14 @@ trait CsvImportFormTrait {
    *   The status, and the duplicated value; FALSE if the column is missing.
    */
   private function findDuplicatedValue($handle, $delimiter, $column_name) {
-    $header = fgetcsv($handle, 0, $delimiter);
+    $header = fgetcsv($handle, 0, $delimiter, '"', '\\');
     $column_index = array_search($column_name, $header);
     if ($column_index === FALSE) {
       return FALSE;
     }
 
     $values = [];
-    while (($row = fgetcsv($handle, 0, $delimiter)) !== FALSE) {
+    while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== FALSE) {
       if (!isset($row[$column_index])) {
         continue;
       }

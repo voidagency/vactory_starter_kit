@@ -245,14 +245,14 @@ class FrequentSearchesController extends ControllerBase {
       'Number of times searches',
       'Total of results',
       'Last search date',
-    ], ';');
+    ], ';', '"', '\\');
     foreach ($results as $result) {
       fputcsv($file, [
         $result['keywords'],
         $result['numfound'],
         array_key_exists('total_results', $result) ? $result['total_results'] : 0,
         date('d/m/Y H:i:s', $result['timestamp']),
-      ], ';');
+      ], ';', '"', '\\');
     }
     fclose($file);
   }

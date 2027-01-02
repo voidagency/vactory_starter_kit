@@ -337,7 +337,7 @@ class VactoryMigratePluginForm extends FormBase {
   public function getCsvHeader($uri, $delimiter = ';') {
     $csv = fopen($uri, 'r');
     if ($csv) {
-      $header = fgetcsv($csv, NULL, $delimiter);
+      $header = fgetcsv($csv, NULL, $delimiter, '"', '\\');
       return array_combine($header, $header);
     }
     return [];
