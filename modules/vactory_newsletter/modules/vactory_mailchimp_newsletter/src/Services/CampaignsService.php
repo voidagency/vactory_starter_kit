@@ -90,6 +90,19 @@ class CampaignsService {
   }
 
   /**
+   * Returns the Mailchimp lists for the given API key and server prefix.
+   *
+   * @param array $mc_infos
+   *   The Mailchimp API key ('api_key') and server prefix ('server_prefix').
+   *
+   * @return array
+   *   The list names, keyed by list ID. Empty when Mailchimp cannot be reached.
+   */
+  public function getLists($mc_infos) {
+    return \vactory_mailchimp_newsletter_get_lists($mc_infos);
+  }
+
+  /**
    * Create a campaign in MailChimp.
    *
    * @param string $template
