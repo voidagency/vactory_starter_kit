@@ -173,8 +173,9 @@ function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadat
  *   (duplication, deletion, insertion and reordering of a paragraph);
  * - "content_sheets": the content sheets of vactory_content_sheets.
  * NULL for any other call. A purge of the whole CDN is usually reserved to
- * the cache rebuild: the other empty-query calls changed a single node, and
- * purging everything on each of them empties the CDN for nothing.
+ * the cache rebuild: the paragraph tools change a single node, the content
+ * sheets a single entry that any page may use. Purging everything on each of
+ * them empties the CDN for a small change.
  *
  * @param array $query
  *   What was cleared: empty for the whole cache; else "invalidate" ("node",
@@ -197,8 +198,8 @@ function hook_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $
     \Drupal::service('mymodule.cdn')->purge('/' . $entity->language()->getId() . '/' . $query['slug']);
   }
   elseif ($query === [] && $origin === 'cache_rebuild') {
-    // Whole cache: only the cache rebuild of Drupal purges everything; the
-    // paragraph tools and the content sheets changed a single node.
+    // Whole cache: only the cache rebuild of Drupal purges everything, not
+    // the paragraph tools (one node) nor the content sheets (one entry).
     \Drupal::service('mymodule.cdn')->purgeAll();
   }
 }
