@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\vactory_decoupled\Traits;
 
-use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
+use Drupal\Tests\vactory_core\Traits\OneTimeLoginTrait;
 
 /**
  * Pages, login and requests for the tests of the /_menus endpoint.
@@ -12,6 +12,8 @@ use Drupal\node\NodeInterface;
  * as the decoupled frontend sends them.
  */
 trait MenusEndpointTrait {
+
+  use OneTimeLoginTrait;
 
   /**
    * Creates a published or unpublished page.
@@ -34,27 +36,6 @@ trait MenusEndpointTrait {
     }
     $this->assertSame($published, $node->isPublished());
     return $node;
-  }
-
-  /**
-   * Logs in with a one-time login link.
-   *
-   * The drupalLogin() method cannot be used here: on a decoupled site the
-   * user page it lands on may redirect to the front, which is not there
-   * during the tests.
-   *
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   Account created by createUser().
-   */
-  protected function loginAs(AccountInterface $account): void {
-    $this->drupalGet(user_pass_reset_url($account) . '/login', [
-      'query' => ['destination' => 'session/token'],
-    ]);
-    $cookie = \Drupal::service('session_configuration')->getOptions(\Drupal::request())['name'];
-    // @see \Drupal\Tests\UiHelperTrait::drupalUserIsLoggedIn()
-    $account->sessionId = $this->getSession()->getCookie($cookie);
-    $this->assertTrue($this->drupalUserIsLoggedIn($account));
-    $this->loggedInUser = $account;
   }
 
   /**

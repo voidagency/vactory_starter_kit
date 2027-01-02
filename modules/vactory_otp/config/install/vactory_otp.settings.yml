@@ -1,8 +1,10 @@
 from: ''
 url: ''
 api_key: ''
+cooldown: 60
 default_sms_body: ''
+default_mail_subject: 'Your verification code: !otp'
 default_mail_body:
-  value: ''
+  value: 'Your verification code is: !otp'
   format: full_html
 langcode: en
