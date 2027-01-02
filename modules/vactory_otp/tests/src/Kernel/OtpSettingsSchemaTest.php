@@ -54,8 +54,10 @@ class OtpSettingsSchemaTest extends KernelTestBase {
     $this->installConfig(['vactory_otp']);
     $this->assertSame('', $this->config('vactory_otp.settings')->get('default_sms_body'));
     // The shape the settings form saves and the mail template reads
-    // (body.text.value).
-    $this->assertSame(['value' => '', 'format' => 'full_html'], $this->config('vactory_otp.settings')->get('default_mail_body'));
+    // (body.text.value), with the code of the mail (Redmine #73622).
+    $this->assertSame(['value' => 'Your verification code is: !otp', 'format' => 'full_html'], $this->config('vactory_otp.settings')->get('default_mail_body'));
+    $this->assertSame('Your verification code: !otp', $this->config('vactory_otp.settings')->get('default_mail_subject'));
+    $this->assertSame(60, $this->config('vactory_otp.settings')->get('cooldown'));
   }
 
   /**
