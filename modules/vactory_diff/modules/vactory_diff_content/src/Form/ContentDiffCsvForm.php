@@ -383,7 +383,7 @@ class ContentDiffCsvForm extends FormBase {
 
     if (($handle = fopen($file_path, 'r')) !== FALSE) {
       // Skip header row.
-      $header = fgetcsv($handle, NULL, ',', '"', '\\');
+      fgetcsv($handle, NULL, ',', '"', '\\');
 
       while (($row = fgetcsv($handle, NULL, ',', '"', '\\')) !== FALSE) {
         if (count($row) >= 5) {
