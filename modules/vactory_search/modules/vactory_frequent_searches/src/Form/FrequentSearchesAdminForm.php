@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 /**
- * Class FrequentSearchesAdminForm.
+ * Provides the administrative form for managing frequent searches.
  *
  * @package Drupal\FrequentSearchesAdminForm\Form
  */
@@ -31,7 +31,7 @@ class FrequentSearchesAdminForm extends FormBase {
   protected $languages = [];
 
   /**
-   * indexes variable.
+   * Indexes variable.
    *
    * @var array
    */
@@ -40,15 +40,17 @@ class FrequentSearchesAdminForm extends FormBase {
   /**
    * Array contain frequent keywords with results.
    *
-   * @var
+   * @var array
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName -- existing name, kept.
   protected $frequent_searches_data_with_results = [];
 
   /**
-   * Array contain frequent keywords without results.
+   * Array of frequent keywords without results.
    *
-   * @var
+   * @var array
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName -- existing name, kept.
   protected $frequent_searches_data_with_no_results = [];
 
   /**
@@ -70,6 +72,7 @@ class FrequentSearchesAdminForm extends FormBase {
    *
    * @var int
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName -- existing name, kept.
   protected $new_item = 0;
 
   /**
@@ -82,13 +85,17 @@ class FrequentSearchesAdminForm extends FormBase {
   /**
    * Language manager.
    *
-   * @var ConfigurableLanguageManager
+   * @var \Drupal\language\ConfigurableLanguageManager
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName -- existing name, kept.
   protected $language_manager;
 
   /**
+   * Frequent searches controller.
    *
+   * @var \Drupal\vactory_frequent_searches\Controller\FrequentSearchesController
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName -- existing name, kept.
   protected $frequente_searches;
 
   /**
@@ -520,7 +527,6 @@ class FrequentSearchesAdminForm extends FormBase {
     return $form;
   }
 
-
   /**
    * Ajax Call back function.
    */
@@ -531,6 +537,14 @@ class FrequentSearchesAdminForm extends FormBase {
     return $form;
   }
 
+  /**
+   * Redirects to the current page in the language submitted by the form.
+   *
+   * @param array $form
+   *   The form array.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state, holding the language chosen in the language switcher.
+   */
   public function switchLanguage(array &$form, FormStateInterface $form_state) {
     if (!empty($form_state->get('submitted_language'))) {
       $selectedValue = $form_state->get('submitted_language');
@@ -667,7 +681,7 @@ class FrequentSearchesAdminForm extends FormBase {
    * Function to update all items.
    */
   public function updateAllItem(array &$form, FormStateInterface $form_state) {
-    //Get all keyword IDs
+    // Get all keyword IDs.
     $ids = array_map(function ($el) {
       return $el['id'];
     }, $this->frequent_searches_data_with_results);
@@ -679,7 +693,7 @@ class FrequentSearchesAdminForm extends FormBase {
     if (!empty($fields) and !empty($ids)) {
 
       foreach ($fields as $key) {
-        //Using ID to update each keyword
+        // Using ID to update each keyword.
         $item_id = $ids[$count];
 
         $keyword = $key['searched_keyword'];
@@ -712,7 +726,7 @@ class FrequentSearchesAdminForm extends FormBase {
    * Remove Selected items.
    */
   public function removeSelectedItems(array &$form, FormStateInterface $form_state) {
-    //Get all keyword IDs
+    // Get all keyword IDs.
     $ids = array_map(function ($el) {
       return $el['id'];
     }, $this->frequent_searches_data_with_results);
@@ -723,7 +737,7 @@ class FrequentSearchesAdminForm extends FormBase {
     if (!empty($fields) and !empty($ids)) {
 
       foreach ($fields as $key) {
-        //Using ID to update each keyword
+        // Using ID to update each keyword.
         $item_id = $ids[$count];
 
         if ($key['select_items'] == 1) {
@@ -758,6 +772,7 @@ class FrequentSearchesAdminForm extends FormBase {
     $keyword_count = $form['frequent_searches'][-1]['searched_keyword_count']['#value'];
     if (!is_numeric($keyword_count)) {
       \Drupal::messenger()
+        // phpcs:ignore Drupal.Semantics.FunctionT.WhiteSpace -- existing code, unchanged.
         ->addError(t('Warning! the Number of times field must be a number. '));
       return;
     }
@@ -770,6 +785,7 @@ class FrequentSearchesAdminForm extends FormBase {
     \Drupal::service('vactory_frequent_searches.frequent_searches_controller')
       ->addKeywordToDatabase($keyword, $keyword_count, $lang, $search_index, $total_rows);
     $form_state->setRedirect('vactory_frequent_searches.frequent_searches_admin_form');
+    // phpcs:ignore Squiz.PHP.NonExecutableCode.ReturnNotRequired -- existing code, unchanged.
     return;
   }
 
@@ -799,7 +815,7 @@ class FrequentSearchesAdminForm extends FormBase {
    * @inheritDoc
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-    // TODO: Implement submitForm() method.
+    // @todo Implement submitForm() method.
   }
 
   /**
@@ -831,10 +847,13 @@ class FrequentSearchesAdminForm extends FormBase {
   }
 
   /**
-   * @param $form_state
-   * @param $results
+   * Writes the given results to a CSV file and attaches it as a download.
    *
-   * @return void
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state, used to set the file download response.
+   * @param array $results
+   *   The search results to export, each one containing the keyword, the
+   *   number of searches, the total of results and the last search date.
    */
   public function exportCsv($form_state, $results) {
     $file_name = 'frequente_searches_' . strtotime("now") . '.csv';

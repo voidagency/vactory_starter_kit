@@ -14,7 +14,7 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * Class TwigExtension.
+ * Provides custom Twig functions for Vactory templates.
  *
  * @package Drupal\vactory_core\TwigExtension
  */
@@ -117,13 +117,16 @@ class TwigExtension extends AbstractExtension {
   /**
    * Add attributes to field.
    *
-   * @usage: {{ addAttributes(content.field_vactory_image, {'class':
+   * Usage: {{ addAttributes(content.field_vactory_image, {'class':
    *   ['vf-card__image', 'img-responsive']}) }}
    *
-   * @param $field
+   * @param mixed $field
+   *   The field render array to alter.
    * @param array $attributes
+   *   The attributes to add to the field and to its items.
    *
    * @return mixed
+   *   The altered field render array.
    */
   public function addAttributes($field, $attributes = []) {
     if (isset($field['#items']) && !empty($field['#items'])) {
@@ -158,11 +161,13 @@ class TwigExtension extends AbstractExtension {
   /**
    * Hide field label.
    *
-   * @usage: {{ hideLabel(content.field_vactory_image) }}
+   * Usage: {{ hideLabel(content.field_vactory_image) }}.
    *
-   * @param $field
+   * @param mixed $field
+   *   The render element of the field.
    *
    * @return mixed
+   *   The field render element with its label hidden.
    */
   public function hideLabel($field) {
     $field['#label_display'] = 'hidden';
@@ -174,11 +179,13 @@ class TwigExtension extends AbstractExtension {
   /**
    * Remove field wrapper.
    *
-   * @usage: {{ noWrapper(content.field_vactory_taxonomy1) }}
+   * Usage: {{ noWrapper(content.field_vactory_taxonomy1) }}.
    *
-   * @param $field
+   * @param array $field
+   *   The field render array.
    *
-   * @return mixed
+   * @return array
+   *   The field render array flagged as not wrapped.
    */
   public function noWrapper($field) {
     // @see vactory_theme_suggestions_field_alter();
@@ -190,11 +197,14 @@ class TwigExtension extends AbstractExtension {
   /**
    * Render block by delta.
    *
-   * the block must be instanced for getting block_delta
+   * The block must be instanced for getting block_delta.
    *
-   * @param $delta
+   * @param string $delta
+   *   The block delta (machine name) of the block to load.
    *
    * @return string|false
+   *   The rendered block markup, or FALSE if the block cannot be loaded
+   *   or rendered.
    */
   public function drupalBlockDelta($delta) {
     $block = Block::load($delta);
@@ -219,11 +229,15 @@ class TwigExtension extends AbstractExtension {
    *   Object to retrieve.
    * @param array|string $configuration
    *   Optional params.
+   * @param array $attributes
+   *   Optional HTML attributes, used when rendering a block.
+   * @param string $view_mode
+   *   Optional view mode, used when rendering an entity.
    *
    * @return array|\Drupal\vactory_core\html
    *   HTML output.
    */
-  public function vactoryRender($type, $object, $configuration = NULL, $attributes = NULL,$view_mode = NULL) {
+  public function vactoryRender($type, $object, $configuration = NULL, $attributes = NULL, $view_mode = NULL) {
 
     switch ($type) {
       case 'block':
@@ -246,9 +260,11 @@ class TwigExtension extends AbstractExtension {
   /**
    * Get file object from file ID $fid in a template file.
    *
-   * @param $fid
+   * @param int $fid
+   *   The file ID.
    *
    * @return bool|\Drupal\Core\Entity\EntityInterface|null|static
+   *   The loaded file entity, or FALSE when no file matches the given ID.
    */
   public function fileObject($fid) {
     $file = File::load($fid);
@@ -260,9 +276,10 @@ class TwigExtension extends AbstractExtension {
   }
 
   /**
-   * Check either the vactory notifications module is enabled or not.
+   * Checks whether the vactory notifications module is enabled.
    *
-   * @return boolean
+   * @return bool
+   *   TRUE if the vactory_notifications module is enabled, FALSE otherwise.
    */
   public function isNotificationsEnabled() {
     $moduleHandler = \Drupal::service('module_handler');
@@ -270,14 +287,15 @@ class TwigExtension extends AbstractExtension {
   }
 
   /**
-   * Load media twig extension callback.
+   * Load a media entity, Twig extension callback.
    *
-   * @usage: {% set media = get_media(mid) %}
+   * Usable in Twig as: {% set media = get_media(mid) %}.
    *
-   * @param $mid
+   * @param string $mid
    *   The media ID.
    *
-   * @return \Drupal\media\Entity\Media|NULL
+   * @return \Drupal\media\Entity\Media|null
+   *   The loaded media entity, or NULL when no media matches the ID.
    */
   public function getMedia($mid) {
     $media = $this->entityTypeManager->getStorage('media')
@@ -286,17 +304,20 @@ class TwigExtension extends AbstractExtension {
   }
 
   /**
-   * Get Image Info twig extension callback.
+   * Twig extension callback returning image file information.
    *
-   * @usage: {% set media = get_image_info(fid) %}
+   * Loads the file and merges its metadata with basic file properties.
+   * Usage: {% set media = get_image_info(fid) %}
    *
-   * @param $image_id
+   * @param int $image_id
    *   The image file ID.
    *
-   * @return array|NULL
+   * @return array|null
+   *   The file information merged with the image metadata, or NULL when
+   *   the file cannot be loaded.
    */
   public function getImageInfo($image_id) {
-    $image =  File::load($image_id);
+    $image = File::load($image_id);
     if ($image) {
       $image_meta_data = $image->getAllMetaData();
       $file_info = [
@@ -322,12 +343,14 @@ class TwigExtension extends AbstractExtension {
   /**
    * Apply successive image styles twig extension callback.
    *
-   * @param $image_uri
+   * @param string $image_uri
    *   The image uri.
-   * @param $styles
+   * @param array $styles
    *   Ordered list of styles to apply.
    *
    * @return string|null
+   *   The URL of the last derived image, or NULL when no style could be
+   *   applied.
    */
   public function successiveImageStyles($image_uri, $styles) {
     if (empty($styles)) {
@@ -338,11 +361,21 @@ class TwigExtension extends AbstractExtension {
       unset($styles[array_keys($styles)[0]]);
       $destination_uri = $image_style->buildUri($image_uri);
       $image_style->createDerivative($image_uri, $destination_uri);
-      return empty($styles) ? $image_style->buildUrl($destination_uri) : $this->successiveImageStyles($destination_uri, $styles) ;
+      return empty($styles) ? $image_style->buildUrl($destination_uri) : $this->successiveImageStyles($destination_uri, $styles);
     }
     return NULL;
   }
 
+  /**
+   * Get the name of a taxonomy term.
+   *
+   * @param int $tid
+   *   The taxonomy term ID.
+   *
+   * @return string|null
+   *   The term name, or NULL when the term ID is empty or the term does not
+   *   exist.
+   */
   public function getTermName($tid) {
     if (isset($tid)) {
       $term = Term::load($tid);
@@ -353,23 +386,41 @@ class TwigExtension extends AbstractExtension {
   }
 
   /**
-   * Get image from the media id, inculdes [apply images styles,
-   * add classes, lazy loading, image alt]
+   * Builds the image element for a media entity.
+   *
+   * Loads the media and its image file, applies the given image styles,
+   * adds the given classes, handles lazy loading with a low quality image
+   * placeholder and sets the image alternative text.
+   *
+   * @param int $media_id
+   *   The media entity id.
+   * @param array|string $image_styles
+   *   One image style name, or a list of them used as picture sources.
+   * @param array $classes
+   *   The classes to add to the image.
+   * @param bool $lazyLoading
+   *   Whether the image must be lazy loaded.
+   * @param string $image_alt
+   *   The alternative text, the media one is used when empty.
+   *
+   * @return array|null
+   *   The render array of the image, or NULL when the media or its file
+   *   cannot be found.
    */
   public function vactoryImage($media_id, $image_styles = [], $classes = [], $lazyLoading = TRUE, $image_alt = '') {
     if (empty($media_id)) {
-        return NULL;
+      return NULL;
     }
 
     $media = $this->entityTypeManager->getStorage('media')->load($media_id);
     if (!isset($media)) {
-        return NULL;
+      return NULL;
     }
 
     $fid = $media->get('field_media_image')->getValue()[0]['target_id'];
     $file = $this->entityTypeManager->getStorage('file')->load($fid);
     if (!isset($file)) {
-        return NULL;
+      return NULL;
     }
 
     $alt = empty($image_alt) ? $media->get('field_media_image')->getValue()[0]['alt'] : $image_alt;
@@ -381,52 +432,52 @@ class TwigExtension extends AbstractExtension {
 
     if (!empty($image_styles)) {
       if (is_string($image_styles) || (is_array($image_styles) && count($image_styles) == 1)) {
-          $image_style = is_array($image_styles) ? $image_styles[0] : $image_styles;
-          $image_url = $this->entityTypeManager
-            ->getStorage('image_style')->load($image_style)->buildUrl($uri);
-          $image_style_configs = !is_null($this->entityTypeManager
-            ->getStorage('image_style')->load($image_style)->getEffects()->getConfiguration()) ?
+        $image_style = is_array($image_styles) ? $image_styles[0] : $image_styles;
+        $image_url = $this->entityTypeManager
+          ->getStorage('image_style')->load($image_style)->buildUrl($uri);
+        $image_style_configs = !is_null($this->entityTypeManager
+          ->getStorage('image_style')->load($image_style)->getEffects()->getConfiguration()) ?
             array_values($this->entityTypeManager->getStorage('image_style')->load($image_style)->getEffects()->getConfiguration())[0] : NULL;
-          // Get Height && width.
-          $height = isset($image_style_configs) ? $image_style_configs['data']['height'] : '';
-          $width = isset($image_style_configs) ? $image_style_configs['data']['width'] : '';
+        // Get Height && width.
+        $height = isset($image_style_configs) ? $image_style_configs['data']['height'] : '';
+        $width = isset($image_style_configs) ? $image_style_configs['data']['width'] : '';
       }
       else {
         foreach ($image_styles as $image_style) {
-            $picture_urls[] = $this->entityTypeManager
-              ->getStorage('image_style')->load($image_style)->buildUrl($uri);
+          $picture_urls[] = $this->entityTypeManager
+            ->getStorage('image_style')->load($image_style)->buildUrl($uri);
         }
         if (count($picture_urls) < 4) {
-            $picture_urls = array_pad($picture_urls, 4, $picture_urls[count($picture_urls) - 1]);
+          $picture_urls = array_pad($picture_urls, 4, $picture_urls[count($picture_urls) - 1]);
         }
         $image_url = $picture_urls[0];
         $lazyLoading = TRUE;
       }
     }
     else {
-        $image_url = \Drupal::service('file_url_generator')->generateAbsoluteString($uri);
+      $image_url = \Drupal::service('file_url_generator')->generateAbsoluteString($uri);
     }
 
     if ($lazyLoading || !empty($picture_urls)) {
-        $lqip_url = $this->entityTypeManager
-          ->getStorage('image_style')->load('lqip')->buildUrl($uri);
+      $lqip_url = $this->entityTypeManager
+        ->getStorage('image_style')->load('lqip')->buildUrl($uri);
     }
 
     if ($lazyLoading) {
-        array_push($classes, 'lazyload');
+      array_push($classes, 'lazyload');
     }
 
     $theme = [
-        '#theme' => 'vactory_image',
-        '#image' => [
-            'picture-urls' => $picture_urls,
-            'url' => !empty($lqip_url) ? $lqip_url : $image_url,
-            'data-src' => !empty($lqip_url) ? $image_url : '',
-            'alt' => $alt,
-            'height' => $height,
-            'width' => $width,
-            'classes' => $classes,
-        ],
+      '#theme' => 'vactory_image',
+      '#image' => [
+        'picture-urls' => $picture_urls,
+        'url' => !empty($lqip_url) ? $lqip_url : $image_url,
+        'data-src' => !empty($lqip_url) ? $image_url : '',
+        'alt' => $alt,
+        'height' => $height,
+        'width' => $width,
+        'classes' => $classes,
+      ],
     ];
 
     return $this->renderer->render($theme);

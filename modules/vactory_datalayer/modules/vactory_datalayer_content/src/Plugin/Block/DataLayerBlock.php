@@ -30,7 +30,7 @@ class DataLayerBlock extends BlockBase implements BlockPluginInterface {
       "#cache"    => ["max-age" => 0],
       '#attached' => [
         'drupalSettings' => [
-          'properties_content' => isset($props) ? $props : NULL,
+          'properties_content' => $props ?? NULL,
         ],
         'library'        => [
           'vactory_datalayer_content/vactory_datalayer_content.script',
@@ -52,7 +52,7 @@ class DataLayerBlock extends BlockBase implements BlockPluginInterface {
     $form['datalayer_properties'] = [
       '#type'          => 'textarea',
       '#title'         => t('DataLayer Content properties'),
-      '#default_value' => isset($config['datalayer_properties']) ? $config['datalayer_properties'] : '',
+      '#default_value' => $config['datalayer_properties'] ?? '',
     ];
 
     $form['token_tree'] = $this->getTokenTree();

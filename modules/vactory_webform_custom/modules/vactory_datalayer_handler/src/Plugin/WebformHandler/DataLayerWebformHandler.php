@@ -38,7 +38,7 @@ class DataLayerWebformHandler extends WebformHandlerBase {
     $options = [];
     $elements = $this->getWebform()->getElementsInitializedFlattenedAndHasValue();
     foreach ($elements as $element_key => $element) {
-      $options[$element_key] = (isset($element['#title']) ? $element['#title'] : '');
+      $options[$element_key] = ($element['#title'] ?? '');
     }
     $form['event'] = [
       '#type' => 'textfield',

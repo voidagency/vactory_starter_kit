@@ -75,6 +75,7 @@ function vactory_glossary_form_alter(&$form, FormStateInterface $form_state, $fo
 /**
  * Bool function to sort frensh letters.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function fr_sort($a, $b) {
   if (isset($a->link) && isset($b->link)) {
     return (int) strcmp($a->link, $b->link);
@@ -93,6 +94,7 @@ function fr_sort($a, $b) {
 /**
  * Bool function to sort arabic letters.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function ar_sort($a, $b) {
   $letters = ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س',
     'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ک', 'ل', 'م', 'ن', 'ه',
@@ -252,7 +254,7 @@ function vactory_glossary_preprocess_views_view_summary_unformatted(&$variables)
       // Unique glossary letters.
       $tmp = [];
       foreach ($variables['rows'] as $item) {
-        $letter = isset($item->link) ? $item->link : $item['link'];
+        $letter = $item->link ?? $item['link'];
         $tmp[$letter] = $item;
       }
       $variables['rows'] = array_values($tmp);
@@ -321,6 +323,7 @@ function vactory_glossary_views_query_alter(ViewExecutable $view, QueryPluginBas
 /**
  * Function to check if there is an active row.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _check_for_active_row($rows) {
   foreach ($rows as $key => $row) {
     if ($row->active) {
@@ -333,6 +336,7 @@ function _check_for_active_row($rows) {
 /**
  * Function to set the default active row.
  */
+// phpcs:ignore Drupal.NamingConventions.ValidFunctionName.InvalidPrefix -- existing public name, kept.
 function _initialize_active_row(&$rows) {
   $lang = \Drupal::languageManager()->getCurrentLanguage()->getId();
 
