@@ -123,7 +123,21 @@ class Import extends ConfirmFormBase {
     $header = $this->getCsvHeader($this->getMigrationSource($migration_id)['path'], $delimiter);
     $file = $this->loadUploadedFile();
     $file_path = $file ? \Drupal::service('file_system')->realpath($file->getFileUri()) : NULL;
-    if (!empty($header) && !empty(array_diff($header, $this->getCsvHeader($file_path, $delimiter)))) {
+
+    $id = $this->getMigrationId($migration_id);
+    if (count($id) != 1) {
+      $form_state->setErrorByName('csv', $this->t('Migration should have only one id field'));
+      return;
+    }
+    $id_column = reset($id);
+    // fgetcsv() returns FALSE on an empty file.
+    $uploaded_header = $this->getCsvHeader($file_path, $delimiter) ?: [];
+    if (!in_array($id_column, $uploaded_header)) {
+      $form_state->setErrorByName('csv', $this->t('The CSV file does not contain the ID column: @column', ['@column' => $id_column]));
+      return;
+    }
+
+    if (!empty($header) && !empty(array_diff($header, $uploaded_header))) {
       $form_state->setErrorByName('csv', $this->t('The CSV file has an incorrect header.'));
     }
 
@@ -132,12 +146,7 @@ class Import extends ConfirmFormBase {
       $form_state->setErrorByName('csv', $this->t('Invalid CSV content format at line @line', ['@line' => $check_content['line']]));
     }
 
-    $id = $this->getMigrationId($migration_id);
-    if (count($id) != 1) {
-      $form_state->setErrorByName('csv', $this->t('Migration should have only one id field'));
-      return;
-    }
-    $check_duplicated_id = $this->isColumnDuplicated($file_path, $delimiter, reset($id));
+    $check_duplicated_id = $this->isColumnDuplicated($file_path, $delimiter, $id_column);
     if (!$check_duplicated_id['status']) {
       $form_state->setErrorByName('csv', $this->t('CSV contains duplicated ID : @value', ['@value' => $check_duplicated_id['value']]));
     }

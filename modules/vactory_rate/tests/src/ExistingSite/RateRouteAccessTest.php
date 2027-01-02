@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\vactory_rate\ExistingSite;
 
-use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
+use Drupal\Tests\vactory_core\Traits\OneTimeLoginTrait;
 
 /**
  * Access rules of the vactory_rate routes, checked over HTTP.
@@ -11,6 +11,8 @@ use Drupal\Tests\vactory_core\Functional\VactoryExistingSiteBase;
  * @group vactory_rate
  */
 class RateRouteAccessTest extends VactoryExistingSiteBase {
+
+  use OneTimeLoginTrait;
 
   /**
    * {@inheritdoc}
@@ -100,27 +102,6 @@ class RateRouteAccessTest extends VactoryExistingSiteBase {
 
     $this->assertSame(200, $this->post($undo_url, $token));
     $this->assertSame(0, $this->countVotes());
-  }
-
-  /**
-   * Logs in with a one-time login link.
-   *
-   * Same as drupalLogin(), which cannot be used here: on a decoupled site the
-   * login form and the user page it lands on may redirect to the front, and
-   * the front is not there during the tests.
-   *
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   Account created by createUser().
-   */
-  protected function loginAs(AccountInterface $account): void {
-    $this->drupalGet(user_pass_reset_url($account) . '/login', [
-      'query' => ['destination' => 'session/token'],
-    ]);
-    $cookie = \Drupal::service('session_configuration')->getOptions(\Drupal::request())['name'];
-    // @see \Drupal\Tests\UiHelperTrait::drupalUserIsLoggedIn()
-    $account->sessionId = $this->getSession()->getCookie($cookie);
-    $this->assertTrue($this->drupalUserIsLoggedIn($account));
-    $this->loggedInUser = $account;
   }
 
   /**
