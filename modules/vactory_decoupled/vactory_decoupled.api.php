@@ -193,6 +193,10 @@ function hook_menu_api_alter(&$returnArray, $link, $menu_name, ?CacheableMetadat
  *   arguments.
  */
 function hook_next_cache_cleared(array $query, bool $cleared, ?EntityInterface $entity, ?string $origin = NULL) {
+  if (!$cleared) {
+    // The front still serves its old pages: the CDN would store them again.
+    return;
+  }
   if (($query['invalidate'] ?? NULL) === 'router' && $entity) {
     // The slug has no language prefix: the language is the node's.
     \Drupal::service('mymodule.cdn')->purge('/' . $entity->language()->getId() . '/' . $query['slug']);
