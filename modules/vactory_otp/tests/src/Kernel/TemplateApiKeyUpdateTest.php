@@ -68,7 +68,8 @@ class TemplateApiKeyUpdateTest extends KernelTestBase {
     $registry->setInstalledVersion('vactory_otp', 9501);
     $this->assertContains(10001, $registry->getAvailableUpdates('vactory_otp'));
     // 10002: validity of the OTP codes (Redmine #73621).
-    $this->assertSame([10001, 10002], array_values(array_filter(
+    // 10003: default mail subject, body and cooldown (Redmine #73622).
+    $this->assertSame([10001, 10002, 10003], array_values(array_filter(
       $registry->getAvailableUpdates('vactory_otp'),
       fn (int $version) => $version > 9501,
     )));
