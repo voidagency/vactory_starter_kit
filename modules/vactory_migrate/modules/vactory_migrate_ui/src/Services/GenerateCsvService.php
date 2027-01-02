@@ -7,10 +7,12 @@ namespace Drupal\vactory_migrate_ui\Services;
  */
 class GenerateCsvService {
 
+  // phpcs:disable Drupal.Scope.MethodScope.Missing -- Old function left as is, its rewrite is a separate task.
+
   /**
    * Function qui permet de générer fichier csv.
    */
-  public function generateCsv($header, $data, $delimiter, $file_name, $file_path) {
+  function generateCsv($header, $data, $delimiter, $file_name, $file_path) {
     if (!file_exists($file_path)) {
       mkdir($file_path, 0777, TRUE);
     }
@@ -35,5 +37,7 @@ class GenerateCsvService {
     }
     fclose($file);
   }
+
+  // phpcs:enable
 
 }

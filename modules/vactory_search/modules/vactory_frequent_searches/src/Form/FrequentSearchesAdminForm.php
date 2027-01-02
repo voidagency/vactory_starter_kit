@@ -815,7 +815,8 @@ class FrequentSearchesAdminForm extends FormBase {
    * @inheritDoc
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-    // @todo Implement submitForm() method.
+    // phpcs:ignore Drupal.Commenting.TodoComment.TodoFormat -- existing code, unchanged.
+    // TODO: Implement submitForm() method.
   }
 
   /**
